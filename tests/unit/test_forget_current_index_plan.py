@@ -74,7 +74,8 @@ def _seed(tmp_path, *, split):
     (root / "memory").mkdir(parents=True)
     (root / "MEMORY.md").write_text("# Personal notes\n\nKeep the independent keepcedar964 note.\n", encoding="utf8")
     (root / "memory/selected.md").write_text(
-        "# Selected source\n\nSession ID: forgotten\n- A durable forgetmaple742 preference.\n", encoding="utf8")
+        "# Selected source\n\nSession ID: forgotten\n  - A durable forgetmaple742 preference.\n"
+        "- Keep this independent keepbirch531 note.\n", encoding="utf8")
     (root / "memory/retained.md").write_text("# Retained source\n\n- A durable keeppine853 preference.\n", encoding="utf8")
     store, workspace, ledger, catalog = _owner(root, index, origins, catalog_path, managed=False)
     for session, text in (("forgotten", "A durable forgetmaple742 preference."),
@@ -180,6 +181,12 @@ def test_forget_replans_after_actual_publisher_commit_and_preserves_marker_retry
         assert store.search("keeppine853", min_score=0)
         assert not ledger.list("main")
         assert catalog.snapshot().forgotten_session_ids == frozenset()
+        assert (workspace.root / "memory/selected.md").read_text(encoding="utf8") == (
+            "# Selected source\n\n- Keep this independent keepbirch531 note.\n"
+        )
+        store.reindex(workspace, force=True)
+        assert store.search("forgetmaple742", min_score=0) == []
+        assert store.search("keepbirch531", min_score=0)
     finally:
         if process.is_alive() and not released:
             parent.send("release")

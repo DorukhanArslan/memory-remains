@@ -78,9 +78,11 @@ LINEAGE_MARKER = re.compile(rf"^[{_S}]*<!--[{_S}]*(?:{_LINEAGE_PREFIXES})[^\n]*?
 _CONTINUATION_LINE = re.compile(rf"^[{_S}]+[^{_S}]")
 _HEADING = re.compile(r"^(#{1,6})" + f"[{_S}]")
 _ROW_INDENT = re.compile(rf"^([{_S}]*)[-*+][{_S}]")
-_SESSION_ID_ROW_RE = re.compile(
-    rf"(?<![{JS_IU_WORD_CLASS}]){js_iu_keyword_pattern('Session ID')}:[{_S}]*([^;{_S}]+)"
-)
+# An empty label still separates sections, but cannot identify a session to forget.
+_SESSION_ID_LABEL_RE = re.compile(rf"(?<![{JS_IU_WORD_CLASS}]){js_iu_keyword_pattern('Session ID')}:")
+_SESSION_ID_ROW_RE = re.compile(rf"{_SESSION_ID_LABEL_RE.pattern}[{_S}]*([^;{_S}]+)")
+_THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\r?")
+_TOP_LEVEL_LIST_ITEM = re.compile(r"^(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
 _CORPUS_SNIPPET_RE = re.compile(rf"^\[[^\]]+#L[0-9]+\][{_S}]*({_NOT_LINE_END}+)\Z")
 _CORPUS_FILE_RE = re.compile(r"\.(?:txt|md)\Z", re.IGNORECASE | re.ASCII)
 _CONSOLIDATION_HISTORY_RE = re.compile(
@@ -341,9 +343,10 @@ def scrub_memory_content(
         heading = _HEADING.match(line)
         row_indent_match = _ROW_INDENT.match(line)
         row_indent = len(row_indent_match.group(1)) if row_indent_match else None
-        if not heading and not _SESSION_ID_ROW_RE.search(line):
+        if not heading and not _SESSION_ID_LABEL_RE.search(line):
             index += 1
             continue
+        plain_block = heading is None and row_indent is None
         end = index + 1
         while end < len(lines):
             next_line = lines[end]
@@ -353,7 +356,16 @@ def scrub_memory_content(
             if (
                 (row_indent is not None and indent_of_next <= row_indent)
                 or (next_heading and (not heading or len(next_heading.group(1)) <= len(heading.group(1))))
-                or _SESSION_ID_ROW_RE.search(next_line)
+                or _SESSION_ID_LABEL_RE.search(next_line)
+            ):
+                break
+            # Only unheaded prose ends at an independent Markdown block.
+            if plain_block and (
+                first_non_space is None
+                or _THEMATIC_BREAK.fullmatch(next_line)
+                or _TOP_LEVEL_LIST_ITEM.match(next_line)
+                or LINEAGE_MARKER.match(next_line)
+                or PROMOTION_MARKER.match(next_line)
             ):
                 break
             end += 1
