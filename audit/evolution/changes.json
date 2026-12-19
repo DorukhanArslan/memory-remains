@@ -1,0 +1,2633 @@
+[
+  {
+    "id": "UP-01",
+    "domain": "forget",
+    "classification": "bug fix",
+    "severity": "P0",
+    "complexity": "M",
+    "title": "Plain block boundaries",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "a72752fc76d53eecbf30a6e016bd95a7e0696a0e",
+        "pr": null,
+        "committed": "2026-12-18T09:35:16Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-forget-content.ts#scrubMemoryContent:27"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory-forget.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/forget.py#scrub_memory_content:305"
+    ],
+    "python_assessment": "Absent. RISK-001 reproduces the same over-deletion as the pin.",
+    "previous": "An unheaded session label can consume unrelated following paragraphs.",
+    "new": "Blank lines and thematic breaks stop the range. Lists can still be lost.",
+    "trigger": "Apply Forget to a plain Session ID block.",
+    "recommendation": "Backport immediately, together with the stronger main guards in UP-02.",
+    "migration": "No schema change. Review existing backups before rewriting notes.",
+    "required_test": "Reproduce the 14 cases in forget.json, including mixed line endings and independent surviving notes.",
+    "review_status": "OPEN",
+    "evidence_kind": "isolated differential",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-02",
+    "domain": "forget",
+    "classification": "bug fix",
+    "severity": "P0",
+    "complexity": "M",
+    "title": "List, citation and ownership boundaries",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "ef08108463a930c90ce56e5ccfd394090e95e917",
+        "pr": 226161,
+        "committed": "2026-12-19T10:11:14+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "c2aa033e5be6cf4da67d745312a6d82f88326828",
+        "pr": 222218,
+        "committed": "2026-12-17T12:56:08-08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-forget-content.ts#endsPlainSessionBlock:63",
+      "extensions/memory-core/src/memory-forget-content.ts#citesUnselectedSession:14",
+      "extensions/memory-core/src/session-import-item.ts#removeSessionImports:233"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory-forget.test.ts",
+      "extensions/memory-core/src/memory-forget.sources.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/forget.py#scrub_memory_content:305"
+    ],
+    "python_assessment": "List protection absent. Main import-marker handling is a different data model.",
+    "previous": "Stable still consumes following top-level bullets and numbered items.",
+    "new": "Plain blocks stop at list items and lineage markers. Other session citations and imported items have independent protection.",
+    "trigger": "Forget a block adjacent to other owners or list entries.",
+    "recommendation": "Port safe boundaries with Python lineage support, separately from the import format.",
+    "migration": "Retain both legacy and SDK marker prefixes. Never infer ownership from a copied marker alone.",
+    "required_test": "Verify standalone and nested lists, other sessions, code blocks, copied markers and mixed origins. Rerun forget.json.",
+    "review_status": "OPEN",
+    "evidence_kind": "isolated differential",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-03",
+    "domain": "privacy",
+    "classification": "privacy improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Explicit recall carries trust into later writes",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "763bc60e59d05786b214efe03c6b10e30a05c042",
+        "pr": 209328,
+        "committed": "2026-12-02T14:45:34-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-read-tool.ts#executeMemoryReadResult:32",
+      "extensions/memory-core/src/tools.ts#createMemorySearchTool:207",
+      "packages/memory-host-sdk/src/host/read-source.ts#captureMemoryReadSource:11"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/tools.test.ts",
+      "src/memory/memory-artifact-provenance.test.ts"
+    ],
+    "python": [
+      "memory_remains/turn_trust.py#TurnTrust:72",
+      "memory_remains/tools/memory_search.py#execute_memory_search_tool:591"
+    ],
+    "python_assessment": "Partial building blocks. Tracking turn trust and returning provenance do not demonstrate propagation for both tools.",
+    "previous": "Explicit recall could convey untrusted material without marking the next write.",
+    "new": "A successful untrusted memory read or recalled file hit can mark the result for downstream write tracking.",
+    "trigger": "Read a quarantined note, then write a fact in the same turn.",
+    "recommendation": "Adopt the security property and verify the host adapter contract.",
+    "migration": "Carry a private trust signal across tools while preserving the public result shape. Do not taint subsequent new turns.",
+    "required_test": "Exercise file, supplement, session and mixed-corpus results with a later tracked write and a clean next turn.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-04",
+    "domain": "privacy",
+    "classification": "behavioral change",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Owner edits to quarantined curated files",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "db99bf0bb6d1944c9622a50ac788045c64d5b663",
+        "pr": 206005,
+        "committed": "2026-11-26T21:48:03+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/memory/memory-artifact-provenance.ts#readMemoryArtifactProvenance:270",
+      "extensions/memory-core/src/memory-rewrite.ts#commitMemoryRewrite:7"
+    ],
+    "related_upstream_tests": [
+      "src/memory/memory-artifact-provenance.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/artifact_provenance.py#MemoryArtifactProvenanceStore:70",
+      "memory_remains/memory_write_provenance.py#write:99"
+    ],
+    "python_assessment": "Partial. The Python policy is deliberately sticky and has a separate path and hash ledger.",
+    "previous": "A previous quarantine could survive external changes to curated files.",
+    "new": "A current curated-file hash differing from the ledger can release quarantine. Identical edits do not count. Daily files are separate.",
+    "trigger": "An owner or process changes MEMORY.md, USER.md or a recognized overlay outside the tracked writer.",
+    "recommendation": "Review with an authenticated writer model before changing the Python policy.",
+    "migration": "A changed hash alone is insufficient proof of owner identity for a shared SDK workspace.",
+    "required_test": "Test owner edits, untrusted process replacements, unchanged saves, failed reads and daily files.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-05",
+    "domain": "privacy",
+    "classification": "deprecated feature",
+    "severity": "P1",
+    "complexity": "L",
+    "title": "Automatic file quarantine removed",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "9eef7b5d03c12ed6f9db234c9aae745fe79b60e6",
+        "pr": 215765,
+        "committed": "2026-12-16T18:31:43-06:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "58a836a1178a8ca075e9989de22e01c2a2c3be7a",
+        "pr": 225511,
+        "committed": "2026-12-17T11:48:14+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "23e397e19c40b25fc8e7fd07adee99d834260fda",
+        "pr": 225617,
+        "committed": "2026-12-17T13:21:07+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "88e2e87289ea41667607c5d5ea7e5873972e9578",
+        "pr": 225620,
+        "committed": "2026-12-17T01:03:39-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "f7bf9b6f28230ba75d1d126bd15415ba694d42c4",
+        "pr": 225963,
+        "committed": "2026-12-17T12:32:12-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/memory/memory-artifact-provenance-deprecated.ts#readMemoryArtifactProvenance:40",
+      "src/memory/memory-artifact-history.ts#listHistoricalMemoryArtifactWrites:97",
+      "extensions/memory-core/src/memory-read-tool.ts#executeMemoryReadResult:27"
+    ],
+    "related_upstream_tests": [
+      "src/memory/memory-artifact-provenance-deprecated.test.ts",
+      "src/memory/memory-artifact-history.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/artifact_provenance.py#with_daily_file_quarantine:296",
+      "memory_remains/memory_write_provenance.py#write:99"
+    ],
+    "python_assessment": "Divergent by design candidate. Python retains quarantine and tracked writes.",
+    "previous": "Stable checks trust on file recall. Early main commits strengthened resource binding and recovery.",
+    "new": "The final main deprecates quarantine lookups and reads files normally. It retains historical writes for Forget. Intermediate protections were superseded.",
+    "trigger": "Read or bootstrap memory after a tracked untrusted write.",
+    "recommendation": "Keep Python safeguards and evaluate resource binding independently. Do not import the automatic relaxation.",
+    "migration": "Preserve historical write evidence and promotion exclusions on every upgrade. No change is approved here.",
+    "required_test": "Verify workspace aliases, bootstrap, daily-file promotion, replay, deletion and untrusted write recovery.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-06",
+    "domain": "retrieval",
+    "classification": "configuration change",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Search and watcher exclusions",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "9a67adf063de3ed8db763c420cc18dcd48b0db07",
+        "pr": 188294,
+        "committed": "2026-12-05T23:44:34+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "55c641d0d2bc723e601c4d4e8311cf4a933d88f5",
+        "pr": 213385,
+        "committed": "2026-12-06T00:55:09+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "a8aafa0f992d33a4bfa6f314e5c5204d71f843f4",
+        "pr": 213643,
+        "committed": "2026-12-05T21:03:44-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "packages/memory-host-sdk/src/host/internal.ts#shouldSkipMemorySearchPath:191",
+      "extensions/memory-core/src/memory/manager-reindex-state.ts#resolveConfiguredScopeHash:168",
+      "extensions/memory-core/src/memory-forget.ts#forgetMemoryEntries:82"
+    ],
+    "related_upstream_tests": [
+      "packages/memory-host-sdk/src/host/internal.test.ts",
+      "extensions/memory-core/src/memory/watch-policy.test.ts",
+      "extensions/memory-core/src/memory/manager-workspace-files.test.ts"
+    ],
+    "python": [
+      "memory_remains/workspace.py#list_memory_files:65",
+      "memory_remains/index/identity.py#resolve_configured_scope_hash:178"
+    ],
+    "python_assessment": "No equivalent global and agent exclusion contract identified. The SDK walks Markdown recursively.",
+    "previous": "Generated reports and other matched Markdown could enter ordinary search.",
+    "new": "Default exclusion of memory/dreaming and merged excludePaths affect enumeration, watching and index identity. Forget still scans eligible artifacts outside that search view.",
+    "trigger": "Search a workspace containing generated reports or private folders.",
+    "recommendation": "Implement as search scope controls. Never advertise this as access control.",
+    "migration": "Invalidate changed scopes, reindex and preserve the wider deletion scan. Do not confuse memory/dreaming with memory/.dreams.",
+    "required_test": "Test fresh and old indexes, explicit paths, watchers, root replacement and cleanup of excluded reports.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-07",
+    "domain": "sessions",
+    "classification": "reliability improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Backfill deduplication and recovery",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "0a4051225ff294b3abf2b9dfe8f5fd638115a7bf",
+        "pr": 208840,
+        "committed": "2026-12-02T11:27:41-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "5077f245c3edec70c9ab0c614e7588ac1cadafdd",
+        "pr": null,
+        "committed": "2026-12-04T17:22:11Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "d166cffdd18903e9729e4f54f87209c852b4a939",
+        "pr": 212351,
+        "committed": "2026-12-04T15:16:59-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/session-backfill-lifecycle.ts#openSessionBackfillJournal:242",
+      "extensions/memory-core/src/session-ingestion.ts#releasedSessionMessageHash:296",
+      "extensions/memory-core/src/session-backfill.ts#runSessionBackfill:581"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/session-backfill.test.ts",
+      "extensions/memory-core/src/session-backfill-gateway.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:192",
+      "memory_remains/consolidation/session_ingestion.py#hash_session_message_id:324"
+    ],
+    "python_assessment": "Partial helpers. No matching Gateway journal lifecycle established.",
+    "previous": "Restored live and archived copies or interrupted imports could repeat a turn.",
+    "new": "Journal recovery and transcript identity distinguish prior copies. Ambiguous legacy matches are reported and skipped. Gateway paths reduce repeat reads.",
+    "trigger": "Replay restored archive overlaps or restart after a partial import.",
+    "recommendation": "Adopt stable identity and recovery before exposing a broader import surface.",
+    "migration": "Preserve existing receipts, collisions and tombstones. Do not re-key legacy observations silently.",
+    "required_test": "Preview, apply twice, crash between data and receipt, recover, edit an excerpt, roll back and reindex.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-08",
+    "domain": "storage",
+    "classification": "reliability improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Atomic indexing and disappearance",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "628c1cdb92f107fa0971f6fb8f29030848ba9e3a",
+        "pr": 206009,
+        "committed": "2026-11-27T00:21:40+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "0cf32465dd0a1a3aa29e4155f50ba5e0c5ab4639",
+        "pr": 206741,
+        "committed": "2026-11-27T22:51:38+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "76c0d75434157a10b734ce25c6513c19a8b26020",
+        "pr": 209958,
+        "committed": "2026-12-01T11:21:24Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "82731f1e390ad5250ab735c143035fe27e0b7c46",
+        "pr": null,
+        "committed": "2026-12-05T01:07:34-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "packages/memory-host-sdk/src/host/internal.ts#readIndexingFile:412",
+      "packages/memory-host-sdk/src/host/internal.ts#buildFileEntry:429",
+      "extensions/memory-core/src/memory/manager-index-source.ts#verifyMemoryIndexFile:16"
+    ],
+    "related_upstream_tests": [
+      "packages/memory-host-sdk/src/host/internal.test.ts",
+      "extensions/memory-core/src/memory/manager-memory-source-race.test.ts",
+      "extensions/memory-core/src/memory/watch-policy.test.ts"
+    ],
+    "python": [
+      "memory_remains/workspace.py#discover_memory_files:590",
+      "memory_remains/index/sqlite_store.py#_reindex_locked:942"
+    ],
+    "python_assessment": "Related snapshot and publication guards exist. Exact races remain unverified.",
+    "previous": "Enumeration metadata and bytes could describe different saves. A disappearing file could abort indexing.",
+    "new": "The regular-file read returns the bytes and stat together. Valid UTF-8 bytes are hashed directly. Missing files and replaced extra roots have explicit handling.",
+    "trigger": "Editor uses rename or delete during enumeration, hashing or publication.",
+    "recommendation": "Test parity under fault injection before porting further changes.",
+    "migration": "Keep encoding semantics and source metadata consistent across rebuilds.",
+    "required_test": "Simulate replacement between stat and read, invalid UTF-8, symlink changes and identical saves.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-09",
+    "domain": "dreaming",
+    "classification": "security improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Local promotion write ownership",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "eb20fd93740edb00e4cc905588fcdd66e1d9cb3d",
+        "pr": 212886,
+        "committed": "2026-12-05T01:36:23-06:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-memory-write.ts#resolveMemoryWritePath:55",
+      "extensions/memory-core/src/short-term-promotion-memory-write.ts#commitMemoryContent:210"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/short-term-promotion-memory-write.test.ts",
+      "extensions/memory-core/src/short-term-promotion-provenance.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/promotion.py#_commit_promotion:996",
+      "memory_remains/workspace.py#check_writable_memory_file:342"
+    ],
+    "python_assessment": "Partial safeguards already exist. Endpoint swap and permission fallback need paired execution.",
+    "previous": "A loose promotion path could send a write outside the intended local memory target.",
+    "new": "Promotion with a workspace validates the local MEMORY.md identity, rejects symlinks and checks identity before fallback writes.",
+    "trigger": "A stale path, symlink or replacement appears while promoting.",
+    "recommendation": "Retain stricter Python link protections and replay the upstream ownership tests.",
+    "migration": "Report invalid links to the owner. Never move or overwrite their targets automatically.",
+    "required_test": "Swap a file during publication and test disallowed targets, symlinks, hard links, conflicts and fallback permissions.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-10",
+    "domain": "dreaming",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Sweep progress and failure diagnostics",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "57e219e5019a83dca9f0be8c0a3f5bccc7e16e08",
+        "pr": 211054,
+        "committed": "2026-12-03T13:07:53+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "1a768bed0dd55255e36ac61579c53cc329ee6ec5",
+        "pr": 207185,
+        "committed": "2026-12-14T03:18:15Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/dreaming-sweep-phases.ts#runDreamingSweepPhases:28",
+      "extensions/memory-core/src/dreaming.ts#registerShortTermPromotionDreaming:368"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/dreaming-sweep-narrative.test.ts",
+      "extensions/memory-core/src/dreaming-consolidation.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/dreaming.py#run_dreaming_sweep:223",
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming:107"
+    ],
+    "python_assessment": "Python queue and managed hosts use different cancellation and reporting paths.",
+    "previous": "Long work could look idle to a host watchdog and failures lacked step context.",
+    "new": "Phase, corpus and batch milestones signal progress and failures identify the operation.",
+    "trigger": "Large scheduled sweeps and slow ingestion.",
+    "recommendation": "Add opt-in progress and bounded cancellation to retained Python sweeps.",
+    "migration": "Use stable event names and avoid recording raw notes in diagnostics.",
+    "required_test": "Run one slow phase plus failure and shutdown during another. Assert no duplicate promotion on restart.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-11",
+    "domain": "dreaming",
+    "classification": "behavioral change",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Session headers and voice-note topics",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "9fa1f51485df9318af1ecce01dc5f89ab4317b87",
+        "pr": 213598,
+        "committed": "2026-12-05T19:44:59-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "888b6918710c8a1891b4f42792638423887371d6",
+        "pr": 213607,
+        "committed": "2026-12-05T23:55:07-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/dreaming-phases.ts#buildDailySnippetChunks:150",
+      "packages/memory-host-sdk/src/host/session-entry-render.ts#projectVoiceNoteLines:183"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/dreaming-phases.test.ts",
+      "extensions/memory-core/src/session-ingestion.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#build_daily_snippet_chunks:198",
+      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:375"
+    ],
+    "python_assessment": "Header and spoken-text parity unverified.",
+    "previous": "Session boilerplate or attachment details could dominate themes.",
+    "new": "Recognized generated session headers are skipped. Voice-note text gets a dedicated projection.",
+    "trigger": "Ingest reset captures or transcribed voice notes.",
+    "recommendation": "Adopt if measured to improve grounded signal quality.",
+    "migration": "Retain old identifiers until deduplication and lineage migration are defined.",
+    "required_test": "Exercise authentic headers, near misses, malformed metadata and transcribed notes with sensitive attachments.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-12",
+    "domain": "tools",
+    "classification": "tool-contract change",
+    "severity": "P2",
+    "complexity": "S",
+    "title": "Successful search debug visibility",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "627f700d0a0289826595661675a85f0a8a86203c",
+        "pr": 217008,
+        "committed": "2026-12-09T21:21:06+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/tools.ts#createMemorySearchTool:207"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/tools.test.ts",
+      "extensions/memory-core/src/tools.real-manager.test.ts"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#execute_memory_search_tool:591"
+    ],
+    "python_assessment": "The Python raw response still builds debug. The specific host projection must be checked independently.",
+    "previous": "Success diagnostics could be serialized into model-facing text.",
+    "new": "The successful text excludes debug. Structured details retain diagnostics.",
+    "trigger": "A successful memory_search includes backend timing and counts.",
+    "recommendation": "Split diagnostic and model channels where the host can preserve both.",
+    "migration": "Keep public SDK details stable and bound diagnostic access.",
+    "required_test": "Compare content, details, warnings and citations separately on normal, partial and disabled results.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-13",
+    "domain": "bootstrap",
+    "classification": "prompt change",
+    "severity": "P2",
+    "complexity": "S",
+    "title": "Recall instructions move into tool descriptions",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "219b6b0f80250dca9b3d5bec9456243caad691a9",
+        "pr": 206537,
+        "committed": "2026-11-27T16:01:41+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e3bf9e7d0216fb6f13238a658d9c814b46134bef",
+        "pr": 206762,
+        "committed": "2026-11-27T23:33:35+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "4d9825ce19e4eb7740b72d24bdd68ded409a161f",
+        "pr": 218043,
+        "committed": "2026-12-11T09:06:58+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-tool-contract.ts#buildMemoryPromptSection:147",
+      "extensions/memory-core/src/memory-tool-contract.ts#MEMORY_SEARCH_TOOL_CONTRACT:107"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/tools.test.ts"
+    ],
+    "python": [
+      "memory_remains/prompt_section.py#build_prompt_section:8",
+      "memory_remains/tools/memory_search.py#memory_search_tool_definition:173"
+    ],
+    "python_assessment": "An older unconditional retrieval instruction persists. The pin already allows skipping redundant recall.",
+    "previous": "The pin puts extensive fallback, session and disclosure guidance in the prompt.",
+    "new": "Stable shortens the prompt, allows skipping retrieval for task files and puts workflow details and citation guidance into tools.",
+    "trigger": "The model already has sufficient context, or tool descriptions are deferred.",
+    "recommendation": "Fix the pin mismatch first. Treat stable prompt placement as a paired prompt and tool change.",
+    "migration": "Keep privacy and uncertainty guidance reachable in deferred-tool hosts.",
+    "required_test": "Snapshot the full prompt plus visible tool schemas for each citation, session and availability mode.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-14",
+    "domain": "tools",
+    "classification": "bug fix",
+    "severity": "P2",
+    "complexity": "S",
+    "title": "Blank search arguments in the CLI",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "3304a6c4bff2351093d991d2539a15bd055ce102",
+        "pr": 209908,
+        "committed": "2026-12-05T16:34:10-03:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/cli.ts#registerMemoryCli:69"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/cli.test.ts"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#read_memory_search_params:567"
+    ],
+    "python_assessment": "Host responsibility. The SDK tool parser is a separate path.",
+    "previous": "An empty CLI search could appear successful.",
+    "new": "The CLI rejects blank queries.",
+    "trigger": "Supply whitespace only to the command.",
+    "recommendation": "Apply validation at any equivalent host boundary.",
+    "migration": "No SDK migration. Do not infer a new tool schema from a CLI-only fix.",
+    "required_test": "Assert nonzero exit for empty CLI inputs and independently test raw tool validation.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-15",
+    "domain": "embeddings",
+    "classification": "reliability improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Provider retry floors and permanent billing errors",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "07192783ce91a23995989ea00447fd86aa8f4fe2",
+        "pr": 222204,
+        "committed": "2026-12-14T14:02:15+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "ab296c23d2c4b8e15a82ad56da8138e69930aff9",
+        "pr": 189992,
+        "committed": "2026-11-27T13:38:12Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "94cac72ad3ba7a82d9e0654fe167893d47316304",
+        "pr": 212493,
+        "committed": "2026-12-18T09:41:31Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "9b8f8e4ae7431729ab0ac991ec6353d0884e41c9",
+        "pr": 212493,
+        "committed": "2026-12-17T23:06:25+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-embedding-policy.ts#runMemoryEmbeddingRetryLoop:261",
+      "extensions/memory-core/src/memory/manager-embedding-errors.ts#isMemoryEmbeddingBillingInactiveError:32"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts"
+    ],
+    "python": [
+      "memory_remains/index/embedding_policy.py#run_memory_embedding_retry_loop:114",
+      "memory_remains/index/embedding_policy.py#_retry_budget:63"
+    ],
+    "python_assessment": "Matches the pinned attempt count, wait sequence and outcome on all nine synthetic provider cases in retries.json. Python retries early or after inactive billing in five cases where stable and main stop.",
+    "previous": "A retry could start before the requested floor if the remaining budget was too small.",
+    "new": "A retry floor exceeding the remaining budget stops retries. A billing_not_active classification or billingInactive marker on the error or its cause is terminal.",
+    "trigger": "A rate-limited query gets a long Retry-After or billing failure.",
+    "recommendation": "Adopt early fallback, preserving cancellation and structured error metadata.",
+    "migration": "Check host exception mapping before changing budgets. Keep provider details out of logs.",
+    "required_test": "Run the nine cases in retries.json, then test structured metadata from actual adapters, cancellation, fallback and restart.",
+    "review_status": "OPEN",
+    "evidence_kind": "isolated differential",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-16",
+    "domain": "embeddings",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Slow batch reporting and blocked transfers",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "584d773243efefda03026902638b263c889ac566",
+        "pr": 210094,
+        "committed": "2026-12-05T04:40:49+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "beea0fc42546915cbb2d9e1a0871f4ea456991d2",
+        "pr": 208950,
+        "committed": "2026-12-11T14:42:42+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-embedding-batch-progress.ts#trackEmbeddingBatch:7",
+      "packages/memory-host-sdk/src/host/batch-http.ts#postJsonWithRetry:6"
+    ],
+    "related_upstream_tests": [
+      "packages/memory-host-sdk/src/host/batch-http.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts"
+    ],
+    "python": [
+      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider:6"
+    ],
+    "python_assessment": "Different transport. Python provides an inline OpenAI-compatible client rather than these upload and result download owners.",
+    "previous": "A long-running embedding batch could hold an index slot with little progress information, or transfers could stall.",
+    "new": "Slow long-budget requests get a warning at the remote deadline. OpenAI batch transfers have bounded waits.",
+    "trigger": "The provider accepts work but stalls on submission or output.",
+    "recommendation": "Apply to future asynchronous batch adapters. Keep existing request deadlines.",
+    "migration": "Separate HTTP timeouts from job settlement and budget logging.",
+    "required_test": "Stall upload, headers and body in isolation and verify fallback, cancellation and no duplicate completion.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-17",
+    "domain": "embeddings",
+    "classification": "configuration change",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Provider override and cold identity",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "fb015162c1d2890cba31adf8f786829166a71dc0",
+        "pr": 212426,
+        "committed": "2026-12-05T08:18:55+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "9289adad5c9d8955899e35374b401fae11e37b1c",
+        "pr": 225764,
+        "committed": "2026-12-18T09:51:35Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "a8338747f86a9b8d286c980ca470313def221e1a",
+        "pr": 225764,
+        "committed": "2026-12-17T16:15:50+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      },
+      {
+        "sha": "13cbc7d2ac5f014eab2f74d7481d0aff94c81fef",
+        "pr": 226320,
+        "committed": "2026-12-18T09:51:55Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e8a4f6a65080aafb64957adb15ee22b023722f4a",
+        "pr": 226320,
+        "committed": "2026-12-18T04:44:26+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      }
+    ],
+    "upstream": [
+      "src/agents/memory-search.ts#resolveMemorySearchConfig:302",
+      "extensions/memory-core/src/memory/embeddings.ts#resolveEmbeddingProviderIndexIdentity:99"
+    ],
+    "related_upstream_tests": [
+      "src/agents/memory-search.test.ts",
+      "extensions/memory-core/src/memory/embeddings.test.ts"
+    ],
+    "python": [
+      "memory_remains/config.py#MemoryConfig:26",
+      "memory_remains/embeddings/openai_compatible.py#cache_key_data:32"
+    ],
+    "python_assessment": "The Python API injects a provider and model. Recognizing provider-specific cold aliases is unverified.",
+    "previous": "An agent could inherit another provider's model or format. A cold alias could appear to invalidate a matching index.",
+    "new": "Provider-sensitive defaults require compatible provider identity. Resolution uses the wire model identity before deciding whether to reuse stored vectors.",
+    "trigger": "Switch an agent provider or restart with a provider-prefixed model or Gemini or Bedrock alias.",
+    "recommendation": "Define a stable resolved identity protocol before adding more adapters.",
+    "migration": "Migrate cache keys only after the adapter proves the old and new wire identity match.",
+    "required_test": "Test alias restart with and without credentials, a provider change and a model change with matching dimensions.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-18",
+    "domain": "storage",
+    "classification": "persistence change",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Embedding weight and dimension identity",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "3e5736db3ad842f1134aad7680f98025927bf0ed",
+        "pr": 216065,
+        "committed": "2026-12-08T19:07:54-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "140855f54fd3ee3fae089078fb3fbc65acf0985a",
+        "pr": 226146,
+        "committed": "2026-12-18T09:51:41Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e3c911dada986ef9ebd58d2b6aea08850d4851ff",
+        "pr": 226146,
+        "committed": "2026-12-18T01:30:51+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      },
+      {
+        "sha": "9fc10b12c6ec93867300664c8926b389383a0026",
+        "pr": 226634,
+        "committed": "2026-12-18T10:21:59Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "87da598b9172e5170fbb7c77018a900beb4580c2",
+        "pr": 226634,
+        "committed": "2026-12-18T13:37:42+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-reindex-state.ts#resolveMemoryIndexIdentityState:342",
+      "extensions/memory-core/src/memory/manager-reindex-state.ts#canRepairIndexConfiguration:309"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory/manager-reindex-state.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-cache-dimensions.integration.test.ts"
+    ],
+    "python": [
+      "memory_remains/index/identity.py#resolve_memory_index_identity_state:281",
+      "memory_remains/host/managed_index.py#_automatic_repair_allowed:864"
+    ],
+    "python_assessment": "Partial. Missing width is checked. A comparable provider-declared width or weights check in this resolver was not found.",
+    "previous": "A local refill or newly honored dimension could reuse stale vectors under the previous settings key.",
+    "new": "Known weight changes can require reindex while leaving lexical search viable. Known declared versus persisted width mismatches have explicit repair rules.",
+    "trigger": "Replace local weights, change width or resolve a loaded instance to its owning model.",
+    "recommendation": "Adopt independently of local provider availability. Require explicit provider identity data.",
+    "migration": "Rebuild vectors safely, keep verified lexical fallback and prevent cross-model reuse.",
+    "required_test": "Run restart, same-width new weights, changed-width old keys, missing dimensions and unavailable provider cases.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-19",
+    "domain": "embeddings",
+    "classification": "new feature",
+    "severity": "P2",
+    "complexity": "L",
+    "title": "Partial media indexing for capable providers",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "002e4b2ddf9d4f268b19e780b6ada5a985245c81",
+        "pr": 206615,
+        "committed": "2026-11-28T10:43:34+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/agents/memory-search.ts#resolveMemorySearchConfig:302",
+      "packages/memory-host-sdk/src/host/internal.ts#buildMultimodalChunkForIndexing:493"
+    ],
+    "related_upstream_tests": [
+      "src/agents/memory-search.test.ts",
+      "packages/memory-host-sdk/src/host/internal.test.ts"
+    ],
+    "python": [
+      "memory_remains/embeddings/base.py#EmbeddingProvider:7",
+      "memory_remains/config.py#MemoryConfig:26"
+    ],
+    "python_assessment": "Absent optional media protocol. The pin already supports multimodal memory.",
+    "previous": "Configured unsupported media could reject the configuration.",
+    "new": "Explicit allowPartial can narrow media to supported modalities and report skipped modalities. Multimodal fallback constraints still apply.",
+    "trigger": "Use an embedding model supporting only part of the configured media set.",
+    "recommendation": "Defer until media indexing is approved. Preserve strict failure by default.",
+    "migration": "Include effective modality scope in index identity. Limit sensitive media egress.",
+    "required_test": "Test all, none and subset support, fallback, byte limits and provider changes.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-20",
+    "domain": "embeddings",
+    "classification": "behavioral change",
+    "severity": "P2",
+    "complexity": "L",
+    "title": "Managed local model and outage behavior",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "40ed3546b1bebfe504e9224cdd4bac05ea01af13",
+        "pr": 194637,
+        "committed": "2026-12-06T02:55:19Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "55a9da1ea68e6ecec2f08d49b7ccd07b3686acdd",
+        "pr": 211625,
+        "committed": "2026-12-05T05:41:23+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e8a318a03842567ececc87280c48fa04a5334782",
+        "pr": 211431,
+        "committed": "2026-12-07T15:17:55-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "8ab8bf3a676ab476ac028af33f1e4e5070a1d656",
+        "pr": 212866,
+        "committed": "2026-12-05T00:11:01-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-provider-lifecycle.ts#ensureProviderInitialized:395",
+      "extensions/memory-core/src/memory/manager-provider-lifecycle.ts#markEmbeddingProviderFailure:449",
+      "packages/memory-host-sdk/src/host/openclaw-runtime-auth.ts#resolveApiKeyForProvider:4"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts",
+      "extensions/memory-core/src/ollama-digest-real-transport.test.ts"
+    ],
+    "python": [
+      "memory_remains/embeddings/base.py#EmbeddingProvider:7",
+      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider:6"
+    ],
+    "python_assessment": "Provider-specific host features absent. Existing SDK callers supply credentials directly.",
+    "previous": "Older managed local defaults and provider outages could produce an incorrect diagnosis of changed settings or semantic availability.",
+    "new": "Managed local selection moves to EmbeddingGemma 2. Outage detection and offline account selection are revised, and semantic availability considers the cached probe.",
+    "trigger": "Managed local setup, offline indexing, failed embeddings or a cold unavailable provider.",
+    "recommendation": "Prefer accurate unavailable diagnostics. Keep model and credential decisions explicit for SDK callers.",
+    "migration": "Changing the default model requires an index migration. Avoid implicit credential discovery.",
+    "required_test": "Compare cold and warm outage results, revoked credentials and model replacement without leaking secrets.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-21",
+    "domain": "storage",
+    "classification": "schema change",
+    "severity": "P2",
+    "complexity": "XL",
+    "title": "PostgreSQL size and case handling",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "5a1d0b6aef8c1b5be8d92ae7bea467093630c513",
+        "pr": 212396,
+        "committed": "2026-12-04T23:31:04-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "27989e84cb0745effe19404e9b548dce127d7079",
+        "pr": 212392,
+        "committed": "2026-12-05T11:39:58-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-search-postgres.ts#searchPostgresMemoryKeyword:455"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory/manager-search.postgres.test.ts",
+      "extensions/memory-core/src/tools.postgres.test.ts"
+    ],
+    "python": [
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore:291"
+    ],
+    "python_assessment": "Optional backend missing at the pin. Python uses SQLite.",
+    "previous": "Oversized transcript vectors could block writes and case differences could hide hits.",
+    "new": "Later PostgreSQL migrations accommodate oversized text and case-folded lookup while retaining original text and source ranges.",
+    "trigger": "Deploy PostgreSQL for large transcript or mixed-case search.",
+    "recommendation": "Defer to an optional backend decision. Do not count this as a new backend in stable.",
+    "migration": "A separate schema migration and reader compatibility test are required.",
+    "required_test": "Exercise giant vectors, mixed case, original offsets, upgrades and query plans on a real PostgreSQL instance.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-22",
+    "domain": "storage",
+    "classification": "reliability improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Shutdown admission and periodic transcript checks",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "77f1809f49c59e96a1721ad5fd765422b2387578",
+        "pr": 217858,
+        "committed": "2026-12-14T00:45:27+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "dcfac246f25af8d9d3f39c5a72ea7b453933bd8e",
+        "pr": 224048,
+        "committed": "2026-12-16T08:08:17Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e247d74d7a38797043ab47f938cef85b4ce85ad3",
+        "pr": 224048,
+        "committed": "2026-12-16T03:25:23Z",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-session-sync-ops.ts#markSessionStartupCatchupDirtyFiles:209",
+      "extensions/memory-core/src/memory/manager-registry.ts#closeEntries:272"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory/manager-registry.test.ts",
+      "extensions/memory-core/src/memory/manager-sync-ops.interval.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/managed_index.py#close:1066",
+      "memory_remains/client.py#close:154"
+    ],
+    "python_assessment": "Separate Python host lifecycle and SDK Dreaming drain. Multi-manager interleaving remains unverified.",
+    "previous": "Sequential close could leave later agents accepting work while the first provider blocked.",
+    "new": "Scheduled transcript work observes shutdown. Selected managers begin closing together and all settle before acquisition resumes.",
+    "trigger": "One provider stalls during shutdown while another agent submits work.",
+    "recommendation": "Adopt the ordering guarantee where a host coordinates multiple stores.",
+    "migration": "Fence new admissions before waiting. Preserve durable queue semantics for accepted work.",
+    "required_test": "Pause one close, race a second acquisition, fail two providers and verify deterministic error order and no leaked jobs.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-23",
+    "domain": "forget",
+    "classification": "performance improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Large Forget planning and settlement",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "038cd33bd5681a7cd646e16083e2bb9be7e891d1",
+        "pr": 216342,
+        "committed": "2026-12-09T03:52:22+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "c1d07eaed115895dca04755f0efebd4ca3809ba4",
+        "pr": 201310,
+        "committed": "2026-12-18T10:19:09Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "f80344656daf65c018b696c299fe7d794250d888",
+        "pr": 201310,
+        "committed": "2026-12-17T17:47:39+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "related branch commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-forget-index-read.ts#readMemoryForgetIndexInWorker:23",
+      "extensions/memory-core/src/memory-forget.ts#forgetMemoryEntries:82"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory-forget.test.ts",
+      "extensions/memory-core/src/memory-forget.sources.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/forget.py#plan_memory_index:451",
+      "memory_remains/consolidation/forget.py#purge_memory_index:507"
+    ],
+    "python_assessment": "Partial. Python chunks deletes but reads all indexed chunk text using fetchall.",
+    "previous": "Large selections could hold all chunk text and strain purge processing.",
+    "new": "Ordered chunk iteration keeps bounded per-path metadata and skips transcript text where identity suffices. Large selections have additional worker handling.",
+    "trigger": "Forget many sessions across a large mixed index.",
+    "recommendation": "Use streaming reads and bounded writes under the same revision and transaction guards.",
+    "migration": "Keep tombstone and lineage ordering. Do not drop the replan after write admission.",
+    "required_test": "Measure peak memory and compare exact plans for long paths, duplicate sources, huge sessions and concurrent index publication.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-24",
+    "domain": "forget",
+    "classification": "bug fix",
+    "severity": "P1",
+    "complexity": "S",
+    "title": "Reindex retained notes after index-only purges",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "7ae1c1d998d61eca4ef9b459cedb1dd3fc0cf038",
+        "pr": 227416,
+        "committed": "2026-12-18T15:53:34-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-forget-index-read.ts#readMemoryForgetIndexInWorker:24"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/tools.real-manager.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/forget.py#purge_memory_index:507"
+    ],
+    "python_assessment": "Python already removes affected source identities and marks the index dirty. Exact mixed-session recovery remains unverified.",
+    "previous": "A rewritten index without a matching file change could retain a stale source hash and skip retained facts.",
+    "new": "Index-only paths also invalidate source ownership so normal sync can restore unrelated facts.",
+    "trigger": "Forget a session in a mixed citation without rewriting the underlying note.",
+    "recommendation": "Keep Python source invalidation. Verify behavior before adding another purge mechanism.",
+    "migration": "Preserve revision fencing and never reinsert a tombstoned transcript.",
+    "required_test": "Index a mixed-source note, apply Forget, run normal incremental sync, reopen and verify retained hits.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-25",
+    "domain": "flush",
+    "classification": "default-value change",
+    "severity": "P1",
+    "complexity": "L",
+    "title": "Idle and threshold checkpoints before compaction",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "2fd27eae7d0efa3ffbef1f3b3ca231dbc94862b7",
+        "pr": 217081,
+        "committed": "2026-12-10T05:31:21+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "6ea7c7ee882f7674adfe6347b0c2135e43a6015c",
+        "pr": 216648,
+        "committed": "2026-12-14T12:26:39-08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "c8f846db87bea6926e97d940eb772b07e619e6da",
+        "pr": 213437,
+        "committed": "2026-12-06T14:14:13+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:77",
+      "src/auto-reply/reply/memory-flush-prepare.ts#prepareMemoryFlushAttempt:37",
+      "src/auto-reply/reply/memory-flush-session.ts#assertMemoryFlushTargetPath:76"
+    ],
+    "related_upstream_tests": [
+      "src/auto-reply/reply/agent-runner-memory.test.ts",
+      "src/agents/embedded-agent-runner/run/request-boundary-compaction.test.ts"
+    ],
+    "python": [
+      "memory_remains/memory_flush.py#ensure_memory_flush_target_file:803",
+      "memory_remains/host/flush.py#FlushRequest:188"
+    ],
+    "python_assessment": "Python has its own host and overflow checkpoints. Idle scheduler parity is unverified.",
+    "previous": "Target preparation could create an empty file. Eligible idle compaction was not the default. Threshold compaction could rewrite context before a flush.",
+    "new": "The host coordinates a pre-compaction checkpoint and validates the path without touching a file during preparation. Eligible idle compaction is on by default.",
+    "trigger": "Idle window, threshold crossing or delayed write authorization.",
+    "recommendation": "Adopt ordering and no-touch preparation. Treat idle scheduling as an explicit host policy.",
+    "migration": "Retain per-cycle completion history. Account for extra inference and cancellation cost before enabling idle work.",
+    "required_test": "Race threshold and idle triggers with denied writes, read-only mode, cancellation and lost acknowledgment.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-26",
+    "domain": "flush",
+    "classification": "reliability improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Long-lived session reset and private timeout recovery",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "dcb07e484d96e07d27f665c725fa66f48579c233",
+        "pr": 212810,
+        "committed": "2026-12-11T04:22:19+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "31f43866c938785ebbd5b7fbcfc815fd6a6a4178",
+        "pr": 208150,
+        "committed": "2026-12-06T13:02:06+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/memory-flush-session.ts#prepareMemoryFlushSession:31",
+      "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:77"
+    ],
+    "related_upstream_tests": [
+      "src/auto-reply/reply/memory-flush-session.test.ts",
+      "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#FlushRequest:188",
+      "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:539"
+    ],
+    "python_assessment": "The SDK host owns detached requests. Reset projection limits and watchdog behavior are unverified.",
+    "previous": "An oversized bounded view could prevent flushing after resets, or a private timeout could interfere with the reply.",
+    "new": "Detached preparation requests a compaction-aware session view. Recovery keeps the foreground reply independent of a private timeout.",
+    "trigger": "Long histories after reset, stalled detached inference or timeout recovery.",
+    "recommendation": "Replay reset and private-session behavior before adopting the checkpoint changes.",
+    "migration": "Never copy private context to a public transcript to keep recovery alive.",
+    "required_test": "Exceed historical projection bounds, reset, time out, recover and assert one authorized flush and no transcript leak.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-27",
+    "domain": "flush",
+    "classification": "performance improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Reuse the active prompt prefix for flushes",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "cfc0355d1cc75744d84226447ec752b45dc50ee9",
+        "pr": null,
+        "committed": "2026-12-03T20:24:27Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "0033b84da5f4b669672b4ccf04c54b269519d2ea",
+        "pr": null,
+        "committed": "2026-12-06T19:49:49Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/memory-flush-prepare.ts#prepareMemoryFlushAttempt:37",
+      "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:77"
+    ],
+    "related_upstream_tests": [
+      "src/agents/embedded-agent-runner.memory-flush-prefix.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#FlushRequest:188"
+    ],
+    "python_assessment": "Python provider-specific cache reuse unverified.",
+    "previous": "A detached save could rebuild an incompatible prompt prefix.",
+    "new": "The runner reuses the session prompt for compatible flush and scheduled-save paths.",
+    "trigger": "A save follows a normal turn on a cache-aware provider.",
+    "recommendation": "Adopt only after validating privacy isolation for cached content.",
+    "migration": "Keep detached effects separate and partition cache ownership by identity.",
+    "required_test": "Check prefix bytes, tool policy, model fallback and retry prompt stability.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-28",
+    "domain": "flush",
+    "classification": "bug fix",
+    "severity": "P2",
+    "complexity": "S",
+    "title": "Keep retry text stable after a provider 429",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "8b78b4bb750223186d53f14d00d0e58837e3cf5b",
+        "pr": 228103,
+        "committed": "2026-12-19T20:18:31+05:30",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:77"
+    ],
+    "related_upstream_tests": [
+      "src/agents/embedded-agent-runner.memory-flush-prefix.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#FlushRequest:188",
+      "memory_remains/runtime_context_prompt.py#resolve_runtime_context_prompt_parts:83"
+    ],
+    "python_assessment": "Unverified at wire level. Python host APIs differ.",
+    "previous": "An empty transcriptPrompt could replace the live prompt with a generic runtime event during reconstruction.",
+    "new": "The real request text is retained in the detached session for retry.",
+    "trigger": "A token-limit retry rebuilds a pre-compaction request.",
+    "recommendation": "Adopt the byte-stability invariant where retries are supported.",
+    "migration": "Do not persist internal prompts in the parent transcript.",
+    "required_test": "Force a 429 after the first tool call, compare prompt prefixes and assert one write.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-29",
+    "domain": "retrieval",
+    "classification": "algorithm change",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Query-aware keyword passages",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "d7aa3b1a9834c5ab01fc6ceecb2675407cee453c",
+        "pr": 217264,
+        "committed": "2026-12-17T13:59:40+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "f02b1e32deaf91ae8bd07cf483f43a56f917caa6",
+        "pr": 225777,
+        "committed": "2026-12-17T16:47:48+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-search.ts#selectKeywordSnippet:96",
+      "extensions/memory-core/src/memory/keyword-query.ts#findStrongerUnicode61Window:160",
+      "extensions/memory-core/src/memory/manager-search-orchestration.ts#selectResults:70"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/memory/manager-search.test.ts",
+      "extensions/memory-core/src/memory/manager-search-orchestration.test.ts"
+    ],
+    "python": [
+      "memory_remains/index/sqlite_store.py#_query_body_hits:2025",
+      "memory_remains/index/keyword_search.py#KeywordHit:30"
+    ],
+    "python_assessment": "Absent. Python matches both earlier projections in six samples and differs from main on four.",
+    "previous": "The first 700 UTF-16 units could hide the match.",
+    "new": "SQLite non-trigram MATCH chooses a more relevant line and can expose a stronger display window within a long line after candidate selection.",
+    "trigger": "A query term occurs after the prefix or on a later line.",
+    "recommendation": "Evaluate as a retrieval-quality improvement, separate from fixing pin compatibility.",
+    "migration": "Do not change stored chunk IDs. Preserve source ranges and distinguish ranking from display text.",
+    "required_test": "Replay snippets.json plus hybrid, MMR, partial, path-only, Unicode and trigram controls.",
+    "review_status": "OPEN",
+    "evidence_kind": "isolated differential",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-30",
+    "domain": "curation",
+    "classification": "prompt change",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Personal preferences and user corrections",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "6be948762201192c43bd3bedce955ed84af26816",
+        "pr": 218290,
+        "committed": "2026-12-16T03:38:00-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "dd49a666241c7276ef6483ccf4603d456d046efa",
+        "pr": 224619,
+        "committed": "2026-12-16T20:06:53+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "21642af3aa652a4036fb15bef754127f5cc2f5d4",
+        "pr": 225645,
+        "committed": "2026-12-17T14:11:53+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/memory-tool-contract.ts#buildMemoryFileInstructions:168"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/tools.test.ts",
+      "extensions/memory-core/index.test.ts"
+    ],
+    "python": [
+      "memory_remains/curation.py#upsert_user_directive_text:681",
+      "memory_remains/curation.py#replace_memory_entry:987"
+    ],
+    "python_assessment": "Local editing helpers exist. Requester-specific private instruction storage is a host concern.",
+    "previous": "Workspace instructions did not provide the same requester-specific tool and correction workflow.",
+    "new": "The active plugin guides writes. With personal_instructions the requester reads then updates with a hash. Shared files exclude personal choices. Corrections target only matching notes.",
+    "trigger": "The requester differs from the session owner or corrects an existing fact.",
+    "recommendation": "Adopt isolation and conditional wording. Require explicit host support before advertising a private tool.",
+    "migration": "Never copy workspace preferences into personal profiles without ownership and consent.",
+    "required_test": "Test another requester, absent private tool, stale hash, unrelated preferences and failed saves.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-31",
+    "domain": "tools",
+    "classification": "configuration change",
+    "severity": "P2",
+    "complexity": "S",
+    "title": "First-turn memory tool visibility",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "e6d3e65d05dd96e5005f50dba4dc47ce4349e710",
+        "pr": 225492,
+        "committed": "2026-12-17T13:26:48+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/openclaw.plugin.json#memory_search:78"
+    ],
+    "related_upstream_tests": [
+      "test/plugins/tool-search-plugin-catalog.integration.test.ts"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#memory_search_tool_definition:173",
+      "memory_remains/client.py#search:165"
+    ],
+    "python_assessment": "Host responsibility. The SDK does not provide the OpenClaw deferred tool catalog.",
+    "previous": "A deferred memory search tool might be unavailable on the first turn.",
+    "new": "Plugin metadata marks memory_search loading as always.",
+    "trigger": "Start a conversation with deferred tool loading.",
+    "recommendation": "Document availability requirements for adapters without forcing tools into unauthorized contexts.",
+    "migration": "Maintain caller and session access filters at registration and dispatch.",
+    "required_test": "Check first-turn and warm-turn catalogs under explicit deny and allow rules.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-32",
+    "domain": "dreaming",
+    "classification": "removed feature",
+    "severity": "P1",
+    "complexity": "L",
+    "title": "Bundled Dreaming retirement",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "c2aa033e5be6cf4da67d745312a6d82f88326828",
+        "pr": 222218,
+        "committed": "2026-12-17T12:56:08-08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "1da5e625c7f02296a15bb92e422acb096f1c26d8",
+        "pr": 226399,
+        "committed": "2026-12-17T19:51:20-03:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e8c6a88d8865373f089a2db7bcfa574089df9608",
+        "pr": 226674,
+        "committed": "2026-12-19T09:30:09-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "88c18b4d3724d7c25e4e253050c677599dbb6d89",
+        "pr": 226375,
+        "committed": "2026-12-17T19:20:27-03:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/migration/doctor-retired-memory-files.ts#retiredMemoryFiles:55",
+      "extensions/memory-core/src/flush-plan.ts#buildMemoryFlushPlan:48",
+      "extensions/memory-core/src/memory-core-state-store.ts#openMemoryCoreStateStore:19",
+      "extensions/memory-core/src/memory-entry-origins.ts#pruneMemoryEntryOrigins:91"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/doctor-dreaming-state.test.ts",
+      "extensions/memory-core/doctor-migration-inventory.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming:107",
+      "memory_remains/consolidation/dreaming.py#run_dreaming_sweep:223",
+      "memory_remains/client.py#_with_dreaming:143"
+    ],
+    "python_assessment": "The retained SDK feature uses independent automation. The main migration selector recognized all three SDK JSON stores in retirement.json. No files were removed.",
+    "previous": "The bundled plugin registers optional sweeps, phase reports, promotions and diary controls.",
+    "new": "Main retires recognized scheduled jobs and machine state. Shared state access moves to a Memory Core store independent of Dreaming. No bundled automatic replacement is installed. User files and manual imports survive.",
+    "trigger": "Move a workspace to an implementation with the retirement migration.",
+    "recommendation": "Keep opt-in Python consolidation and own its lifecycle. Never run the upstream cleanup against active SDK stores.",
+    "migration": "Do not share active SDK state with the retirement migration. Back up machine state separately, test recovery and isolate workspace ownership before upgrade.",
+    "required_test": "Assert startup idempotence, preserved diaries, promotion lineage, cancellation, concurrent sweeps and forget after restart.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection and isolated migration selector",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-33",
+    "domain": "sessions",
+    "classification": "persistence change",
+    "severity": "P1",
+    "complexity": "L",
+    "title": "Explicit session import independent of promotion",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "c2aa033e5be6cf4da67d745312a6d82f88326828",
+        "pr": 222218,
+        "committed": "2026-12-17T12:56:08-08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/session-backfill.ts#runSessionBackfill:368",
+      "extensions/memory-core/src/session-import-item.ts#removeSessionImports:233",
+      "extensions/memory-core/src/session-backfill-state.ts#readSessionIngestionState:57"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/session-backfill.test.ts",
+      "extensions/memory-core/src/session-backfill-gateway.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:192",
+      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:375"
+    ],
+    "python_assessment": "Partial earlier helpers. This main layout and exact-output rollback contract are absent.",
+    "previous": "Imports could depend on the session corpus, diary or later promotion.",
+    "new": "Explicit imports use agent-scoped Markdown, receipts and source markers. Timezone defaults change. Imported notes can enter memory search even when transcript search is off.",
+    "trigger": "Preview, apply, retry or roll back a session import.",
+    "recommendation": "Design as an explicit authorized import API independent of Dreaming.",
+    "migration": "Review visibility expansion, private file mode, timezone boundaries and old tombstones. Never silently import private transcripts.",
+    "required_test": "Run near-midnight and DST imports with session search disabled, edit one item, retain neighboring citations, roll back and forget.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-34",
+    "domain": "storage",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Abort offline indexing cleanly",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "4f079152e704681b772afad1ddcd78e606be316e",
+        "pr": 226989,
+        "committed": "2026-12-18T17:07:42-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/cli.ts#runMemoryCliCommand:52",
+      "extensions/memory-core/src/cli-index-search.runtime.ts#runMemoryIndex:44"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/cli.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-admission.test.ts"
+    ],
+    "python": [
+      "memory_remains/index/sqlite_store.py#reindex:871",
+      "memory_remains/host/managed_index.py#reindex:644"
+    ],
+    "python_assessment": "Python has guarded publication. A process-interrupt propagation contract is unverified.",
+    "previous": "Offline interruption could leave background restore, provider or indexing work running.",
+    "new": "The CLI propagates cancellation to indexing, restore and provider work and observes publication admission.",
+    "trigger": "Interrupt before or after publication acceptance.",
+    "recommendation": "Adopt cooperative cancellation through the SDK host boundary with an explicit point of no return.",
+    "migration": "Retain the prior readable index until admission and settle accepted writes.",
+    "required_test": "Interrupt during embedding, before publication, after acceptance and during restart.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-35",
+    "domain": "sessions",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Reset captures and lock handling",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "f485f4a1e11f6d48b906103f2bf3a3316c585194",
+        "pr": 226622,
+        "committed": "2026-12-17T19:42:25-08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "39ea610dbc3de073ecfb7c4694808c8ac8fd7c78",
+        "pr": 226929,
+        "committed": "2026-12-18T06:35:48-03:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "53e57cdf4e75be1c6094170eb6ea46aa94dea8ef",
+        "pr": 227187,
+        "committed": "2026-12-18T14:18:58-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/hooks/bundled/session-memory/handler.ts#saveSessionMemoryNow:145"
+    ],
+    "related_upstream_tests": [
+      "src/hooks/bundled/session-memory/handler.test.ts",
+      "src/hooks/bundled/session-memory/handler-sidecar-lock.test.ts"
+    ],
+    "python": [
+      "memory_remains/session_memory.py#save_session_memory:1079",
+      "memory_remains/session_memory.py#generate_session_memory_slug:733"
+    ],
+    "python_assessment": "Python already handles slugs and collision-safe files. Gateway thread allocation is host-specific.",
+    "previous": "Lock work and optional runner loading could delay ordinary captures and reset filenames could degrade.",
+    "new": "Filesystem lock work moves off the Gateway thread and descriptive reset filenames are preserved with less runner startup.",
+    "trigger": "Capture a note during reset or lock contention.",
+    "recommendation": "Keep the SDK capture helper and replay reset naming. Expose nonblocking host options when needed.",
+    "migration": "Do not rename existing notes or reissue captures during migration.",
+    "required_test": "Exercise collisions, failed slugs, concurrent resets and interrupted lock ownership.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-36",
+    "domain": "sessions",
+    "classification": "performance improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Inventory of retained transcript revisions",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "08afa98b2a40f1013d830f70b784fb8290448242",
+        "pr": 211850,
+        "committed": "2026-12-04T00:13:23Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "23c8e4fe0990ac2d11bf623b71c39daae78c3e4e",
+        "pr": 218080,
+        "committed": "2026-12-14T01:34:43+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "packages/memory-host-sdk/src/host/session-transcript-corpus.worker.ts#readSessionTranscriptCorpusInventory:282",
+      "packages/memory-host-sdk/src/host/session-transcript-corpus.worker.ts#projectSessionTranscriptCorpusEntries:73"
+    ],
+    "related_upstream_tests": [
+      "packages/memory-host-sdk/src/host/session-transcript-corpus.test.ts"
+    ],
+    "python": [
+      "memory_remains/session_corpus.py#MemoryRemainsSessionCorpus:80"
+    ],
+    "python_assessment": "A separate session catalog and corpus reader exist. Database I/O equivalence is unverified.",
+    "previous": "Inventory work could inspect revisions unrelated to the requested files.",
+    "new": "The retained-session projection reduces database reads and skips unrelated revisions.",
+    "trigger": "An incremental scan requests a subset of a large retained corpus.",
+    "recommendation": "Measure first and preserve existing session visibility semantics.",
+    "migration": "Carry revision and ownership evidence through any filtered read.",
+    "required_test": "Count database reads and compare visible transcript bytes for narrow versus complete scans after reset and archival.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-37",
+    "domain": "workspace",
+    "classification": "performance improvement",
+    "severity": "P3",
+    "complexity": "S",
+    "title": "Reuse workspace enumeration",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "fbd1bf18881ca06212943c99a77cffb08d7d14be",
+        "pr": 219092,
+        "committed": "2026-12-12T22:00:37-03:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/memory/root-memory-files.ts#readWorkspaceEntryNames:21",
+      "src/memory/root-memory-files.ts#exactWorkspaceEntryExists:32"
+    ],
+    "related_upstream_tests": [
+      "src/agents/workspace.bootstrap-read-diagnostics.test.ts"
+    ],
+    "python": [
+      "memory_remains/workspace.py#_resolve_canonical_root_memory_file:230"
+    ],
+    "python_assessment": "Exact name acquisition uses the SDK filesystem path. Repeated-listing cost unverified.",
+    "previous": "Bootstrap could list the workspace twice.",
+    "new": "Entry names can be reused when checking root files.",
+    "trigger": "Both current and legacy root names are considered during bootstrap.",
+    "recommendation": "Retain exact-case rules and profile before optimizing.",
+    "migration": "No file migration. Do not change legacy-name precedence accidentally.",
+    "required_test": "Count directory reads with mixed-case names and a concurrent rename.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-38",
+    "domain": "recall",
+    "classification": "performance improvement",
+    "severity": "P3",
+    "complexity": "M",
+    "title": "Exact-key recall cleanup",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "2dd35e0e096e5e8813ea163b02302feef1333a3d",
+        "pr": 206198,
+        "committed": "2026-11-26T22:58:25Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-store.ts#pruneShortTermStore:31"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/short-term-promotion-store.test.ts",
+      "src/plugin-state/plugin-state-operation.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/store.py#write_recall_store:263"
+    ],
+    "python_assessment": "Different backing store. The SDK does not own the Gateway worker pool.",
+    "previous": "Startup could launch a helper only to prune recall state.",
+    "new": "Bound stores can prune exact keys directly. Main subsequently removes this promotion store.",
+    "trigger": "Start a plugin with stale recall entries.",
+    "recommendation": "Skip the plugin-worker adaptation. Retain bounded cleanup in the Python owner.",
+    "migration": "Keep removal atomic with other recall publishers.",
+    "required_test": "Delete expired keys concurrently with new recalls and assert retained evidence after restart.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-39",
+    "domain": "storage",
+    "classification": "bug fix",
+    "severity": "P2",
+    "complexity": "S",
+    "title": "Index completion and failure reporting",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "e01abde4e28ba4997cc1578ce9a0e1f8e7108e4f",
+        "pr": 211795,
+        "committed": "2026-12-05T08:02:40+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/cli-index-search.runtime.ts#runMemoryIndex:63",
+      "extensions/memory-core/src/memory/manager-provider-lifecycle.ts#ensureProviderInitialized:395"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/cli.test.ts",
+      "extensions/memory-core/src/memory/manager-provider-lifecycle-fallback.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/managed_index.py#status:515",
+      "memory_remains/index/sqlite_store.py#reindex:871"
+    ],
+    "python_assessment": "SDK calls and managed status are separate paths. A matching process exit code is a host responsibility.",
+    "previous": "An indexing attempt could return success despite an error retained in status.",
+    "new": "The CLI checks lastSyncError after indexing and surfaces failure.",
+    "trigger": "The provider fails after indexing begins and the manager stores the error.",
+    "recommendation": "Preserve an explicit distinction between a usable lexical index and a successful vector rebuild.",
+    "migration": "Introduce host-level diagnostics without silently changing SDK exceptions.",
+    "required_test": "Fail provider setup, mid-batch work and publication. Compare status, persisted rows and subsequent retry.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-40",
+    "domain": "flush",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Refresh incompatible cached tool policies",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "5eb79547bfc7b053bd2def5d832ee19b9d92e3c6",
+        "pr": 223694,
+        "committed": "2026-12-16T07:26:25+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "5d7f5264a91b1267ec8148b4c5ffa2386c8c5fca",
+        "pr": 225444,
+        "committed": "2026-12-17T09:53:33+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "9dce7503a9fc11bfd35b5e2e304eb1a0481d623b",
+        "pr": 226137,
+        "committed": "2026-12-18T00:23:18+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "174330bc9dba1e26d7cd59db9e8ec87d80550f5d",
+        "pr": 226137,
+        "committed": "2026-12-18T10:04:54Z",
+        "reachable_from": [
+          "stable"
+        ],
+        "role": "related branch commit"
+      },
+      {
+        "sha": "57937d20f3f0b6b662f8ecfbc5a267e1accf4624",
+        "pr": 218337,
+        "committed": "2026-12-14T14:56:59-08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "9564f5e277094a648660c1964b32cefb6937dec7",
+        "pr": 218281,
+        "committed": "2026-12-14T13:26:44-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "c4e7b8792f60039b5fcfffad1cb0870530ab8bd5",
+        "pr": null,
+        "committed": "2026-12-06T05:55:07-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "5f191cd91b4090b3be535a5941b11ae69f34035b",
+        "pr": 223322,
+        "committed": "2026-12-16T01:16:19+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/agents/embedded-agent-runner/run/memory-flush-prefix.ts#prepareMemoryFlushPrefix:12"
+    ],
+    "related_upstream_tests": [
+      "src/agents/embedded-agent-runner/session-prompt-state.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#memory_flush_write_tool:157"
+    ],
+    "python_assessment": "Provider-specific tool pinning is host-owned. No equivalent cache policy confirmed.",
+    "previous": "Old tool schemas could be replayed across incompatible policy and model changes.",
+    "new": "Stable preserves unresolved tool names and reserved node names, and checks the saved policy against participation. Main also checks model support and aligns Code Mode controls with the saved surface. Stable already contains the fallback-compaction repair.",
+    "trigger": "Tool search limits change, tools become unavailable or fallback compaction changes model.",
+    "recommendation": "Invalidate cached schemas conservatively whenever capabilities change.",
+    "migration": "Key caches by effective permissions and model capability. Avoid carrying old grants.",
+    "required_test": "Switch allowed tools across retries, configuration changes, participation changes, Code Mode and fallback models. Verify a saved call cannot bind to a new operation.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-41",
+    "domain": "sessions",
+    "classification": "new feature",
+    "severity": "P2",
+    "complexity": "L",
+    "title": "Knowledge import discovery across agents",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "78249eee1a078addf214f7b29e1f686f96d71ba3",
+        "pr": 223912,
+        "committed": "2026-12-16T21:11:30-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "1da2a53c8384ca20a798eccc8aa66d9f4e0f0348",
+        "pr": 226934,
+        "committed": "2026-12-18T14:20:42-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "b0eb2d4741cdcd3218365aac8843194796efac42",
+        "pr": 189822,
+        "committed": "2026-12-18T11:09:22+08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "1c3236ce3085673118b81af0d04c5848e14ba981",
+        "pr": 227327,
+        "committed": "2026-12-18T18:40:08Z",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/agents/memory-search.ts#resolveMemorySearchSourceConfig:113",
+      "extensions/knowledge/src/memory-import-sources.ts#listMemoryImportPaths:325",
+      "src/auto-reply/reply/memory-flush-prepare.ts#prepareMemoryFlushAttempt:37"
+    ],
+    "related_upstream_tests": [
+      "src/agents/knowledge-memory-scribe.test.ts",
+      "extensions/knowledge/src/memory-provider-entry.test.ts"
+    ],
+    "python": [
+      "memory_remains/workspace.py#list_memory_files:65"
+    ],
+    "python_assessment": "Optional Knowledge engine and Gateway migration are outside the SDK scope.",
+    "previous": "An engine switch could omit configured roots or rely on enabled search.",
+    "new": "Migration checks each agent, detects unsupported session sources and non-Markdown notes, and respects extra roots and exclusions even with search off. The separate person-scoped Knowledge experiment added a requester to flush tool context and then reverted it before this snapshot.",
+    "trigger": "A Gateway changes its memory engine.",
+    "recommendation": "Do not port the UI or engine switch. Reuse completeness checks in any future data exporter.",
+    "migration": "Require a separate authorization decision before expanding visibility across engines.",
+    "required_test": "Verify destination ownership, excluded paths, disabled search, partial failure and rollback.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-42",
+    "domain": "automation",
+    "classification": "behavioral change",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Separate standing intents from memory backend ownership",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "6be948762201192c43bd3bedce955ed84af26816",
+        "pr": 218290,
+        "committed": "2026-12-16T03:38:00-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "c2aa033e5be6cf4da67d745312a6d82f88326828",
+        "pr": 222218,
+        "committed": "2026-12-17T12:56:08-08:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e8c6a88d8865373f089a2db7bcfa574089df9608",
+        "pr": 226674,
+        "committed": "2026-12-19T09:30:09-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/index.ts#registerStandingIntents:210",
+      "extensions/memory-core/src/standing-intents.ts#matchStandingIntents:286"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/index.test.ts",
+      "extensions/memory-core/src/standing-intents.async.test.ts"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#StandingIntentStore:99",
+      "memory_remains/standing_intents.py#execute_intent:320"
+    ],
+    "python_assessment": "The SDK store is independent of OpenClaw plugin slot selection.",
+    "previous": "Registration and memory state configuration were coupled to the bundled plugin lifecycle.",
+    "new": "Main separates backend-only and discovery mode. Normal registration can retain intent maintenance and session backfill without owning search. Intent maintenance survives Dreaming removal.",
+    "trigger": "An alternative memory plugin owns the slot.",
+    "recommendation": "Keep intent ownership independent of Dreaming and explicit in adapters.",
+    "migration": "Preserve audience, cancellation and deduplication state while changing scheduler ownership.",
+    "required_test": "Restart with a new search backend and assert one maintenance job and one authorized trigger.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-43",
+    "domain": "privacy",
+    "classification": "privacy improvement",
+    "severity": "P1",
+    "complexity": "M",
+    "title": "Validate quoted user text during tool-based flushes",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "889d493a9fd04fb9b2941e9000be077ef7f5c896",
+        "pr": 217204,
+        "committed": "2026-12-11T15:00:52-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/memory-flush-prepare.ts#prepareMemoryFlushAttempt:37",
+      "src/agents/tools/user-message-excerpt.ts#captureUserMessageExcerptResolver:6"
+    ],
+    "related_upstream_tests": [
+      "src/auto-reply/reply/agent-runner-memory.tools.test.ts",
+      "extensions/knowledge/src/remember.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#FlushRequest:188",
+      "memory_remains/host/flush.py#_write_observer:368"
+    ],
+    "python_assessment": "The SDK observer carries origin information. No equivalent quote validation was found on this host write path.",
+    "previous": "A host saving a quote from maintenance context could attribute existing workspace text to the user.",
+    "new": "Tool-based maintenance receives an excerpt resolver that searches original visible user text, filters synthetic and runtime context, and can recover original punctuation and spaces.",
+    "trigger": "A maintenance tool claims a user quotation after reading mixed session and workspace data.",
+    "recommendation": "Require source-specific verification before an adapter labels quoted text as user input.",
+    "migration": "Keep historic quote claims separate from newly verified passages. Do not infer trust from an existing note.",
+    "required_test": "Replay synthetic, mirrored, widget and visible messages, punctuation-only excerpts and duplicate passages from different senders.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-44",
+    "domain": "flush",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "L",
+    "title": "Fallback runtime and thinking policy for maintenance",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "1cfe6f19ee4a03d33239ede790140a7aadd9c77e",
+        "pr": 203477,
+        "committed": "2026-12-13T12:03:14-05:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "86f8ab1d284bf5409ac534a4f0138d170eded4ac",
+        "pr": null,
+        "committed": "2026-12-03T18:33:10Z",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "881b54bb913fd1bc8eb078e8bbe934dbf067fd1f",
+        "pr": 218469,
+        "committed": "2026-12-11T22:51:21+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      },
+      {
+        "sha": "e5a6ee0c3d4f0846caeb5915beebee9f0da46e63",
+        "pr": 217429,
+        "committed": "2026-12-11T02:14:21+08:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:77"
+    ],
+    "related_upstream_tests": [
+      "src/auto-reply/reply/agent-runner-memory.test.ts",
+      "src/auto-reply/reply/agent-runner-memory.usage-diagnostics.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#FlushRequest:188",
+      "memory_remains/host/flush.py#complete:393"
+    ],
+    "python_assessment": "Model routing is host-owned. The SDK request supports completion without implementing OpenClaw fallback planning.",
+    "previous": "Detached flush execution reused selected runtime and thinking settings without the current fallback planning context.",
+    "new": "The host passes the candidate plan, explicit thinking choice and cooldown probe through maintenance execution. It checks whether a pinned runtime remains compatible.",
+    "trigger": "A background flush switches to an alternative model, provider or runtime.",
+    "recommendation": "Expose effective host decisions to an adapter if a deployment supports failover. Keep routing decisions outside the SDK.",
+    "migration": "Carry the source authorization and lifecycle revision across every candidate. Never replay a committed write.",
+    "required_test": "Test incompatible runtimes, model-specific defaults, an unstarted cooldown probe, cancellation and a failure after successful persistence.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-45",
+    "domain": "flush",
+    "classification": "reliability improvement",
+    "severity": "P2",
+    "complexity": "M",
+    "title": "Distinguish connection failure from metered work",
+    "observed_at": "head",
+    "changes": [
+      {
+        "sha": "363210e230ad1a771664c14b87b4d41f86a6547f",
+        "pr": 226848,
+        "committed": "2026-12-18T16:27:44-05:00",
+        "reachable_from": [
+          "head"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:77"
+    ],
+    "related_upstream_tests": [
+      "src/auto-reply/reply/agent-runner-memory.usage-diagnostics.test.ts",
+      "src/agents/model-fallback.timeout-cooldown.e2e.test.ts"
+    ],
+    "python": [
+      "memory_remains/host/flush.py#FlushRequest:188",
+      "memory_remains/host/flush.py#complete:393"
+    ],
+    "python_assessment": "No matching model work observer was found in this SDK contract.",
+    "previous": "The maintenance runner did not forward the model work state and metered phase callback to embedded execution.",
+    "new": "Main forwards modelWorkState and onExecutionPhase. Timing effects depend on the host fallback controller and have not been benchmarked.",
+    "trigger": "A primary model fails to connect before or after entering a chargeable phase.",
+    "recommendation": "Adopt phase-aware observation in a host that owns failover, subject to redacted telemetry.",
+    "migration": "Keep completion idempotent when a fallback takes ownership. Avoid reporting a provider failure as a successful write.",
+    "required_test": "Inject failure before connect, after the first metered phase and after a successful write. Verify one completion and no duplicate chargeable work.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "stable",
+    "endpoint_coverage": "Observed on main"
+  },
+  {
+    "id": "UP-46",
+    "domain": "sessions",
+    "classification": "refactor without observable behavioral change",
+    "severity": "P3",
+    "complexity": "S",
+    "title": "Backfill CLI type ownership",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "58970425d8a2b72a66e5828a85a46b8e46ee72c3",
+        "pr": 212482,
+        "committed": "2026-12-05T01:14:18+05:30",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/src/session-backfill-contract.ts#MemorySessionBackfillOptions:1"
+    ],
+    "related_upstream_tests": [
+      "extensions/memory-core/src/session-backfill.test.ts",
+      "extensions/memory-core/src/session-backfill-gateway.test.ts"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:192"
+    ],
+    "python_assessment": "No matching TypeScript import surface in Python. The referenced function is the related operational path.",
+    "previous": "The internal CLI used a type re-export through session-backfill.ts.",
+    "new": "The CLI uses a type-only import from session-backfill-contract.ts. The reviewed hunk changes no emitted JavaScript behavior.",
+    "trigger": "Compile the CLI or import the internal type through its previous file.",
+    "recommendation": "Skip the internal type move. Preserve existing Python signatures.",
+    "migration": "TypeScript consumers of the internal path may need an import update. No Python data migration.",
+    "required_test": "Check the emitted CLI behavior for preview and apply after any future public option change.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  },
+  {
+    "id": "UP-47",
+    "domain": "dreaming",
+    "classification": "configuration change",
+    "severity": "P3",
+    "complexity": "S",
+    "title": "Dreaming settings deep links",
+    "observed_at": "stable",
+    "changes": [
+      {
+        "sha": "ff9d3b4e75c4cf8755d29eb310416ef56faa6f1e",
+        "pr": 204987,
+        "committed": "2026-11-29T23:44:40-03:00",
+        "reachable_from": [
+          "head",
+          "stable"
+        ],
+        "role": "endpoint commit"
+      }
+    ],
+    "upstream": [
+      "extensions/memory-core/openclaw.plugin.json#plugin.memory-core.dreamingSchedule:10"
+    ],
+    "related_upstream_tests": [
+      "src/plugins/manifest-control-ui.test.ts",
+      "src/shared/control-ui-settings/index.test.ts"
+    ],
+    "python": [
+      "memory_remains/client.py#_with_dreaming:143"
+    ],
+    "python_assessment": "The SDK supplies an explicit opt-in API. A plugin settings panel is host-owned.",
+    "previous": "The settings manifest declared overview and memories panels without targeted Dreaming controls.",
+    "new": "Stable maps the schedule and phase controls to the overview panel. Main no longer declares these Dreaming controls after removal.",
+    "trigger": "Open a deep link targeting the schedule or a phase setting in the host UI.",
+    "recommendation": "Skip UI metadata in the SDK. Document the supported configuration and lifecycle for SDK users.",
+    "migration": "Avoid links to retired controls from SDK documentation. No storage change.",
+    "required_test": "Verify host documentation points to the correct release and that opt-in and default-off SDK examples work.",
+    "review_status": "OPEN",
+    "evidence_kind": "source inspection",
+    "baseline": "pinned",
+    "endpoint_coverage": "Observed in the stable release"
+  }
+]

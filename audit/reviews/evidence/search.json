@@ -1,0 +1,831 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "sdkCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "sdkTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+  "python": "3.12.14",
+  "sqlite": "3.53.1",
+  "input": {
+    "cache": [
+      [
+        "live",
+        1
+      ],
+      [
+        "orphan",
+        5
+      ],
+      [
+        "pending",
+        10
+      ]
+    ],
+    "notes": {
+      "a.md": "API",
+      "b.md": "\u5c71\u6c34",
+      "c.md": "cedar",
+      "d.md": "cedar",
+      "\u0131ris.md": "iris",
+      "other.md": "iris",
+      "long.md": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x tailmarker"
+    },
+    "queries": {
+      "mixed": {
+        "query": "\u5c71API\u6c34",
+        "minScore": 0
+      },
+      "alias": {
+        "query": "cedar",
+        "limit": 1
+      },
+      "canonical": {
+        "query": "cedar",
+        "maxResults": 1
+      },
+      "dotless": {
+        "query": "iris",
+        "minScore": 0
+      },
+      "snippet": {
+        "query": "tailmarker",
+        "minScore": 0
+      }
+    },
+    "batches": [
+      "input array max 2",
+      "too many tokens overall, split into more batches",
+      "memory embeddings batch timed out"
+    ],
+    "reply": [
+      {
+        "index": 0,
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 0,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "upstream": {
+    "sources": [
+      "memory"
+    ],
+    "first": {
+      "mixed": {
+        "prepared": {
+          "query": "\u5c71API\u6c34",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/a.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.715780076505794,
+            "textScore": 0.7104509529402776,
+            "snippet": "API\n\nSource: memory/a.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/a.md#L1"
+          }
+        ]
+      },
+      "alias": {
+        "prepared": {
+          "query": "cedar",
+          "maxResults": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          }
+        ]
+      },
+      "canonical": {
+        "prepared": {
+          "query": "cedar",
+          "maxResults": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          }
+        ]
+      },
+      "dotless": {
+        "prepared": {
+          "query": "iris",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/\u0131ris.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7425926276433248,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/\u0131ris.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/\u0131ris.md#L1"
+          },
+          {
+            "path": "memory/other.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7425926276433248,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/other.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/other.md#L1"
+          }
+        ]
+      },
+      "snippet": {
+        "prepared": {
+          "query": "tailmarker",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/long.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.5956296271086162,
+            "textScore": 0.300439254897906,
+            "snippet": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nSource: memory/long.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/long.md#L1"
+          }
+        ]
+      }
+    },
+    "reopened": {
+      "mixed": {
+        "prepared": {
+          "query": "\u5c71API\u6c34",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/a.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.715780076505794,
+            "textScore": 0.7104509529402776,
+            "snippet": "API\n\nSource: memory/a.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/a.md#L1"
+          }
+        ],
+        "stale": true,
+        "warning": "Memory index has pending updates. Results use the last published index.",
+        "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+      },
+      "alias": {
+        "prepared": {
+          "query": "cedar",
+          "maxResults": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          }
+        ],
+        "stale": true,
+        "warning": "Memory index has pending updates. Results use the last published index.",
+        "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+      },
+      "canonical": {
+        "prepared": {
+          "query": "cedar",
+          "maxResults": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          }
+        ],
+        "stale": true,
+        "warning": "Memory index has pending updates. Results use the last published index.",
+        "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+      },
+      "dotless": {
+        "prepared": {
+          "query": "iris",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/\u0131ris.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7425926276433248,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/\u0131ris.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/\u0131ris.md#L1"
+          },
+          {
+            "path": "memory/other.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7425926276433248,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/other.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/other.md#L1"
+          }
+        ],
+        "stale": true,
+        "warning": "Memory index has pending updates. Results use the last published index.",
+        "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+      },
+      "snippet": {
+        "prepared": {
+          "query": "tailmarker",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/long.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.5956296271086162,
+            "textScore": 0.300439254897906,
+            "snippet": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nSource: memory/long.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/long.md#L1"
+          }
+        ],
+        "stale": true,
+        "warning": "Memory index has pending updates. Results use the last published index.",
+        "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+      }
+    },
+    "batches": [
+      {
+        "requests": [
+          5,
+          2,
+          2,
+          1
+        ],
+        "result": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      {
+        "requests": [
+          5,
+          3,
+          2,
+          1,
+          2
+        ],
+        "result": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      {
+        "requests": [
+          5,
+          3,
+          2,
+          1,
+          2
+        ],
+        "result": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      }
+    ],
+    "reply": {
+      "error": "fixture: duplicate index 0 at position 1"
+    },
+    "cpuFallback": 0.7999999999999998,
+    "cache": [
+      "live",
+      "new",
+      "pending"
+    ]
+  },
+  "sdk": {
+    "first": {
+      "mixed": {
+        "prepared": {
+          "query": "\u5c71API\u6c34",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/b.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7140256325336075,
+            "textScore": 0.7104509529402776,
+            "snippet": "\u5c71\u6c34\n\nSource: memory/b.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/b.md#L1"
+          }
+        ]
+      },
+      "alias": {
+        "prepared": {
+          "query": "cedar",
+          "limit": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          },
+          {
+            "path": "memory/d.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/d.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/d.md#L1"
+          }
+        ]
+      },
+      "canonical": {
+        "prepared": {
+          "query": "cedar",
+          "maxResults": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          }
+        ]
+      },
+      "dotless": {
+        "prepared": {
+          "query": "iris",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/\u0131ris.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.767570162427261,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/\u0131ris.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/\u0131ris.md#L1"
+          },
+          {
+            "path": "memory/other.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7425926276433248,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/other.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/other.md#L1"
+          }
+        ]
+      },
+      "snippet": {
+        "prepared": {
+          "query": "tailmarker",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/long.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.5956296271086162,
+            "textScore": 0.300439254897906,
+            "snippet": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nSource: memory/long.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/long.md#L1"
+          }
+        ]
+      }
+    },
+    "reopened": {
+      "mixed": {
+        "prepared": {
+          "query": "\u5c71API\u6c34",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/b.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7140256325336075,
+            "textScore": 0.7104509529402776,
+            "snippet": "\u5c71\u6c34\n\nSource: memory/b.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/b.md#L1"
+          }
+        ]
+      },
+      "alias": {
+        "prepared": {
+          "query": "cedar",
+          "limit": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          },
+          {
+            "path": "memory/d.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/d.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/d.md#L1"
+          }
+        ]
+      },
+      "canonical": {
+        "prepared": {
+          "query": "cedar",
+          "maxResults": 1
+        },
+        "results": [
+          {
+            "path": "memory/c.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7435495323732753,
+            "textScore": 0.568842651302569,
+            "snippet": "cedar\n\nSource: memory/c.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/c.md#L1"
+          }
+        ]
+      },
+      "dotless": {
+        "prepared": {
+          "query": "iris",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/\u0131ris.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.767570162427261,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/\u0131ris.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/\u0131ris.md#L1"
+          },
+          {
+            "path": "memory/other.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.7425926276433248,
+            "textScore": 0.568842651302569,
+            "snippet": "iris\n\nSource: memory/other.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/other.md#L1"
+          }
+        ]
+      },
+      "snippet": {
+        "prepared": {
+          "query": "tailmarker",
+          "minScore": 0
+        },
+        "results": [
+          {
+            "path": "memory/long.md",
+            "startLine": 1,
+            "endLine": 1,
+            "score": 0.5956296271086162,
+            "textScore": 0.300439254897906,
+            "snippet": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nSource: memory/long.md#L1",
+            "source": "memory",
+            "provenance": {
+              "originClass": "agent",
+              "sessionKind": "unknown",
+              "observedAt": 1794182400000
+            },
+            "corpus": "memory",
+            "citation": "memory/long.md#L1"
+          }
+        ]
+      }
+    },
+    "sources": [
+      "memory",
+      "sessions"
+    ],
+    "cache": [
+      "new",
+      "orphan",
+      "pending"
+    ],
+    "cpuFallback": 0.7999999970197678,
+    "catalogExample": [
+      "sessions/main/fixture.jsonl"
+    ],
+    "batches": [
+      {
+        "requests": [
+          5,
+          3,
+          2,
+          1,
+          2
+        ],
+        "result": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      {
+        "requests": [
+          5
+        ],
+        "error": "too many tokens overall, split into more batches"
+      },
+      {
+        "requests": [
+          5,
+          5,
+          5
+        ],
+        "error": "memory embeddings batch timed out"
+      }
+    ],
+    "reply": {
+      "requests": [
+        [
+          1440,
+          1320
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          1,
+          "[1, 0]"
+        ],
+        [
+          1,
+          2,
+          "[0, 1]"
+        ]
+      ],
+      "cache": 2
+    }
+  },
+  "results": {
+    "first/mixed": "MISMATCH",
+    "first/alias": "MISMATCH",
+    "first/canonical": "MATCH",
+    "first/dotless": "MISMATCH",
+    "first/snippet": "MATCH",
+    "reopened/mixed": "MISMATCH",
+    "reopened/alias": "MISMATCH",
+    "reopened/canonical": "MISMATCH",
+    "reopened/dotless": "MISMATCH",
+    "reopened/snippet": "MISMATCH",
+    "batch/0": "MISMATCH",
+    "batch/1": "MISMATCH",
+    "batch/2": "MISMATCH",
+    "sources": "MISMATCH",
+    "cpuFallback": "MISMATCH",
+    "cache": "MISMATCH",
+    "duplicate": "MISMATCH"
+  }
+}

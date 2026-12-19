@@ -1,0 +1,65 @@
+requirement,observations,release_modules,python_tests,remaining_review
+storage.discovery,fileDiscovery,,storage_discovery,Interleaved symlink replacement during discovery and subsequent file open
+storage.path-safety,excerpt,memory_get_source,storage_read_paths,Traversal and write side effects
+storage.atomic-writes,,memory_safeguards,atomic_publication,Process death and partial fsync during concurrent rename
+storage.workspace-isolation,,memory_safeguards,live_privacy,Cross-subject background publication
+lexical.tokenization,,,mmr,Compare keyword expansion separately from MMR token sets
+lexical.fts-query,,,keywords,Resolve fallback query differences and retest actual hit sets
+lexical.bm25,,,hybrid_scoring,Confirm database-specific ranking on the same corpus
+chunking.markdown-boundaries,,index_file_source,chunking,Reconstruct every source line and compare chunk identities
+chunking.utf16-cjk-budget,,index_file_source,chunking,Restore helper-level truncation and slicing probes
+chunking.entry-provenance,,index_file_source,entry_provenance_collisions,Compare hashes and invalidation with equal text across entries
+indexing.identity,vectorReopen hybridReopen,embedding_cache_source,index_identity_boundaries,Missing metadata and stale upgrade refusal
+indexing.incremental-sync,sessionIndexAfterReopen sessionIndexMissedNotification,index_watch_source index_file_source,index_source_publication,Compare unchanged-file skip decisions and concurrent rename
+indexing.transaction-publication,forgetDuringRefresh,index_rebuild_recovery_source,index_publication,Interleaved readers across each FTS and vector failure
+indexing.embedding-cache,,embedding_cache_source,managed_index_identity_phase,Disable and re-enable cache around failed batches
+indexing.query-sync,,search_deadline_source,managed_query_sync_boundaries,Immediate stale-source retry and exact dispatch counts
+retrieval.vector-scoring,vectorSemantic vectorTie vectorThreshold,,vector_scoring,Native KNN subprocess and cross-backend precision at score cutoffs
+retrieval.hybrid-scoring,hybridMixed hybridThreshold,hybrid_ranking_source,december_hybrid_scoring,Regenerate selector-only fixtures with eligibility scores
+retrieval.exact-path-priority,,hybrid_ranking_source,exact_path_priority,Matcher coverage does not establish SQL candidate admission
+retrieval.mmr,,hybrid_ranking_source,mmr,Replay disabled cases through the configuration owner
+retrieval.temporal-decay,hybridDated,hybrid_ranking_source,december_hybrid_scoring,Include evergreen custom paths and invalid mtimes
+retrieval.importance-project,,hybrid_ranking_source pre_reply_project_source,importance_project_ranking,Interaction with trigger matching and path priority
+tools.search-contract,keywordSearch citations,search_deadline_source,search_contract,Prepare raw aliases and compare complete success and rejection envelopes
+tools.get-contract,excerpt,memory_get_source,storage_read_paths,Compare all registered supplement errors
+tools.deadline-cooldown,,search_deadline_source,search_deadline_contract,Memory and wiki cooldown independence under overlap
+tools.unavailable-partial,,search_deadline_source provider_selection_source,sqlite_search_partials,Fail each corpus independently including recovery
+sessions.corpus-admission,sessionIndexAfterQuietPeriod,session_visibility_source private_index_source,session_corpus_admission,Generated maintenance and cross-agent participant matrix
+sessions.transcript-filtering,history,archive_read_source,session_transcript_boundaries,Decide credential-pattern policy and test downstream callback isolation
+sessions.visibility-lineage,sessionIndexAfterReopen,session_visibility_source recall_lifecycle_source,session_visibility,Check forgotten lineages before and after reset
+sessions.reset-hook,,session_memory_reset_source,session_memory_save,Same-minute collisions and failed exclusive publication
+sessions.durable-context,history overlappingReads restart followup,,session_durable_context,Separate raw persistence and model-visible context
+prompt.bootstrap-discovery,,bootstrap_workspace_source,bootstrap_files,Compare all ensure and layout decisions
+prompt.bootstrap-budget,,bootstrap_workspace_source,bootstrap_budget,Exercise the final assembled model prompt and independent sessions under a shared process cache
+prompt.runtime-context,,session_reset_prompt_source,runtime_context_prompt,Exercise live memory guidance and trust-boundary ordering
+prompt.history-repair,compactionAllowedPending compactionRefusedPending,compaction_routes_source,replay_repair,Invalid and duplicate calls with unchanged durable transcript
+flush.plan-target,,flush_trigger_boundaries,memory_flush_plan,Profile acceptance and exact target prompts
+flush.trigger-usage,,flush_trigger_boundaries flush_failure_source,flush_runtime_accounting,Freshness and scheduler interactions across restarts
+flush.execute-finalize,,flush_append_source flush_cancel_reopen flush_failure_source,flush_execution,First recall under multiple publication schedules
+compaction.memory-budget,,managed_dreaming_source,memory_budget,Replay reconciliation markers and exact loss thresholds
+compaction.context-assembly,compaction compactionAppend,compaction_routes_source queued_checkpoint_recovery,compaction_replay,Provider metadata and full converted requests after restart
+compaction.provider-overflow,,overflow_limits_source foreground_admission_source,overflow_recovery,Compare nested retries and dispatch counts
+promotion.recall-signals,,recall_lifecycle_source,recall_citation_boundary,Multi-day expiry and query deduplication
+promotion.ranking-gates,promotionRanking,managed_dreaming_source,promotion_ranking_options,Score gates at machine precision under concurrent changes
+promotion.apply-reconcile,promotionWrite,memory_safeguards,promotion_apply,Compare lock-time rechecks and stale receipts
+promotion.deep-consolidation,,managed_dreaming_source,deep_consolidation,Inject identical model plans and compare all rejected operations
+dreaming.light,,managed_dreaming_source,dreaming_lookback,Inspect historical ingestion and staged-key state
+dreaming.rem,,managed_dreaming_source,consolidation,Compare selected staged keys and publication recovery
+dreaming.deep,,managed_dreaming_source,automatic_dreaming,Automatic trigger semantics after SDK opt-in
+dreaming.diary-provenance,,managed_dreaming_source,consolidation_markers,Concurrent diary publication and lock recovery
+forget.lineage-tombstones,forgetContent forgetWorkspace,recall_lifecycle_source,managed_forget_recovery,Replay mixed lineage and same-session admission
+forget.index-fence,forgetDuringRefresh forgetAfterRetry,index_rebuild_recovery_source,forget_publication_guard,Interleave promotion and reset during reindex
+trust.secret-redaction,redactionOpenAI redactionOpenRouter redactionAnthropic redactionGoogle,memory_safeguards,redact_model_visible,Repeated raw identity and structured credential truncation
+trust.configured-redaction,,turn_trust_masking_source,turn_trust,Full-context pattern matching in diagnostics
+heartbeat.scratch,,heartbeat_migration_source,heartbeat_doctor_migration,Operator diagnostics and shared profiles
+heartbeat.turn-decisions,,heartbeat_policy_source heartbeat_due_source,heartbeat_automation_reply,Corpus exclusion and stale counters for ordinary turns
+automation.job-state,,automation_result_source ordinary_job_history_source,heartbeat_jobs,Compare actual delivered payloads and duplicates
+concurrency.workspace-locks,,recall_concurrent_publication,atomic_settlement,Two-sided process death and stale reclaim policy
+recovery.repair-diagnostics,repair,index_rebuild_recovery_source,host_kit_repair,Lock and provenance diagnostics on partial repairs
+recovery.failure-publication,forgetAfterReopen,index_rebuild_recovery_source memory_safeguards,interrupted_publication_custody,Crash and retry at all durable publication boundaries
+engine.numeric-boundaries,,hybrid_ranking_source,js_exp,Negative zero and serialized binary64 call inputs
+engine.unicode-collation,,cjk_retrieval_source,unicode_letter_property,Generated path ordering and segmentation
+engine.datetime-regex,,heartbeat_policy_source turn_trust_masking_source,current_time,Unsupported date grammar and regex options
+host.turn-barrier,followupAdmission,foreground_admission_source,host_kit_after_turn,First-turn save and second-turn index readiness
+host.restart-recall,restartAdmission vectorReopen,pre_reply_project_source,session_durable_context,Prove a new host retrieves the source when the prompt omits it
+host.update-isolation,,memory_safeguards,curation,Replaced preference visibility and failed publication across users

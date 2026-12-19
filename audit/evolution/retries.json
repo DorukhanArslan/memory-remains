@@ -1,0 +1,392 @@
+{
+  "openclaw": {
+    "pinned": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "stable": "012a4574c4f1eb233ebdcdf75fc0b4fcd9786c76",
+    "head": "e3f342a97f426d678c3dc1cb656003ae71567b37"
+  },
+  "python": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "random": 0.5,
+  "cases": [
+    {
+      "case": "just-below",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "retryAfterMs": 7999
+        }
+      ],
+      "pinned": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "head": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "python": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": true,
+        "head": true
+      }
+    },
+    {
+      "case": "exact",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "retryAfterMs": 8000
+        }
+      ],
+      "pinned": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "head": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "python": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": true,
+        "head": true
+      }
+    },
+    {
+      "case": "above",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "retryAfterMs": 8001
+        }
+      ],
+      "pinned": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "head": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "python": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": false,
+        "head": false
+      }
+    },
+    {
+      "case": "remaining-too-small",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "retryAfterMs": 5000
+        },
+        {
+          "status": 429,
+          "retryAfterMs": 3001
+        }
+      ],
+      "pinned": {
+        "attempts": 3,
+        "waits": [
+          5500,
+          2500
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 2,
+        "waits": [
+          5500
+        ],
+        "outcome": "error"
+      },
+      "head": {
+        "attempts": 2,
+        "waits": [
+          5500
+        ],
+        "outcome": "error"
+      },
+      "python": {
+        "attempts": 3,
+        "waits": [
+          5500,
+          2500
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": false,
+        "head": false
+      }
+    },
+    {
+      "case": "exhausted",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "retryAfterMs": 8000
+        },
+        {
+          "status": 429,
+          "retryAfterMs": 1
+        }
+      ],
+      "pinned": {
+        "attempts": 3,
+        "waits": [
+          8000,
+          0
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "error"
+      },
+      "head": {
+        "attempts": 2,
+        "waits": [
+          8000
+        ],
+        "outcome": "error"
+      },
+      "python": {
+        "attempts": 3,
+        "waits": [
+          8000,
+          0
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": false,
+        "head": false
+      }
+    },
+    {
+      "case": "billing-code",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "errorCode": "billing_not_active"
+        }
+      ],
+      "pinned": {
+        "attempts": 2,
+        "waits": [
+          500
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "head": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "python": {
+        "attempts": 2,
+        "waits": [
+          500
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": false,
+        "head": false
+      }
+    },
+    {
+      "case": "billing-cause",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "cause": {
+            "billingInactive": true
+          }
+        }
+      ],
+      "pinned": {
+        "attempts": 2,
+        "waits": [
+          500
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "head": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "python": {
+        "attempts": 2,
+        "waits": [
+          500
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": false,
+        "head": false
+      }
+    },
+    {
+      "case": "quota-control",
+      "profile": "query",
+      "failures": [
+        {
+          "status": 429,
+          "errorCode": "insufficient_quota"
+        }
+      ],
+      "pinned": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "stable": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "head": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "python": {
+        "attempts": 1,
+        "waits": [],
+        "outcome": "error"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": true,
+        "head": true
+      }
+    },
+    {
+      "case": "index-control",
+      "profile": "index",
+      "failures": [
+        {
+          "status": 429,
+          "retryAfterMs": 8001
+        }
+      ],
+      "pinned": {
+        "attempts": 2,
+        "waits": [
+          8802
+        ],
+        "outcome": "success"
+      },
+      "stable": {
+        "attempts": 2,
+        "waits": [
+          8802
+        ],
+        "outcome": "success"
+      },
+      "head": {
+        "attempts": 2,
+        "waits": [
+          8802
+        ],
+        "outcome": "success"
+      },
+      "python": {
+        "attempts": 2,
+        "waits": [
+          8802
+        ],
+        "outcome": "success"
+      },
+      "matches_python": {
+        "pinned": true,
+        "stable": true,
+        "head": true
+      }
+    }
+  ]
+}
