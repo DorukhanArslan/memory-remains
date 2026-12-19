@@ -1,0 +1,2465 @@
+[
+  {
+    "domain": "workspace",
+    "title": "Workspace and file management",
+    "investigate": "Pair permission, encoding, case-collision and concurrent replacement errors on every supported filesystem.",
+    "topics": [
+      {
+        "id": "B01-01",
+        "name": "Workspace initialization",
+        "related": []
+      },
+      {
+        "id": "B01-02",
+        "name": "File discovery",
+        "related": [
+          "history/discovery.json"
+        ]
+      },
+      {
+        "id": "B01-03",
+        "name": "MEMORY.md",
+        "related": [
+          "history/discovery.json",
+          "HOST-002"
+        ]
+      },
+      {
+        "id": "B01-04",
+        "name": "Legacy memory.md behavior",
+        "related": [
+          "history/discovery.json",
+          "HOST-002"
+        ]
+      },
+      {
+        "id": "B01-05",
+        "name": "USER.md",
+        "related": [
+          "LIFE-012"
+        ]
+      },
+      {
+        "id": "B01-06",
+        "name": "Daily memory files",
+        "related": [
+          "HOST-007"
+        ]
+      },
+      {
+        "id": "B01-07",
+        "name": "DREAMS.md",
+        "related": [
+          "LIFE-023"
+        ]
+      },
+      {
+        "id": "B01-08",
+        "name": "Additional memory paths",
+        "related": [
+          "SEARCH-013"
+        ]
+      },
+      {
+        "id": "B01-09",
+        "name": "Workspace layouts",
+        "related": []
+      },
+      {
+        "id": "B01-10",
+        "name": "Personal user overlays",
+        "related": [
+          "HOST-004"
+        ]
+      },
+      {
+        "id": "B01-11",
+        "name": "Project annotations",
+        "related": [
+          "SEARCH-023"
+        ]
+      },
+      {
+        "id": "B01-12",
+        "name": "Markdown parsing",
+        "related": [
+          "forget"
+        ]
+      },
+      {
+        "id": "B01-13",
+        "name": "File naming",
+        "related": [
+          "history/discovery.json"
+        ]
+      },
+      {
+        "id": "B01-14",
+        "name": "File permissions",
+        "related": []
+      },
+      {
+        "id": "B01-15",
+        "name": "Encoding",
+        "related": []
+      },
+      {
+        "id": "B01-16",
+        "name": "Symlinks",
+        "related": [
+          "HOST-002"
+        ]
+      },
+      {
+        "id": "B01-17",
+        "name": "Hard links",
+        "related": []
+      },
+      {
+        "id": "B01-18",
+        "name": "Path traversal protections",
+        "related": [
+          "LIFE-016",
+          "artifact-path"
+        ]
+      },
+      {
+        "id": "B01-19",
+        "name": "File size limits",
+        "related": [
+          "HOST-006"
+        ]
+      },
+      {
+        "id": "B01-20",
+        "name": "Atomic writes",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B01-21",
+        "name": "Concurrent modification handling",
+        "related": [
+          "LIFE-020"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "bootstrap",
+    "title": "Bootstrap and prompt generation",
+    "investigate": "Exercise the assembled turn with project filters, personal overlays, prompt injection, continuation and disclosure failures.",
+    "topics": [
+      {
+        "id": "B02-01",
+        "name": "Workspace bootstrap loading",
+        "related": [
+          "HOST-001",
+          "HOST-002",
+          "HOST-003"
+        ]
+      },
+      {
+        "id": "B02-02",
+        "name": "Bootstrap file selection",
+        "related": [
+          "HOST-001",
+          "HOST-002",
+          "HOST-003"
+        ]
+      },
+      {
+        "id": "B02-03",
+        "name": "Session-specific file visibility",
+        "related": [
+          "HOST-004"
+        ]
+      },
+      {
+        "id": "B02-04",
+        "name": "Startup context",
+        "related": [
+          "HOST-001"
+        ]
+      },
+      {
+        "id": "B02-05",
+        "name": "Prompt ordering",
+        "related": []
+      },
+      {
+        "id": "B02-06",
+        "name": "System prompt construction",
+        "related": [
+          "HOST-005",
+          "recall-prompt",
+          "history/prompts.json"
+        ]
+      },
+      {
+        "id": "B02-07",
+        "name": "Memory recall instructions",
+        "related": [
+          "HOST-005",
+          "recall-prompt",
+          "history/prompts.json"
+        ]
+      },
+      {
+        "id": "B02-08",
+        "name": "Memory file instructions",
+        "related": []
+      },
+      {
+        "id": "B02-09",
+        "name": "Tool-specific guidance",
+        "related": [
+          "HOST-005",
+          "recall-prompt",
+          "history/prompts.json"
+        ]
+      },
+      {
+        "id": "B02-10",
+        "name": "Citation instructions",
+        "related": [
+          "recall-prompt"
+        ]
+      },
+      {
+        "id": "B02-11",
+        "name": "Prompt budgets",
+        "related": [
+          "HOST-006",
+          "history/contracts.json"
+        ]
+      },
+      {
+        "id": "B02-12",
+        "name": "Per-file limits",
+        "related": [
+          "HOST-006",
+          "history/contracts.json"
+        ]
+      },
+      {
+        "id": "B02-13",
+        "name": "Total context limits",
+        "related": [
+          "HOST-006",
+          "history/contracts.json"
+        ]
+      },
+      {
+        "id": "B02-14",
+        "name": "Truncation",
+        "related": [
+          "HOST-006",
+          "history/contracts.json"
+        ]
+      },
+      {
+        "id": "B02-15",
+        "name": "Project filtering",
+        "related": []
+      },
+      {
+        "id": "B02-16",
+        "name": "Personal user context",
+        "related": [
+          "HOST-004"
+        ]
+      },
+      {
+        "id": "B02-17",
+        "name": "Reset prompts",
+        "related": [
+          "LIFE-013",
+          "reset"
+        ]
+      },
+      {
+        "id": "B02-18",
+        "name": "Continuation behavior",
+        "related": []
+      },
+      {
+        "id": "B02-19",
+        "name": "Conditional instructions",
+        "related": [
+          "recall-prompt"
+        ]
+      },
+      {
+        "id": "B02-20",
+        "name": "Prompt injection behavior",
+        "related": []
+      }
+    ]
+  },
+  {
+    "domain": "tools",
+    "title": "Memory tools",
+    "investigate": "Capture full native and SDK dispatch with admission, stale data, partial failures and cancellation races.",
+    "topics": [
+      {
+        "id": "B03-01",
+        "name": "memory_search",
+        "related": [
+          "SEARCH-001",
+          "search-definition"
+        ]
+      },
+      {
+        "id": "B03-02",
+        "name": "memory_get",
+        "related": [
+          "SEARCH-027",
+          "get-definition"
+        ]
+      },
+      {
+        "id": "B03-03",
+        "name": "intent",
+        "related": [
+          "intent-match",
+          "intent-expiry"
+        ]
+      },
+      {
+        "id": "B03-04",
+        "name": "Tool definitions",
+        "related": [
+          "search-definition",
+          "get-definition"
+        ]
+      },
+      {
+        "id": "B03-05",
+        "name": "Tool registration",
+        "related": []
+      },
+      {
+        "id": "B03-06",
+        "name": "Tool visibility",
+        "related": []
+      },
+      {
+        "id": "B03-07",
+        "name": "Tool input schemas",
+        "related": [
+          "search-definition",
+          "get-definition"
+        ]
+      },
+      {
+        "id": "B03-08",
+        "name": "Argument preparation",
+        "related": [
+          "search-arguments",
+          "SEARCH-001"
+        ]
+      },
+      {
+        "id": "B03-09",
+        "name": "Argument aliases",
+        "related": [
+          "search-arguments",
+          "SEARCH-001"
+        ]
+      },
+      {
+        "id": "B03-10",
+        "name": "Argument precedence",
+        "related": [
+          "search-arguments",
+          "SEARCH-001"
+        ]
+      },
+      {
+        "id": "B03-11",
+        "name": "Tool dispatch",
+        "related": [
+          "SEARCH-001",
+          "reviews/evidence/search.json"
+        ]
+      },
+      {
+        "id": "B03-12",
+        "name": "Tool result serialization",
+        "related": [
+          "presentation"
+        ]
+      },
+      {
+        "id": "B03-13",
+        "name": "Disabled behavior",
+        "related": []
+      },
+      {
+        "id": "B03-14",
+        "name": "Unavailable behavior",
+        "related": [
+          "SEARCH-007",
+          "search-unavailable"
+        ]
+      },
+      {
+        "id": "B03-15",
+        "name": "Partial results",
+        "related": [
+          "corpus-outcomes"
+        ]
+      },
+      {
+        "id": "B03-16",
+        "name": "Stale results",
+        "related": [
+          "SEARCH-020"
+        ]
+      },
+      {
+        "id": "B03-17",
+        "name": "Warnings",
+        "related": [
+          "corpus-outcomes"
+        ]
+      },
+      {
+        "id": "B03-18",
+        "name": "Errors",
+        "related": [
+          "corpus-outcomes"
+        ]
+      },
+      {
+        "id": "B03-19",
+        "name": "Diagnostics",
+        "related": [
+          "SEARCH-007",
+          "search-unavailable"
+        ]
+      },
+      {
+        "id": "B03-20",
+        "name": "Timeouts",
+        "related": [
+          "corpus-outcomes"
+        ]
+      },
+      {
+        "id": "B03-21",
+        "name": "Cooldowns",
+        "related": [
+          "SEARCH-016"
+        ]
+      },
+      {
+        "id": "B03-22",
+        "name": "Cancellation",
+        "related": []
+      },
+      {
+        "id": "B03-23",
+        "name": "Corpus selection",
+        "related": [
+          "SEARCH-026"
+        ]
+      },
+      {
+        "id": "B03-24",
+        "name": "Session visibility",
+        "related": [
+          "SEARCH-004"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "retrieval",
+    "title": "Retrieval and ranking",
+    "investigate": "Measure corpus recall and exact order across languages, storage backends, limits, score ties, snippet truncation and concurrent updates.",
+    "topics": [
+      {
+        "id": "B04-01",
+        "name": "Query preprocessing",
+        "related": [
+          "SEARCH-002",
+          "SEARCH-008",
+          "keywords"
+        ]
+      },
+      {
+        "id": "B04-02",
+        "name": "Keyword extraction",
+        "related": [
+          "SEARCH-002",
+          "SEARCH-008",
+          "keywords"
+        ]
+      },
+      {
+        "id": "B04-03",
+        "name": "Query normalization",
+        "related": [
+          "SEARCH-002",
+          "SEARCH-008",
+          "keywords"
+        ]
+      },
+      {
+        "id": "B04-04",
+        "name": "Tokenization",
+        "related": [
+          "fts-tokens"
+        ]
+      },
+      {
+        "id": "B04-05",
+        "name": "Unicode handling",
+        "related": [
+          "SEARCH-002",
+          "SEARCH-008",
+          "keywords"
+        ]
+      },
+      {
+        "id": "B04-06",
+        "name": "FTS5",
+        "related": [
+          "SEARCH-009",
+          "history/replay.json"
+        ]
+      },
+      {
+        "id": "B04-07",
+        "name": "BM25",
+        "related": [
+          "bm25",
+          "SEARCH-029"
+        ]
+      },
+      {
+        "id": "B04-08",
+        "name": "Keyword fallback",
+        "related": [
+          "SEARCH-009",
+          "history/replay.json"
+        ]
+      },
+      {
+        "id": "B04-09",
+        "name": "Substring matching",
+        "related": []
+      },
+      {
+        "id": "B04-10",
+        "name": "Trigram tokenization",
+        "related": [
+          "SEARCH-010"
+        ]
+      },
+      {
+        "id": "B04-11",
+        "name": "Phrase matching",
+        "related": []
+      },
+      {
+        "id": "B04-12",
+        "name": "File and path matching",
+        "related": [
+          "SEARCH-005"
+        ]
+      },
+      {
+        "id": "B04-13",
+        "name": "Exact-path prioritization",
+        "related": [
+          "SEARCH-005"
+        ]
+      },
+      {
+        "id": "B04-14",
+        "name": "Vector search",
+        "related": [
+          "SEARCH-017",
+          "history/vectors.json"
+        ]
+      },
+      {
+        "id": "B04-15",
+        "name": "Hybrid search",
+        "related": [
+          "SEARCH-021",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-16",
+        "name": "Score normalization",
+        "related": [
+          "SEARCH-021",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-17",
+        "name": "Candidate generation",
+        "related": [
+          "SEARCH-017",
+          "history/vectors.json"
+        ]
+      },
+      {
+        "id": "B04-18",
+        "name": "Candidate limits",
+        "related": [
+          "SEARCH-017",
+          "history/vectors.json"
+        ]
+      },
+      {
+        "id": "B04-19",
+        "name": "Score thresholds",
+        "related": [
+          "SEARCH-021",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-20",
+        "name": "Weighting",
+        "related": [
+          "SEARCH-021",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-21",
+        "name": "Ranking",
+        "related": [
+          "SEARCH-021",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-22",
+        "name": "MMR",
+        "related": [
+          "SEARCH-022",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-23",
+        "name": "Temporal decay",
+        "related": [
+          "SEARCH-024",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-24",
+        "name": "Importance weighting",
+        "related": [
+          "SEARCH-023",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-25",
+        "name": "Project affinity",
+        "related": [
+          "SEARCH-023",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-26",
+        "name": "Tie-breaking",
+        "related": [
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-27",
+        "name": "Deduplication",
+        "related": [
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-28",
+        "name": "Result diversity",
+        "related": [
+          "SEARCH-022",
+          "hybrid"
+        ]
+      },
+      {
+        "id": "B04-29",
+        "name": "Snippet extraction",
+        "related": [
+          "SEARCH-029"
+        ]
+      },
+      {
+        "id": "B04-30",
+        "name": "Query-aware snippet selection",
+        "related": [
+          "evolution/snippets.json"
+        ]
+      },
+      {
+        "id": "B04-31",
+        "name": "Citation generation",
+        "related": [
+          "SEARCH-025",
+          "citations"
+        ]
+      },
+      {
+        "id": "B04-32",
+        "name": "Result truncation",
+        "related": [
+          "SEARCH-027"
+        ]
+      },
+      {
+        "id": "B04-33",
+        "name": "Multilingual retrieval",
+        "related": [
+          "SEARCH-002",
+          "keywords"
+        ]
+      },
+      {
+        "id": "B04-34",
+        "name": "Session retrieval",
+        "related": [
+          "SEARCH-004"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "embeddings",
+    "title": "Embeddings",
+    "investigate": "Exercise real provider negotiation, dimension changes, concurrent retries and cache migration with isolated non-sensitive inputs.",
+    "topics": [
+      {
+        "id": "B05-01",
+        "name": "Embedding provider contracts",
+        "related": [
+          "embedding-order"
+        ]
+      },
+      {
+        "id": "B05-02",
+        "name": "Provider initialization",
+        "related": [
+          "SEARCH-014"
+        ]
+      },
+      {
+        "id": "B05-03",
+        "name": "Provider selection",
+        "related": [
+          "SEARCH-014"
+        ]
+      },
+      {
+        "id": "B05-04",
+        "name": "Provider fallback",
+        "related": [
+          "SEARCH-014"
+        ]
+      },
+      {
+        "id": "B05-05",
+        "name": "Automatic provider detection",
+        "related": [
+          "SEARCH-014"
+        ]
+      },
+      {
+        "id": "B05-06",
+        "name": "Provider availability",
+        "related": [
+          "SEARCH-014"
+        ]
+      },
+      {
+        "id": "B05-07",
+        "name": "Embedding generation",
+        "related": [
+          "SEARCH-003",
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B05-08",
+        "name": "Query embeddings",
+        "related": [
+          "reviews/evidence/search.json"
+        ]
+      },
+      {
+        "id": "B05-09",
+        "name": "Document embeddings",
+        "related": [
+          "SEARCH-003",
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B05-10",
+        "name": "Embedding dimensions",
+        "related": []
+      },
+      {
+        "id": "B05-11",
+        "name": "Batching",
+        "related": [
+          "SEARCH-006",
+          "embedding-bytes",
+          "embedding-split"
+        ]
+      },
+      {
+        "id": "B05-12",
+        "name": "Cache identity",
+        "related": [
+          "SEARCH-028"
+        ]
+      },
+      {
+        "id": "B05-13",
+        "name": "Cache reuse",
+        "related": [
+          "SEARCH-028"
+        ]
+      },
+      {
+        "id": "B05-14",
+        "name": "Cache invalidation",
+        "related": [
+          "SEARCH-019",
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B05-15",
+        "name": "Model changes",
+        "related": []
+      },
+      {
+        "id": "B05-16",
+        "name": "Dimension changes",
+        "related": []
+      },
+      {
+        "id": "B05-17",
+        "name": "Provider failures",
+        "related": [
+          "SEARCH-006",
+          "evolution/retries.json"
+        ]
+      },
+      {
+        "id": "B05-18",
+        "name": "Retry behavior",
+        "related": [
+          "SEARCH-006",
+          "evolution/retries.json"
+        ]
+      },
+      {
+        "id": "B05-19",
+        "name": "Rate limits",
+        "related": []
+      },
+      {
+        "id": "B05-20",
+        "name": "Local embedding support",
+        "related": [
+          "SEARCH-014"
+        ]
+      },
+      {
+        "id": "B05-21",
+        "name": "Remote embedding support",
+        "related": [
+          "SEARCH-015"
+        ]
+      },
+      {
+        "id": "B05-22",
+        "name": "Multimodal embedding support",
+        "related": [
+          "SEARCH-011"
+        ]
+      },
+      {
+        "id": "B05-23",
+        "name": "Keyword-only fallback",
+        "related": []
+      }
+    ]
+  },
+  {
+    "domain": "storage",
+    "title": "Storage and indexing",
+    "investigate": "Inject interruption during schema migration, publish, swap, rename and watch coalescing. Compare metadata, revisions, query results and recovery.",
+    "topics": [
+      {
+        "id": "B06-01",
+        "name": "Database creation",
+        "related": [
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B06-02",
+        "name": "SQLite",
+        "related": [
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B06-03",
+        "name": "PostgreSQL support",
+        "related": [
+          "SEARCH-012"
+        ]
+      },
+      {
+        "id": "B06-04",
+        "name": "Schema definitions",
+        "related": []
+      },
+      {
+        "id": "B06-05",
+        "name": "Schema migrations",
+        "related": []
+      },
+      {
+        "id": "B06-06",
+        "name": "Index identity",
+        "related": [
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B06-07",
+        "name": "Chunking",
+        "related": [
+          "chunks"
+        ]
+      },
+      {
+        "id": "B06-08",
+        "name": "Chunk boundaries",
+        "related": [
+          "chunks"
+        ]
+      },
+      {
+        "id": "B06-09",
+        "name": "Chunk overlap",
+        "related": [
+          "chunks"
+        ]
+      },
+      {
+        "id": "B06-10",
+        "name": "Chunk hashing",
+        "related": [
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B06-11",
+        "name": "Metadata storage",
+        "related": [
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B06-12",
+        "name": "Vector storage",
+        "related": [
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B06-13",
+        "name": "FTS indexes",
+        "related": [
+          "SEARCH-029"
+        ]
+      },
+      {
+        "id": "B06-14",
+        "name": "Index publication",
+        "related": [
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B06-15",
+        "name": "Incremental indexing",
+        "related": []
+      },
+      {
+        "id": "B06-16",
+        "name": "Full reindexing",
+        "related": [
+          "SEARCH-018"
+        ]
+      },
+      {
+        "id": "B06-17",
+        "name": "Index rebuild",
+        "related": [
+          "SEARCH-018"
+        ]
+      },
+      {
+        "id": "B06-18",
+        "name": "Index recovery",
+        "related": [
+          "SEARCH-018"
+        ]
+      },
+      {
+        "id": "B06-19",
+        "name": "Index revision management",
+        "related": []
+      },
+      {
+        "id": "B06-20",
+        "name": "Shadow indexes",
+        "related": [
+          "SEARCH-018"
+        ]
+      },
+      {
+        "id": "B06-21",
+        "name": "Stale index handling",
+        "related": [
+          "SEARCH-020"
+        ]
+      },
+      {
+        "id": "B06-22",
+        "name": "Embedding cache persistence",
+        "related": [
+          "provider/evidence.json"
+        ]
+      },
+      {
+        "id": "B06-23",
+        "name": "File watching",
+        "related": [
+          "SEARCH-030"
+        ]
+      },
+      {
+        "id": "B06-24",
+        "name": "Debouncing",
+        "related": [
+          "SEARCH-030"
+        ]
+      },
+      {
+        "id": "B06-25",
+        "name": "Background refresh",
+        "related": [
+          "SEARCH-030"
+        ]
+      },
+      {
+        "id": "B06-26",
+        "name": "Deleted file handling",
+        "related": []
+      },
+      {
+        "id": "B06-27",
+        "name": "Rename handling",
+        "related": []
+      },
+      {
+        "id": "B06-28",
+        "name": "Concurrent indexing",
+        "related": [
+          "history/vectors.json"
+        ]
+      },
+      {
+        "id": "B06-29",
+        "name": "Transaction boundaries",
+        "related": []
+      },
+      {
+        "id": "B06-30",
+        "name": "Corruption handling",
+        "related": []
+      }
+    ]
+  },
+  {
+    "domain": "sessions",
+    "title": "Session memory",
+    "investigate": "Compare cross-agent catalogs and compressed, rotated, deleted, imported and partially restored session stores across concurrent writers.",
+    "topics": [
+      {
+        "id": "B07-01",
+        "name": "Session discovery",
+        "related": [
+          "LIFE-021"
+        ]
+      },
+      {
+        "id": "B07-02",
+        "name": "Session catalog",
+        "related": [
+          "PRIV-002"
+        ]
+      },
+      {
+        "id": "B07-03",
+        "name": "Transcript ingestion",
+        "related": [
+          "session-text",
+          "timestamp",
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B07-04",
+        "name": "Session indexing",
+        "related": [
+          "session-text",
+          "timestamp",
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B07-05",
+        "name": "Session search",
+        "related": [
+          "SEARCH-004"
+        ]
+      },
+      {
+        "id": "B07-06",
+        "name": "Session visibility",
+        "related": [
+          "SEARCH-004"
+        ]
+      },
+      {
+        "id": "B07-07",
+        "name": "Session ownership",
+        "related": [
+          "LIFE-015",
+          "reset"
+        ]
+      },
+      {
+        "id": "B07-08",
+        "name": "Transcript parsing",
+        "related": [
+          "session-text",
+          "timestamp",
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B07-09",
+        "name": "JSONL handling",
+        "related": [
+          "session-text",
+          "timestamp",
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B07-10",
+        "name": "Compressed archives",
+        "related": []
+      },
+      {
+        "id": "B07-11",
+        "name": "Archive recovery",
+        "related": []
+      },
+      {
+        "id": "B07-12",
+        "name": "Session retention",
+        "related": []
+      },
+      {
+        "id": "B07-13",
+        "name": "Incremental transcript updates",
+        "related": []
+      },
+      {
+        "id": "B07-14",
+        "name": "Quiet-period indexing",
+        "related": []
+      },
+      {
+        "id": "B07-15",
+        "name": "Session backfill",
+        "related": [
+          "LIFE-010"
+        ]
+      },
+      {
+        "id": "B07-16",
+        "name": "Historical session import",
+        "related": [
+          "LIFE-010"
+        ]
+      },
+      {
+        "id": "B07-17",
+        "name": "Import preview",
+        "related": [
+          "LIFE-010"
+        ]
+      },
+      {
+        "id": "B07-18",
+        "name": "Import rollback",
+        "related": [
+          "LIFE-011"
+        ]
+      },
+      {
+        "id": "B07-19",
+        "name": "Session reset",
+        "related": [
+          "LIFE-013",
+          "reset"
+        ]
+      },
+      {
+        "id": "B07-20",
+        "name": "Session memory capture",
+        "related": [
+          "LIFE-013",
+          "reset"
+        ]
+      },
+      {
+        "id": "B07-21",
+        "name": "Session origin tracking",
+        "related": [
+          "LIFE-022",
+          "origin"
+        ]
+      },
+      {
+        "id": "B07-22",
+        "name": "Session tombstones",
+        "related": []
+      },
+      {
+        "id": "B07-23",
+        "name": "Cross-agent isolation",
+        "related": []
+      },
+      {
+        "id": "B07-24",
+        "name": "Private and incognito sessions",
+        "related": [
+          "LIFE-005",
+          "PRIV-002"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "recall",
+    "title": "Recall and short-term memory",
+    "investigate": "Compare exact stored counters, time decay, diversity, duplicate races, cleanup and crash consistency under a shared clock.",
+    "topics": [
+      {
+        "id": "B08-01",
+        "name": "Recall recording",
+        "related": [
+          "LIFE-005",
+          "probes/state/recall.json"
+        ]
+      },
+      {
+        "id": "B08-02",
+        "name": "Recall eligibility",
+        "related": [
+          "LIFE-003",
+          "recall-path",
+          "corpus-path",
+          "contamination"
+        ]
+      },
+      {
+        "id": "B08-03",
+        "name": "Recall frequency",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B08-04",
+        "name": "Query diversity",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B08-05",
+        "name": "Recall timestamps",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B08-06",
+        "name": "Short-term memory storage",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B08-07",
+        "name": "Signal collection",
+        "related": []
+      },
+      {
+        "id": "B08-08",
+        "name": "Signal aggregation",
+        "related": [
+          "LIFE-007",
+          "dream-dedupe"
+        ]
+      },
+      {
+        "id": "B08-09",
+        "name": "Signal deduplication",
+        "related": [
+          "LIFE-007",
+          "dream-dedupe"
+        ]
+      },
+      {
+        "id": "B08-10",
+        "name": "Candidate identity",
+        "related": [
+          "LIFE-006",
+          "claim"
+        ]
+      },
+      {
+        "id": "B08-11",
+        "name": "Candidate eligibility",
+        "related": [
+          "LIFE-003",
+          "recall-path",
+          "corpus-path",
+          "contamination"
+        ]
+      },
+      {
+        "id": "B08-12",
+        "name": "Grounded evidence",
+        "related": [
+          "LIFE-023"
+        ]
+      },
+      {
+        "id": "B08-13",
+        "name": "Recall scoring",
+        "related": [
+          "LIFE-019"
+        ]
+      },
+      {
+        "id": "B08-14",
+        "name": "Recall provenance",
+        "related": [
+          "LIFE-022"
+        ]
+      },
+      {
+        "id": "B08-15",
+        "name": "Expiration",
+        "related": []
+      },
+      {
+        "id": "B08-16",
+        "name": "Cleanup",
+        "related": [
+          "LIFE-023"
+        ]
+      },
+      {
+        "id": "B08-17",
+        "name": "Concurrent recall publication",
+        "related": [
+          "automatic/observations.json"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "dreaming",
+    "title": "Dreaming and consolidation",
+    "investigate": "Pair automatic and manual sweeps with the same model transcript, clock, cleanup policy and injected phase interruption. Assess retention independently of main.",
+    "topics": [
+      {
+        "id": "B09-01",
+        "name": "Dreaming configuration",
+        "related": [
+          "LIFE-004",
+          "dream-policy"
+        ]
+      },
+      {
+        "id": "B09-02",
+        "name": "Default behavior",
+        "related": [
+          "LIFE-004",
+          "dream-policy"
+        ]
+      },
+      {
+        "id": "B09-03",
+        "name": "Automatic Dreaming",
+        "related": [
+          "LIFE-008",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-04",
+        "name": "Manual Dreaming",
+        "related": []
+      },
+      {
+        "id": "B09-05",
+        "name": "Managed Dreaming",
+        "related": [
+          "LIFE-017"
+        ]
+      },
+      {
+        "id": "B09-06",
+        "name": "Background execution",
+        "related": [
+          "LIFE-008",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-07",
+        "name": "Trigger conditions",
+        "related": [
+          "LIFE-008",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-08",
+        "name": "Scheduling",
+        "related": [
+          "LIFE-008",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-09",
+        "name": "Batching",
+        "related": [
+          "LIFE-008",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-10",
+        "name": "Light phase",
+        "related": [
+          "LIFE-007",
+          "dream-dedupe"
+        ]
+      },
+      {
+        "id": "B09-11",
+        "name": "REM phase",
+        "related": [
+          "LIFE-018"
+        ]
+      },
+      {
+        "id": "B09-12",
+        "name": "Deep phase",
+        "related": [
+          "LIFE-019"
+        ]
+      },
+      {
+        "id": "B09-13",
+        "name": "Phase ordering",
+        "related": [
+          "LIFE-017",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-14",
+        "name": "Phase independence",
+        "related": [
+          "LIFE-017",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-15",
+        "name": "Phase failure handling",
+        "related": [
+          "LIFE-017",
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-16",
+        "name": "Evidence collection",
+        "related": [
+          "LIFE-009"
+        ]
+      },
+      {
+        "id": "B09-17",
+        "name": "Historical ingestion",
+        "related": [
+          "LIFE-010",
+          "LIFE-011"
+        ]
+      },
+      {
+        "id": "B09-18",
+        "name": "Candidate scoring",
+        "related": [
+          "LIFE-019"
+        ]
+      },
+      {
+        "id": "B09-19",
+        "name": "Promotion thresholds",
+        "related": [
+          "dream-policy"
+        ]
+      },
+      {
+        "id": "B09-20",
+        "name": "Promotion limits",
+        "related": [
+          "dream-policy"
+        ]
+      },
+      {
+        "id": "B09-21",
+        "name": "Promotion ranking",
+        "related": [
+          "LIFE-019"
+        ]
+      },
+      {
+        "id": "B09-22",
+        "name": "Promotion writing",
+        "related": [
+          "promotion-text"
+        ]
+      },
+      {
+        "id": "B09-23",
+        "name": "Candidate merging",
+        "related": [
+          "LIFE-007",
+          "dream-dedupe"
+        ]
+      },
+      {
+        "id": "B09-24",
+        "name": "Supersession",
+        "related": []
+      },
+      {
+        "id": "B09-25",
+        "name": "Deduplication",
+        "related": [
+          "LIFE-007",
+          "dream-dedupe"
+        ]
+      },
+      {
+        "id": "B09-26",
+        "name": "Model-assisted consolidation",
+        "related": [
+          "LIFE-009",
+          "LIFE-014"
+        ]
+      },
+      {
+        "id": "B09-27",
+        "name": "Deterministic consolidation",
+        "related": [
+          "LIFE-019",
+          "promotion-text"
+        ]
+      },
+      {
+        "id": "B09-28",
+        "name": "Diary generation",
+        "related": [
+          "LIFE-023"
+        ]
+      },
+      {
+        "id": "B09-29",
+        "name": "Dream reports",
+        "related": []
+      },
+      {
+        "id": "B09-30",
+        "name": "Phase reports",
+        "related": []
+      },
+      {
+        "id": "B09-31",
+        "name": "Memory budgets",
+        "related": [
+          "budget"
+        ]
+      },
+      {
+        "id": "B09-32",
+        "name": "Cleanup",
+        "related": [
+          "LIFE-023",
+          "evolution/retirement.json"
+        ]
+      },
+      {
+        "id": "B09-33",
+        "name": "Repair",
+        "related": [
+          "LIFE-002"
+        ]
+      },
+      {
+        "id": "B09-34",
+        "name": "Restart behavior",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-35",
+        "name": "Concurrent sweeps",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-36",
+        "name": "Cancellation",
+        "related": []
+      },
+      {
+        "id": "B09-37",
+        "name": "Failure recovery",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B09-38",
+        "name": "Provenance propagation",
+        "related": [
+          "LIFE-016",
+          "LIFE-022"
+        ]
+      },
+      {
+        "id": "B09-39",
+        "name": "Index refresh after promotion",
+        "related": []
+      }
+    ]
+  },
+  {
+    "domain": "curation",
+    "title": "Memory curation and writing",
+    "investigate": "Replay owner checks, overwrite conflicts, current-only directives, atomic append, acknowledgement loss and reindex failures.",
+    "topics": [
+      {
+        "id": "B10-01",
+        "name": "Curated writes",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B10-02",
+        "name": "Memory entry insertion",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B10-03",
+        "name": "Memory entry replacement",
+        "related": []
+      },
+      {
+        "id": "B10-04",
+        "name": "Memory entry deletion",
+        "related": [
+          "RISK-001"
+        ]
+      },
+      {
+        "id": "B10-05",
+        "name": "USER.md directive management",
+        "related": [
+          "LIFE-012"
+        ]
+      },
+      {
+        "id": "B10-06",
+        "name": "Preference changes",
+        "related": [
+          "LIFE-012"
+        ]
+      },
+      {
+        "id": "B10-07",
+        "name": "Superseded directives",
+        "related": [
+          "LIFE-012"
+        ]
+      },
+      {
+        "id": "B10-08",
+        "name": "Current-only directives",
+        "related": [
+          "LIFE-012"
+        ]
+      },
+      {
+        "id": "B10-09",
+        "name": "Daily note creation",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B10-10",
+        "name": "Daily note appending",
+        "related": [
+          "automatic/observations.json"
+        ]
+      },
+      {
+        "id": "B10-11",
+        "name": "Write policies",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B10-12",
+        "name": "Write authorization",
+        "related": [
+          "HOST-008"
+        ]
+      },
+      {
+        "id": "B10-13",
+        "name": "File budgets",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B10-14",
+        "name": "Write provenance",
+        "related": [
+          "origin",
+          "artifact-path"
+        ]
+      },
+      {
+        "id": "B10-15",
+        "name": "Concurrent edits",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B10-16",
+        "name": "Publication outcomes",
+        "related": [
+          "LIFE-020"
+        ]
+      },
+      {
+        "id": "B10-17",
+        "name": "Index synchronization after writes",
+        "related": [
+          "automatic/observations.json"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "forget",
+    "title": "Forget, deletion and repair",
+    "investigate": "Test nonempty derived tables, fences, crash recovery and resurrection attempts after every removal step with byte-exact independent controls.",
+    "topics": [
+      {
+        "id": "B11-01",
+        "name": "Forget operations",
+        "related": [
+          "RISK-001",
+          "LIFE-001",
+          "forget",
+          "evolution/forget.json"
+        ]
+      },
+      {
+        "id": "B11-02",
+        "name": "Preview behavior",
+        "related": [
+          "RISK-001",
+          "LIFE-001",
+          "forget",
+          "evolution/forget.json"
+        ]
+      },
+      {
+        "id": "B11-03",
+        "name": "Apply behavior",
+        "related": [
+          "RISK-001",
+          "LIFE-001",
+          "forget",
+          "evolution/forget.json"
+        ]
+      },
+      {
+        "id": "B11-04",
+        "name": "Memory file deletion",
+        "related": []
+      },
+      {
+        "id": "B11-05",
+        "name": "Partial content removal",
+        "related": [
+          "RISK-001",
+          "LIFE-001",
+          "forget",
+          "evolution/forget.json"
+        ]
+      },
+      {
+        "id": "B11-06",
+        "name": "Index removal",
+        "related": []
+      },
+      {
+        "id": "B11-07",
+        "name": "FTS removal",
+        "related": []
+      },
+      {
+        "id": "B11-08",
+        "name": "Vector removal",
+        "related": []
+      },
+      {
+        "id": "B11-09",
+        "name": "Recall removal",
+        "related": [
+          "LIFE-002"
+        ]
+      },
+      {
+        "id": "B11-10",
+        "name": "Session deletion",
+        "related": []
+      },
+      {
+        "id": "B11-11",
+        "name": "Derived memory removal",
+        "related": [
+          "LIFE-022"
+        ]
+      },
+      {
+        "id": "B11-12",
+        "name": "Promotion lineage",
+        "related": [
+          "LIFE-022"
+        ]
+      },
+      {
+        "id": "B11-13",
+        "name": "Origin tracking",
+        "related": [
+          "LIFE-022"
+        ]
+      },
+      {
+        "id": "B11-14",
+        "name": "Tombstones",
+        "related": []
+      },
+      {
+        "id": "B11-15",
+        "name": "Backfill exclusions",
+        "related": [
+          "LIFE-010"
+        ]
+      },
+      {
+        "id": "B11-16",
+        "name": "Reindex behavior after deletion",
+        "related": []
+      },
+      {
+        "id": "B11-17",
+        "name": "Prevention of deleted content resurrection",
+        "related": [
+          "LIFE-002"
+        ]
+      },
+      {
+        "id": "B11-18",
+        "name": "Repair operations",
+        "related": [
+          "LIFE-002"
+        ]
+      },
+      {
+        "id": "B11-19",
+        "name": "Dangling state cleanup",
+        "related": [
+          "LIFE-002"
+        ]
+      },
+      {
+        "id": "B11-20",
+        "name": "Corruption recovery",
+        "related": []
+      },
+      {
+        "id": "B11-21",
+        "name": "Repeated execution",
+        "related": [
+          "RISK-001",
+          "LIFE-001",
+          "forget",
+          "evolution/forget.json"
+        ]
+      },
+      {
+        "id": "B11-22",
+        "name": "Partial failure recovery",
+        "related": []
+      }
+    ]
+  },
+  {
+    "domain": "flush",
+    "title": "Flush and compaction",
+    "investigate": "Compare the full preflight through write and compaction, including lost acknowledgements, tool ownership, size guards, late results and restart.",
+    "topics": [
+      {
+        "id": "B12-01",
+        "name": "Flush eligibility",
+        "related": [
+          "HOST-007",
+          "FLUSH-003",
+          "flush/observations.json"
+        ]
+      },
+      {
+        "id": "B12-02",
+        "name": "Token thresholds",
+        "related": [
+          "HOST-007",
+          "FLUSH-003",
+          "flush/observations.json"
+        ]
+      },
+      {
+        "id": "B12-03",
+        "name": "Byte thresholds",
+        "related": []
+      },
+      {
+        "id": "B12-04",
+        "name": "Memory budgets",
+        "related": [
+          "HOST-007",
+          "FLUSH-003",
+          "flush/observations.json"
+        ]
+      },
+      {
+        "id": "B12-05",
+        "name": "Trigger boundaries",
+        "related": [
+          "HOST-007",
+          "FLUSH-003",
+          "flush/observations.json"
+        ]
+      },
+      {
+        "id": "B12-06",
+        "name": "Context window calculations",
+        "related": [
+          "HOST-007",
+          "FLUSH-003",
+          "flush/observations.json"
+        ]
+      },
+      {
+        "id": "B12-07",
+        "name": "Pre-compaction flush",
+        "related": [
+          "HOST-007",
+          "FLUSH-003",
+          "flush/observations.json"
+        ]
+      },
+      {
+        "id": "B12-08",
+        "name": "Flush prompt generation",
+        "related": [
+          "flush-plan"
+        ]
+      },
+      {
+        "id": "B12-09",
+        "name": "Allowed write targets",
+        "related": [
+          "HOST-008",
+          "FLUSH-002"
+        ]
+      },
+      {
+        "id": "B12-10",
+        "name": "Read-only behavior",
+        "related": []
+      },
+      {
+        "id": "B12-11",
+        "name": "Private session behavior",
+        "related": []
+      },
+      {
+        "id": "B12-12",
+        "name": "Flush execution",
+        "related": [
+          "FLUSH-001"
+        ]
+      },
+      {
+        "id": "B12-13",
+        "name": "Retry limits",
+        "related": [
+          "HOST-009",
+          "flush-cycle"
+        ]
+      },
+      {
+        "id": "B12-14",
+        "name": "Failed writes",
+        "related": [
+          "HOST-009",
+          "flush-cycle"
+        ]
+      },
+      {
+        "id": "B12-15",
+        "name": "Lost acknowledgements",
+        "related": []
+      },
+      {
+        "id": "B12-16",
+        "name": "Cancellation",
+        "related": []
+      },
+      {
+        "id": "B12-17",
+        "name": "Completion recording",
+        "related": [
+          "HOST-009",
+          "flush-cycle"
+        ]
+      },
+      {
+        "id": "B12-18",
+        "name": "Cycle identity",
+        "related": [
+          "HOST-009",
+          "flush-cycle"
+        ]
+      },
+      {
+        "id": "B12-19",
+        "name": "Duplicate prevention",
+        "related": [
+          "HOST-009",
+          "flush-cycle"
+        ]
+      },
+      {
+        "id": "B12-20",
+        "name": "Compaction preparation",
+        "related": [
+          "FLUSH-001"
+        ]
+      },
+      {
+        "id": "B12-21",
+        "name": "Context overflow recovery",
+        "related": [
+          "FLUSH-001"
+        ]
+      },
+      {
+        "id": "B12-22",
+        "name": "Transcript replay",
+        "related": [
+          "FLUSH-004"
+        ]
+      },
+      {
+        "id": "B12-23",
+        "name": "Tool result preservation",
+        "related": [
+          "PRIV-001"
+        ]
+      },
+      {
+        "id": "B12-24",
+        "name": "Pending tool calls",
+        "related": []
+      },
+      {
+        "id": "B12-25",
+        "name": "Completed tool calls",
+        "related": []
+      },
+      {
+        "id": "B12-26",
+        "name": "Replay safety",
+        "related": []
+      },
+      {
+        "id": "B12-27",
+        "name": "Checkpoint persistence",
+        "related": []
+      },
+      {
+        "id": "B12-28",
+        "name": "Restart recovery",
+        "related": []
+      }
+    ]
+  },
+  {
+    "domain": "automation",
+    "title": "Standing intents and memory-related automation",
+    "investigate": "Run two host processes through reservation, restart, expiry, recipient routing, cancellation and ambiguous delivery. Compare visible side effects.",
+    "topics": [
+      {
+        "id": "B13-01",
+        "name": "Standing intent creation",
+        "related": []
+      },
+      {
+        "id": "B13-02",
+        "name": "Listing",
+        "related": []
+      },
+      {
+        "id": "B13-03",
+        "name": "Cancellation",
+        "related": []
+      },
+      {
+        "id": "B13-04",
+        "name": "Trigger matching",
+        "related": [
+          "intent-match"
+        ]
+      },
+      {
+        "id": "B13-05",
+        "name": "Trigger ownership",
+        "related": []
+      },
+      {
+        "id": "B13-06",
+        "name": "Cooldowns",
+        "related": []
+      },
+      {
+        "id": "B13-07",
+        "name": "Expiry",
+        "related": [
+          "HOST-011",
+          "intent-expiry"
+        ]
+      },
+      {
+        "id": "B13-08",
+        "name": "Persistence",
+        "related": []
+      },
+      {
+        "id": "B13-09",
+        "name": "Cross-session behavior",
+        "related": []
+      },
+      {
+        "id": "B13-10",
+        "name": "Recipient selection",
+        "related": []
+      },
+      {
+        "id": "B13-11",
+        "name": "Heartbeat scheduling",
+        "related": [
+          "HOST-010",
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-12",
+        "name": "Idle admission",
+        "related": [
+          "HOST-010",
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-13",
+        "name": "Scheduled checks",
+        "related": [
+          "HOST-010",
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-14",
+        "name": "Memory-related recurring jobs",
+        "related": []
+      },
+      {
+        "id": "B13-15",
+        "name": "Job reservation",
+        "related": [
+          "HOST-010",
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-16",
+        "name": "Job settlement",
+        "related": [
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-17",
+        "name": "Restart behavior",
+        "related": [
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-18",
+        "name": "Duplicate execution prevention",
+        "related": [
+          "heartbeat/evidence.json"
+        ]
+      },
+      {
+        "id": "B13-19",
+        "name": "Delivery outcome tracking",
+        "related": [
+          "heartbeat/evidence.json"
+        ]
+      }
+    ]
+  },
+  {
+    "domain": "privacy",
+    "title": "Privacy, security and provenance",
+    "investigate": "Test isolation across users, aliases, projects and opaque session keys. Trace every observer, retained record, index and deletion path.",
+    "topics": [
+      {
+        "id": "B14-01",
+        "name": "Workspace isolation",
+        "related": [
+          "LIFE-016",
+          "privacy/evidence.json"
+        ]
+      },
+      {
+        "id": "B14-02",
+        "name": "Agent isolation",
+        "related": []
+      },
+      {
+        "id": "B14-03",
+        "name": "User isolation",
+        "related": [
+          "PRIV-002",
+          "privacy/evidence.json"
+        ]
+      },
+      {
+        "id": "B14-04",
+        "name": "Session isolation",
+        "related": [
+          "PRIV-002",
+          "privacy/evidence.json"
+        ]
+      },
+      {
+        "id": "B14-05",
+        "name": "Caller identity",
+        "related": [
+          "HOST-004",
+          "origin"
+        ]
+      },
+      {
+        "id": "B14-06",
+        "name": "Project-scoped memory",
+        "related": [
+          "SEARCH-023"
+        ]
+      },
+      {
+        "id": "B14-07",
+        "name": "Project visibility",
+        "related": []
+      },
+      {
+        "id": "B14-08",
+        "name": "Personal preferences",
+        "related": [
+          "LIFE-012"
+        ]
+      },
+      {
+        "id": "B14-09",
+        "name": "Trusted content",
+        "related": [
+          "origin"
+        ]
+      },
+      {
+        "id": "B14-10",
+        "name": "Untrusted content",
+        "related": [
+          "origin"
+        ]
+      },
+      {
+        "id": "B14-11",
+        "name": "Write provenance",
+        "related": [
+          "origin"
+        ]
+      },
+      {
+        "id": "B14-12",
+        "name": "Tool-result masking",
+        "related": [
+          "PRIV-001",
+          "history/smoke.json"
+        ]
+      },
+      {
+        "id": "B14-13",
+        "name": "Secret redaction",
+        "related": [
+          "PRIV-001",
+          "history/smoke.json"
+        ]
+      },
+      {
+        "id": "B14-14",
+        "name": "Transcript redaction",
+        "related": [
+          "history/transcripts.json"
+        ]
+      },
+      {
+        "id": "B14-15",
+        "name": "Diagnostic redaction",
+        "related": []
+      },
+      {
+        "id": "B14-16",
+        "name": "Private sessions",
+        "related": [
+          "LIFE-005",
+          "PRIV-002"
+        ]
+      },
+      {
+        "id": "B14-17",
+        "name": "Incognito behavior",
+        "related": [
+          "LIFE-005",
+          "PRIV-002"
+        ]
+      },
+      {
+        "id": "B14-18",
+        "name": "Memory access restrictions",
+        "related": [
+          "SEARCH-004"
+        ]
+      },
+      {
+        "id": "B14-19",
+        "name": "Data retention",
+        "related": [
+          "LIFE-005"
+        ]
+      },
+      {
+        "id": "B14-20",
+        "name": "Deletion propagation",
+        "related": [
+          "LIFE-002",
+          "RISK-001"
+        ]
+      }
+    ]
+  }
+]
