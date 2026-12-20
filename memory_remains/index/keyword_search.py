@@ -11,6 +11,7 @@ and the merge/limit/compare of hits; the SQL is in :mod:`sqlite_store`.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,7 @@ from memory_remains.index.hybrid import HYBRID_METADATA_MISSING
 
 EXACT_PATH_CANDIDATE_LIMIT = 200
 SNIPPET_MAX_CHARS = 700
+_NFC_COMPATIBLE = tuple(map(int, unicodedata.unidata_version.split(".")[:2])) <= (17, 0)
 
 
 @dataclass
@@ -81,6 +83,12 @@ def normalize_search_tokens(raw: str) -> list[str]:
 
 
 def _fold_literal(value: str) -> str:
+    if value.isascii():
+        return value.lower()
+    # NFC is stable for assigned characters. Python's printable set excludes
+    # unassigned code points and surrogates, which need the pinned ICU data.
+    if _NFC_COMPATIBLE and value.isprintable():
+        return simple_case_fold(unicodedata.normalize("NFC", value))
     return simple_case_fold(normalize_nfc(value))
 
 
@@ -101,7 +109,9 @@ def score_fallback_keyword_result(
         return fts_score
     # Distinct lowercase spellings still count separately for density.
     token_set = set(normalize_search_tokens(text))
-    words = {simple_case_fold(token) for token in token_set}
+    # Simple folding preserves length. Skip words that cannot match any query term.
+    lengths = {len(term) for term in query_matchers}
+    words = {simple_case_fold(token) for token in token_set if len(token) in lengths}
     overlap = sum(literal in words for literal in query_matchers)
     unique_query_overlap = overlap / len(query_matchers)
     density = overlap / max(len(token_set), 1)
@@ -186,6 +196,19 @@ def normalized_literal_contains(value: object, term: object) -> int:
     if not isinstance(value, str) or not isinstance(term, str):
         return 0
     return int(_fold_literal(term) in _fold_literal(value))
+
+
+def prepare_literal_contains(terms: list[str]) -> Callable[[object, object], int]:
+    """Fold the bound literals once per SQL search, without caching file paths."""
+    prepared = {term: _fold_literal(term) for term in dict.fromkeys(terms)}
+
+    def contains(value: object, term: object) -> int:
+        if not isinstance(term, str) or term not in prepared:
+            # A failed MATCH can retry with additional fallback terms.
+            return normalized_literal_contains(value, term)
+        return int(isinstance(value, str) and prepared[term] in _fold_literal(value))
+
+    return contains
 
 
 def _body_score(hit: KeywordHit) -> float:
