@@ -55,3 +55,34 @@ def test_rejected_batch_diagnostic(monkeypatch, rows, detail):
     assert calls == [["private one", "private two"]]
     assert error.value.code == "INVALID_EMBEDDING_RESPONSE"
     assert str(error.value) == "openai embeddings failed: " + detail
+
+
+def test_valid_coordinates_are_visited_once(monkeypatch):
+    from memory_remains.index import embedding_cache as cache
+    from memory_remains.embeddings.openai_compatible import _ordered_vectors
+
+    visited = []
+    check = cache._finite_number
+
+    def observe(value):
+        visited.append(value)
+        return check(value)
+
+    monkeypatch.setattr(cache, "_finite_number", observe)
+    payload = {"data": [LAST, FIRST]}
+    assert _ordered_vectors(payload, 2, None) == [[1, 0], [0, 1]]
+    assert len(visited) == 4
+
+
+@pytest.mark.parametrize(("rows", "dimensions"), [
+    ([LAST, FIRST], 3),
+    ([FIRST, dict(LAST, embedding=[1])], None),
+    ([dict(LAST, embedding=[1]), FIRST], 2),
+])
+def test_reject_inconsistent_sizes_after_restoring_order(rows, dimensions):
+    from memory_remains.embeddings.openai_compatible import _ordered_vectors
+    from memory_remains.index.embedding_cache import MALFORMED_VECTOR_RESPONSE
+
+    with pytest.raises(InvalidEmbeddingResponseError) as error:
+        _ordered_vectors({"data": rows}, 2, dimensions)
+    assert str(error.value) == MALFORMED_VECTOR_RESPONSE
