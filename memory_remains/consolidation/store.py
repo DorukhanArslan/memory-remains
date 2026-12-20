@@ -277,11 +277,15 @@ def _canonical_store_payload(path: Path) -> Any:
 def read_canonical_recall_store(
     path: Path, now_ms: int, *, for_publication: bool = False) -> dict[str, Any]:
     """Read the ranking view. Publication requires the stricter, fail-closed provenance view."""
+    from memory_remains.consolidation.corpus_archive import pending_corpus_archive
     from memory_remains.consolidation.store_normalization import normalize_short_term_recall_store
 
-    canonical = normalize_short_term_recall_store(
-        read_store_entries(path, "recall") if for_publication else _canonical_store_payload(path),
-        now_ms, for_publication=for_publication)
+    raw = read_store_entries(path, "recall") if for_publication else _canonical_store_payload(path)
+    canonical = normalize_short_term_recall_store(raw, now_ms, for_publication=for_publication)
+    archive = pending_corpus_archive(path)
+    if archive and isinstance(raw, dict) and isinstance(raw.get("entries"), dict):
+        for key in archive.matching_keys(raw["entries"]):
+            canonical["entries"].pop(key, None)
     _enforce_short_term_recall_store_retention(canonical)
     return canonical
 
