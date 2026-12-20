@@ -41,7 +41,7 @@ from memory_remains.bootstrap._js import (
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
-from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, read_memory_preimages
+from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, _read_preimage_document, preimage_path
 from memory_remains.consolidation.markers import LINEAGE_MARKER_PREFIXES, PROMOTION_MARKER_PREFIXES
 from memory_remains.consolidation.origins import (
     MemoryEntryOrigin,
@@ -1423,7 +1423,6 @@ def _forget_workspace_memory(
     short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
     phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
     ingestion_state = read_session_ingestion_state(workspace)
-    backups = read_memory_preimages(workspace)
     provenance_records = artifact_provenance.list(workspace) if artifact_provenance is not None else []
     session_keys = {target.session_key for target in targets}
     curated_writes: dict[str, dict[str, Any]] = {}
@@ -1468,18 +1467,32 @@ def _forget_workspace_memory(
         if not references_session(key, agent_id, session_ids)
     }
     rewritten_backups = 0
-    next_backups: list[dict[str, Any]] = []
+    backup_document, original_bytes = _read_preimage_document(workspace)
+    backups = backup_document.get("entries", [])
+    next_backups = list(backups)
     backup_path = preimage_path(workspace).relative_to(workspace).as_posix()
-    for backup_index, backup in enumerate(backups):
+    # read_memory_preimages exposes only object rows. Keep its public indices
+    # stable while replacing selected strings in their original array slots.
+    backup_index = -1
+    for slot, backup in enumerate(backups):
+        if not isinstance(backup, dict):
+            continue
+        backup_index += 1
+        content = backup.get("content")
+        if not isinstance(content, str):
+            continue
         scrubbed = scrub(
-            str(backup.get("content", "")),
+            content,
             ranges=_RangeRecorder(byte_ranges, backup_path, backup_index),
         )
-        if scrubbed.content == backup.get("content"):
-            next_backups.append(backup)
+        if scrubbed.content == content:
             continue
         rewritten_backups += 1
-        next_backups.append({**backup, "content": scrubbed.content, "contentHash": hash_memory_content(scrubbed.content)})
+        next_backups[slot] = {
+            **backup, "content": scrubbed.content, "contentHash": hash_memory_content(scrubbed.content)
+        }
+    backup_hash = _hash_memory_content(original_bytes) if rewritten_backups else None
+    del original_bytes
 
     excluded_session_ids: set[str] = set()
     for entry in corpus_entries(agent_id) if corpus_entries is not None else ():
@@ -1664,8 +1677,10 @@ def _forget_workspace_memory(
         )
     if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
-    if rewritten_backups > 0:
-        write_json_atomic(preimage_path(workspace), {"version": 1, "entries": next_backups})
+    if backup_hash is not None:
+        write_json_atomic(
+            preimage_path(workspace), {**backup_document, "entries": next_backups}, expected_hash=backup_hash
+        )
     for rewrite in [*memory_rewrites, *corpus_rewrites]:
         commit_memory_content(
             rewrite.absolute_path,
