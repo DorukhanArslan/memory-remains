@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Repeating a completed Forget leaves the index revisions, rebuild flag and retained embedding cache unchanged. An interrupted purge still runs on retry. Forget also keeps indented Markdown examples in notes and backups from turning into new session labels on the next pass.
+
 - Forgotten sessions stay out of search when the SDK reopens or rebuilds an index from a host catalog. The index records the session that owns each archive so a concurrent refresh or restart preserves the right rows. Forget accepts retries with a different capitalization of the same agent name. The original transcripts stay in the catalog. If your origins ledger uses a separate database, pass its `revision_fence` whenever you open the reader.
 - Forget preserves malformed UTF-8 bytes in surviving notes and session corpus rows. It also detects edits that would look identical after decoding with replacement characters.
 - Forget keeps shared quotations attributed to another session by a heading, a `Session ID:` label or a parent list item. A bracketed citation such as `[other:target]` also protects the other agent's copy when both agents use the same session ID.
