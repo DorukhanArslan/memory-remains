@@ -83,6 +83,9 @@ _SESSION_ID_LABEL_RE = re.compile(rf"(?<![{JS_IU_WORD_CLASS}]){js_iu_keyword_pat
 _SESSION_ID_ROW_RE = re.compile(rf"{_SESSION_ID_LABEL_RE.pattern}[{_S}]*([^;{_S}]+)")
 _SESSION_REFERENCE = rf"[^{_S}\]#;:/]+"
 _SESSION_PATH_RE = re.compile(rf"(?:\[([^/{_S}\]]+)/)?\bsessions/([^{_S}\]#);:]+)", re.ASCII)
+# Skip URL authorities and paths, including protocol-relative links. Leave adjacent
+# Markdown citations and relative sessions/<agent>/<id> destinations visible.
+_URL_PATH_RE = re.compile(rf"(?<![\w/])//(?:\[[0-9a-fA-F:.]+\])?[^{_S}\[\]<>]+")
 _THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\r?")
 _TOP_LEVEL_LIST_ITEM = re.compile(r"^(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
 _CORPUS_SNIPPET_RE = re.compile(rf"^\[[^\]]+#L[0-9]+\][{_S}]*({_NOT_LINE_END}+)\Z")
@@ -285,6 +288,10 @@ def _session_reference_id(reference: str) -> str:
     return parse_usage_counted_session_id_from_file_name(reference) or reference
 
 
+def _without_url_paths(value: str) -> str:
+    return _URL_PATH_RE.sub(" ", value) if "//" in value else value
+
+
 def references_session(value: str, agent_id: str, session_ids: Iterable[str]) -> bool:
     """``referencesSession``: does ``value`` name one of the sessions of ``agent_id``?
 
@@ -296,7 +303,7 @@ def references_session(value: str, agent_id: str, session_ids: Iterable[str]) ->
     references = re.compile(
         rf"(?:^|[{_S}\[/:])(?:sessions/{agent}/|{agent}:(?!sessions/))({_SESSION_REFERENCE})"
     )
-    for match in references.finditer(value):
+    for match in references.finditer(_without_url_paths(value)):
         if _session_reference_id(match.group(1)) in wanted:
             return True
     return any(match.group(1) in wanted for match in _SESSION_ID_ROW_RE.finditer(value))
@@ -313,7 +320,7 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
         if any(_session_reference_id(m.group(1)) not in session_ids for m in re.finditer(scope, line)):
             return True
     if "sessions/" in line:
-        for match in _SESSION_PATH_RE.finditer(line):
+        for match in _SESSION_PATH_RE.finditer(_without_url_paths(line)):
             owner, source = match.groups()
             agent, separator, reference = source.partition("/")
             if not owner and not separator and ".jsonl" not in source:

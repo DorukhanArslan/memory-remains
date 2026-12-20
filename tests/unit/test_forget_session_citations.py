@@ -32,6 +32,30 @@ CROSS_REFERENCE = "[main/sessions/main/survivor#L2] User: See [main/sessions/mai
 def test_forget_preserves_other_sessions_on_disk(
     tmp_path: Path, other_quotes: str, other_reference: str
 ) -> None:
+    _check_quotation_removal(tmp_path, QUOTE, other_quotes, other_reference)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.org/sessions/2026/private",
+        "[reservation](https://example.org/sessions/main/other#L2)",
+        "//example.org/bookings/sessions/2026/private",
+    ],
+)
+def test_booking_urls_do_not_protect_selected_quotes(tmp_path: Path, url: str) -> None:
+    quote = f"User: My booking is {url}."
+    _check_quotation_removal(tmp_path, quote, f"- {quote} [main/sessions/main/other#L2]\r\n", "")
+
+
+def test_url_alone_cannot_select_a_session_heading() -> None:
+    retained = "## See https://example.org/sessions/main/target\nKeep this.\n"
+    assert _scrub(retained) == retained
+
+
+def _check_quotation_removal(
+    tmp_path: Path, quote: str, other_quotes: str, other_reference: str
+) -> None:
     root = tmp_path / "workspace"
     note = root / "MEMORY.md"
     corpus = root / "memory/.dreams/session-corpus/2026-08-26.txt"
@@ -40,8 +64,8 @@ def test_forget_preserves_other_sessions_on_disk(
     retained_corpus = (
         "[main/sessions/main/survivor#L1] User: Keep this unrelated fact.\n" + other_reference
     )
-    original_note = retained_note + f"- Candidate: {QUOTE}\r\n"
-    original_corpus = f"[main/sessions/main/target#L1] {QUOTE}\r\n" + retained_corpus
+    original_note = retained_note + f"- Candidate: {quote}\r\n"
+    original_corpus = f"[main/sessions/main/target#L1] {quote}\r\n" + retained_corpus
     note.write_bytes(original_note.encode())
     corpus.write_bytes(original_corpus.encode())
     store_memory_preimage(root, original_note, now_ms=1000)
