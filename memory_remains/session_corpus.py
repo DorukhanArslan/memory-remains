@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 import json
 import math
@@ -87,6 +87,7 @@ class MemoryRemainsSessionCorpus:
         redact_text: Callable[[str], str] | None = None,
         is_forgotten: Callable[[str], bool] | None = None,
         catalog: MemorySessionCatalog | None = None,
+        origin_tombstones: Callable[[Sequence[str]], set[str]] | None = None,
         archive_origins_path: Path | None = None,
     ):
         # A forgotten session (a tombstone in the origins ledger) is never indexed again:
@@ -105,6 +106,7 @@ class MemoryRemainsSessionCorpus:
         if catalog is not None and catalog.agent_id != normalize_session_agent_id(agent_id):
             raise ValueError("Session catalog belongs to a different agent")
         self.catalog = catalog
+        self.origin_tombstones = origin_tombstones
 
     @property
     def sessions_dir(self) -> Path:
@@ -287,6 +289,9 @@ class MemoryRemainsSessionCorpus:
         entries = self.discover_entries()
         snapshot = self.catalog.snapshot()
         forgotten = snapshot.forgotten_session_ids
+        if self.origin_tombstones is not None:
+            # Check the current origins ledger before opening any transcript.
+            forgotten = forgotten.union(self.origin_tombstones([entry["sessionId"] for entry in entries]))
         archived = {item.archive_name: item for item in snapshot.archives}
         admitted = []
         for entry in entries:
@@ -418,6 +423,8 @@ class MemoryRemainsSessionCorpus:
         if self.is_forgotten and self.is_forgotten(session_id):
             return True
         if self.catalog and self.catalog.is_session_tombstoned(session_id):
+            return True
+        if self.origin_tombstones is not None and self.origin_tombstones([session_id]):
             return True
         if self.archive_origins_path is not None:
             from memory_remains.consolidation.origins import MemoryEntryOriginLedger

@@ -51,6 +51,11 @@ _INDEX_STATE_SCHEMA = """CREATE TABLE IF NOT EXISTS memory_index_state (
 TOMBSTONE_INSERT_BATCH_SIZE = 128
 
 
+def normalize_ledger_agent_id(value: str) -> str:
+    """Match Forget selectors and markers without folding punctuation as catalog paths do."""
+    return js_trim(value).lower()
+
+
 class MemoryIndexRevisionConflictError(Exception):
     """``MemoryIndexRevisionConflictError``: the index changed while a full reindex was building."""
 
@@ -385,14 +390,25 @@ class MemoryEntryOriginLedger:
                 if not is_current(origins):
                     db.execute("ROLLBACK")
                     return False
-                recorded = 0
+                retry_owner = normalize_ledger_agent_id(agent_id)
                 for start in range(0, len(unique), TOMBSTONE_INSERT_BATCH_SIZE):
                     for session_id in unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]:
-                        recorded += db.execute(
+                        inserted = db.execute(
                             "INSERT INTO memory_session_tombstones (session_id, agent_id, reason, created_at) "
                             "VALUES (?, ?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
                             (session_id, agent_id, reason, stamp),
                         ).rowcount
+                        if inserted:
+                            continue
+                        owner = db.execute(
+                            "SELECT agent_id FROM memory_session_tombstones WHERE session_id=?",
+                            (session_id,),
+                        ).fetchone()
+                        if owner is None or normalize_ledger_agent_id(owner[0]) != retry_owner:
+                            raise ValueError(
+                                "Cannot forget a session marked by another agent in this origins database. "
+                                "Use separate origins databases for agents with overlapping session IDs."
+                            )
                 db.execute("UPDATE memory_index_state SET revision = revision + 1 WHERE id = 1")
                 db.execute("COMMIT")
             except BaseException:

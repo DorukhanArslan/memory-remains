@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
-from copy import deepcopy
+from copy import copy, deepcopy
 import errno
 import hashlib
 import json
@@ -23,7 +23,11 @@ from memory_remains.tools.deadline import MemorySearchDeadlineControl
 from memory_remains.config import DEFAULT_MEMORY_WATCH_DEBOUNCE_MS, MemoryConfig
 from memory_remains.project_name import LEGACY_PACKAGE_NAME
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
-from memory_remains.consolidation.origins import IndexRevisionFence, MemoryIndexRevisionConflictError
+from memory_remains.consolidation.origins import (
+    IndexRevisionFence,
+    MemoryIndexRevisionConflictError,
+    normalize_ledger_agent_id,
+)
 from memory_remains.embeddings.base import EmbeddingProvider
 from memory_remains.embeddings.input_format import embedding_input_format_version, embedding_input_prefixes
 from memory_remains.index.chunking import MemoryChunk, attach_memory_headings, chunk_markdown
@@ -73,6 +77,7 @@ from memory_remains.index.keyword_search import (
 from memory_remains.index.identity import (
     DEFAULT_FTS_TOKENIZER,
     FTS_ONLY_MODEL,
+    INDEX_ARCHIVE_OWNERS_TABLE,
     INDEX_SOURCES_TABLE,
     INDEX_SYNC_TABLE,
     MEMORY_CHUNKING_VERSION,
@@ -110,7 +115,7 @@ from memory_remains.index.temporal_decay import (
     apply_temporal_decay_to_hybrid_results,
 )
 from memory_remains.index.vector import cosine_similarity, decode_memory_embedding, sqlite_vec_scorer
-from memory_remains.session_visibility import normalize_session_agent_id
+from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
 from memory_remains.workspace import MemoryFile, MemoryWorkspace, workspace_index_lock
 
 # OpenClaw caps per-keyword FTS fallback probes so long conversational queries
@@ -162,6 +167,11 @@ class IndexSourceSnapshot:
     kind: str = "markdown"
     canonical_path: str | None = None
     index_entry: Any | None = None
+    archive_session_id: str | None = None
+
+    @property
+    def publication_identity(self) -> tuple[str, str | None]:
+        return self.hash, self.archive_session_id
 
 
 def _text_hash(text: str) -> str:
@@ -239,6 +249,7 @@ def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
             file.rel_path, file.source,
             source_hash, text, mtime, size,
             index_entry=deepcopy(index_entry),
+            archive_session_id=getattr(file, "archive_session_id", None),
         )
     try:
         info = file.abs_path.lstat()
@@ -313,6 +324,7 @@ class SQLiteMemoryStore:
         # The ``memory_index_state`` fence a rebuild is published against (see :meth:`reindex`);
         # assignable after construction, ``None`` (default) means no fence.
         self.revision_fence = revision_fence
+        self.session_catalog: MemorySessionCatalog | None = None
         # Hosts may share their write observer's trust ledger with indexing.
         # Merely binding it must not create or read the provenance database.
         self.artifact_provenance = artifact_provenance
@@ -522,28 +534,54 @@ class SQLiteMemoryStore:
             raise RuntimeError("Memory index mutation revision is missing or invalid")
         return row[0]
 
-    def is_session_forgotten(self, session_id: str) -> bool:
-        """Read this index owner's existing agent-scoped origins tombstone.
+    def bind_session_catalog(self, workspace: MemoryWorkspace) -> None:
+        """Share the host's archive identities and the index's origins lookup."""
+        if workspace.session_catalog is not None:
+            self.session_catalog = workspace.session_catalog
+            workspace.origin_tombstones = self.origin_tombstones
 
-        The host's separate session catalog is a different authority. No
-        database, tombstone table, or mirrored catalog state is created by this
-        lookup; an absent or incompatible table supplies no origins marker.
-        """
-        if not self.path.exists():
-            return False
-        with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
+    def is_session_forgotten(self, session_id: str) -> bool:
+        """Read the current origins marker without changing the host catalog."""
+        return bool(self.origin_tombstones([session_id]))
+
+    def origin_tombstones(self, session_ids: Sequence[str]) -> set[str]:
+        """Look up just the candidate sessions, once per database and discovery."""
+        if not session_ids:
+            return set()
+        agent = normalize_ledger_agent_id(self.config.agent_id)
+        paths = [self.path]
+        fence = self.revision_fence
+        if (fence is not None and normalize_ledger_agent_id(fence.agent_id) == agent
+                and not fence.same_database(self.path)):
+            paths.append(fence.database_path)
+        forgotten = set()
+        for path in paths:
+            if path.exists():
+                forgotten.update(self._read_session_tombstones(path, agent, session_ids))
+        return forgotten
+
+    @staticmethod
+    def _read_session_tombstones(path: Path, agent: str, session_ids: Sequence[str]) -> Iterator[str]:
+        # The host catalog has a table of the same name with a different schema.
+        # Never create an origins table or copy markers into that catalog.
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
             db.execute("BEGIN")
             if db.execute(
                 "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones'"
             ).fetchone() is None:
-                return False
+                return
             columns = {row[1] for row in db.execute("PRAGMA table_info(memory_session_tombstones)")}
             if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
-                return False
-            return db.execute(
-                "SELECT 1 FROM memory_session_tombstones WHERE agent_id=? AND session_id=? LIMIT 1",
-                (normalize_session_agent_id(self.config.agent_id), session_id),
-            ).fetchone() is not None
+                return
+            for start in range(0, len(session_ids), 500):
+                batch = session_ids[start:start + 500]
+                marks = ",".join("?" * len(batch))
+                for session_id, owner in db.execute(
+                    f"SELECT session_id, agent_id FROM memory_session_tombstones WHERE session_id IN ({marks})",
+                    batch,
+                ):
+                    if normalize_ledger_agent_id(owner) == agent:
+                        yield session_id
 
     @staticmethod
     def _existing_forget_revision(db: sqlite3.Connection) -> int | None:
@@ -850,11 +888,18 @@ class SQLiteMemoryStore:
         revision = self._owned_keyword_revision(db)
         if revision is None or workspace.root.resolve() != Path(self.config.workspace_dir).resolve():
             return
-        published = {(source, path): digest for source, path, digest in db.execute(
-            f"SELECT source, path, hash FROM {INDEX_SOURCES_TABLE}"
+        published = {(source, path): (digest, owner) for source, path, digest, owner in db.execute(
+            f"SELECT source, path, hash, session_id FROM {INDEX_SOURCES_TABLE} "
+            f"LEFT JOIN {INDEX_ARCHIVE_OWNERS_TABLE} USING (source, path)"
         )}
         snapshots = self._read_source_snapshots(workspace)
-        if published == {key: entry.hash for key, entry in snapshots.items()}:
+        # A legacy vector index can only be read until its provider returns.
+        # Require every admitted path and content hash, and verify ownership
+        # whenever the publication recorded it.
+        if published.keys() == snapshots.keys() and all(
+            snapshots[key].hash == digest and (owner is None or snapshots[key].archive_session_id == owner)
+            for key, (digest, owner) in published.items()
+        ):
             self._verified_keyword_revision = revision
 
     def refresh_on_open(self, workspace: MemoryWorkspace, *, reindex: bool = True) -> None:
@@ -953,7 +998,16 @@ class SQLiteMemoryStore:
         next_meta = self._build_index_meta(None, provider=provider, provider_key=provider_key)
         chunk_tokens, chunk_overlap = next_meta["chunkTokens"], next_meta["chunkOverlap"]
         workspace_root = str(workspace.root.resolve())
-        implicit_forget_fence = fence is None and self._uses_row_mutation_revision()
+        # Forget commits its marker before it purges the old publication.
+        # Close that gap for incremental catalog updates as well as rebuilds.
+        publishes_catalog = (
+            workspace.session_catalog is not None
+            and (workspace.index_sources is None or "sessions" in workspace.index_sources)
+            and (selection is None or "sessions" in selection.sources)
+        )
+        implicit_forget_fence = not same_database and (
+            publishes_catalog or (fence is None and self._uses_row_mutation_revision())
+        )
         with closing(self.connect()) as db:
             if self._automatic_keywords or self._uses_row_mutation_revision():
                 db.execute("BEGIN")
@@ -985,6 +1039,9 @@ class SQLiteMemoryStore:
             }
             previous_source_metadata = {(source, path): (chunk_hash, mtime, size)
                                         for source, path, chunk_hash, _, mtime, size in previous_source_rows}
+            archive_owners = {(source, path): session_id for source, path, session_id in db.execute(
+                f"SELECT source, path, session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE}"
+            )}
             previous_counts = {
                 (source, path): count for source, path, count in db.execute(
                     "SELECT source, path, COUNT(*) FROM chunks GROUP BY source, path"
@@ -1010,6 +1067,7 @@ class SQLiteMemoryStore:
             key for key, entry in snapshots.items()
             if rebuild or force_sources or key in metadata_missing
             or key not in previous_sources
+            or archive_owners.get(key) != entry.archive_session_id
             or previous_sources[key][1] != previous_counts.get(key, 0)
             or content_hash(key, previous_sources[key][0]) != content_hash(key, entry.hash)
         }
@@ -1041,11 +1099,11 @@ class SQLiteMemoryStore:
             active_dimensions = declared_dimensions
 
         def assert_existing_forget_revision(db: sqlite3.Connection) -> None:
-            if rebuild and implicit_forget_fence:
+            if implicit_forget_fence and (rebuild or publishes_catalog):
                 live = self._existing_forget_revision(db)
                 if live != expected_forget_revision:
                     raise MemoryIndexRevisionConflictError(
-                        "Memory index changed while full reindex was building "
+                        "Memory index changed while reindex was building "
                         f"(expected revision {expected_forget_revision}, found {live}); "
                         "retry the full reindex."
                     )
@@ -1107,13 +1165,13 @@ class SQLiteMemoryStore:
             observed = current if candidate is None else {
                 key: current[key] for key in expected if key in current
             }
-            if ({key: entry.hash for key, entry in observed.items()}
-                    != {key: entry.hash for key, entry in expected.items()}):
+            if ({key: entry.publication_identity for key, entry in observed.items()}
+                    != {key: entry.publication_identity for key, entry in expected.items()}):
                 raise MemoryIndexSourceChangedError(
                     "Memory source changed while refresh was being prepared; retry the index refresh."
                 )
             if candidate is None and any(
-                key not in current or current[key].hash != entry.hash
+                key not in current or current[key].publication_identity != entry.publication_identity
                 for key, entry in prepared_snapshots.items()
             ):
                 raise MemoryIndexSourceChangedError(
@@ -1328,7 +1386,8 @@ class SQLiteMemoryStore:
                 ))
                 offset += 1
             sources.append(PreparedSource(entry.path, entry.source, entry.hash,
-                                          entry.mtime, entry.size, tuple(published_chunks)))
+                                          entry.mtime, entry.size, tuple(published_chunks),
+                                          archive_session_id=entry.archive_session_id))
         self.publish_prepared_index(
             PreparedIndexRevision(tuple(sources), js_json_stringify(published_meta),
                                   workspace=workspace_root, replace_all=bool(rebuild),
@@ -1361,9 +1420,13 @@ class SQLiteMemoryStore:
                                           end_line=chunk.end_line + cutoff_index) for chunk in after),
         ) if js_trim(chunk.text)]
 
-    @staticmethod
-    def _read_source_snapshots(workspace: MemoryWorkspace, *,
+    def _read_source_snapshots(self, workspace: MemoryWorkspace, *,
                                selection: _IndexSourceSelection | None = None) -> dict[tuple[str, str], IndexSourceSnapshot]:
+        if workspace.session_catalog is not None and workspace.origin_tombstones != self.origin_tombstones:
+            # Direct reindex callers can share a workspace across stores.
+            # Bind this discovery only, without changing the caller's filters.
+            workspace = copy(workspace)
+            workspace.origin_tombstones = self.origin_tombstones
         snapshots = {}
         files = (workspace.discover_indexable_files() if selection is None else
                  workspace.discover_indexable_files(sources=selection.sources, paths=selection.paths))

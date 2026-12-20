@@ -12,7 +12,7 @@ import json
 import sqlite3
 
 from memory_remains.bootstrap._js import js_utf8_encode
-from memory_remains.index.identity import INDEX_SOURCES_TABLE, MEMORY_INDEX_META_KEY
+from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE, MEMORY_INDEX_META_KEY
 
 
 CHUNK_DETAILS_TABLE = "memory_index_chunk_details"
@@ -65,6 +65,7 @@ class PreparedSource:
     mtime: float
     size: int
     chunks: tuple[PreparedChunk, ...] = ()
+    archive_session_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "chunks", tuple(self.chunks))
@@ -91,6 +92,14 @@ def ensure_publication_schema(db: sqlite3.Connection) -> None:
     that absence explicitly and invalidate their source fingerprints so normal
     refresh replaces them through the prepared publication path.
     """
+    # Keep the identity with its published source, including through restart,
+    # partial replacement and deletion. Older source rows need no migration.
+    db.execute(
+        f"CREATE TABLE IF NOT EXISTS {INDEX_ARCHIVE_OWNERS_TABLE} ("
+        "source TEXT NOT NULL CHECK (source='sessions'), path TEXT NOT NULL, session_id TEXT NOT NULL, "
+        "PRIMARY KEY (source, path), "
+        f"FOREIGN KEY (source, path) REFERENCES {INDEX_SOURCES_TABLE}(source, path) ON DELETE CASCADE) STRICT"
+    )
     db.execute(
         f"CREATE TABLE IF NOT EXISTS {CHUNK_DETAILS_TABLE} ("
         "chunk_id TEXT PRIMARY KEY REFERENCES chunks(id) ON DELETE CASCADE, "
@@ -227,6 +236,9 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
                                  (entry.source, entry.path)).fetchone()[0]
         db.execute(f"INSERT INTO {INDEX_SOURCES_TABLE} VALUES (?, ?, ?, ?, ?, ?)",
                    (entry.source, entry.path, entry.hash, entry.mtime, entry.size, chunk_count))
+        if entry.archive_session_id is not None:
+            db.execute(f"INSERT INTO {INDEX_ARCHIVE_OWNERS_TABLE} (source, path, session_id) VALUES (?, ?, ?)",
+                       (entry.source, entry.path, entry.archive_session_id))
     db.execute(
         "INSERT INTO memory_index_meta(key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",

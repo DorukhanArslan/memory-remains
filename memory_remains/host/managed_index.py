@@ -129,10 +129,10 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         self._memory_watch_facts: deque[dict[str, int]] = deque(maxlen=4096)
         self._memory_watch_settlements: deque[dict[str, Any]] = deque(maxlen=256)
         super().__init__(config, None, revision_fence=revision_fence, artifact_provenance=artifact_provenance)
-        if memory_publication == "on-search" and workspace.is_session_forgotten is None:
-            # The opted-in managed producer owns this index database. Read its
-            # existing agent tombstones without copying them into the catalog;
-            # an explicit host predicate remains authoritative.
+        if workspace.session_catalog is not None:
+            # The publication controller also discovers sessions outside reindex.
+            self.bind_session_catalog(workspace)
+        elif memory_publication == "on-search" and workspace.is_session_forgotten is None:
             workspace.is_session_forgotten = self.is_session_forgotten
         if (memory_publication == "on-search"
                 and "memory" in (workspace.index_sources or ("memory", "sessions"))):
