@@ -42,3 +42,13 @@ Private sessions skip automatic and forced flushes. Resetting one preserves its 
 An independent visibility reader can veto recording even when the workspace catalog permits it. The search checks privacy again when its queued recall worker starts. Serialize external permission changes with your own requests when you need a transaction across separate systems. An earlier authorized write remains committed when a later operation is denied.
 
 These safeguards describe SDK host behavior. The [pinned OpenClaw search tool](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/tools.ts#L448-L478) submits surfaced primary hits when Dreaming is enabled. That code alone does not establish how a Gateway chooses a private session's store.
+
+## Keep Active Memory prompts out of search
+
+An Active Memory recall run can search permitted conversations. Its own prompt stays out of the session index. The SDK recognizes the [OpenClaw recall ID, key suffix and plugin owner](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/active-memory-recall-session.ts). Quoting a recall ID in an ordinary note or conversation has no effect.
+
+Supply the same session catalog whenever you open the workspace, including with `reindex=False`. The SDK checks the recorded owner of the transcript window. Each archive has its own identity, so an earlier conversation stays visible when a later run reuses the ID. A missing historical owner supplies no evidence of a recall run. If reading the owner fails, session search cannot proceed. Memory-only search remains available.
+
+When opening a low-level `SQLiteMemoryStore` directly, call `store.bind_session_catalog(workspace)` before searching an existing index. The workspace supplies the catalog or the standalone session directory. Without that metadata the store can recognize only recall IDs in paths.
+
+Search excludes old prompt rows before applying keyword, path and vector limits. A successful refresh of the affected session sources removes those rows from the index. A failed refresh leaves the prior publication intact with the same search filter. No transcript or archive is deleted.

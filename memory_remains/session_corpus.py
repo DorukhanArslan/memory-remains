@@ -25,7 +25,9 @@ from memory_remains.session_artifacts import (
     parse_usage_counted_session_id_from_file_name,
 )
 from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
-from memory_remains.session_visibility import is_incognito_session_key
+from memory_remains.session_visibility import (
+    ActiveMemoryRecallSources, is_active_memory_recall_session, is_incognito_session_key,
+)
 from memory_remains.tools.common import MemoryToolError
 from memory_remains.session_entry import (
     SessionEntry,
@@ -63,6 +65,11 @@ def is_memory_session_indexable(
     entry: Mapping[str, Any], archived_session_key: str | None = None,
 ) -> bool:
     """Native manager admission, distinct from catalog enumeration and ingestion policy."""
+    key = entry.get("sessionKey")
+    if is_active_memory_recall_session(
+        entry.get("sessionId"), key if key is not None else archived_session_key, entry.get("pluginOwnerId"),
+    ):
+        return False
     if (entry.get("generatedByDreamingNarrative") or entry.get("generatedByCronRun")
             or entry.get("sessionKind") in {"cron", "heartbeat"}):
         return False
@@ -112,10 +119,28 @@ class MemoryRemainsSessionCorpus:
     def sessions_dir(self) -> Path:
         return self.state_dir / "agents" / self.agent_id / "sessions"
 
+    def file_recall_sources(self, sessions: Mapping[str, Any] | None = None) -> ActiveMemoryRecallSources:
+        """Identify helper files in a standalone sessions.json owner."""
+        if sessions is None:
+            sessions = self._read_session_store(strict=True)
+        live = set()
+        for key, entry in sessions.items():
+            if not isinstance(entry, dict) or not is_active_memory_recall_session(
+                entry.get("sessionId"), key, entry.get("pluginOwnerId"),
+            ):
+                continue
+            if isinstance(entry.get("sessionId"), str):
+                live.add(entry["sessionId"])
+            name = entry.get("sessionFile")
+            if isinstance(name, str) and name.endswith(".jsonl"):
+                live.add(name[:-6])
+        return ActiveMemoryRecallSources(normalize_session_agent_id(self.agent_id), frozenset(live))
+
     def discover_files(self) -> list[SessionCorpusFile]:
         if self.catalog is not None:
             return self._discover_catalog_files()
         sessions = self._read_session_store()
+        helpers = self.file_recall_sources(sessions)
         cron_generated_keys = _cron_generated_session_keys(sessions)
         files: list[SessionCorpusFile] = []
         summaries = [(key, value) for key, value in sessions.items()
@@ -130,6 +155,8 @@ class MemoryRemainsSessionCorpus:
             if not path.is_file() or not _is_inside(path, self.sessions_dir.resolve()):
                 continue
             session_id = file_name[: -len(".jsonl")]
+            if helpers.excludes(file_name):
+                continue
             if self.is_forgotten is not None and self.is_forgotten(session_id):
                 continue
             files.append(
@@ -200,6 +227,7 @@ class MemoryRemainsSessionCorpus:
                     and key[key.find(":", 6) + 1:].startswith("internal-session-effects:"))
         }
         lineage = {instance.session_key: instance.entry for instance in snapshot.instances}
+        windows = {instance.session_id: instance for instance in snapshot.instances}
         lineage.update(summaries)
         cron_keys = _cron_generated_session_keys(lineage)
         active: dict[str, dict[str, Any]] = {}
@@ -230,10 +258,15 @@ class MemoryRemainsSessionCorpus:
                 continue
             session_key = js_trim(key)
             updated = data.get("updatedAt")
+            # A current node can omit the recorded owner after an update.
+            # Unknown historical provenance cannot inherit a later plugin.
+            window = windows.get(session_id)
+            plugin = window.entry.get("pluginOwnerId") if window and window.provenance_known else None
             active[session_id] = {
                 "agentId": owner, "artifactKind": "active-session", "sessionFile": session_key,
                 "sessionId": session_id, "transcriptSource": "sqlite", "storePath": str(catalog.store_path),
                 **({"sessionKey": session_key} if session_key else {}),
+                **({"pluginOwnerId": plugin} if plugin else {}),
                 **({"updatedAtMs": updated} if isinstance(updated, int | float) and not isinstance(updated, bool) and math.isfinite(updated) else {}),
                 **classified(key, data), **revision(owner, session_id, session_key),
             }
@@ -293,12 +326,18 @@ class MemoryRemainsSessionCorpus:
             # Check the current origins ledger before opening any transcript.
             forgotten = forgotten.union(self.origin_tombstones([entry["sessionId"] for entry in entries]))
         archived = {item.archive_name: item for item in snapshot.archives}
+        helpers = {window.session_id for window in snapshot.instances if is_active_memory_recall_session(
+            window.session_id, window.session_key,
+            window.entry.get("pluginOwnerId") if window.provenance_known else None,
+        )}
         admitted = []
         for entry in entries:
             session_id = entry["sessionId"]
             if session_id in forgotten or (self.is_forgotten is not None and self.is_forgotten(session_id)):
                 continue
             archive = archived.get(Path(entry["sessionFile"]).name) if entry["artifactKind"] == "archive-artifact" else None
+            if entry["artifactKind"] != "archive-artifact" and session_id in helpers:
+                continue
             if is_memory_session_indexable(entry, archive.session_key if archive is not None else None):
                 admitted.append(entry)
         return admitted
@@ -510,12 +549,18 @@ class MemoryRemainsSessionCorpus:
             return True
         return role == "assistant" and normalized == HEARTBEAT_TOKEN
 
-    def _read_session_store(self) -> dict[str, Any]:
+    def _read_session_store(self, *, strict: bool = False) -> dict[str, Any]:
         path = self.sessions_dir / "sessions.json"
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError):
+        except FileNotFoundError:
             return {}
+        except json.JSONDecodeError:
+            if strict:
+                raise
+            return {}
+        if strict and not isinstance(data, dict):
+            raise MemoryToolError("Session ownership metadata must be an object.")
         return data if isinstance(data, dict) else {}
 
 
