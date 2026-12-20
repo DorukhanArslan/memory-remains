@@ -112,9 +112,17 @@ def _admitted(
     ):
         return None
     if entry.transcript_source == "file":
-        if ingestion.extract_agent_id_from_session_path(entry.session_file) != agent:
+        # Compare the supplied spelling before any path normalization. A nested
+        # archive with a familiar basename has no authority over an active file.
+        path = Path(entry.session_file)
+        if (
+            not path.is_absolute()
+            or ".." in path.parts
+            or str(path) != entry.session_file
+            or ingestion.extract_agent_id_from_sessions_dir(str(path.parent)) != agent
+        ):
             return None
-        filename = Path(entry.session_file).name
+        filename = path.name
         if filename != f"{entry.session_id}.jsonl" or not is_primary_session_transcript_file_name(filename):
             return None
     source = ingestion.session_ingestion_source_from_corpus(entry)
