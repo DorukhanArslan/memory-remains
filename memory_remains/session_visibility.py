@@ -596,16 +596,18 @@ def filter_memory_search_hits_by_session_visibility(
     mode = policy.effective_visibility(sandboxed)
     requester_agent = _strict_requester_agent(requester_session_key, agent_id, policy) if requester_session_key else None
     scoped_agent = _text(agent_id) or requester_agent
-    guard = _access_checker(context, requester_session_key, requester_agent, sandboxed) if requester_session_key else None
-    store = {key: value for key, value in context.load_catalog().items() if not is_incognito_session_key(key)}
     identities = [(hit, extract_transcript_identity_from_sessions_memory_hit(hit["path"]))
                   for hit in hits if hit.get("source") == "sessions"]
     archive_names = list(dict.fromkeys(
         hit["path"].replace("\\", "/").rsplit("/", 1)[-1]
         for hit, identity in identities if identity and identity["archived"]
     ))
-    archives = context.load_archives(archive_names, scoped_agent) if context.load_archives else []
+    archives = context.load_archives(archive_names, scoped_agent) if archive_names and context.load_archives else []
     archive_by_name = {entry["archiveName"]: entry for entry in archives}
+    # Archive discovery can outlive a change of chat type, alias or child owner.
+    # Resolve both the ownership guard and private recall against the later metadata.
+    guard = _access_checker(context, requester_session_key, requester_agent, sandboxed) if requester_session_key else None
+    store = {key: value for key, value in context.load_catalog().items() if not is_incognito_session_key(key)}
     trusted = bool(trusted_agent_scope and scoped_agent and not requester_session_key and not recall)
     anchor = _text(recall.get("anchorSessionKey")) if recall else ""
     recall_agent = resolve_session_agent_id(anchor, policy.default_agent_id) if anchor else None
