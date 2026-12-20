@@ -104,3 +104,9 @@ The comparison is exact for JSON values. Arrays preserve order. Object keys comp
 3. Use the default single-argument dispatch where possible. For other signatures, add only argument or result transport in [oracle.cjs](oracle.cjs) and [python_side.py](python_side.py). Execute the implementation being reviewed. Never synthesize the expected value in the adapter.
 4. Document scope and representation changes here. Keep raw values before any projection. Add a mutation or failure test in [test_probes.py](../tests/test_probes.py).
 5. Run the full CLI and inspect both outcomes. Record newly found differences with severity, decision and reproduction evidence. Updating the known-open fingerprint requires review. It cannot convert a mismatch to an agreement.
+
+### Embedding response diagnostics
+
+The vector reader accepts a caller-supplied context. Use the constant provider context `openai embeddings failed` in the paired reader and the offline SDK request. The earlier run used `fixture` and exposed the Python exception name. This projection compares the actual provider code and the entire message. A missing code remains visible through the exception name. No values or character ranges are removed from either message. Test valid vectors, duplicate or invalid indices and mixed positional and indexed batches. The provider's live HTTP context, including the configured model, stays outside this comparison.
+
+The initial observation files and mismatch hashes remain unchanged. A newly equal result still requires review. Invalid type, shape or order must fail before publication even when an upstream helper accepts a size that the local index cannot store.

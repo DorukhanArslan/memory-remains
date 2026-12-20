@@ -36,7 +36,9 @@ def _embedding_order(data: list) -> dict:
         try:
             value = {"vectors": provider.embed_documents(["alpha", "beta"])}
         except (KeyError, ValueError, TypeError) as exc:
-            value = {"error": type(exc).__name__, "message": str(exc)}
+            # Compare the provider's machine-readable error code and the full
+            # diagnostic, just as the TypeScript adapter does.
+            value = {"error": getattr(exc, "code", type(exc).__name__), "message": str(exc)}
         if request.call_count != 1 or request.call_args.kwargs["json"]["input"] != [
             "alpha",
             "beta",

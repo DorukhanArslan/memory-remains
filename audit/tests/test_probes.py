@@ -36,6 +36,20 @@ class ProbeTest(unittest.TestCase):
         self.assertCountEqual(ids, [spec["id"] for spec in imports.requests()])
         self.assertIn("await load(source)", imports.import_driver())
 
+    def test_embedding_code_and_diagnostic_are_both_compared(self):
+        name = "embedding-order"
+        target = probes.contracts()[name]["symbols"]["python"][0]
+        rows = probes.cases()[name]["duplicate"]
+        observed = probes.observe(name, target, rows)
+        expected = {
+            "error": "INVALID_EMBEDDING_RESPONSE",
+            "message": "openai embeddings failed: duplicate index 0 at position 1",
+        }
+        self.assertEqual(observed, expected)
+        for changed in (dict(expected, error="ValueError"), dict(expected, message="duplicate")):
+            with self.subTest(changed=changed):
+                self.assertFalse(probes.equal(observed, changed))
+
     def test_known_cases_have_actionable_triage(self):
         known = json.loads((probes.HERE.parent / "baseline/open.json").read_text())
         triage = json.loads((probes.HERE / "triage.json").read_text())
