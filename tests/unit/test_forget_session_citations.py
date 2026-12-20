@@ -25,6 +25,8 @@ CROSS_REFERENCE = "[main/sessions/main/survivor#L2] User: See [main/sessions/mai
         pytest.param(BY_LABEL, "", id="other-session-label"),
         pytest.param(BY_PATH, "", id="other-session-path"),
         pytest.param(f"- [main:other] {QUOTE}\r\n", "", id="other-session-scope"),
+        pytest.param(f"- [other:survivor] {QUOTE}\r\n", "", id="other-agent-scope"),
+        pytest.param(f"- [other:target] {QUOTE}\r\n", "", id="other-agent-same-id"),
         pytest.param("", CROSS_REFERENCE, id="other-session-cites-target"),
         pytest.param(BY_LABEL + BY_PATH, CROSS_REFERENCE, id="combined"),
     ],
@@ -33,6 +35,33 @@ def test_forget_preserves_other_sessions_on_disk(
     tmp_path: Path, other_quotes: str, other_reference: str
 ) -> None:
     _check_quotation_removal(tmp_path, QUOTE, other_quotes, other_reference)
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        pytest.param(f"Session ID: survivor\n{QUOTE}\r\n", id="session-label"),
+        pytest.param(f"- Session ID: survivor\n  - {QUOTE}\r\n", id="list-parent"),
+        pytest.param(f"## From main:survivor\n{QUOTE}\r\n", id="scope-heading"),
+        pytest.param(f"## From [main/sessions/main/survivor#L2]\n{QUOTE}\r\n", id="path-heading"),
+    ],
+)
+def test_forget_preserves_quoted_body_under_another_session(tmp_path: Path, block: str) -> None:
+    shared_row = f"[main/sessions/main/survivor#L2] {QUOTE}\r\n"
+    _check_quotation_removal(tmp_path, QUOTE, block + "# Candidates\n", shared_row)
+
+
+def test_mention_inside_a_shared_quote_cannot_override_its_owner(tmp_path: Path) -> None:
+    quote = "User: See [main:target] for details."
+    retained = f"## From main:survivor\n{quote}\n"
+    shared_row = f"[main/sessions/main/survivor#L2] {quote}\r\n"
+    _check_forget_files(
+        tmp_path,
+        original_note=retained + f"- [main:target] {quote}\n",
+        retained_note=retained,
+        original_corpus=f"[main/sessions/main/target#L1] {quote}\n" + shared_row,
+        retained_corpus=shared_row,
+    )
 
 
 @pytest.mark.parametrize(
@@ -56,16 +85,31 @@ def test_url_alone_cannot_select_a_session_heading() -> None:
 def _check_quotation_removal(
     tmp_path: Path, quote: str, other_quotes: str, other_reference: str
 ) -> None:
-    root = tmp_path / "workspace"
-    note = root / "MEMORY.md"
-    corpus = root / "memory/.dreams/session-corpus/2026-08-26.txt"
-    corpus.parent.mkdir(parents=True)
     retained_note = "# Long-Term Memory\r\nKeep this.\n" + other_quotes
     retained_corpus = (
         "[main/sessions/main/survivor#L1] User: Keep this unrelated fact.\n" + other_reference
     )
-    original_note = retained_note + f"- Candidate: {quote}\r\n"
-    original_corpus = f"[main/sessions/main/target#L1] {quote}\r\n" + retained_corpus
+    _check_forget_files(
+        tmp_path,
+        original_note=retained_note + f"- Candidate: {quote}\r\n",
+        retained_note=retained_note,
+        original_corpus=f"[main/sessions/main/target#L1] {quote}\r\n" + retained_corpus,
+        retained_corpus=retained_corpus,
+    )
+
+
+def _check_forget_files(
+    tmp_path: Path,
+    *,
+    original_note: str,
+    retained_note: str,
+    original_corpus: str,
+    retained_corpus: str,
+) -> None:
+    root = tmp_path / "workspace"
+    note = root / "MEMORY.md"
+    corpus = root / "memory/.dreams/session-corpus/2026-08-26.txt"
+    corpus.parent.mkdir(parents=True)
     note.write_bytes(original_note.encode())
     corpus.write_bytes(original_corpus.encode())
     store_memory_preimage(root, original_note, now_ms=1000)
@@ -112,26 +156,22 @@ def _check_quotation_removal(
         pytest.param(
             "[main/sessions/main/target#L1] User: See main:other\n", id="target-cites-other-scope"
         ),
+        pytest.param(
+            "[main/sessions/main/target#L1] User: See [other:survivor]\n",
+            id="target-cites-other-agent-scope",
+        ),
     ],
 )
 def test_cross_reference_cannot_seed_deletion_of_a_copy(tmp_path: Path, reference: str) -> None:
-    corpus = tmp_path / "memory/.dreams/session-corpus/2026-08-26.txt"
-    corpus.parent.mkdir(parents=True)
     retained = reference.replace("\n", "\r\n")
-    corpus.write_bytes((retained + f"[main/sessions/main/target#L1] {QUOTE}").encode())
-    note = tmp_path / "MEMORY.md"
-    copied = retained.split("] ", 1)[1].encode()
-    note.write_bytes(copied + QUOTE.encode())
-    report = forget_memory_entries(
-        config=MemoryConfig(tmp_path),
-        agent_id="main",
-        origins=MemoryEntryOriginLedger(lambda _: tmp_path / "ledger.sqlite"),
-        session_ids=["target"],
+    copied = retained.split("] ", 1)[1]
+    _check_forget_files(
+        tmp_path,
+        original_note=copied + QUOTE,
+        retained_note=copied,
+        original_corpus=retained + f"[main/sessions/main/target#L1] {QUOTE}",
+        retained_corpus=retained,
     )
-    assert not report.refusals
-    assert report.artifacts["sessionCorpusLines"] == report.artifacts["memoryLines"] == 1
-    assert note.read_bytes() == copied
-    assert corpus.read_bytes() == retained.encode()
 
 
 def _scrub(content: str, *selected: str) -> str:
@@ -145,12 +185,56 @@ def _scrub(content: str, *selected: str) -> str:
 
 
 @pytest.mark.parametrize(
+    "retained",
+    [
+        f"Session ID: survivor\n{QUOTE}\n\n",
+        f"Session ID: survivor\n{QUOTE}\n",
+        f"- Session ID: survivor\n  - {QUOTE}\n",
+        f"1. [other:target]\n   {QUOTE}\n",
+        f"## From main:survivor\n{QUOTE}\n### Candidates\n",
+        f"## From main:survivor\n[main:survivor] More context.\n{QUOTE}\n## Candidates\n",
+        f"## From main:survivor\n~~~\n# Example\n~~~\n{QUOTE}\n## Candidates\n",
+        "~~~\n## From main:survivor\n~~~\n",
+    ],
+)
+def test_quote_ownership_stops_at_the_next_entry(retained: str) -> None:
+    assert _scrub(retained + f"- Candidate: {QUOTE}\n") == retained
+
+
+def test_numbered_foreign_scope_does_not_protect_a_more_indented_sibling() -> None:
+    retained = f"1. [other:target]\n   {QUOTE}\n"
+    assert _scrub(retained + f"  2. {QUOTE}\n") == retained
+
+
+@pytest.mark.parametrize(
+    "selected",
+    [
+        f"- [main:target] {QUOTE}\n",
+        f"### From main:target\n{QUOTE}\n",
+        f"Session ID: target\n{QUOTE}\n",
+        f"<!-- memory-remains-memory-promotion:selected -->\n- {QUOTE}\n",
+    ],
+)
+def test_explicit_target_inside_another_session_heading_is_still_removed(selected: str) -> None:
+    retained = f"## From main:survivor\n{QUOTE}\n"
+    assert _scrub(retained + selected) == retained
+
+
+def test_indented_session_heading_cannot_delete_its_list_sibling() -> None:
+    parent = "- Parent.\n"
+    sibling = "- Keep this sibling.\n"
+    assert _scrub(parent + "  ## Session ID: target\n  Remove.\n" + sibling) == parent + sibling
+
+
+@pytest.mark.parametrize(
     "citation",
     [
         "sEsSiOn ID: survivor;",
         "Session ID: Target;",
         "main:other",
         "[main:other.jsonl#L2]",
+        "([other-agent:target#L2])",
+        "[main:target][other:survivor]",
         "[other/sessions/main/target#L3]",
         "[main/sessions/other/target#L4]",
         "[see also](sessions/main/other#L5)",
@@ -176,6 +260,10 @@ def test_scope_protection_respects_boundaries_and_selected_ids() -> None:
         f"- [main:target.jsonl] {QUOTE}\n"
         f"- [main:sessions/main/target#L2] {QUOTE}\n"
         f"- Unrelated prefix domain:survivor {QUOTE}\n"
+        f"- Meeting [12:30] {QUOTE}\n"
+        f"- [mailto:user@example.org] {QUOTE}\n"
+        f"- See https://example.org/[other:survivor] {QUOTE}\n"
+        f"- See https://example.org/?q=[other:survivor] {QUOTE}\n"
         f"- Session key agent:main:dm:alice {QUOTE}\n"
         f"- See https://example.org/main:survivor {QUOTE}\n"
         "## From main:target and main:other\nRemove both.\n"
