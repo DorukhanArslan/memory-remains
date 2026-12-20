@@ -27,7 +27,7 @@ from memory_remains.config import MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenance, MemoryArtifactProvenanceStore
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
-from memory_remains.consolidation.recall import record_short_term_recalls
+from memory_remains.consolidation.recall import contains_transcript_turn, record_short_term_recalls
 from memory_remains.consolidation.store import memory_workspace_lock
 
 DAILY_INGESTION_SCORE = 0.62
@@ -377,7 +377,12 @@ def build_daily_ingestion_results(
         default_observed_at=default_observed_at,
         recorded=recorded,
     )
-    chunks = build_daily_snippet_chunks(strip_managed_daily_dreaming_lines(_LINE_SPLIT_RE.split(raw)), limit)
+    lines = strip_managed_daily_dreaming_lines(_LINE_SPLIT_RE.split(raw))
+    # Chunking combines list continuations and collapses whitespace. Blank
+    # transcript lines first so retained notes keep their source positions.
+    chunks = build_daily_snippet_chunks(
+        ["" if contains_transcript_turn(line) else line for line in lines], limit
+    )
     results: list[dict[str, Any]] = []
     for chunk in chunks:
         row: dict[str, Any] = {

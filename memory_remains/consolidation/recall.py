@@ -306,7 +306,8 @@ def record_short_term_recalls(
             normalized_path = normalize_memory_path(str(result.get("path") or ""))
             if not is_workspace_contained_path(config.workspace_dir, normalized_path):
                 continue
-            raw_snippet = normalize_snippet(str(result.get("snippet") or ""))
+            source_snippet = str(result.get("snippet") or "")
+            raw_snippet = normalize_snippet(source_snippet)
             snippet = truncate_short_term_snippet(raw_snippet)
             start_line = to_int(result.get("startLine"), 1)
             end_line = to_int(result.get("endLine"), start_line)
@@ -319,7 +320,7 @@ def record_short_term_recalls(
             ):
                 continue
             if is_contaminated_dreaming_snippet(
-                raw_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
+                source_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
                 and is_short_term_session_corpus_path(normalized_path),
             ):
                 continue
@@ -610,6 +611,15 @@ def undecorate_search_results(results: Iterable[Mapping[str, Any]]) -> list[dict
     return undecorated
 
 
+def contains_transcript_turn(raw: str) -> bool:
+    """Check role labels on logical lines before the text is flattened."""
+    # A pasted transcript can start with a byte order mark or a logical line
+    # break inside a single Markdown line. Inspect those boundaries before
+    # flattening the claim. Keep breaks after a role label as whitespace.
+    lines = raw.replace("\ufeff", "\n").strip().splitlines(keepends=True)
+    return any(_RAW_TRANSCRIPT_TURN_RE.match(line.lstrip()) for line in lines)
+
+
 def is_contaminated_dreaming_snippet(
     raw: str, *, allow_transcript_turn_snippet: bool = False) -> bool:
     """True for snippets that are pipeline scaffolding rather than memory content.
@@ -620,8 +630,8 @@ def is_contaminated_dreaming_snippet(
     ``Candidate:``/``Reflections:`` narrative lines with confidence, evidence,
     status and recall fields.
     """
-    # Keep the existing filter for role markers hidden behind Python-only
-    # whitespace such as NEXT LINE. This projection never becomes claim text.
+    # Preserve the existing checks for scaffolding with control whitespace.
+    # This projection never becomes claim text.
     snippet = " ".join(normalize_snippet(raw).split())
     if not snippet:
         return False
@@ -633,7 +643,7 @@ def is_contaminated_dreaming_snippet(
     if (
         _RAW_SESSION_METADATA_RE.search(snippet)
         or summary_header.match(snippet)
-        or (not allow_transcript_turn_snippet and _RAW_TRANSCRIPT_TURN_RE.match(snippet))
+        or (not allow_transcript_turn_snippet and contains_transcript_turn(raw))
         or _MEMORY_FLUSH_PROMPT_RE.search(snippet)
         or _PROMOTION_SCORE_METADATA_RE.search(snippet)
     ):

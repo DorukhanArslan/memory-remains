@@ -123,10 +123,11 @@ def normalize_short_term_recall_store(
         last_at = entry["lastRecalledAt"] if isinstance(entry.get("lastRecalledAt"), str) else now_iso
         claim = _nonblank(entry.get("claimHash"))
         project = normalize_project_key_list(entry.get("projectKey"))
-        snippet = normalize_snippet(entry["snippet"]) if isinstance(entry.get("snippet"), str) else ""
-        if snippet and is_contaminated_dreaming_snippet(
-            snippet, allow_transcript_turn_snippet=bool(_CORPUS_PATH.search(path))):
+        raw_snippet = entry["snippet"] if isinstance(entry.get("snippet"), str) else ""
+        if raw_snippet and is_contaminated_dreaming_snippet(
+            raw_snippet, allow_transcript_turn_snippet=bool(_CORPUS_PATH.search(path))):
             continue
+        snippet = normalize_snippet(raw_snippet)
         query_hashes = _strings(entry.get("queryHashes"))[:MAX_QUERY_HASHES]
         user_hashes = (_strings(entry["userQueryHashes"])[:MAX_QUERY_HASHES] if isinstance(entry.get("userQueryHashes"), list)
                        else query_hashes.copy() if daily == 0 and grounded == 0 else None)
