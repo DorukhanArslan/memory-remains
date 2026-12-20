@@ -302,3 +302,126 @@ def test_delivery_remains_reserved_until_the_last_settlement_attempt(tmp_path):
     [receipt] = _history(tmp_path, job)
     assert receipt["runId"] == attempts[0].runtime_state["runningReceiptId"]
     assert receipt["status"] == "ok" and receipt["deliveryStatus"] == "delivered"
+
+
+@pytest.mark.parametrize("phase", ["model", "delivery"])
+def test_intermittent_process_metadata_cannot_release_a_live_worker(tmp_path, phase):
+    """Two consecutive reads of this process's start time may disagree."""
+    from memory_remains.host import lifecycle
+
+    clock = NOW - MINUTE
+    active, release = Event(), Event()
+    sent = []
+
+    def pause():
+        active.set()
+        assert release.wait(15)
+
+    def reply(run):
+        if phase == "model":
+            pause()
+        return ALERT
+
+    def send(message):
+        sent.append(message)
+        if phase == "delivery":
+            pause()
+
+    owner = {**lifecycle._writer_process(), "start": 42}
+    with patch.object(lifecycle, "_writer_process", return_value=owner) as identity:
+        with HostKit.open(tmp_path, now_ms=lambda: clock) as kit:
+            first = kit.heartbeat_scheduler(SESSION, reply=reply, send=send)
+            other = kit.heartbeat_scheduler(SESSION, reply=reply, send=send)
+            job = _schedule(first)
+            clock = NOW
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(first._check)
+                try:
+                    assert active.wait(15)
+                    live = _saved(tmp_path)
+                    identity.side_effect = [{**owner, "start": None}, owner]
+                    other._check()
+                    assert _saved(tmp_path) == live and not _history(tmp_path, job)
+                finally:
+                    identity.side_effect = None
+                    release.set()
+                future.result(timeout=15)
+            other.close()
+            first.close()
+    [receipt] = _history(tmp_path, job)
+    assert sent == [ALERT]
+    assert receipt["runId"] == live.runtime_state["runningReceiptId"]
+    assert receipt["deliveryStatus"] == "delivered"
+
+
+def _forked_worker(root, parent_scope):
+    from memory_remains import heartbeat_policy
+
+    sent = []
+    with HostKit.open(root, now_ms=lambda: NOW) as kit:
+        worker = kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT, send=sent.append)
+        worker._check()
+        worker.close()
+    assert sent == [ALERT]
+    assert heartbeat_policy._EXECUTION_SCOPE != parent_scope
+    assert not heartbeat_policy._active_executions
+
+
+@pytest.mark.skipif("fork" not in multiprocessing.get_all_start_methods(), reason="POSIX fork")
+def test_first_child_job_survives_fork_during_a_registry_update(tmp_path):
+    from memory_remains import heartbeat_policy
+
+    with HostKit.open(tmp_path, now_ms=lambda: NOW - MINUTE) as kit:
+        first = kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT)
+        job = _schedule(first)
+        first.close()
+    with heartbeat_policy.heartbeat_execution() as owner:
+        child = multiprocessing.get_context("fork").Process(
+            target=_forked_worker, args=(tmp_path, owner["scope"])
+        )
+        with heartbeat_policy._execution_lock:
+            child.start()
+        child.join(10)
+        if child.is_alive():
+            child.kill()
+            child.join()
+        assert child.exitcode == 0
+        assert owner["invocation"] in heartbeat_policy._active_executions
+    [receipt] = _history(tmp_path, job)
+    assert receipt["deliveryStatus"] == "delivered"
+
+
+@pytest.mark.parametrize("missing", ["start", "boot", "machine", "namespace"])
+def test_incomplete_claim_metadata_does_not_block_future_slots(tmp_path, missing):
+    from memory_remains.host import lifecycle
+
+    clock = NOW - MINUTE
+    store = FileAutomationStore(tmp_path)
+    sent = []
+    owner = {**lifecycle._writer_process(), "start": 42, "machine": "local", "boot": "one", "namespace": "test"}
+    partial = owner.copy()
+    partial.pop(missing)
+    if missing == "start":
+        partial["start"] = None
+    with HostKit.open(tmp_path, automation_store=store, now_ms=lambda: clock) as kit:
+        first = kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT, send=sent.append)
+        job = _schedule(first)
+        clock = NOW
+        with (
+            patch.object(lifecycle, "_writer_process", return_value=partial),
+            patch.object(store, "complete_session_job", side_effect=OSError("Save failed")),
+        ):
+            first._check()
+        first.close()
+    assert _saved(tmp_path).running_at_ms == NOW and sent == [ALERT]
+    with patch.object(lifecycle, "_writer_process", return_value=owner):
+        with HostKit.open(tmp_path, automation_store=store, now_ms=lambda: clock) as kit:
+            resumed = kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT, send=sent.append)
+            resumed._check()
+            assert _saved(tmp_path).running_at_ms is None
+            [receipt] = _history(tmp_path, job)
+            assert receipt["deliveryStatus"] == "unknown" and sent == [ALERT]
+            clock += MINUTE
+            resumed._check()
+            resumed.close()
+    assert sent == [ALERT, ALERT]
