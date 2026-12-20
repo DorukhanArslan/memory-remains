@@ -91,6 +91,7 @@ from memory_remains.consolidation.policy import (
     DEFAULT_RECENCY_HALF_LIFE_DAYS,
 )
 from memory_remains.consolidation.recall import (
+    contains_transcript_turn,
     is_contaminated_dreaming_snippet,
     is_short_term_memory_path,
     is_short_term_session_corpus_path,
@@ -103,6 +104,7 @@ from memory_remains.consolidation.store import (
     phase_signal_store_path,
     read_canonical_phase_signal_store as read_phase_signal_store,
     read_canonical_recall_store as read_recall_store,
+    read_store_entries,
     recall_store_path,
     write_recall_store,
 )
@@ -601,7 +603,7 @@ def _readable_store_entries(store: dict[str, Any]) -> dict[str, Any]:
         )
         if not path or not lines_ok or entry.get("source") != "memory":
             continue
-        snippet = normalize_snippet(str(entry.get("snippet") or ""))
+        snippet = str(entry.get("snippet") or "")
         if snippet and is_contaminated_dreaming_snippet(
             snippet, allow_transcript_turn_snippet=is_short_term_session_corpus_path(path)):
             continue
@@ -731,7 +733,7 @@ def _plan_apply_stage(
         item = _rehydrate_promotion_candidate(workspace_dir, candidate)
         after = _promotion_source_fingerprint(workspace_dir, candidate)
         if before == after and item is not None and not is_contaminated_dreaming_snippet(item.snippet):
-            plan.rehydrated.append(item)
+            plan.rehydrated.append(replace(item, snippet=normalize_snippet(item.snippet)))
             plan.source_fingerprints[candidate.key] = after
         elif item is None:
             plan.reject(candidate.key, "source rehydration", "source rehydration failed")
@@ -1587,6 +1589,13 @@ def _mark_promoted(path: Path, candidates: list[PromotionCandidate], now_ms: int
             entry["endLine"] = candidate.end_line
             entry["snippet"] = candidate.snippet
             entry["promotedAt"] = now_iso
+    # A stricter admission rule can hide a legacy transcript from ranking.
+    # Publishing a different candidate must not delete that session's row.
+    for key, row in read_store_entries(path, "recall")["entries"].items():
+        if key not in store["entries"] and isinstance(row, dict):
+            text = row.get("snippet")
+            if isinstance(text, str) and contains_transcript_turn(text):
+                store["entries"][key] = row
     # ``updatedAt`` never moves backwards (upstream: the later of now and the stored value).
     store["updatedAt"] = iso_ms(max(now_ms, parse_ms(str(store.get("updatedAt") or ""), 0)))
     write_recall_store(path, store)
@@ -1699,21 +1708,21 @@ def _utf16_unit_text(value: str) -> str:
 
 def _relocate_candidate_range(
     lines: list[str], candidate: PromotionCandidate
-) -> tuple[int, int, str] | None:
+) -> tuple[int, int] | None:
     target_snippet = normalize_snippet(candidate.snippet)
     preferred_span = max(1, candidate.end_line - candidate.start_line + 1)
     if not target_snippet:
         fallback_snippet = _normalize_range_snippet(lines, candidate.start_line, candidate.end_line)
         if not fallback_snippet:
             return None
-        return candidate.start_line, candidate.end_line, fallback_snippet
+        return candidate.start_line, candidate.end_line
 
     exact_snippet = _normalize_range_snippet(lines, candidate.start_line, candidate.end_line)
     if exact_snippet == target_snippet:
-        return candidate.start_line, candidate.end_line, exact_snippet
+        return candidate.start_line, candidate.end_line
 
     max_span = min(len(lines), max(preferred_span + 3, 8))
-    best_match: tuple[int, int, str, int, int] | None = None
+    best_match: tuple[int, int, int, int] | None = None
     for start_index in range(len(lines)):
         for span in range(1, max_span + 1):
             if start_index + span > len(lines):
@@ -1726,9 +1735,9 @@ def _relocate_candidate_range(
                 continue
             distance = abs(start_line - candidate.start_line)
             if best_match is None:
-                best_match = (start_line, end_line, snippet, quality, distance)
+                best_match = (start_line, end_line, quality, distance)
                 continue
-            best_start, best_end, _, best_quality, best_distance = best_match
+            best_start, best_end, best_quality, best_distance = best_match
             best_span_delta = abs(best_end - best_start + 1 - preferred_span)
             span_delta = abs(span - preferred_span)
             if (
@@ -1740,12 +1749,9 @@ def _relocate_candidate_range(
                     and span_delta < best_span_delta
                 )
             ):
-                best_match = (start_line, end_line, snippet, quality, distance)
+                best_match = (start_line, end_line, quality, distance)
 
-    if best_match is None:
-        return None
-    start_line, end_line, snippet, _, _ = best_match
-    return start_line, end_line, snippet
+    return best_match[:2] if best_match is not None else None
 
 
 def _rehydrate_promotion_candidate(
@@ -1763,13 +1769,15 @@ def _rehydrate_promotion_candidate(
         relocated = _relocate_candidate_range(lines, candidate)
         if relocated is None:
             continue
-        start_line, end_line, snippet = relocated
+        start_line, end_line = relocated
         if line_range_overlaps_dreaming_fence(lines, start_line, end_line):
             continue
+        # The apply gate checks the selected source before normalizing it
+        # for persistence or passing the candidate to a consolidation model.
         return replace(
             candidate,
             start_line=start_line,
             end_line=end_line,
-            snippet=snippet,
+            snippet="\n".join(lines[max(0, start_line - 1) : end_line]),
         )
     return None
