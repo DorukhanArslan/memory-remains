@@ -194,6 +194,7 @@ class DailySnippetChunk:
     end_line: int
     snippet: str
     identity_snippet: str | None = None
+    context_prefix: str = ""
 
 
 def build_daily_snippet_chunks(lines: Sequence[str], limit: int) -> list[DailySnippetChunk]:
@@ -213,7 +214,8 @@ def build_daily_snippet_chunks(lines: Sequence[str], limit: int) -> list[DailySn
             return
         snippet = _build_daily_chunk_snippet(active_heading, chunk_lines)
         if utf16_len(snippet) >= DAILY_INGESTION_MIN_SNIPPET_CHARS:
-            chunks.append(DailySnippetChunk(chunk_start, chunk_end, snippet))
+            context = _build_daily_chunk_snippet(active_heading, ()) if active_heading else ""
+            chunks.append(DailySnippetChunk(chunk_start, chunk_end, snippet, context_prefix=context))
         chunk_lines = []
         chunk_start = 0
         chunk_end = 0
@@ -274,10 +276,17 @@ def build_daily_snippet_chunks(lines: Sequence[str], limit: int) -> list[DailySn
                 end_index = cursor
                 cursor += 1
             claim_body = " ".join([list_text, *continuation_lines])
-            contextual = _build_daily_list_snippet(active_heading, [text for _, text in list_ancestors], claim_body)
+            ancestors = [text for _, text in list_ancestors]
+            contextual = _build_daily_list_snippet(active_heading, ancestors, claim_body)
             is_container_only = has_nested_child and not continuation_lines and list_text.endswith(":")
             if not is_container_only and utf16_len(contextual) >= DAILY_INGESTION_MIN_SNIPPET_CHARS:
-                chunks.append(DailySnippetChunk(index + 1, end_index + 1, contextual, contextual))
+                context = (
+                    _build_daily_list_snippet(active_heading, ancestors, "")
+                    if active_heading or ancestors else ""
+                )
+                chunks.append(DailySnippetChunk(
+                    index + 1, end_index + 1, contextual, contextual, context_prefix=context
+                ))
             list_ancestors.append((indent, claim_body))
             index = end_index if nested_child_index is None else nested_child_index - 1
             if len(chunks) >= limit:
@@ -398,7 +407,11 @@ def build_daily_ingestion_results(
         # Daily keys identify the capped text. Preserve the full source
         # identity even if a later edit removes all logical separators.
         span = "\n".join(lines[chunk.start_line - 1 : chunk.end_line])
-        if utf16_len(span) > DAILY_INGESTION_MAX_SNIPPET_CHARS:
+        # A heading or parent also consumes the 280-unit budget. Only
+        # associate a body with the claim if some of that body survived.
+        if chunk.snippet != chunk.context_prefix and (
+            chunk.context_prefix or utf16_len(span) > DAILY_INGESTION_MAX_SNIPPET_CHARS
+        ):
             row["dailySourceHash"] = hash_memory_content(span)
         if chunk.identity_snippet:
             row["identitySnippet"] = chunk.identity_snippet
