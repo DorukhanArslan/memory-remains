@@ -281,11 +281,12 @@ def read_canonical_recall_store(
     from memory_remains.consolidation.store_normalization import normalize_short_term_recall_store
 
     raw = read_store_entries(path, "recall") if for_publication else _canonical_store_payload(path)
-    canonical = normalize_short_term_recall_store(raw, now_ms, for_publication=for_publication)
     archive = pending_corpus_archive(path)
     if archive and isinstance(raw, dict) and isinstance(raw.get("entries"), dict):
         for key in archive.matching_keys(raw["entries"]):
-            canonical["entries"].pop(key, None)
+            # Remove by stored key before an empty key can overwrite a live generated key.
+            del raw["entries"][key]
+    canonical = normalize_short_term_recall_store(raw, now_ms, for_publication=for_publication)
     _enforce_short_term_recall_store_retention(canonical)
     return canonical
 
@@ -299,6 +300,8 @@ def read_canonical_phase_signal_store(path: Path, now_ms: int) -> dict[str, Any]
 
 def read_phase_signal_store(path: Path, now_ms: int, *, for_update: bool = False) -> dict[str, Any]:
     """Read phase signals, dropping entries idle for more than 30 days."""
+    from memory_remains.consolidation.store_normalization import phase_signal_key
+
     try:
         raw = read_store_entries(path, "phase signal")
     except (OSError, ValueError):
@@ -312,7 +315,8 @@ def read_phase_signal_store(path: Path, now_ms: int, *, for_update: bool = False
             continue
         if _phase_signal_is_expired(entry, now_ms):
             continue
-        active_entries[key] = normalize_phase_signal_entry(key, entry)
+        logical_key = phase_signal_key(key, entry)
+        active_entries[logical_key] = normalize_phase_signal_entry(logical_key, entry)
     return {
         "version": 1,
         "updatedAt": str(raw.get("updatedAt") or iso_ms(now_ms)),
