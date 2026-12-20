@@ -79,10 +79,15 @@ def _desired(config, policy, settings):
 
 
 def _assign_next(job, stamp):
-    value = compute_job_next_run_at_ms(AutomationJob.from_json(job), stamp)
+    # Validate a changed schedule even when the operator has paused this job.
+    value = compute_job_next_run_at_ms(AutomationJob.from_json({**job, "enabled": True}), stamp)
     if value is None:
         raise ValueError("Dreaming cron schedule has no valid next run")
-    job["state"]["nextRunAtMs"] = value
+    if job.get("enabled") is False:
+        job["state"].pop("nextRunAtMs", None)
+        job["state"].pop("queuedAtMs", None)
+    else:
+        job["state"]["nextRunAtMs"] = value
 
 
 def _patch(row, desired, stamp):
@@ -93,8 +98,7 @@ def _patch(row, desired, stamp):
             row[field] = desired[field]
     schedule = _mapping(row.get("schedule"))
     updated_schedule = any(_text(schedule.get(k)) != _text(desired["schedule"].get(k)) for k in ("kind", "expr", "tz"))
-    enabling = row.get("enabled") is not True
-    row["enabled"] = True
+    # The declaration owns the schedule. An existing job retains its operator's pause.
     if updated_schedule:
         row["schedule"] = desired["schedule"]
     payload = _mapping(row.get("payload"))
@@ -104,8 +108,15 @@ def _patch(row, desired, stamp):
         row["delivery"] = {**_mapping(row.get("delivery")), "mode": "none"}
     if row == before:
         return False
-    if updated_schedule or enabling:
-        row.setdefault("state", {})["scheduleActivatedAtMs"] = stamp
+    state = row.get("state") or {}
+    if updated_schedule:
+        state["scheduleActivatedAtMs"] = stamp
+        for field in (
+            "admissionDeferred", "startupCatchupAtMs", "pacedNextRunAtMs", "forcePreservedNextRunAtMs"
+        ):
+            state.pop(field, None)
+    if updated_schedule or (row.get("enabled") is not False and state.get("nextRunAtMs") is None):
+        row["state"] = state
         _assign_next(row, stamp)
     row["updatedAtMs"] = stamp
     return True
