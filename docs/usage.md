@@ -26,6 +26,8 @@ With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can
 
 A transient filesystem error (`EAGAIN`, `EWOULDBLOCK` or `EINTR`) allows up to three attempts, 50 ms apart. Each retry checks the path again and reads from the beginning with a fresh descriptor. Permission denials, links at the final path, hard links and oversized files stop the read immediately.
 
+The loader checks the workspace directory’s device and inode before listing files and again before returning context. If the directory changes during a load, the entire selection receives unreadable diagnostics. Start a new load after selecting the intended workspace. Replacing a regular file within the same directory remains supported.
+
 ## Read a citation
 
 Continue the [quickstart](../README.md#quickstart). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
