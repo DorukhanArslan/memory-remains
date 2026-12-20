@@ -305,3 +305,41 @@ def test_a_shorter_replacement_tail_cannot_fit_below_the_old_cap(tmp_path, route
     assert not promote(config).outcome.should_write
     assert path.read_bytes() == before
     assert not (tmp_path / "MEMORY.md").exists()
+
+
+@pytest.mark.parametrize("route", ["daily", "history"])
+@pytest.mark.parametrize("marker", ["", "- "])
+@pytest.mark.parametrize("size", [252, 260, 263, 264, 265, 270, 275, 278, 279, 280, 281, 291])
+@pytest.mark.parametrize("separator", [" ", "\u2028"])
+def test_the_daily_limit_includes_the_heading_and_marker(tmp_path, route, marker, size, separator):
+    prefix = "Progress" + separator
+    tail = " verified tail"
+    body = prefix + "x" * (size - len(prefix) - len(tail)) + tail
+    text = "## Weekly Progress\r\n" + marker + body
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    (row,) = record(config, route, text).values()
+    assert (row["startLine"], row["endLine"]) == (2, 2)
+    expected = body.replace("\u2028", " ")
+    assert row["snippet"] == ("Weekly Progress: " + expected)[:280].rstrip()
+    assert promote(config).outcome.should_write
+    memory = (tmp_path / "MEMORY.md").read_text(encoding="utf-8")
+    assert f"- {expected} [" in memory and f"source={NOTE}:2-2]" in memory
+    assert "Weekly Progress" not in memory
+
+
+@pytest.mark.parametrize("route", ["daily", "history"])
+@pytest.mark.parametrize("marker", ["", "- "])
+@pytest.mark.parametrize("size", [120, 290])
+def test_the_heading_alone_cannot_authorize_an_unrepresented_body(tmp_path, route, marker, size):
+    heading = "h" * 280
+    body = "x" * size + " confidential detail"
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    (row,) = record(config, route, "## " + heading + "\r\n" + marker + body).values()
+    assert row["snippet"] == heading
+    path = recall_store_path(tmp_path)
+    before = path.read_bytes()
+    result = promote(config)
+    assert not result.outcome.should_write
+    assert "confidential" not in repr(result)
+    assert path.read_bytes() == before
+    assert not (tmp_path / "MEMORY.md").exists()
