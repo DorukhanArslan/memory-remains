@@ -172,6 +172,32 @@ def _transient_workspace_error(error: OSError) -> bool:
     return bool(re.search(r"Unknown system error -(?:11|4)\b", str(error.strerror or error), re.I))
 
 
+class _WorkspaceChanged(Exception):
+    """A caller-selected directory stopped identifying the original workspace."""
+
+
+@dataclass
+class _BootstrapDirectory:
+    path: str
+    identity: os.stat_result | None = None
+
+    def check(self, resolved: str | None = None) -> None:
+        """Bind the physical directory once, allowing replacements of files within it."""
+        try:
+            current = os.stat(resolved or self.path)
+        except (FileNotFoundError, NotADirectoryError) as exc:
+            if self.identity is not None:
+                raise _WorkspaceChanged from exc
+            raise
+        if self.identity is None:
+            self.identity = current
+        elif not os.path.samestat(self.identity, current):
+            raise _WorkspaceChanged
+
+
+_CHANGED_DIRECTORY = "workspace directory changed during bootstrap"
+
+
 def read_workspace_bootstrap_file(
     file_path: str | os.PathLike[str],
     root: str | os.PathLike[str],
@@ -189,12 +215,23 @@ def read_workspace_bootstrap_file(
     ``File exceeds 2097152 bytes``, or Node's ``EACCES: permission denied, open '<real path>'``
     for the open errors in ``_NODE_OPEN_ERROR_TEXT``.
     """
-    path_value = os.fspath(file_path)
+    try:
+        return _read_bootstrap(os.fspath(file_path), _BootstrapDirectory(os.fspath(root)), max_bytes)
+    except _WorkspaceChanged:
+        return _unreadable(_CHANGED_DIRECTORY, "validation")
+
+
+def _read_bootstrap(
+    path_value: str, root: _BootstrapDirectory, max_bytes: int
+) -> BootstrapFileRead:
+    parent_path = os.path.dirname(path_value) or "."
+    directory = root if parent_path == root.path else _BootstrapDirectory(parent_path)
     for attempt in range(3):
         try:
-            return _read_bootstrap_once(path_value, root, max_bytes)
+            return _read_bootstrap_once(path_value, root, directory, max_bytes)
         except OSError as error:
-            if attempt == 2 or not _transient_workspace_error(error):
+            # Without a directory identity, a retry could select another profile.
+            if directory.identity is None or attempt == 2 or not _transient_workspace_error(error):
                 break
         # Release the descriptor and discard partial data before resolving the path again.
         time.sleep(0.05)
@@ -202,14 +239,20 @@ def read_workspace_bootstrap_file(
 
 
 def _read_bootstrap_once(
-    path_value: str, root: str | os.PathLike[str], max_bytes: int
+    path_value: str, root: _BootstrapDirectory, directory: _BootstrapDirectory, max_bytes: int
 ) -> BootstrapFileRead:
     try:
+        root.check()
+        if directory is not root:
+            directory.check()
         # Default realpath suppresses lookup errors, including transient ones.
-        real_root = os.path.realpath(root, strict=True)
-        parent = os.path.realpath(os.path.dirname(path_value) or ".", strict=True)
+        real_root = os.path.realpath(root.path, strict=True)
+        parent = real_root if directory is root else os.path.realpath(directory.path, strict=True)
         if not _is_inside(parent, real_root):
             return _unreadable(None, "validation")
+        root.check(real_root)
+        if directory is not root:
+            directory.check(parent)
         candidate = os.path.join(parent, os.path.basename(path_value))
         info = os.lstat(candidate)
     except (FileNotFoundError, NotADirectoryError):
@@ -234,6 +277,7 @@ def _read_bootstrap_once(
         return _unreadable(f"{code}: {text}, open '{candidate}'", "io")
     try:
         opened = os.fstat(fd)
+        directory.check(parent)
         if (
             not stat.S_ISREG(opened.st_mode)
             or opened.st_nlink > 1
@@ -252,6 +296,11 @@ def _read_bootstrap_once(
             return _unreadable(f"File exceeds {max_bytes} bytes", "validation")
     finally:
         os.close(fd)
+    # Recheck caller paths after closing the descriptor. A stable file handle
+    # alone does not establish that the host still selected the same profile.
+    root.check()
+    if directory is not root:
+        directory.check()
     return BootstrapFileRead("ok", content=data.decode("utf-8", errors="replace"))
 
 
@@ -285,10 +334,40 @@ def load_workspace_bootstrap_files(
     """
     display_root = _display_root(root)
     wanted = None if names is None else set(names)
+    selected = [name for name in layout.load_order if wanted is None or name in wanted]
+    if not selected:
+        return []
+    workspace = _BootstrapDirectory(display_root)
+    try:
+        # Bind before the first optional listing. A changed selection invalidates
+        # earlier context as well as the file being read.
+        workspace.check()
+        files = _load_bootstrap_batch(workspace, layout, selected, max_bytes)
+        workspace.check()
+        return files
+    except (FileNotFoundError, NotADirectoryError):
+        return [
+            WorkspaceBootstrapFile(name, os.path.join(display_root, name), missing=True)
+            for name in selected if name not in layout.skip_absent_files
+        ]
+    except _WorkspaceChanged:
+        reason = _CHANGED_DIRECTORY
+    except OSError:
+        reason = "workspace directory could not be verified"
+    return [
+        WorkspaceBootstrapFile(
+            name, os.path.join(display_root, name), f"[UNREADABLE: {reason}]", unreadable_reason=reason
+        )
+        for name in selected
+    ]
+
+
+def _load_bootstrap_batch(
+    workspace: _BootstrapDirectory, layout: WorkspaceLayout, names: list[str], max_bytes: int
+) -> list[WorkspaceBootstrapFile]:
+    display_root = workspace.path
     files: list[WorkspaceBootstrapFile] = []
-    for name in layout.load_order:
-        if wanted is not None and name not in wanted:
-            continue
+    for name in names:
         file_path = os.path.join(display_root, name)
         optional = name in layout.skip_absent_files
         if optional:
@@ -298,7 +377,7 @@ def load_workspace_bootstrap_files(
             except OSError:
                 # A searchable directory can still deny enumeration.
                 pass
-        read = read_workspace_bootstrap_file(file_path, display_root, max_bytes=max_bytes)
+        read = _read_bootstrap(file_path, workspace, max_bytes)
         if read.status == "ok":
             files.append(WorkspaceBootstrapFile(name=name, path=file_path, content=read.content))
         elif read.status == "missing":
