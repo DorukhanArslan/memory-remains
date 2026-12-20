@@ -577,15 +577,28 @@ class MemoryWorkspace:
         index_sources: Sequence[str] | None = None,
         archive_origins_path: Path | None = None,
     ):
-        # ``is_session_forgotten(session_id)``: forgotten sessions leave the index and stay out
-        # (the origins ledger's tombstones, ``MemoryEntryOriginLedger.list_session_tombstones``).
-        self.is_session_forgotten = is_session_forgotten
+        self._host_session_filter = is_session_forgotten
+        # A host predicate can exclude additional sessions. It cannot override
+        # the index owner's durable Forget markers, even when installed later.
+        self.origin_tombstones: Callable[[Sequence[str]], set[str]] | None = None
         self.root = root.resolve()
         self.openclaw_state_dir = openclaw_state_dir.resolve() if openclaw_state_dir else None
         self.agent_id = agent_id
         self.session_catalog = session_catalog
         self.archive_origins_path = archive_origins_path
         self.index_sources = tuple(index_sources) if index_sources is not None else None
+
+    @property
+    def is_session_forgotten(self) -> Callable[[str], bool] | None:
+        """Keep the host's single-session hook available alongside bulk admission."""
+        if self._host_session_filter is not None or self.origin_tombstones is None:
+            return self._host_session_filter
+        lookup = self.origin_tombstones
+        return lambda session_id: bool(lookup([session_id]))
+
+    @is_session_forgotten.setter
+    def is_session_forgotten(self, predicate: Callable[[str], bool] | None) -> None:
+        self._host_session_filter = predicate
 
     def discover_memory_files(
         self, *, extra_paths: Sequence[str | Mapping[str, str]] | None = None,
@@ -623,8 +636,8 @@ class MemoryWorkspace:
         if self.openclaw_state_dir is not None or self.session_catalog is not None:
             corpus = MemoryRemainsSessionCorpus(
                 self.openclaw_state_dir or self.session_catalog.store_path.parent,
-                agent_id=self.agent_id, is_forgotten=self.is_session_forgotten,
-                catalog=self.session_catalog,
+                agent_id=self.agent_id, is_forgotten=self._host_session_filter,
+                catalog=self.session_catalog, origin_tombstones=self.origin_tombstones,
                 archive_origins_path=self.archive_origins_path)
             for item in corpus.discover_files():
                 if paths is not None and item.rel_path not in paths:

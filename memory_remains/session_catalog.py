@@ -1390,6 +1390,13 @@ class MemorySessionCatalog:
                        (self.agent_id, archive_name, session_id, session_key, str(archive_path)))
             self._changed(db)
 
+    def archive_session_ids(self) -> dict[str, str]:
+        """Resolve archive owners without loading session metadata or events."""
+        with closing(self._connect()) as db:
+            return dict(db.execute(
+                "SELECT archive_name,session_id FROM memory_session_archives WHERE agent=?", (self.agent_id,)
+            ))
+
     def is_session_tombstoned(self, session_id: str) -> bool:
         connection = self._connect() if self._memory_uri else sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
         with closing(connection) as db:
