@@ -101,6 +101,7 @@ from memory_remains.consolidation.recall import (
     normalize_memory_path,
 )
 from memory_remains.consolidation.store import (
+    SHORT_TERM_RECALL_MAX_SNIPPET_CHARS,
     acquire_short_term_promotion_lock,
     hold_workspace_lock_marker,
     phase_signal_store_path,
@@ -1757,7 +1758,7 @@ def _relocate_candidate_range(
     return best_match[:2] if best_match is not None else None
 
 
-def _covers_logical_lines(
+def _covers_source_text(
     raw: str, snippet: str, entry: Mapping[str, Any] | None
 ) -> bool:
     """A matching prefix alone cannot prove that the unseen text was present."""
@@ -1769,9 +1770,6 @@ def _covers_logical_lines(
         return True
     if not entry:
         return False
-    daily_hash = entry.get("dailySourceHash")
-    if daily_hash and daily_hash == hash_memory_content(raw):
-        return True
     # Recall and grounded hits hash the complete claim before the store
     # trims it to 800 UTF-16 units. Only trust the current stored identity.
     return any(
@@ -1793,7 +1791,15 @@ def _rehydrate_promotion_candidate(
         # Use the same physical lines as daily ingestion. Unicode separators
         # inside a claim must not move its citation or change its text.
         lines = re.split(r"\r?\n", raw_source)
-        relocated = _relocate_candidate_range(lines, candidate)
+        daily_hash = entry.get("dailySourceHash") if entry else None
+        # Daily snippets may include a contextual heading or list parent
+        # that is not in the cited span. Match the recorded range directly
+        # when its complete source is verified.
+        original = lines[max(0, candidate.start_line - 1) : candidate.end_line]
+        if daily_hash and daily_hash == hash_memory_content("\n".join(original)):
+            relocated = candidate.start_line, candidate.end_line
+        else:
+            relocated = _relocate_candidate_range(lines, candidate)
         if relocated is None:
             continue
         start_line, end_line = relocated
@@ -1801,12 +1807,26 @@ def _rehydrate_promotion_candidate(
             continue
         selected = lines[max(0, start_line - 1) : end_line]
         raw_snippet = "\n".join(selected)
-        # A containment match can expand a stale claim onto an additional
-        # logical line, even when it has no recognizable speaker label.
-        if any(len(line.splitlines()) > 1 for line in selected) and not _covers_logical_lines(
-            raw_snippet, candidate.snippet, entry
-        ):
-            return None
+        # A later edit can remove the original logical break. Check every
+        # capped span even if it now looks like an ordinary single line.
+        if daily_hash:
+            if daily_hash != hash_memory_content(raw_snippet):
+                return None
+        else:
+            # A replacement tail can be shorter than the original cut.
+            # Daily keys identify only the prefix. For direct hits the
+            # stored claim identifies whether the original text was cut.
+            possibly_capped = entry and (
+                entry.get("dailyCount")
+                or entry.get("claimHash") != build_claim_hash(candidate.snippet)
+            )
+            needs_check = (
+                possibly_capped
+                or utf16_len(raw_snippet) > SHORT_TERM_RECALL_MAX_SNIPPET_CHARS
+                or any(len(line.splitlines()) > 1 for line in selected)
+            )
+            if needs_check and not _covers_source_text(raw_snippet, candidate.snippet, entry):
+                return None
         # The apply gate checks the selected source before normalizing it
         # for persistence or passing the candidate to a consolidation model.
         return replace(

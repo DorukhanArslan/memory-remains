@@ -223,3 +223,85 @@ def test_equal_daily_prefixes_do_not_share_their_unseen_tail(tmp_path, change_fi
         assert result.outcome.should_write
         memory = (tmp_path / "MEMORY.md").read_text(encoding="utf-8")
         assert "first note" in memory and "independent note" not in memory
+
+
+@pytest.mark.parametrize("route", PATHS)
+@pytest.mark.parametrize("separator", ["\u2028", "\r", " "])
+@pytest.mark.parametrize("change", ["replace", "append", "speaker", "trailing-break"])
+def test_losing_a_logical_break_cannot_authorize_a_new_tail(tmp_path, route, separator, change):
+    prefix = "Project plan" + separator + "x" * (cap(route) - 14)
+    text = prefix + "🌏 original tail"
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    (row,) = record(config, route, text).values()
+    assert "original tail" not in row["snippet"]
+    clean = text.replace(separator, " ")
+    modified = {
+        "replace": clean.replace("original tail", "confidential replacement"),
+        "append": clean + " confidential addition",
+        "speaker": clean + " User: confidential addition",
+        "trailing-break": clean + " confidential addition\u2028",
+    }[change]
+    path = recall_store_path(tmp_path)
+    before = path.read_bytes()
+    source = (modified + "\r\n").encode()
+    (tmp_path / NOTE).write_bytes(source)
+    result = promote(config)
+    assert not result.outcome.should_write
+    assert "confidential" not in repr(result)
+    assert not (tmp_path / "MEMORY.md").exists()
+    assert path.read_bytes() == before
+    assert (tmp_path / NOTE).read_bytes() == source
+
+
+@pytest.mark.parametrize("route", ["daily", "history"])
+@pytest.mark.parametrize("marker", ["", "- ", "1. "])
+@pytest.mark.parametrize("separator", ["\u2028", " "])
+@pytest.mark.parametrize("alter", [False, True])
+def test_capped_claims_under_headings_verify_the_actual_source_line(
+    tmp_path, route, marker, separator, alter
+):
+    body = "Project plan" + separator + "x" * cap(route) + " verified tail"
+    text = "## Weekly Progress\r\n" + marker + body
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    (row,) = record(config, route, text).values()
+    assert row["snippet"].startswith("Weekly Progress: Project plan ")
+    assert "verified tail" not in row["snippet"]
+    assert row["startLine"] == row["endLine"] == 2
+    path = recall_store_path(tmp_path)
+    before = path.read_bytes()
+    if alter:
+        updated = text.replace("verified tail", "confidential replacement")
+        (tmp_path / NOTE).write_bytes((updated + "\r\n").encode())
+    result = promote(config)
+    memory = tmp_path / "MEMORY.md"
+    if alter:
+        assert not result.outcome.should_write
+        assert "confidential" not in repr(result)
+        assert not memory.exists()
+        assert path.read_bytes() == before
+    else:
+        assert result.outcome.should_write
+        written = memory.read_text(encoding="utf-8")
+        assert "verified tail" in written and f"source={NOTE}:2-2]" in written
+        assert "Weekly Progress" not in written
+
+
+@pytest.mark.parametrize("route", PATHS)
+@pytest.mark.parametrize("legacy", [False, True])
+def test_a_shorter_replacement_tail_cannot_fit_below_the_old_cap(tmp_path, route, legacy):
+    text = "Review\u2028" + "x" * (cap(route) - 8) + "🌏 original tail"
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    (row,) = record(config, route, text).values()
+    path = recall_store_path(tmp_path)
+    if legacy:
+        payload = json.loads(path.read_bytes())
+        stored = payload["entries"][row["key"]]
+        stored.pop("dailySourceHash" if route in ("daily", "history") else "claimHash", None)
+        path.write_text(json.dumps(payload), encoding="utf-8")
+    before = path.read_bytes()
+    replacement = row["snippet"] + "!"
+    assert len(replacement) == cap(route)
+    (tmp_path / NOTE).write_bytes((replacement + "\r\n").encode())
+    assert not promote(config).outcome.should_write
+    assert path.read_bytes() == before
+    assert not (tmp_path / "MEMORY.md").exists()
