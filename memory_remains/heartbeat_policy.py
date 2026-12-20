@@ -1,10 +1,13 @@
 """OpenClaw's startup recovery and wall-clock policy for scheduled checks."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 import logging
 import math
 import re
+from threading import Lock
+from uuid import uuid4
 
 from memory_remains.automation import (
     AutomationJob,
@@ -24,6 +27,28 @@ _INTERRUPTED = "cron: job interrupted by gateway restart"
 _HH_MM = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 
 
+# A process can outlive an individual scheduler invocation. Only this interpreter
+# can distinguish its finished invocations from work still running on another thread.
+_EXECUTION_SCOPE = uuid4().hex
+_active_executions: set[str] = set()
+_execution_lock = Lock()
+
+
+@contextmanager
+def heartbeat_execution() -> Iterator[dict]:
+    """Keep a claim live from before the first durable write through settlement."""
+    from memory_remains.host.lifecycle import _writer_process
+
+    token = uuid4().hex
+    with _execution_lock:
+        _active_executions.add(token)
+    try:
+        yield {**_writer_process(), "scope": _EXECUTION_SCOPE, "invocation": token}
+    finally:
+        with _execution_lock:
+            _active_executions.discard(token)
+
+
 def recover_interrupted(job: AutomationJob, now_ms: int) -> AutomationJob:
     """Close a dead scheduler's claim without replaying a possibly delivered turn."""
     started = job.running_at_ms
@@ -35,13 +60,27 @@ def recover_interrupted(job: AutomationJob, now_ms: int) -> AutomationJob:
 
     from memory_remains.host.lifecycle import _assert_writer_stopped, _writer_process
 
-    # Unlike publication recovery, startup does not hold the session's process lane.
-    if worker == _writer_process():
-        return job
-    try:
-        _assert_writer_stopped({"activeMemoryPublicationProcess": worker})
-    except RuntimeError:
-        return job
+    process = worker.copy()
+    scope = process.pop("scope", None)
+    token = process.pop("invocation", None)
+    reason = _INTERRUPTED
+    if process == _writer_process():
+        # Legacy claims and claims from other interpreters lack local proof of completion.
+        if (
+            scope != _EXECUTION_SCOPE
+            or not isinstance(token, str)
+            or not re.fullmatch("[0-9a-f]{32}", token)
+        ):
+            return job
+        with _execution_lock:
+            if token in _active_executions:
+                return job
+        reason = "Heartbeat worker stopped before its receipt was saved"
+    else:
+        try:
+            _assert_writer_stopped({"activeMemoryPublicationProcess": process})
+        except RuntimeError:
+            return job
 
     # markInterruptedStartupRun records the interruption without charging the job
     # for another failure. These claims have no proof that delivery never began.
@@ -63,11 +102,11 @@ def recover_interrupted(job: AutomationJob, now_ms: int) -> AutomationJob:
     state.update(
         lastRunStatus="error",
         lastStatus="error",
-        lastError=_INTERRUPTED,
+        lastError=reason,
         lastDurationMs=max(0, now_ms - started),
         lastDelivered=False,
         lastDeliveryStatus="unknown",
-        lastDeliveryError=_INTERRUPTED,
+        lastDeliveryError=reason,
         lastFailureNotificationDeliveryStatus="not-requested",
     )
     repaired = replace(
