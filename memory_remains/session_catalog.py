@@ -39,7 +39,8 @@ from memory_remains.session_transcript_append import (
     timestamp_ms_to_iso,
 )
 from memory_remains.session_visibility import (
-    SessionVisibilityContext, is_incognito_session_key, resolve_session_agent_id,
+    ActiveMemoryRecallSources, SessionVisibilityContext, is_active_memory_recall_session,
+    is_incognito_session_key, resolve_session_agent_id,
 )
 from memory_remains.tools.common import MemoryToolError, format_error_message
 from memory_remains.transcript_tree import UNSET, select_visible_transcript_events
@@ -1484,6 +1485,24 @@ class MemorySessionCatalog:
             return dict(db.execute(
                 "SELECT archive_name,session_id FROM memory_session_archives WHERE agent=?", (self.agent_id,)
             ))
+
+    def active_memory_recall_sources(self) -> ActiveMemoryRecallSources:
+        """Read retained and active ownership together, without opening transcript events."""
+        with closing(self._connect()) as db:
+            db.execute("BEGIN")
+            live = frozenset(
+                identity for identity, key, plugin in db.execute(
+                    "SELECT session_id,session_key,CASE WHEN provenance_known THEN plugin_owner_id END "
+                    "FROM memory_session_windows WHERE agent=?", (self.agent_id,),
+                ) if is_active_memory_recall_session(identity, key, plugin)
+            )
+            archived = frozenset(
+                name for name, identity, key in db.execute(
+                    "SELECT archive_name,session_id,session_key FROM memory_session_archives WHERE agent=?",
+                    (self.agent_id,),
+                ) if is_active_memory_recall_session(identity, key)
+            )
+        return ActiveMemoryRecallSources(self.agent_id, live, archived)
 
     def is_session_tombstoned(self, session_id: str) -> bool:
         connection = self._connect() if self._memory_uri else sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)

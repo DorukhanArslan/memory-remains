@@ -15,6 +15,7 @@ import time
 import unicodedata
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import closing, contextmanager, nullcontext
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
@@ -117,6 +118,8 @@ from memory_remains.index.temporal_decay import (
 )
 from memory_remains.index.vector import cosine_similarity, decode_memory_embedding, sqlite_vec_scorer
 from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
+from memory_remains.session_corpus import MemoryRemainsSessionCorpus
+from memory_remains.session_visibility import ActiveMemoryRecallSources
 from memory_remains.workspace import MemoryFile, MemoryWorkspace, workspace_index_lock
 
 # OpenClaw caps per-keyword FTS fallback probes so long conversational queries
@@ -326,6 +329,7 @@ class SQLiteMemoryStore:
         # assignable after construction, ``None`` (default) means no fence.
         self.revision_fence = revision_fence
         self.session_catalog: MemorySessionCatalog | None = None
+        self._recall_source_reader: Callable[[], ActiveMemoryRecallSources] | None = None
         # Hosts may share their write observer's trust ledger with indexing.
         # Merely binding it must not create or read the provenance database.
         self.artifact_provenance = artifact_provenance
@@ -537,9 +541,36 @@ class SQLiteMemoryStore:
 
     def bind_session_catalog(self, workspace: MemoryWorkspace) -> None:
         """Share the host's archive identities and the index's origins lookup."""
+        self._bind_recall_sources(workspace)
         if workspace.session_catalog is not None:
             self.session_catalog = workspace.session_catalog
             workspace.origin_tombstones = self.origin_tombstones
+
+    def _bind_recall_sources(self, workspace: MemoryWorkspace) -> None:
+        if workspace.session_catalog is not None:
+            self._recall_source_reader = workspace.session_catalog.active_memory_recall_sources
+        elif workspace.openclaw_state_dir is not None:
+            self._recall_source_reader = MemoryRemainsSessionCorpus(
+                workspace.openclaw_state_dir, agent_id=workspace.agent_id,
+            ).file_recall_sources
+
+    def _search_source_filter(self, db: sqlite3.Connection, sources: set[str] | None) -> _SourceFilter:
+        """Apply the same ownership decision before every body, path and vector limit."""
+        result = _source_filter_clause(sources)
+        if sources and "sessions" not in sources:
+            return result
+        helpers = ActiveMemoryRecallSources(normalize_session_agent_id(self.config.agent_id))
+        # A memory-only publication has no session owner to consult. Even
+        # without metadata a recall-shaped path remains ineligible.
+        if self._recall_source_reader is not None and db.execute(
+            f"SELECT 1 FROM {INDEX_SOURCES_TABLE} WHERE source='sessions' "
+            "UNION ALL SELECT 1 FROM chunks WHERE source='sessions' LIMIT 1"
+        ).fetchone():
+            helpers = self._recall_source_reader()
+        result.recall_sources = helpers
+        db.create_function("memory_recall_prompt", 1, lru_cache(maxsize=256)(helpers.excludes), deterministic=True)
+        result.and_sql += " AND (c.source <> 'sessions' OR memory_recall_prompt(c.path) = 0)"
+        return result
 
     def is_session_forgotten(self, session_id: str) -> bool:
         """Read the current origins marker without changing the host catalog."""
@@ -964,6 +995,12 @@ class SQLiteMemoryStore:
 
     def _reindex_locked(self, workspace: MemoryWorkspace, *, force: bool,
                         selection: _IndexSourceSelection | None = None, force_sources: bool = False) -> int:
+        # Direct store clients can publish without a host binding. Keep the
+        # reader for later metadata changes without mutating their workspace.
+        if (self._recall_source_reader is None
+                and (selection is None or "sessions" in selection.sources)
+                and (workspace.index_sources is None or "sessions" in workspace.index_sources)):
+            self._bind_recall_sources(workspace)
         fence = self.revision_fence
         expected_fence = fence.read() if fence is not None else None
         same_database = fence is not None and fence.same_database(self.path)
@@ -1661,11 +1698,13 @@ class SQLiteMemoryStore:
         try:
             if db is not None:
                 return self._search_vector_candidates(
-                    db, score_embedding, limit, models, sources, snippet_max_chars, signal, candidate_ids
+                    db, score_embedding, limit, models, self._search_source_filter(db, sources),
+                    snippet_max_chars, signal, candidate_ids,
                 )
             with self._search_connection(signal) as connection:
                 return self._search_vector_candidates(
-                    connection, score_embedding, limit, models, sources, snippet_max_chars, signal, candidate_ids
+                    connection, score_embedding, limit, models, self._search_source_filter(connection, sources),
+                    snippet_max_chars, signal, candidate_ids,
                 )
         except sqlite3.OperationalError:
             # A signal may interrupt SQLite before the next bounded-scan checkpoint.
@@ -1678,12 +1717,11 @@ class SQLiteMemoryStore:
         score_embedding: Callable[[str | bytes], float],
         limit: int,
         models: list[str],
-        sources: set[str] | None,
+        source_filter: _SourceFilter,
         snippet_max_chars: int,
         signal: CancellationSignal | None,
         candidate_ids: Sequence[str] | None = None,
     ) -> list[HybridVectorResult]:
-        source_filter = _source_filter_clause(sources)
         model_filter = (
             "d.model = ?" if len(models) == 1
             else f"d.model IN ({', '.join('?' for _ in models)})"
@@ -1769,7 +1807,6 @@ class SQLiteMemoryStore:
         on_partial_results: Callable[[list[HybridResult] | None], None] | None = None,
         pending_format_upgrade: bool = False,
     ) -> list[HybridResult]:
-        source_filter = _source_filter_clause(sources)
         candidates = min(200, max(1, max_results * HYBRID_CANDIDATE_MULTIPLIER))
         keyword: list[KeywordHit] = []
         vector_ready = self.flags.vector_search and not pending_format_upgrade
@@ -1778,6 +1815,7 @@ class SQLiteMemoryStore:
         query_provider = self.embeddings
         prepared_keyword: list[KeywordHit] | None = None
         prepared_revision: int | None = None
+        prepared_helpers: ActiveMemoryRecallSources | None = None
         if vector_ready and self.flags.text_search and on_partial_results is not None:
             # Publish actual FTS work before embedding can block. Release the
             # transaction while waiting so an uncooperative provider cannot
@@ -1789,6 +1827,8 @@ class SQLiteMemoryStore:
                     return []
                 self._on_search_snapshot(db)
                 prepared_revision = self.index_revision(db=db)
+                source_filter = self._search_source_filter(db, sources)
+                prepared_helpers = source_filter.recall_sources
                 prepared_keyword = self._search_keyword_with_fallback(
                     db, query, candidates, source_filter, signal,
                 )
@@ -1832,7 +1872,11 @@ class SQLiteMemoryStore:
                     on_partial_results(None)
                 return []
             self._on_search_snapshot(db)
+            # Ownership may change while the query provider runs, independently
+            # of the index generation. Discard stale keyword candidates too.
+            source_filter = self._search_source_filter(db, sources)
             same_generation = (prepared_revision is not None
+                               and prepared_helpers == source_filter.recall_sources
                                and self.index_revision(db=db) == prepared_revision)
             if (prepared_revision is not None and not same_generation
                     and on_partial_results is not None):
@@ -1856,7 +1900,7 @@ class SQLiteMemoryStore:
             if provider_identity and any(value != 0 for value in query_embedding):
                 models = list(dict.fromkeys(identity["model"] for identity in provider_identity))
                 vector_candidates = self._search_vector_candidates(
-                    db, sqlite_vec_scorer(query_embedding), candidates, models, sources, SNIPPET_MAX_CHARS, signal,
+                    db, sqlite_vec_scorer(query_embedding), candidates, models, source_filter, SNIPPET_MAX_CHARS, signal,
                 )
                 vector = vector_candidates
                 if keyword:
@@ -2133,15 +2177,14 @@ class SQLiteMemoryStore:
         if limit <= 0:
             return []
         exact_query = query if exact_path_query is None else exact_path_query
-        source_filter = _source_filter_clause(sources)
         if db is not None:
             return self._query_path_hits(
-                db, query, exact_query, limit, source_filter,
+                db, query, exact_query, limit, self._search_source_filter(db, sources),
                 exact_path_limit=exact_path_limit, snippet_max_chars=snippet_max_chars,
             )
         with self._search_connection(None) as connection:
             return self._query_path_hits(
-                connection, query, exact_query, limit, source_filter,
+                connection, query, exact_query, limit, self._search_source_filter(connection, sources),
                 exact_path_limit=exact_path_limit, snippet_max_chars=snippet_max_chars,
             )
 
@@ -2172,7 +2215,7 @@ class SQLiteMemoryStore:
         patterns = build_exact_path_candidate_patterns(exact_path_query)
         plans = _path_plans(query)
         match_query, initial_terms, _ = plans[0] if plans else (None, [], query)
-        path_filter = source_filter.and_sql.replace("c.source", "paths_fts.source")
+        path_filter = source_filter.and_sql.replace("c.", "paths_fts.")
         bounded_snippet = type(snippet_max_chars) is int and 0 < snippet_max_chars <= 2**53 - 1
         projection = (
             "COALESCE(substr(CAST(c.text AS BLOB), 1, ?), CAST(c.text AS BLOB))"
@@ -2408,6 +2451,7 @@ def _checkpoint(signal: CancellationSignal | None) -> None:
 
 class _SourceFilter:
     def __init__(self, sources: set[str] | None):
+        self.recall_sources: ActiveMemoryRecallSources | None = None
         if not sources:
             self.sql = ""
             self.and_sql = ""

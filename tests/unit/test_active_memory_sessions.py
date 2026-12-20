@@ -1,0 +1,384 @@
+"""Active Memory prompts are neither conversation sources nor search candidates."""
+from __future__ import annotations
+
+import json
+import sqlite3
+
+import pytest
+
+from memory_remains.client import Memory
+from memory_remains.config import MemoryConfig
+from memory_remains.flags import FeatureFlags
+from memory_remains.index.identity import INDEX_SOURCES_TABLE
+from memory_remains.index.publication import PreparedChunk, PreparedIndexRevision, PreparedSource
+from memory_remains.index.sqlite_store import SQLiteMemoryStore
+from memory_remains.session_catalog import MemorySessionCatalog
+from memory_remains.session_corpus import MemoryRemainsSessionCorpus, is_memory_session_indexable
+from memory_remains.session_visibility import (
+    SessionVisibilityContext, filter_memory_search_hits_by_session_visibility,
+)
+from memory_remains.workspace import MemoryWorkspace
+
+
+RECALL_ID = "active-memory-x91-012abCde"
+RECALL_KEY = "agent:main:direct:alice:active-memory:0123456789ab"
+ORDINARY = "agent:main:direct:ordinary"
+ARCHIVE = ".jsonl.reset.2026-08-09T00-00-00.000Z"
+PROMPT = "Cobalt internal scheduling prompt"
+FACT = "Cobalt account renewal"
+
+
+@pytest.mark.parametrize("entry,archived,expected", [
+    ({"sessionId": RECALL_ID}, None, False),
+    ({"sessionId": RECALL_ID.upper()}, None, False),
+    ({"sessionKey": RECALL_KEY}, None, False),
+    ({"sessionKey": "\ufeff " + RECALL_KEY.upper() + "\n"}, None, False),
+    ({"pluginOwnerId": "active-memory"}, None, False),
+    ({}, RECALL_KEY, False),
+    ({"sessionKey": None}, RECALL_KEY, False),
+    ({"sessionKey": ORDINARY}, RECALL_KEY, True),
+    ({"sessionKey": ""}, RECALL_KEY, True),
+    ({"sessionId": RECALL_ID + "\n"}, None, True),
+    ({"sessionId": "active-memory-K-12345678"}, None, True),
+    ({"sessionId": "active-memory--12345678"}, None, True),
+    ({"sessionId": "active-memory-xx-1234567g"}, None, True),
+    ({"sessionId": RECALL_ID + "0"}, None, True),
+    ({"sessionId": "ordinary-" + RECALL_ID}, None, True),
+    ({"sessionKey": RECALL_KEY + ":child"}, None, True),
+    ({"sessionKey": RECALL_KEY[:-1]}, None, True),
+    ({"sessionKey": "agent:main:explicit:active-memory-notes"}, None, True),
+    ({"pluginOwnerId": "ACTIVE-MEMORY"}, None, True),
+    ({"pluginOwnerId": "other-plugin"}, None, True),
+    ({"sessionKind": "subagent"}, None, True),
+    ({"sessionKind": "heartbeat"}, None, False),
+    ({"generatedByCronRun": True}, None, False),
+    ({"lineProvenance": [{"originClass": "system"}]}, None, False),
+])
+def test_admission(entry, archived, expected):
+    assert is_memory_session_indexable(entry, archived) is expected
+
+
+def _event(text):
+    return {"type": "message", "message": {
+        "role": "user", "content": text, "__openclaw": {"senderIsOwner": True},
+    }}
+
+
+def _session(catalog, key, session_id, text=PROMPT, *, known=True, plugin=None):
+    entry = {"sessionId": session_id, "chatType": "direct"}
+    if plugin:
+        entry["pluginOwnerId"] = plugin
+    catalog.upsert_session(key, entry, provenance_known=known)
+    catalog.append_events(session_id, [_event(text)])
+
+
+def _archive(catalog, name, identity, key, text=PROMPT):
+    path = catalog.store_path.parent / (name + ARCHIVE)
+    path.write_text(json.dumps(_event(text)) + "\n", encoding="utf-8")
+    catalog.record_archive(path.name, identity, session_key=key, path=path)
+    return path
+
+
+class _Provider:
+    provider_id = "fixture"
+    model = "local"
+    dimensions = 2
+
+    def __init__(self):
+        self.documents = []
+
+    def embed_query(self, query):
+        return [1.0, 0.0]
+
+    def embed_documents(self, texts):
+        self.documents.extend(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+
+def _setup(tmp_path, provider=None, *, text=True):
+    state = tmp_path / "state"
+    locator = state / "agents/main/sessions/sessions.json"
+    locator.parent.mkdir(parents=True)
+    catalog = MemorySessionCatalog(tmp_path / "sessions.sqlite", store_path=locator, clock_ms=lambda: 1000)
+    root = tmp_path / "workspace"
+    root.mkdir()
+    config = MemoryConfig(root, store_path=tmp_path / "index.sqlite", flags=FeatureFlags(
+        vector_search=provider is not None, text_search=text, mmr=False, temporal_decay=False,
+    ))
+    workspace = MemoryWorkspace(root, session_catalog=catalog)
+    store = SQLiteMemoryStore(config, provider)
+    store.bind_session_catalog(workspace)
+    return catalog, workspace, store
+
+
+def _paths(rows):
+    return {(row.source, row.path) for row in rows}
+
+
+@pytest.mark.parametrize("mode", ["id", "key", "plugin", "archive-key", "archive-id", "unknown-archive-id"])
+def test_prompt_never_reaches_projection_embedding_or_reopened_index(tmp_path, monkeypatch, mode):
+    provider = _Provider()
+    catalog, workspace, store = _setup(tmp_path, provider)
+    corpus = MemoryRemainsSessionCorpus(tmp_path / "state", catalog=catalog)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    identity = RECALL_ID if mode.endswith("id") else "opaque"
+    if mode == "unknown-archive-id":
+        path = catalog.store_path.parent / (RECALL_ID + ARCHIVE)
+        path.write_text(json.dumps(_event(PROMPT)) + "\n", encoding="utf-8")
+    elif mode.startswith("archive"):
+        _archive(catalog, "opaque-file", identity, RECALL_KEY if mode == "archive-key" else ORDINARY)
+    else:
+        _session(catalog, RECALL_KEY if mode == "key" else "agent:main:direct:other", identity,
+                 plugin="active-memory" if mode == "plugin" else None)
+    assert len(corpus.discover_entries()) == 2
+    read = catalog.read_transcript
+
+    def observe(session_id, **options):
+        assert session_id == "ordinary"
+        return read(session_id, **options)
+
+    monkeypatch.setattr(catalog, "read_transcript", observe)
+    assert [file.session_id for file in corpus.discover_files()] == ["ordinary"]
+    store.reindex(workspace)
+    assert provider.documents and all(PROMPT not in text for text in provider.documents)
+    for reader in (store, SQLiteMemoryStore(store.config, provider)):
+        assert _paths(reader.search("cobalt")) == {("sessions", "sessions/main/ordinary.jsonl")}
+        with reader.connect() as db:
+            assert db.execute("SELECT path FROM chunks").fetchall() == [("sessions/main/ordinary.jsonl",)]
+
+
+@pytest.mark.parametrize("mode", ["id", "key", "plugin", "filename"])
+def test_standalone_file_store_excludes_helpers_without_editing_files(tmp_path, mode):
+    corpus = MemoryRemainsSessionCorpus(tmp_path)
+    corpus.sessions_dir.mkdir(parents=True)
+    key = RECALL_KEY if mode == "key" else "agent:main:worker"
+    name = (RECALL_ID if mode == "filename" else "worker") + ".jsonl"
+    row = {"sessionFile": name, "sessionId": RECALL_ID if mode == "id" else "worker"}
+    if mode == "plugin":
+        row["pluginOwnerId"] = "active-memory"
+    (corpus.sessions_dir / "sessions.json").write_text(json.dumps({
+        key: row, ORDINARY: {"sessionFile": "ordinary.jsonl"},
+    }), encoding="utf-8")
+    for filename in (name, "ordinary.jsonl"):
+        (corpus.sessions_dir / filename).write_text(json.dumps(_event(PROMPT)), encoding="utf-8")
+    assert [file.session_key for file in corpus.discover_files()] == [ORDINARY]
+    assert PROMPT in (corpus.sessions_dir / name).read_text(encoding="utf-8")
+
+
+def _legacy(store, rows):
+    """Publish real sources and chunks as an older SDK could, bypassing fresh admission."""
+    vector = store.embeddings is not None
+    model = store._index_provider()["model"] if vector else "fts-only"
+    prepared = []
+    for index, (source, path, count, prompt) in enumerate(rows):
+        chunks = tuple(PreparedChunk(
+            f"legacy-{index}-{line}", path, source, line, line,
+            "Cobalt cobalt cobalt " + PROMPT if prompt else FACT,
+            ([1, 0] if prompt else [0.8, 0.6]) if vector else [], "hash", model, 1,
+        ) for line in range(1, count + 1))
+        prepared.append(PreparedSource(path, source, "hash", 1, count, chunks))
+    meta = store._build_index_meta(2 if vector else None, provider=store._index_provider(),
+                                   provider_key=store._provider_key())
+    store.publish_prepared_index(PreparedIndexRevision(
+        tuple(prepared), json.dumps(meta), workspace=str(store.config.workspace_dir),
+    ), store.index_revision())
+
+
+@pytest.mark.parametrize("mode", ["keyword", "vector", "hybrid"])
+def test_prior_prompts_are_removed_before_candidate_limits_and_path_ranking(tmp_path, mode):
+    provider = _Provider() if mode != "keyword" else None
+    catalog, workspace, store = _setup(tmp_path, provider, text=mode != "vector")
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    _session(catalog, RECALL_KEY, "recall-key")
+    _session(catalog, "agent:main:worker", "recall-plugin", plugin="active-memory")
+    archive = _archive(catalog, "archived", "prior-generation", RECALL_KEY)
+    hidden = [
+        "sessions/main/recall-key.jsonl", "sessions/main/recall-plugin.jsonl",
+        "sessions/main/recall-key", "sessions/main/" + archive.name,
+        f"sessions/main/{RECALL_ID}", f"sessions/main/{RECALL_ID}.jsonl",
+        f"sessions/main/{RECALL_ID}{ARCHIVE}.{'a' * 32}.zst",
+        f"sessions/main/{RECALL_ID}.jsonl.deleted.2026-08-09T00-00-00.000Z",
+        f"sessions\\main\\{RECALL_ID}.jsonl",
+    ]
+    visible = {("sessions", "sessions/main/ordinary.jsonl"), ("memory", hidden[0]),
+               ("sessions", "sessions/main/unidentified" + ARCHIVE)}
+    _legacy(store, [("sessions", path, 201 if i == 0 else 1, True) for i, path in enumerate(hidden)]
+            + [(source, path, 1, False) for source, path in sorted(visible)])
+    reader = SQLiteMemoryStore(store.config, provider)
+    reader.bind_session_catalog(workspace)
+    partials = []
+    results = reader.search("cobalt", max_results=3, on_partial_results=partials.append)
+    assert _paths(results) == visible
+    assert all(_paths(batch or []) <= visible for batch in partials)
+    assert all(PROMPT not in row.snippet for row in results)
+    assert _paths(reader.search_path_candidates(hidden[0], limit=1)) == {("memory", hidden[0])}
+    for path in hidden:
+        matches = reader.search_path_candidates(path, limit=1, sources={"sessions"})
+        assert all(item.path not in hidden for item in matches)
+    if provider:
+        assert _paths(reader.search_vector_candidates([1.0, 0.0], limit=3)) == visible
+        assert reader.search_vector_candidates([1.0, 0.0], candidate_ids=["legacy-0-1"], limit=1) == []
+        assert not provider.documents
+    with reader.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM chunks WHERE source='sessions' AND path=?",
+                          (hidden[0],)).fetchone()[0] == 201
+    reader.reindex(workspace)
+    with reader.connect() as db:
+        assert db.execute("SELECT path FROM chunks").fetchall() == [("sessions/main/ordinary.jsonl",)]
+    assert catalog.read_transcript("recall-key") is not None and PROMPT in archive.read_text(encoding="utf-8")
+
+
+def test_session_generation_owns_metadata_across_same_id_updates_and_migration(tmp_path):
+    catalog, workspace, store = _setup(tmp_path)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    _session(catalog, "agent:main:other", "other-plugin", FACT, plugin="other-plugin")
+    _session(catalog, "agent:main:migrated", "unknown", FACT, known=False, plugin="active-memory")
+    _session(catalog, "agent:main:worker", "worker", plugin="active-memory")
+    catalog.upsert_session("agent:main:worker", {"sessionId": "worker"})
+    assert "pluginOwnerId" not in catalog.snapshot().entries["agent:main:worker"]
+    historical = _archive(catalog, "historical", "worker", "agent:main:worker", FACT)
+    _archive(catalog, "helper", "ordinary", RECALL_KEY)
+    visible = {("sessions", "sessions/main/" + item) for item in (
+        "ordinary.jsonl", "other-plugin.jsonl", "unknown.jsonl", historical.name,
+    )}
+    _legacy(store, [("sessions", "sessions/main/worker.jsonl", 1, True)]
+            + [(source, path, 1, False) for source, path in sorted(visible)])
+    assert _paths(store.search("cobalt")) == visible
+    store.reindex(workspace)
+    assert _paths(store.search("cobalt")) == visible
+    memory = Memory.from_workspace(workspace.root, config=store.config, session_catalog=catalog,
+                                   initialize=False, reindex=False)
+    hits = memory.search("cobalt", corpus="sessions", agent_session_key=ORDINARY)["results"]
+    assert {("sessions", hit["path"]) for hit in hits} == visible
+
+
+def test_identity_read_errors_do_not_admit_old_prompt_or_break_memory_only(tmp_path, monkeypatch):
+    catalog, _, store = _setup(tmp_path)
+    _session(catalog, RECALL_KEY, "worker")
+    _legacy(store, [("sessions", "sessions/main/worker.jsonl", 1, True), ("memory", "MEMORY.md", 1, False)])
+
+    def unavailable():
+        raise sqlite3.OperationalError("session identity unavailable")
+
+    monkeypatch.setattr(catalog, "_connect", unavailable)
+    assert _paths(store.search("cobalt", sources={"memory"})) == {("memory", "MEMORY.md")}
+    with pytest.raises(sqlite3.OperationalError, match="session identity unavailable"):
+        store.search("cobalt", sources={"sessions"})
+
+
+def test_query_embedding_may_change_ownership_after_partial_results(tmp_path, monkeypatch):
+    provider = _Provider()
+    catalog, _, store = _setup(tmp_path, provider)
+    _session(catalog, ORDINARY, "worker")
+    _legacy(store, [("sessions", "sessions/main/worker.jsonl", 1, True), ("memory", "MEMORY.md", 1, False)])
+
+    def update(_query):
+        catalog.upsert_session(ORDINARY, {"sessionId": "worker", "pluginOwnerId": "active-memory"})
+        return [1.0, 0.0]
+
+    monkeypatch.setattr(provider, "embed_query", update)
+    partials = []
+    assert _paths(store.search("cobalt", on_partial_results=partials.append)) == {("memory", "MEMORY.md")}
+    assert any(partials) and all(_paths(batch or []) <= {("memory", "MEMORY.md")} for batch in partials)
+
+
+def test_direct_reindex_remembers_the_source_owner_during_ordinary_use(tmp_path):
+    catalog, workspace, bound = _setup(tmp_path)
+    _session(catalog, ORDINARY, "worker")
+    store = SQLiteMemoryStore(bound.config, None)
+    store.reindex(workspace)
+    assert store.search("cobalt")
+    catalog.upsert_session(ORDINARY, {"sessionId": "worker", "pluginOwnerId": "active-memory"})
+    assert not store.search("cobalt")
+    catalog.upsert_session(ORDINARY, {"sessionId": "replacement"})
+    assert not store.search("cobalt")
+    assert not store.search_path_candidates("worker.jsonl", limit=1)
+
+
+def test_unpublished_legacy_chunk_cannot_bypass_known_owner(tmp_path):
+    catalog, _, store = _setup(tmp_path)
+    _session(catalog, RECALL_KEY, "worker")
+    _legacy(store, [("sessions", "sessions/main/worker.jsonl", 1, True)])
+    with store.connect() as db:
+        db.execute(f"DELETE FROM {INDEX_SOURCES_TABLE}")
+        assert db.execute("SELECT COUNT(*) FROM chunks").fetchone() == (1,)
+    assert not store.search("cobalt")
+    assert not store.search_path_candidates("worker.jsonl", limit=1)
+
+
+def test_bound_file_store_classifies_legacy_rows_and_reports_unreadable_metadata(tmp_path):
+    catalog, workspace, bound = _setup(tmp_path)
+    file_workspace = MemoryWorkspace(workspace.root, openclaw_state_dir=tmp_path / "state")
+    locator = catalog.store_path
+    locator.write_text(json.dumps({ORDINARY: {"sessionFile": "opaque.jsonl"}}), encoding="utf-8")
+    store = SQLiteMemoryStore(bound.config, None)
+    store.bind_session_catalog(file_workspace)
+    _legacy(store, [("sessions", "sessions/main/opaque.jsonl", 1, True),
+                    ("memory", "MEMORY.md", 1, False)])
+    assert len(store.search("cobalt")) == 2
+    locator.write_text(json.dumps({RECALL_KEY: {"sessionFile": "opaque.jsonl"}}), encoding="utf-8")
+    assert _paths(store.search("cobalt")) == {("memory", "MEMORY.md")}
+    locator.write_text("{", encoding="utf-8")
+    assert _paths(store.search("cobalt", sources={"memory"})) == {("memory", "MEMORY.md")}
+    with pytest.raises(json.JSONDecodeError):
+        store.search("cobalt")
+
+
+def test_failed_refresh_preserves_the_generation_without_serving_helper_rows(tmp_path, monkeypatch):
+    provider = _Provider()
+    catalog, workspace, store = _setup(tmp_path, provider)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    _session(catalog, RECALL_KEY, "worker")
+    _legacy(store, [("sessions", "sessions/main/worker.jsonl", 1, True),
+                    ("sessions", "sessions/main/ordinary.jsonl", 1, False)])
+    revision = store.index_revision()
+
+    def fail(texts):
+        assert texts and all(PROMPT not in text for text in texts)
+        raise ValueError("fixture unavailable")
+
+    monkeypatch.setattr(provider, "embed_documents", fail)
+    with pytest.raises(ValueError, match="fixture unavailable"):
+        store.reindex(workspace, force=True)
+    assert store.index_revision() == revision
+    assert _paths(store.search("cobalt")) == {("sessions", "sessions/main/ordinary.jsonl")}
+
+
+def test_custom_visibility_checks_exact_owner_and_live_archive_generations():
+    rows = [{"source": "sessions", "path": "sessions/main/" + name, "endLine": 1} for name in (
+        "ordinary.jsonl", "worker" + ARCHIVE, "ordinary" + ARCHIVE, "worker.jsonl",
+    )]
+    catalog = {
+        ORDINARY: {"sessionId": "ordinary"},
+        "agent:main:worker": {"sessionId": "worker", "pluginOwnerId": "active-memory"},
+    }
+    archives = [
+        {"archiveName": "ordinary" + ARCHIVE, "sessionId": "ordinary", "sessionKey": RECALL_KEY},
+        {"archiveName": "worker" + ARCHIVE, "sessionId": "worker", "sessionKey": ORDINARY},
+    ]
+    context = SessionVisibilityContext(load_catalog=lambda: catalog, load_archives=lambda *_: archives)
+    assert filter_memory_search_hits_by_session_visibility(
+        rows, context=context, agent_id="main", trusted_agent_scope=True,
+    ) == rows[:2]
+
+
+def test_visibility_rejects_untrusted_results_and_preserves_recall_requester(tmp_path):
+    catalog, _, _ = _setup(tmp_path)
+    anchor = "agent:main:direct:alice"
+    _session(catalog, anchor, "anchor", FACT)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    _session(catalog, RECALL_KEY, "key")
+    _session(catalog, "agent:main:worker", "worker", plugin="active-memory")
+    catalog.upsert_session("agent:main:worker", {"sessionId": "worker", "chatType": "direct"})
+    archive = _archive(catalog, "opaque", "prior", RECALL_KEY)
+    rows = [{"source": "sessions", "path": "sessions/main/" + name, "endLine": 1} for name in (
+        "ordinary.jsonl", "key.jsonl", "worker.jsonl", RECALL_ID + ".jsonl", archive.name,
+    )]
+    context = SessionVisibilityContext.from_catalog(catalog)
+    assert filter_memory_search_hits_by_session_visibility(
+        rows, context=context, agent_id="main", trusted_agent_scope=True,
+    ) == rows[:1]
+    assert filter_memory_search_hits_by_session_visibility(
+        rows, context=context, agent_id="main", requester_session_key=RECALL_KEY,
+        conversation_recall={"anchorSessionKey": anchor, "scope": "same-agent-private", "corpus": "sessions"},
+    ) == rows[:1]
