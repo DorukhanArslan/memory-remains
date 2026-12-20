@@ -39,13 +39,15 @@ def prepare_memory_search_arguments(params: object) -> object:
     """Normalize numeric aliases without changing inputs or hiding invalid values.
 
     With no aliases the original object is returned, including non-record input.
-    Explicit camelCase values always win, even when null or otherwise invalid.
+    The first present count wins, even when null or invalid. Check ``maxResults``
+    first, then ``max_results``, then ``limit``.
     """
     raw = as_tool_params_record(params)
-    if "min_score" not in raw and "max_results" not in raw:
+    aliases = (("min_score", "minScore"), ("max_results", "maxResults"), ("limit", "maxResults"))
+    if not any(alias in raw for alias, _ in aliases):
         return params
     normalized = dict(raw)
-    for alias, key in (("min_score", "minScore"), ("max_results", "maxResults")):
+    for alias, key in aliases:
         if alias in normalized:
             if key not in normalized:
                 normalized[key] = normalized[alias]
