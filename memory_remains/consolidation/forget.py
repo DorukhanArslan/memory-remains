@@ -362,6 +362,12 @@ def _markdown_boundaries(content: str) -> tuple[set[int], dict[int, int]]:
     return protected, ordered_ends
 
 
+def _list_item_column(line: str) -> int | None:
+    """Measure the marker's column using CommonMark's four-column tab stops."""
+    item = _LIST_ITEM.match(line)
+    return len(item.group(1).expandtabs(4)) if item else None
+
+
 def _retain_lines(lines: list[str], indices: list[int]) -> str:
     # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
     return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
@@ -439,8 +445,7 @@ def scrub_memory_content(
         limit = ordered_ends.get(index, len(lines))
         # Only an ordered list starting at 1 can interrupt a paragraph in CommonMark.
         # For unparsed numbering, still stop at a peer or an outer list item.
-        item = _LIST_ITEM.match(line) if index not in ordered_ends else None
-        boundary_indent = len(item.group(1)) if item else 0
+        boundary_column = 0 if index in ordered_ends else (_list_item_column(line) or 0)
         end = index + 1
         while end < limit and end not in protected:
             next_line = lines[end]
@@ -456,12 +461,12 @@ def scrub_memory_content(
             ):
                 break
             # Only unheaded prose ends at an independent Markdown block.
-            if plain_block and (
-                first_non_space is None
-                or _THEMATIC_BREAK.fullmatch(next_line)
-                or (indent_of_next <= boundary_indent and _LIST_ITEM.match(next_line))
-            ):
-                break
+            if plain_block:
+                if first_non_space is None or _THEMATIC_BREAK.fullmatch(next_line):
+                    break
+                next_column = _list_item_column(next_line)
+                if next_column is not None and next_column <= boundary_column:
+                    break
             end += 1
         index = end
         removed_entries += 1
