@@ -12,12 +12,12 @@ import sqlite3
 import stat
 import threading
 import time
-import unicodedata
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
+from memory_remains._icu import character_category, normalize_nfc, normalize_nfd
 from memory_remains.cancellation import CancellationSignal
 from memory_remains.tools.deadline import MemorySearchDeadlineControl
 from memory_remains.config import DEFAULT_MEMORY_WATCH_DEBOUNCE_MS, MemoryConfig
@@ -2337,7 +2337,9 @@ def _path_tokens(value: str) -> list[str]:
     tokens: list[str] = []
     current: list[str] = []
     for character in value:
-        if character == "_" or unicodedata.category(character)[0] in {"L", "M", "N"}:
+        # ICU categories 1..11 cover letters, marks and numbers. A newer
+        # letter must reach the literal predicate even on older Python builds.
+        if character == "_" or 1 <= character_category(character) <= 11:
             current.append(character)
         elif current:
             tokens.append("".join(current))
@@ -2361,9 +2363,7 @@ def _path_plans(query: str) -> list[tuple[str | None, list[str], str]]:
     first_match = build_fts_query(query)
     plans: list[tuple[str | None, list[str], str]] = [(first_match, [], query)]
     seen = {json.dumps([plans[0][0], []])}
-    for form in dict.fromkeys(
-        (unicodedata.normalize("NFC", query), unicodedata.normalize("NFD", query))
-    ):
+    for form in dict.fromkeys((normalize_nfc(query), normalize_nfd(query))):
         tokens = [token for token in _path_tokens(form) if js_trim(token)]
         substring_terms = [token for token in tokens if not token.isascii()]
         if not substring_terms:
