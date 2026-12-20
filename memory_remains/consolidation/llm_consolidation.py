@@ -49,11 +49,18 @@ from memory_remains.consolidation.promotion import (
     DEFAULT_DEEP_DREAMING_MAX_PROMOTED_SNIPPET_TOKENS,
     PromotionCandidate,
     _mark_promoted,
+    _promotion_source_fingerprint,
+    _store_entry_fingerprint,
     build_promotion_recall_annotations,
     format_memory_dreaming_day,
     group_promotion_candidates_by_project_key,
 )
 from memory_remains.consolidation.recall import is_short_term_session_corpus_path
+from memory_remains.consolidation.store import (
+    memory_workspace_lock,
+    read_canonical_recall_store,
+    recall_store_path,
+)
 from memory_remains.memory_budget import DEFAULT_MEMORY_FILE_MAX_CHARS
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.tool_result_text import js_stringify
@@ -628,6 +635,34 @@ class LlmConsolidationOutcome:
     plan: MemoryConsolidationPlan | None = None
 
 
+def _corpus_snapshot(
+    workspace: Path, candidates: Sequence[PromotionCandidate], now_ms: int
+) -> dict[str, tuple[str, str]] | None:
+    """Require live evidence for managed session candidates before and after the model."""
+    managed = [c for c in candidates if is_short_term_session_corpus_path(c.path)]
+    if not managed:
+        return {}
+    entries = read_canonical_recall_store(
+        recall_store_path(workspace), now_ms, for_publication=True
+    )["entries"]
+    snapshot = {}
+    for candidate in managed:
+        row = entries.get(candidate.key)
+        if (
+            not row
+            or row["path"] != candidate.path
+            or row["firstRecalledAt"] != candidate.first_recalled_at
+            or row["snippet"] != candidate.snippet
+            or row.get("provenance") != candidate.provenance
+        ):
+            return None
+        source = _promotion_source_fingerprint(workspace, candidate)
+        if source == "missing":
+            return None
+        snapshot[candidate.key] = (_store_entry_fingerprint(row), source)
+    return snapshot
+
+
 def run_llm_consolidation(
     workspace_dir: str | Path,
     candidates: Sequence[PromotionCandidate],
@@ -654,6 +689,9 @@ def run_llm_consolidation(
     memory_path = workspace / "MEMORY.md"
     existing = read_text_if_exists(memory_path, preserve_newlines=True)
     eligible = filter_consolidation_candidates(candidates)
+    observed = _corpus_snapshot(workspace, eligible, now_ms)
+    if observed is None:
+        return LlmConsolidationOutcome(False, "rejected")
     plan = consolidate_memory(
         model=model,
         existing_memory=existing,
@@ -679,13 +717,25 @@ def run_llm_consolidation(
     )
     if result is None:
         return LlmConsolidationOutcome(False, "rejected")
-    store_memory_preimage(workspace, existing, now_ms, identity=promotion_marker_reader_identity(identity))
-    memory_path.write_text(result.content, encoding="utf-8")
-    recall_path = workspace / "memory" / ".dreams" / "short-term-recall.json"
-    if recall_path.exists():
-        keys = {operation.candidate_key for operation in plan.operations}
-        _mark_promoted(recall_path, [c for c in eligible if c.key in keys], now_ms)
-    _append_history(workspace, result, now_ms, logger or _LOGGER)
+    # The model runs outside the lock. Publish only against the memory it saw
+    # and reconcile paired signals before marking can rewrite the filtered store.
+    from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
+
+    with memory_workspace_lock(workspace, now_ms=now_ms):
+        if read_text_if_exists(memory_path, preserve_newlines=True) != existing:
+            return LlmConsolidationOutcome(False, "rejected")
+        if _corpus_snapshot(workspace, eligible, now_ms) != observed:
+            return LlmConsolidationOutcome(False, "rejected")
+        resume_corpus_cleanup(workspace)
+        store_memory_preimage(
+            workspace, existing, now_ms, identity=promotion_marker_reader_identity(identity)
+        )
+        memory_path.write_text(result.content, encoding="utf-8")
+        recall_path = recall_store_path(workspace)
+        if recall_path.exists():
+            keys = {operation.candidate_key for operation in plan.operations}
+            _mark_promoted(recall_path, [c for c in eligible if c.key in keys], now_ms)
+        _append_history(workspace, result, now_ms, logger or _LOGGER)
     return LlmConsolidationOutcome(True, None, result, plan)
 
 

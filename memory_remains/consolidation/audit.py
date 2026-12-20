@@ -10,7 +10,7 @@ from typing import Any
 from memory_remains.config import MemoryConfig
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, OPENCLAW_COMPAT_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.consolidation._util import iso_ms
-from memory_remains.consolidation.corpus_archive import pending_corpus_archive
+from memory_remains.consolidation.corpus_archive import read_archive_snapshot
 from memory_remains.consolidation.store import (
     is_valid_short_term_recall_entry,
     lock_is_stale,
@@ -107,8 +107,9 @@ def audit_short_term_promotion_artifacts(
             issues=(),
         )
     try:
-        raw = json.loads(store_path.read_text(encoding="utf-8"))
-        archive = pending_corpus_archive(store_path)
+        raw, archive = read_archive_snapshot(
+            store_path, lambda p: json.loads(p.read_text(encoding="utf-8"))
+        )
     except (OSError, ValueError):
         return ShortTermAuditSummary(
             exists=True,

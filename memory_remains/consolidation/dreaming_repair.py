@@ -3,7 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.concepts import _classify_concept_tag_script, derive_concept_tags
-from memory_remains.consolidation.corpus_archive import CorpusArchive, pending_corpus_archive
+from memory_remains.consolidation.corpus_archive import CorpusArchive, pending_corpus_archive, read_archive_snapshot
 from memory_remains.consolidation.light_phase import filter_live_short_term_recall_entries
 from memory_remains.consolidation.recall import MAX_RECALL_DAYS, merge_recent_distinct, normalize_iso_day
 from memory_remains.consolidation.store import (
@@ -33,8 +33,7 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
         issues.append(ShortTermAuditIssue("warn", code, message, True))
 
     try:
-        raw = read_store_entries(path, "recall")
-        archive = pending_corpus_archive(path)
+        raw, archive = read_archive_snapshot(path, lambda p: read_store_entries(p, "recall"))
     except (OSError, UnicodeError, ValueError):
         return ShortTermAuditSummary(True, 0, 0, 0, 0, 0, (
             ShortTermAuditIssue("error", "recall-store-unreadable",
