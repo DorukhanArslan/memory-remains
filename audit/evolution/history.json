@@ -1,0 +1,2995 @@
+{
+  "commits": {
+    "002e4b2ddf9d4f268b19e780b6ada5a985245c81": {
+      "committed": "2026-11-28T10:43:34+08:00",
+      "file_count": 5,
+      "pr": 206615,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "feat: let memory search index only supported media when requested (#206615)",
+      "test_support_count": 1,
+      "test_ts_count": 1
+    },
+    "0033b84da5f4b669672b4ccf04c54b269519d2ea": {
+      "committed": "2026-12-06T19:49:49Z",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: reuse the session prompt for scheduled memory saves",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "038cd33bd5681a7cd646e16083e2bb9be7e891d1": {
+      "committed": "2026-12-09T03:52:22+05:30",
+      "file_count": 2,
+      "pr": 216342,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: reduce memory use in large Forget and Recent operations (#216342)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "03e891dae20dfae9caf6f7c820e1ff1ac56a5fc4": {
+      "committed": "2026-12-13T20:43:19+08:00",
+      "file_count": 30,
+      "pr": 221134,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core lifecycle and fixtures (4/4) source comments (#221134)",
+      "test_support_count": 1,
+      "test_ts_count": 9
+    },
+    "07192783ce91a23995989ea00447fd86aa8f4fe2": {
+      "committed": "2026-12-14T14:02:15+08:00",
+      "file_count": 3,
+      "pr": 222204,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): honor retry floors within the query budget (#222204)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "086c2d7acca4201c1400a8989011c893e53c4d11": {
+      "committed": "2026-12-18T22:32:05+05:30",
+      "file_count": 2,
+      "pr": 227109,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(state): delete SQLite seals and recover custom-agentDir stores in Doctor (#227109)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "08afa98b2a40f1013d830f70b784fb8290448242": {
+      "committed": "2026-12-04T00:13:23Z",
+      "file_count": 2,
+      "pr": 211850,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve(memory): skip unrelated transcript revisions during indexing (#211850)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "0a4051225ff294b3abf2b9dfe8f5fd638115a7bf": {
+      "committed": "2026-12-02T11:27:41-05:00",
+      "file_count": 13,
+      "pr": 208840,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): backfill restored session messages only once (#208840)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "0cf32465dd0a1a3aa29e4155f50ba5e0c5ab4639": {
+      "committed": "2026-11-27T22:51:38+08:00",
+      "file_count": 13,
+      "pr": 206741,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): keep atomic saves from being indexed twice (#206741)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "0d6e343000e83c3c864cd3d3819188541de62195": {
+      "committed": "2026-12-16T09:29:09Z",
+      "file_count": 2,
+      "pr": null,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor(memory): simplify Unicode search index test setup",
+      "test_support_count": 1,
+      "test_ts_count": 1
+    },
+    "1120e3d441affc52825582aae7b84f74140497b9": {
+      "committed": "2026-11-29T12:28:39-06:00",
+      "file_count": 3,
+      "pr": 208434,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): avoid rereading unchanged transcripts during offline backfill (#208434)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "12eb8c01fe4044a995e37d578e9454fbdc9b8c0b": {
+      "committed": "2026-11-26T21:41:36+08:00",
+      "file_count": 6,
+      "pr": 205832,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: cancel background memory embeddings when their index manager closes (#205832)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "13cbc7d2ac5f014eab2f74d7481d0aff94c81fef": {
+      "committed": "2026-12-18T09:51:55Z",
+      "file_count": 1,
+      "pr": 226320,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(memory): align embedding index and request model identities (#226320)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "140855f54fd3ee3fae089078fb3fbc65acf0985a": {
+      "committed": "2026-12-18T09:51:41Z",
+      "file_count": 6,
+      "pr": 226146,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(bedrock): honor Titan image embedding widths and validate fixed models (#226146)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "174330bc9dba1e26d7cd59db9e8ec87d80550f5d": {
+      "committed": "2026-12-18T10:04:54Z",
+      "file_count": 1,
+      "pr": 226137,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(agents): keep stale tool schemas out of fallback compaction (#226137)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "1790ec33591fd89baf5b3f12242ad55b88c6f8f0": {
+      "committed": "2026-12-16T14:07:48Z",
+      "file_count": 4,
+      "pr": null,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor: reuse streaming responses in memory SDK HTTP tests",
+      "test_support_count": 1,
+      "test_ts_count": 3
+    },
+    "184992f7d7af03aa9c9c7d08ec2a6d90e2886ec6": {
+      "committed": "2026-12-13T11:01:39-06:00",
+      "file_count": 20,
+      "pr": 220544,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): consolidate memory, knowledge and wiki test fixtures (#220544)",
+      "test_support_count": 0,
+      "test_ts_count": 20
+    },
+    "1a768bed0dd55255e36ac61579c53cc329ee6ec5": {
+      "committed": "2026-12-14T03:18:15Z",
+      "file_count": 7,
+      "pr": 207185,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep nightly Memory Dreaming Promotion sweeps from aborting after six minutes (#207185)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "1aa6ad9fbba343166b6a7000fb465499c0bc6096": {
+      "committed": "2026-12-13T22:33:47+08:00",
+      "file_count": 6,
+      "pr": 221435,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(hooks): remove hooks (1/2) source comments (#221435)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "1c3236ce3085673118b81af0d04c5848e14ba981": {
+      "committed": "2026-12-18T18:40:08Z",
+      "file_count": 1,
+      "pr": 227327,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: restore Knowledge access for existing users by reverting person-scoped spaces (#227327)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "1cfe6f19ee4a03d33239ede790140a7aadd9c77e": {
+      "committed": "2026-12-13T12:03:14-05:00",
+      "file_count": 1,
+      "pr": 203477,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: retry the primary model when a recovery check never started (#203477)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "1d823ecb640480569c085fbe4706d194f4bd2001": {
+      "committed": "2026-12-02T21:13:08-06:00",
+      "file_count": 8,
+      "pr": 210294,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "Remove repository line-count limits and let the fork transport enforce file size (#210294)",
+      "test_support_count": 0,
+      "test_ts_count": 4
+    },
+    "1da2a53c8384ca20a798eccc8aa66d9f4e0f0348": {
+      "committed": "2026-12-18T14:20:42-05:00",
+      "file_count": 4,
+      "pr": 226934,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: include configured folders when importing Memory into Knowledge (#226934)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "1da5e625c7f02296a15bb92e422acb096f1c26d8": {
+      "committed": "2026-12-17T19:51:20-03:00",
+      "file_count": 1,
+      "pr": 226399,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): use the supported filesystem SDK for Doctor retirement (#226399)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "1e42567f5976d9882be5a7e9db0be0fc05d57207": {
+      "committed": "2026-12-13T16:10:17+08:00",
+      "file_count": 8,
+      "pr": 220194,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): remove remaining memory SDK source comments (#220194)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "1ec721649575848b1f0924e3adf52fc7099fa623": {
+      "committed": "2026-12-13T17:48:27+08:00",
+      "file_count": 9,
+      "pr": 220625,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(auto-reply): remove agent run lifecycle (2 of 3) source comments (#220625)",
+      "test_support_count": 1,
+      "test_ts_count": 4
+    },
+    "2069352f4dce7a998d18087f20d2427296e98465": {
+      "committed": "2026-12-13T15:59:00+08:00",
+      "file_count": 30,
+      "pr": 220155,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): remove memory embedding and batch source comments (#220155)",
+      "test_support_count": 0,
+      "test_ts_count": 6
+    },
+    "21642af3aa652a4036fb15bef754127f5cc2f5d4": {
+      "committed": "2026-12-17T14:11:53+08:00",
+      "file_count": 1,
+      "pr": 225645,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): update saved facts when users correct them (#225645)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "219b6b0f80250dca9b3d5bec9456243caad691a9": {
+      "committed": "2026-11-27T16:01:41+05:30",
+      "file_count": 1,
+      "pr": 206537,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "perf(agents): render the system prompt from one manifest and halve it (#206537)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "2241e72c91ee76bb45a97fb384d0e3e43463c1f3": {
+      "committed": "2026-12-14T20:51:35-06:00",
+      "file_count": 3,
+      "pr": 222798,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor: make Control UI and memory tests easier to compare (#222798)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "23c8e4fe0990ac2d11bf623b71c39daae78c3e4e": {
+      "committed": "2026-12-14T01:34:43+08:00",
+      "file_count": 1,
+      "pr": 218080,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve: reduce database reads when listing retained transcripts (#218080)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "23e397e19c40b25fc8e7fd07adee99d834260fda": {
+      "committed": "2026-12-17T13:21:07+08:00",
+      "file_count": 2,
+      "pr": 225617,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): remove the retired provenance clear API (#225617)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "26f82dff20b82ba16315aad2fe27146e3134c9a3": {
+      "committed": "2026-11-26T00:46:33-08:00",
+      "file_count": 4,
+      "pr": 205687,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(agents): keep a streaming preflight flush alive and let a silent one fail open (#205687)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "27989e84cb0745effe19404e9b548dce127d7079": {
+      "committed": "2026-12-05T11:39:58-05:00",
+      "file_count": 1,
+      "pr": 212392,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: find PostgreSQL transcripts and notes regardless of letter case (#212392)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "28c317c4aa4634b37843d3c2f5e8a4cf4ebc29be": {
+      "committed": "2026-11-28T03:14:51Z",
+      "file_count": 2,
+      "pr": 206011,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix: count memory files in large directories (#206011)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "2940699d554ba3f0034f7fd367637a3943f883a7": {
+      "committed": "2026-12-13T19:54:31+08:00",
+      "file_count": 1,
+      "pr": 220988,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(agents): remove agent utilities and fixtures (4/5) source comments (#220988)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "2a03308f2bb9b9b4dc1dd2e14646b97b061e886c": {
+      "committed": "2026-11-27T17:45:15+05:30",
+      "file_count": 22,
+      "pr": 206582,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): remember an implicit endpoint that refuses embeddings (#206582)",
+      "test_support_count": 0,
+      "test_ts_count": 7
+    },
+    "2b91c7417b021d29081d567baf9f2165a8200815": {
+      "committed": "2026-11-27T06:53:34Z",
+      "file_count": 1,
+      "pr": 206453,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(ci): keep memory completion test within its execution deadline (#206453)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "2dd35e0e096e5e8813ea163b02302feef1333a3d": {
+      "committed": "2026-11-26T22:58:25Z",
+      "file_count": 1,
+      "pr": 206198,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve(memory): skip the helper used only for recall cleanup at startup (#206198)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "2fd27eae7d0efa3ffbef1f3b3ca231dbc94862b7": {
+      "committed": "2026-12-10T05:31:21+05:30",
+      "file_count": 4,
+      "pr": 217081,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "feat(agents): idle compaction on by default, with the memory flush before it (#217081)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "2ff32dbd6c1eacebdf93a6fc3c4921d6dc4e15ee": {
+      "committed": "2026-12-02T19:37:19-06:00",
+      "file_count": 17,
+      "pr": 210940,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "docs: keep current instructions actionable without historical incident citations (#210940)",
+      "test_support_count": 0,
+      "test_ts_count": 9
+    },
+    "31f43866c938785ebbd5b7fbcfc815fd6a6a4178": {
+      "committed": "2026-12-06T13:02:06+08:00",
+      "file_count": 1,
+      "pr": 208150,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep replies alive during private flush timeout recovery (#208150)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "3304a6c4bff2351093d991d2539a15bd055ce102": {
+      "committed": "2026-12-05T16:34:10-03:00",
+      "file_count": 2,
+      "pr": 209908,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: reject blank memory search queries (#209908)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "3452f90bbd55d47a3cf79d76ac02cfb219907fba": {
+      "committed": "2026-12-06T01:50:33Z",
+      "file_count": 3,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): share startup test cleanup",
+      "test_support_count": 1,
+      "test_ts_count": 2
+    },
+    "363210e230ad1a771664c14b87b4d41f86a6547f": {
+      "committed": "2026-12-18T16:27:44-05:00",
+      "file_count": 3,
+      "pr": 226848,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: reach a backup sooner when the primary cannot connect (#226848)",
+      "test_support_count": 1,
+      "test_ts_count": 1
+    },
+    "36e8b4fb655dcd029ce175a8476141d5b4c77aaf": {
+      "committed": "2026-12-13T17:52:12+08:00",
+      "file_count": 5,
+      "pr": 220641,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(auto-reply): remove reply models, prompts, and state source comments (#220641)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "3766eb4f08428f3a6332073f09626bac5b98f56f": {
+      "committed": "2026-12-13T20:40:17+08:00",
+      "file_count": 13,
+      "pr": 221123,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core tool and runtime source comments (#221123)",
+      "test_support_count": 1,
+      "test_ts_count": 6
+    },
+    "383a020ff11af9530b7d6a020c745a2ae2c53117": {
+      "committed": "2026-12-13T20:42:10+08:00",
+      "file_count": 25,
+      "pr": 221131,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core lifecycle and fixtures (1/4) source comments (#221131)",
+      "test_support_count": 0,
+      "test_ts_count": 8
+    },
+    "387d6d61a4b885c10a9a7afa81e7a15c51695f65": {
+      "committed": "2026-11-27T00:38:42+08:00",
+      "file_count": 2,
+      "pr": 206011,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: count memory files in large directories (#206011)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "39ea610dbc3de073ecfb7c4694808c8ac8fd7c78": {
+      "committed": "2026-12-18T06:35:48-03:00",
+      "file_count": 1,
+      "pr": 226929,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: avoid loading the agent runner for ordinary session memory (#226929)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "3d71dfa9e0f32369bd89e7aa4a11b9af0b99ddb3": {
+      "committed": "2026-12-16T13:31:57+05:30",
+      "file_count": 3,
+      "pr": 224155,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(state): never run SQLite integrity scans on live startup paths (#224155)",
+      "test_support_count": 1,
+      "test_ts_count": 2
+    },
+    "3e5736db3ad842f1134aad7680f98025927bf0ed": {
+      "committed": "2026-12-08T19:07:54-05:00",
+      "file_count": 11,
+      "pr": 216065,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): rebuild vectors after a local GGUF refill (#216065)",
+      "test_support_count": 1,
+      "test_ts_count": 2
+    },
+    "4036b5f74806b8f3478d702024625bbeb5fab5cd": {
+      "committed": "2026-12-13T16:00:29+08:00",
+      "file_count": 16,
+      "pr": 220162,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): remove memory session projection source comments (#220162)",
+      "test_support_count": 0,
+      "test_ts_count": 6
+    },
+    "40cb752ca78699c9d3e1766cbc971a0360a4930a": {
+      "committed": "2026-11-26T00:59:27Z",
+      "file_count": 5,
+      "pr": 205016,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(memory): keep the dream diary when REM ingestion fills the recall store (#205016)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "40ed3546b1bebfe504e9224cdd4bac05ea01af13": {
+      "committed": "2026-12-06T02:55:19Z",
+      "file_count": 4,
+      "pr": 194637,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve(memory): upgrade managed local embeddings to EmbeddingGemma 2 (#194637)",
+      "test_support_count": 1,
+      "test_ts_count": 1
+    },
+    "4327bce466fe904d342dca8fe8644ec861b5c7d2": {
+      "committed": "2026-12-13T20:41:02+08:00",
+      "file_count": 44,
+      "pr": 221127,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core indexing and search (1/4) source comments (#221127)",
+      "test_support_count": 2,
+      "test_ts_count": 22
+    },
+    "44106ae080a55641c6bf75db12488f660e695eab": {
+      "committed": "2026-11-27T18:02:42-05:00",
+      "file_count": 4,
+      "pr": 198996,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): prevent oversized chunks from heading-only files (#198996)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "445cd3e249304271a4d41bf6c85eb220d1ade730": {
+      "committed": "2026-12-05T06:18:11Z",
+      "file_count": 4,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor: share memory response abort test cleanup",
+      "test_support_count": 1,
+      "test_ts_count": 3
+    },
+    "48f0976a12da74717e79f19c0696304600405db0": {
+      "committed": "2026-12-01T02:50:53+08:00",
+      "file_count": 1,
+      "pr": 209491,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "test(memory): preserve bytes across forget selections (#209491)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "4962b332755aba32f820ab50c8901e682f3987df": {
+      "committed": "2026-12-15T16:11:39Z",
+      "file_count": 3,
+      "pr": 205341,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "test(memory): preserve distinct guards and tighten ranking checks (#205341)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "49f0d91137647e2c70357937bd027b9709c49070": {
+      "committed": "2026-12-17T13:27:22+08:00",
+      "file_count": 1,
+      "pr": 225495,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "test(memory): check cold recall after a note or claim changes (#225495)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "4ae1969649957ccd82cdaf51ff15fecef6e04d89": {
+      "committed": "2026-12-18T05:15:47+08:00",
+      "file_count": 1,
+      "pr": 226355,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor(tests): trim unused fixture setup and helper inputs (#226355)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "4d9825ce19e4eb7740b72d24bdd68ded409a161f": {
+      "committed": "2026-12-11T09:06:58+05:30",
+      "file_count": 1,
+      "pr": 218043,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(agents): load skills and memory only for knowledge the task lacks (#218043)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "4f079152e704681b772afad1ddcd78e606be316e": {
+      "committed": "2026-12-18T17:07:42-05:00",
+      "file_count": 30,
+      "pr": 226989,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): stop offline reindexing when interrupted (#226989)",
+      "test_support_count": 0,
+      "test_ts_count": 5
+    },
+    "5077f245c3edec70c9ab0c614e7588ac1cadafdd": {
+      "committed": "2026-12-04T17:22:11Z",
+      "file_count": 5,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor: share Memory session-backfill rollback validation",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "53e57cdf4e75be1c6094170eb6ea46aa94dea8ef": {
+      "committed": "2026-12-18T14:18:58-05:00",
+      "file_count": 3,
+      "pr": 227187,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: keep descriptive memory filenames after chat resets (#227187)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "55a9da1ea68e6ecec2f08d49b7ccd07b3686acdd": {
+      "committed": "2026-12-05T05:41:23+08:00",
+      "file_count": 3,
+      "pr": 211625,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): report Ollama outages instead of changed index settings (#211625)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "55c641d0d2bc723e601c4d4e8311cf4a933d88f5": {
+      "committed": "2026-12-06T00:55:09+05:30",
+      "file_count": 6,
+      "pr": 213385,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): keep dreaming reports out of memory search by default (#213385)",
+      "test_support_count": 0,
+      "test_ts_count": 4
+    },
+    "57937d20f3f0b6b662f8ecfbc5a267e1accf4624": {
+      "committed": "2026-12-14T14:56:59-08:00",
+      "file_count": 1,
+      "pr": 218337,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "feat: let invited people see the session tools and get explainable refusals (#218337)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "57e219e5019a83dca9f0be8c0a3f5bccc7e16e08": {
+      "committed": "2026-12-03T13:07:53+08:00",
+      "file_count": 3,
+      "pr": 211054,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: show which step failed during memory dreaming (#211054)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "584d773243efefda03026902638b263c889ac566": {
+      "committed": "2026-12-05T04:40:49+08:00",
+      "file_count": 3,
+      "pr": 210094,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve(memory): warn while a slow embedding batch holds indexing (#210094)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "58970425d8a2b72a66e5828a85a46b8e46ee72c3": {
+      "committed": "2026-12-05T01:14:18+05:30",
+      "file_count": 2,
+      "pr": 212482,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: remove unused items main carries (#212482)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "58a836a1178a8ca075e9989de22e01c2a2c3be7a": {
+      "committed": "2026-12-17T11:48:14+08:00",
+      "file_count": 2,
+      "pr": 225511,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: keep Doctor memory inspection read-only (#225511)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "5a1d0b6aef8c1b5be8d92ae7bea467093630c513": {
+      "committed": "2026-12-04T23:31:04-05:00",
+      "file_count": 1,
+      "pr": 212396,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: save chat notes that exceed PostgreSQL\u2019s search limit (#212396)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "5b33ee79d2a5a8fb1e4d00627d05f5f6cf78ca7e": {
+      "committed": "2026-12-15T16:58:18Z",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: spread request retries across their allowed wait range",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "5d7f5264a91b1267ec8148b4c5ffa2386c8c5fca": {
+      "committed": "2026-12-17T09:53:33+08:00",
+      "file_count": 1,
+      "pr": 225444,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(agents): retire incompatible tool pins when model support changes (#225444)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "5df0dd1873be7fa520620ce7165dd5b0482fc7b0": {
+      "committed": "2026-11-30T06:28:57Z",
+      "file_count": 1,
+      "pr": 208899,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "test(memory): generate chunk budget regression cases (#208899)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "5eb79547bfc7b053bd2def5d832ee19b9d92e3c6": {
+      "committed": "2026-12-16T07:26:25+08:00",
+      "file_count": 1,
+      "pr": 223694,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(agents): refresh saved tool schemas when search limits change (#223694)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "5f191cd91b4090b3be535a5941b11ae69f34035b": {
+      "committed": "2026-12-16T01:16:19+08:00",
+      "file_count": 1,
+      "pr": 223322,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor(agents): keep Code Mode defaults consistent across local and worker runs (#223322)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "6217e30bc104db259972c6380a946423e67170fd": {
+      "committed": "2026-11-30T09:03:31Z",
+      "file_count": 1,
+      "pr": 209032,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "test(memory): generate malformed UTF-8 preservation cases (#209032)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "627f700d0a0289826595661675a85f0a8a86203c": {
+      "committed": "2026-12-09T21:21:06+05:30",
+      "file_count": 2,
+      "pr": 217008,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory-core): keep memory_search debug out of the model text (#217008)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "628c1cdb92f107fa0971f6fb8f29030848ba9e3a": {
+      "committed": "2026-11-27T00:21:40+08:00",
+      "file_count": 2,
+      "pr": 206009,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve(memory): reduce memory use when rescanning Markdown notes (#206009)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "6aad83cc91f07cb03c4e605e25f9ffd4ba4f6558": {
+      "committed": "2026-12-16T12:55:16-08:00",
+      "file_count": 1,
+      "pr": 225234,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "test(media): preserve original options across model fallback (#225234)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "6be948762201192c43bd3bedce955ed84af26816": {
+      "committed": "2026-12-16T03:38:00-05:00",
+      "file_count": 2,
+      "pr": 218290,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): let the selected memory plugin guide how agents save information (#218290)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "6e162d11fc78d9a0be6e4ec3575fdaa76c6c3eff": {
+      "committed": "2026-12-13T20:42:48+08:00",
+      "file_count": 34,
+      "pr": 221132,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core lifecycle and fixtures (2/4) source comments (#221132)",
+      "test_support_count": 1,
+      "test_ts_count": 12
+    },
+    "6ea7c7ee882f7674adfe6347b0c2135e43a6015c": {
+      "committed": "2026-12-14T12:26:39-08:00",
+      "file_count": 8,
+      "pr": 216648,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(agents): flush memory before threshold compaction rewrites context (#216648)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "705c010cc9c528edf06b20cbd56b9c92cae152b9": {
+      "committed": "2026-11-28T03:14:51Z",
+      "file_count": 6,
+      "pr": 205832,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix: cancel background memory embeddings when their index manager closes (#205832)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "74bfa3aaf00dfc9f9a8e9852b8351a6b58097d3e": {
+      "committed": "2026-11-30T23:33:40Z",
+      "file_count": 3,
+      "pr": 209073,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(memory): skip startup size scans for unindexed sessions (#209073)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "763bc60e59d05786b214efe03c6b10e30a05c042": {
+      "committed": "2026-12-02T14:45:34-05:00",
+      "file_count": 8,
+      "pr": 209328,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): keep recalled untrusted notes out of trusted memory (#209328)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "76c0d75434157a10b734ce25c6513c19a8b26020": {
+      "committed": "2026-12-01T11:21:24Z",
+      "file_count": 2,
+      "pr": 209958,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): keep indexing when a file disappears (#209958)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "77f1809f49c59e96a1721ad5fd765422b2387578": {
+      "committed": "2026-12-14T00:45:27+08:00",
+      "file_count": 2,
+      "pr": 217858,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): stop scheduled transcript checks during close (#217858)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "78249eee1a078addf214f7b29e1f686f96d71ba3": {
+      "committed": "2026-12-16T21:11:30-05:00",
+      "file_count": 1,
+      "pr": 223912,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "feat(memory): switch to Knowledge and import memories for every agent (#223912)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "7ae1c1d998d61eca4ef9b459cedb1dd3fc0cf038": {
+      "committed": "2026-12-18T15:53:34-05:00",
+      "file_count": 2,
+      "pr": 227416,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: keep unrelated memories searchable after forgetting a session (#227416)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "7bc8bc441880d3c2511aa0ce261f9426201cea29": {
+      "committed": "2026-11-29T19:24:38Z",
+      "file_count": 22,
+      "pr": 206582,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(memory): remember an implicit endpoint that refuses embeddings (#206582)",
+      "test_support_count": 0,
+      "test_ts_count": 7
+    },
+    "7ff72b54d93a2bd588548f43e717a39216b1c70f": {
+      "committed": "2026-11-25T08:23:27+05:30",
+      "file_count": 5,
+      "pr": 205016,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): keep the dream diary when REM ingestion fills the recall store (#205016)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "816a267d577b9c58310340c5f66c22175fef0cb4": {
+      "committed": "2026-12-02T18:18:25+08:00",
+      "file_count": 6,
+      "pr": 209389,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep plugin reloads from timing out during background memory maintenance (#209389)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "82731f1e390ad5250ab735c143035fe27e0b7c46": {
+      "committed": "2026-12-05T01:07:34-05:00",
+      "file_count": 2,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep memory indexing after an extra folder\u2019s checkout is replaced",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "83af2eff60193cd9e1c175b5d2e7ed13487ec799": {
+      "committed": "2026-12-13T20:43:04+08:00",
+      "file_count": 34,
+      "pr": 221133,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core lifecycle and fixtures (3/4) source comments (#221133)",
+      "test_support_count": 2,
+      "test_ts_count": 7
+    },
+    "86f8ab1d284bf5409ac534a4f0138d170eded4ac": {
+      "committed": "2026-12-03T18:33:10Z",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: use fallback model thinking defaults in chat",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "87da598b9172e5170fbb7c77018a900beb4580c2": {
+      "committed": "2026-12-18T13:37:42+08:00",
+      "file_count": 5,
+      "pr": 226634,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(lmstudio): resolve loaded instance IDs within their model and task (#226634)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "881b54bb913fd1bc8eb078e8bbe934dbf067fd1f": {
+      "committed": "2026-12-11T22:51:21+05:30",
+      "file_count": 1,
+      "pr": 218469,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(auto-reply): plan chat fallback candidates through the run-entry planner (#218469)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "888b6918710c8a1891b4f42792638423887371d6": {
+      "committed": "2026-12-05T23:55:07-05:00",
+      "file_count": 5,
+      "pr": 213607,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: use spoken topics for voice-note memory themes (#213607)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "889d493a9fd04fb9b2941e9000be077ef7f5c896": {
+      "committed": "2026-12-11T15:00:52-05:00",
+      "file_count": 2,
+      "pr": 217204,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(knowledge): stop saving old workspace facts as user quotes (#217204)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "88c18b4d3724d7c25e4e253050c677599dbb6d89": {
+      "committed": "2026-12-17T19:20:27-03:00",
+      "file_count": 22,
+      "pr": 226375,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(ci): restore dependency checks after Dreaming removal (#226375)",
+      "test_support_count": 3,
+      "test_ts_count": 9
+    },
+    "88e2e87289ea41667607c5d5ea7e5873972e9578": {
+      "committed": "2026-12-17T01:03:39-05:00",
+      "file_count": 4,
+      "pr": 225620,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: preserve memory quarantine through recovery and file operations (#225620)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "8ab8bf3a676ab476ac028af33f1e4e5070a1d656": {
+      "committed": "2026-12-05T00:11:01-05:00",
+      "file_count": 1,
+      "pr": 212866,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: use the saved OpenAI account when indexing memory offline (#212866)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "8b78b4bb750223186d53f14d00d0e58837e3cf5b": {
+      "committed": "2026-12-19T20:18:31+05:30",
+      "file_count": 1,
+      "pr": 228103,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): keep the flush prompt stable across 429 retries (#228103)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "915262888f1eb999f9b855e14529beb4a86016a8": {
+      "committed": "2026-11-26T09:04:01Z",
+      "file_count": 4,
+      "pr": 205687,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(agents): keep a streaming preflight flush alive and let a silent one fail open (#205687)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "9286c053fda25ef91d7d335f749ee804ecdfa362": {
+      "committed": "2026-12-13T20:41:53+08:00",
+      "file_count": 43,
+      "pr": 221130,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core indexing and search (4/4) source comments (#221130)",
+      "test_support_count": 3,
+      "test_ts_count": 17
+    },
+    "9289adad5c9d8955899e35374b401fae11e37b1c": {
+      "committed": "2026-12-18T09:51:35Z",
+      "file_count": 2,
+      "pr": 225764,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(memory): match cold embedding models to the wire identity (#225764)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "93da4c23ec7ea13c75027eef20fe68c4e9fd9ce7": {
+      "committed": "2026-11-26T01:44:43+05:30",
+      "file_count": 2,
+      "pr": 205478,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: idle Gateway burns CPU scanning folders a shallow memory extraPaths pattern can never match (#205478)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "94cac72ad3ba7a82d9e0654fe167893d47316304": {
+      "committed": "2026-12-18T09:41:31Z",
+      "file_count": 7,
+      "pr": 212493,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(memory): stop retrying memory embedding calls when provider billing is inactive (#212493)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "9564f5e277094a648660c1964b32cefb6937dec7": {
+      "committed": "2026-12-14T13:26:44-05:00",
+      "file_count": 1,
+      "pr": 218281,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep saved MCP tool calls on the original operation (#218281)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "96321adfa73dfa867064d6e67cc6584b180f4300": {
+      "committed": "2026-12-13T22:37:02+08:00",
+      "file_count": 14,
+      "pr": 221452,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-interfaces): remove memory interfaces source comments (#221452)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "986ad151d1231eb7e4c2512c55888c137fc2d3bb": {
+      "committed": "2026-11-24T18:21:41Z",
+      "file_count": 5,
+      "pr": 204825,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "test(memory): prune duplicate coverage and check retained values (#204825)",
+      "test_support_count": 0,
+      "test_ts_count": 5
+    },
+    "9a67adf063de3ed8db763c420cc18dcd48b0db07": {
+      "committed": "2026-12-05T23:44:34+05:30",
+      "file_count": 16,
+      "pr": 188294,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "feat(memory): let workspaces exclude generated files from search (#188294)",
+      "test_support_count": 1,
+      "test_ts_count": 5
+    },
+    "9aea44a998fa889b333f548d5d7fd10406ea55f4": {
+      "committed": "2026-12-01T05:23:51Z",
+      "file_count": 1,
+      "pr": 207794,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "test(reply): remove unused runner fixture paths (#207794)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "9b8f8e4ae7431729ab0ac991ec6353d0884e41c9": {
+      "committed": "2026-12-17T23:06:25+08:00",
+      "file_count": 7,
+      "pr": 212493,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): stop retrying memory embedding calls when provider billing is inactive (#212493)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "9c6e3ad01cb2e56d1f6b729347c2c9cd4c1685c1": {
+      "committed": "2026-12-13T16:00:48+08:00",
+      "file_count": 11,
+      "pr": 220166,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): remove memory storage schema source comments (#220166)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "9cc8506614ef03e6031a5f7096c820e7b4c4c1b5": {
+      "committed": "2026-11-30T04:03:34Z",
+      "file_count": 3,
+      "pr": 208434,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(memory): avoid rereading unchanged transcripts during offline backfill (#208434)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "9dce7503a9fc11bfd35b5e2e304eb1a0481d623b": {
+      "committed": "2026-12-18T00:23:18+08:00",
+      "file_count": 1,
+      "pr": 226137,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(agents): keep stale tool schemas out of fallback compaction (#226137)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "9e071be44e10610a6d97e77752726d6723743970": {
+      "committed": "2026-12-15T16:48:12Z",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "test(memory): wait for shared subscriptions to finish reconciling",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "9e6a184badfb29be6966d67519a709599963b31f": {
+      "committed": "2026-12-13T16:00:12+08:00",
+      "file_count": 53,
+      "pr": 220158,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory): remove memory host SDK source comments (#220158)",
+      "test_support_count": 1,
+      "test_ts_count": 9
+    },
+    "9eef7b5d03c12ed6f9db234c9aae745fe79b60e6": {
+      "committed": "2026-12-16T18:31:43-06:00",
+      "file_count": 11,
+      "pr": 215765,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: bind memory provenance to actual workspace resources (#215765)",
+      "test_support_count": 1,
+      "test_ts_count": 4
+    },
+    "9fa1f51485df9318af1ecce01dc5f89ab4317b87": {
+      "committed": "2026-12-05T19:44:59-05:00",
+      "file_count": 2,
+      "pr": 213598,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): keep session headers out of dream themes (#213598)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "9fc10b12c6ec93867300664c8926b389383a0026": {
+      "committed": "2026-12-18T10:21:59Z",
+      "file_count": 5,
+      "pr": 226634,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(lmstudio): resolve loaded instance IDs within their model and task (#226634)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "a502596768954b0f79b7cf64a32f23db0158bc46": {
+      "committed": "2026-12-13T20:41:33+08:00",
+      "file_count": 44,
+      "pr": 221129,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core indexing and search (3/4) source comments (#221129)",
+      "test_support_count": 1,
+      "test_ts_count": 24
+    },
+    "a72752fc76d53eecbf30a6e016bd95a7e0696a0e": {
+      "committed": "2026-12-18T09:35:16Z",
+      "file_count": 2,
+      "pr": null,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(memory): stop plain session removal at paragraph boundaries",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "a7b8454abf0d7f5e5061eef1205f6c54985d9e44": {
+      "committed": "2026-12-04T03:05:07Z",
+      "file_count": 1,
+      "pr": 211342,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(embeddings): share deadline control across loaders (#211342)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "a8338747f86a9b8d286c980ca470313def221e1a": {
+      "committed": "2026-12-17T16:15:50+08:00",
+      "file_count": 2,
+      "pr": 225764,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): match cold embedding models to the wire identity (#225764)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "a8aafa0f992d33a4bfa6f314e5c5204d71f843f4": {
+      "committed": "2026-12-05T21:03:44-05:00",
+      "file_count": 2,
+      "pr": 213643,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: remove forgotten session quotes from dreaming reports (#213643)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "ab296c23d2c4b8e15a82ad56da8138e69930aff9": {
+      "committed": "2026-11-27T13:38:12Z",
+      "file_count": 2,
+      "pr": 189992,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "perf(memory): classify embedding retries once per failure (#189992)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "b0eb2d4741cdcd3218365aac8843194796efac42": {
+      "committed": "2026-12-18T11:09:22+08:00",
+      "file_count": 1,
+      "pr": 189822,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "feat(knowledge): share person-scoped project knowledge between agents (#189822)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "b5023a7aaa85b8df05818b8ab69824cd375ac1d4": {
+      "committed": "2026-11-28T12:05:01+08:00",
+      "file_count": 1,
+      "pr": 206929,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "test: trim ordinary test examples and unused support bindings (#206929)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "b80a6028a832816651826faf6e7c8f4741d2e6cd": {
+      "committed": "2026-12-18T09:04:36+08:00",
+      "file_count": 6,
+      "pr": 226480,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor(config): remove empty cache resets from agent cleanup and tests (#226480)",
+      "test_support_count": 1,
+      "test_ts_count": 5
+    },
+    "beea0fc42546915cbb2d9e1a0871f4ea456991d2": {
+      "committed": "2026-12-11T14:42:42+08:00",
+      "file_count": 1,
+      "pr": 208950,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: stop memory indexing from hanging when an openai batch upload or download stalls (#208950)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "bfec61fe6b03f945d8c9722724edafdcf1cd0e8a": {
+      "committed": "2026-12-17T07:41:51-06:00",
+      "file_count": 2,
+      "pr": 226034,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "test(memory): share workspace and provenance fixtures across copy and write cases (#226034)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "c1d07eaed115895dca04755f0efebd4ca3809ba4": {
+      "committed": "2026-12-18T10:19:09Z",
+      "file_count": 3,
+      "pr": 201310,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix: let large memory forget operations complete (#201310)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "c2aa033e5be6cf4da67d745312a6d82f88326828": {
+      "committed": "2026-12-17T12:56:08-08:00",
+      "file_count": 158,
+      "pr": 222218,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor(memory): remove bundled Dreaming and preserve manual session imports (#222218)",
+      "test_support_count": 7,
+      "test_ts_count": 58
+    },
+    "c2ac7407ebabf90aa6de9e04f39212a3790b604b": {
+      "committed": "2026-11-26T01:43:08-06:00",
+      "file_count": 3,
+      "pr": 205671,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: let long chats fork without losing searchable history (#205671)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "c4e7b8792f60039b5fcfffad1cb0870530ab8bd5": {
+      "committed": "2026-12-06T05:55:07-05:00",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "improve: give Knowledge agents fewer tools for everyday conversations",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "c629704b30c137421f8e834966fdd6deb437b4f0": {
+      "committed": "2026-12-17T17:15:08-05:00",
+      "file_count": 1,
+      "pr": 226383,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "test(memory): use renamed memory-core state hook in session sync test (#226383)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "c759ecb160a6320c0bbe6c9e18aba3689d412c06": {
+      "committed": "2026-12-11T14:06:20+05:30",
+      "file_count": 1,
+      "pr": 218192,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(agents): pick each candidate's CLI or embedded route once in the fallback loop (#218192)",
+      "test_support_count": 1,
+      "test_ts_count": 0
+    },
+    "c8f846db87bea6926e97d940eb772b07e619e6da": {
+      "committed": "2026-12-06T14:14:13+05:30",
+      "file_count": 14,
+      "pr": 213437,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(compaction): keep goals, decisions and your messages across compactions (#213437)",
+      "test_support_count": 1,
+      "test_ts_count": 6
+    },
+    "cfc0355d1cc75744d84226447ec752b45dc50ee9": {
+      "committed": "2026-12-03T20:24:27Z",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: send the memory flush on the session's cached prefix",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "d07728a4cac2e3c0948c18f5e0e1e41e94e791b1": {
+      "committed": "2026-12-17T22:53:13+08:00",
+      "file_count": 1,
+      "pr": 226102,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "test(memory): remove unused setup and repeated size checks (#226102)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "d166cffdd18903e9729e4f54f87209c852b4a939": {
+      "committed": "2026-12-04T15:16:59-05:00",
+      "file_count": 5,
+      "pr": 212351,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): avoid rereading transcripts during Gateway backfill (#212351)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "d7aa3b1a9834c5ab01fc6ceecb2675407cee453c": {
+      "committed": "2026-12-17T13:59:40+08:00",
+      "file_count": 3,
+      "pr": 217264,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: show matching passages in memory search results (#217264)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "d958155ca742cfe6f1adbeb15d65b6b6b96bf0f8": {
+      "committed": "2026-11-29T19:24:38Z",
+      "file_count": 4,
+      "pr": 198996,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix(memory): prevent oversized chunks from heading-only files (#198996)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "db99bf0bb6d1944c9622a50ac788045c64d5b663": {
+      "committed": "2026-11-26T21:48:03+05:30",
+      "file_count": 8,
+      "pr": 206005,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): let owner edits restore quarantined curated memory (#206005)",
+      "test_support_count": 0,
+      "test_ts_count": 4
+    },
+    "dcb07e484d96e07d27f665c725fa66f48579c233": {
+      "committed": "2026-12-11T04:22:19+05:30",
+      "file_count": 2,
+      "pr": 212810,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep pre-compaction memory flush working on long-lived sessions after resets (#212810)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "dcfac246f25af8d9d3f39c5a72ea7b453933bd8e": {
+      "committed": "2026-12-16T08:08:17Z",
+      "file_count": 2,
+      "pr": 224048,
+      "reachable_from": [
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "head..stable"
+      ],
+      "subject": "fix(memory): stop all agents from accepting index work during shutdown (#224048)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "dd49a666241c7276ef6483ccf4603d456d046efa": {
+      "committed": "2026-12-16T20:06:53+08:00",
+      "file_count": 1,
+      "pr": 224619,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): save personal preferences privately and rank complete Knowledge matches first (#224619)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "df2ae8153cbfdf884f823267d82b30d2a229d6b7": {
+      "committed": "2026-11-30T06:20:44Z",
+      "file_count": 1,
+      "pr": null,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "test(gateway): repair beta.3 qualification fixtures",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "df828a90c9bc6eb9f9fed898b1f6df5db8975200": {
+      "committed": "2026-11-30T23:34:10Z",
+      "file_count": 3,
+      "pr": 205671,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix: let long chats fork without losing searchable history (#205671)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "e01789dc725090067dd246c2f561d322ffea2f44": {
+      "committed": "2026-12-13T20:41:17+08:00",
+      "file_count": 44,
+      "pr": 221128,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(memory-core): remove Memory Core indexing and search (2/4) source comments (#221128)",
+      "test_support_count": 2,
+      "test_ts_count": 18
+    },
+    "e01abde4e28ba4997cc1578ce9a0e1f8e7108e4f": {
+      "committed": "2026-12-05T08:02:40+08:00",
+      "file_count": 9,
+      "pr": 211795,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: report memory indexing failures instead of success (#211795)",
+      "test_support_count": 1,
+      "test_ts_count": 3
+    },
+    "e247d74d7a38797043ab47f938cef85b4ce85ad3": {
+      "committed": "2026-12-16T03:25:23Z",
+      "file_count": 2,
+      "pr": 224048,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): stop all agents from accepting index work during shutdown (#224048)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "e3bf9e7d0216fb6f13238a658d9c814b46134bef": {
+      "committed": "2026-11-27T23:33:35+05:30",
+      "file_count": 1,
+      "pr": 206762,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "perf(agents): move deferred-tool how-to text into tool descriptions (#206762)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "e3c911dada986ef9ebd58d2b6aea08850d4851ff": {
+      "committed": "2026-12-18T01:30:51+08:00",
+      "file_count": 6,
+      "pr": 226146,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(bedrock): honor Titan image embedding widths and validate fixed models (#226146)",
+      "test_support_count": 0,
+      "test_ts_count": 2
+    },
+    "e5a6ee0c3d4f0846caeb5915beebee9f0da46e63": {
+      "committed": "2026-12-11T02:14:21+08:00",
+      "file_count": 2,
+      "pr": 217429,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: let ACP chats compact and fall back on native providers (#217429)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "e6d3e65d05dd96e5005f50dba4dc47ce4349e710": {
+      "committed": "2026-12-17T13:26:48+08:00",
+      "file_count": 1,
+      "pr": 225492,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): make recall available on the first turn (#225492)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "e8a318a03842567ececc87280c48fa04a5334782": {
+      "committed": "2026-12-07T15:17:55-05:00",
+      "file_count": 2,
+      "pr": 211431,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: show semantic memory search as unavailable when embeddings fail (#211431)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "e8a4f6a65080aafb64957adb15ee22b023722f4a": {
+      "committed": "2026-12-18T04:44:26+08:00",
+      "file_count": 1,
+      "pr": 226320,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): align embedding index and request model identities (#226320)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "e8c6a88d8865373f089a2db7bcfa574089df9608": {
+      "committed": "2026-12-19T09:30:09-05:00",
+      "file_count": 48,
+      "pr": 226674,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): retire remaining Dreaming jobs and diary controls on upgrade (#226674)",
+      "test_support_count": 2,
+      "test_ts_count": 16
+    },
+    "eb20fd93740edb00e4cc905588fcdd66e1d9cb3d": {
+      "committed": "2026-12-05T01:36:23-06:00",
+      "file_count": 7,
+      "pr": 212886,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix: keep dreaming promotion in local memory (#212886)",
+      "test_support_count": 0,
+      "test_ts_count": 5
+    },
+    "ed382ee0c653859f2b377e758a6ee9faddebb07e": {
+      "committed": "2026-11-26T00:59:33Z",
+      "file_count": 2,
+      "pr": 205478,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix: idle Gateway burns CPU scanning folders a shallow memory extraPaths pattern can never match (#205478)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "ef08108463a930c90ce56e5ccfd394090e95e917": {
+      "committed": "2026-12-19T10:11:14+08:00",
+      "file_count": 2,
+      "pr": 226161,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): stop memory forget from deleting past plain Session ID blocks (#226161)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "f02b1e32deaf91ae8bd07cf483f43a56f917caa6": {
+      "committed": "2026-12-17T16:47:48+08:00",
+      "file_count": 9,
+      "pr": 225777,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix(memory): show buried keyword matches on long lines (#225777)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "f485f4a1e11f6d48b906103f2bf3a3316c585194": {
+      "committed": "2026-12-17T19:42:25-08:00",
+      "file_count": 3,
+      "pr": 226622,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: keep session-memory locks off the Gateway thread (#226622)",
+      "test_support_count": 1,
+      "test_ts_count": 1
+    },
+    "f52c3367d877f9cbb1f9ab5f0f84862567b1127d": {
+      "committed": "2026-12-11T20:57:44+05:30",
+      "file_count": 1,
+      "pr": 218402,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(agents): resolve each candidate's runtime and thinking plan once in the fallback loop (#218402)",
+      "test_support_count": 1,
+      "test_ts_count": 0
+    },
+    "f6662a2df6cda292f5201b81185d719edf56313f": {
+      "committed": "2026-12-03T15:56:47Z",
+      "file_count": 6,
+      "pr": 209389,
+      "reachable_from": [
+        "pinned"
+      ],
+      "reachable_only_on_right": [
+        "stable..pinned",
+        "head..pinned"
+      ],
+      "subject": "fix: keep plugin reloads from timing out during background memory maintenance (#209389)",
+      "test_support_count": 0,
+      "test_ts_count": 3
+    },
+    "f6ff18f336ad8f8856a1c324b06c77e8c1244362": {
+      "committed": "2026-12-18T16:10:25+08:00",
+      "file_count": 1,
+      "pr": 226854,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "chore(test): show watcher health in startup failures (#226854)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "f7254f322cee3224fb3fe1476b886c7c91aa60e3": {
+      "committed": "2026-12-13T19:11:59+08:00",
+      "file_count": 1,
+      "pr": 220869,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "refactor(agents): remove embedded run execution (2/4) source comments (#220869)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "f7b15e7845ac2b9e8764986c64ce8614266345d3": {
+      "committed": "2026-12-03T16:45:28+08:00",
+      "file_count": 1,
+      "pr": 211342,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(embeddings): share deadline control across loaders (#211342)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "f7bf9b6f28230ba75d1d126bd15415ba694d42c4": {
+      "committed": "2026-12-17T12:32:12-05:00",
+      "file_count": 50,
+      "pr": 225963,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "refactor(memory): restore ordinary workspace memory reads (#225963)",
+      "test_support_count": 1,
+      "test_ts_count": 19
+    },
+    "f80344656daf65c018b696c299fe7d794250d888": {
+      "committed": "2026-12-17T17:47:39+08:00",
+      "file_count": 3,
+      "pr": 201310,
+      "reachable_from": [
+        "head"
+      ],
+      "reachable_only_on_right": [
+        "pinned..head",
+        "stable..head"
+      ],
+      "subject": "fix: let large memory forget operations complete (#201310)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "fb015162c1d2890cba31adf8f786829166a71dc0": {
+      "committed": "2026-12-05T08:18:55+08:00",
+      "file_count": 1,
+      "pr": 212426,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): use the agent's embedding provider defaults (#212426)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "fbd1bf18881ca06212943c99a77cffb08d7d14be": {
+      "committed": "2026-12-12T22:00:37-03:00",
+      "file_count": 1,
+      "pr": 219092,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "perf: avoid listing the workspace twice before a chat reply (#219092)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    },
+    "fcba24911f6405778cfbe74547656349a9df34c4": {
+      "committed": "2026-11-30T04:13:20-06:00",
+      "file_count": 3,
+      "pr": 209073,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "fix(memory): skip startup size scans for unindexed sessions (#209073)",
+      "test_support_count": 0,
+      "test_ts_count": 1
+    },
+    "ff9d3b4e75c4cf8755d29eb310416ef56faa6f1e": {
+      "committed": "2026-11-29T23:44:40-03:00",
+      "file_count": 1,
+      "pr": 204987,
+      "reachable_from": [
+        "head",
+        "stable"
+      ],
+      "reachable_only_on_right": [
+        "pinned..stable",
+        "pinned..head"
+      ],
+      "subject": "feat(ui): open and highlight the setting named by a link (#204987)",
+      "test_support_count": 0,
+      "test_ts_count": 0
+    }
+  },
+  "history_also_includes": [
+    "src/auto-reply/reply/agent-runner-memory*.ts",
+    "src/auto-reply/reply/memory-flush*.ts",
+    "src/agents/embedded-agent-runner/run/memory*.ts",
+    "src/hooks/bundled/session-memory",
+    "src/agents/memory-search.ts"
+  ],
+  "pairs": {
+    "pinned..head": {
+      "file_totals": {
+        "head": 572,
+        "pinned": 623
+      },
+      "merge_base": "f1debfde108afe1ff4078abb6c247bd6cfa8cad2",
+      "raw_file_delta": {
+        "A": 26,
+        "D": 77,
+        "M": 431
+      },
+      "test_ts_subset": {
+        "A": 6,
+        "D": 30,
+        "M": 159
+      }
+    },
+    "pinned..stable": {
+      "file_totals": {
+        "pinned": 623,
+        "stable": 627
+      },
+      "merge_base": "f1debfde108afe1ff4078abb6c247bd6cfa8cad2",
+      "raw_file_delta": {
+        "A": 5,
+        "D": 1,
+        "M": 460
+      },
+      "test_ts_subset": {
+        "A": 2,
+        "M": 166
+      }
+    },
+    "stable..head": {
+      "file_totals": {
+        "head": 572,
+        "stable": 627
+      },
+      "merge_base": "13f30ffd8e4ddfa1d6e7ce8b9fdfd74642795910",
+      "raw_file_delta": {
+        "A": 24,
+        "D": 79,
+        "M": 153
+      },
+      "test_ts_subset": {
+        "A": 5,
+        "D": 31,
+        "M": 61
+      }
+    }
+  },
+  "roots": [
+    "extensions/memory-core/src",
+    "extensions/memory-core/index.ts",
+    "extensions/memory-core/openclaw.plugin.json",
+    "src/memory",
+    "src/memory-host-sdk",
+    "packages/memory-host-sdk"
+  ],
+  "tags": {
+    "head": {
+      "commit": "e3f342a97f426d678c3dc1cb656003ae71567b37",
+      "dreaming_file": false,
+      "entrypoint": "d82597d4d4c7e5459c12240a992b9e547d618b9f",
+      "registers_dreaming": false
+    },
+    "v2026.12.10": {
+      "commit": "0f68edcaed4adacaf1ce2df4d887bf603949b664",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.11": {
+      "commit": "15f856ab7c63f5817ca790b51c387292725127cb",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.12": {
+      "commit": "7ee53dbe2ecd10dd503a769da5d1395b4fa25e36",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.13": {
+      "commit": "f3484c090a2a9d18b6ab08360751fb5777898882",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.14": {
+      "commit": "2b74bd89eaeb454340f892c909d8c50dba9dff15",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.15": {
+      "commit": "5a832c27afe8ceb5d5b6b5c215d6f2199bf7d7a8",
+      "dreaming_file": true,
+      "entrypoint": "add11246c595df14a4656c50c5da666714ffcc9c",
+      "registers_dreaming": true
+    },
+    "v2026.12.16": {
+      "commit": "012a4574c4f1eb233ebdcdf75fc0b4fcd9786c76",
+      "dreaming_file": true,
+      "entrypoint": "add11246c595df14a4656c50c5da666714ffcc9c",
+      "registers_dreaming": true
+    },
+    "v2026.12.18-beta.1": {
+      "commit": "43a8fc9cfa13087bd444325db8513971c0a969b4",
+      "dreaming_file": true,
+      "entrypoint": "e8a7b85d67891af21aa5c7ce80cbdc6a1b709fd8",
+      "registers_dreaming": true
+    },
+    "v2026.12.18-beta.2": {
+      "commit": "f433ad417a1f3d80d124ae6fc0afcc935647c9b9",
+      "dreaming_file": true,
+      "entrypoint": "e8a7b85d67891af21aa5c7ce80cbdc6a1b709fd8",
+      "registers_dreaming": true
+    },
+    "v2026.12.4": {
+      "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.5": {
+      "commit": "7dea2a3e6a26f18ffb892546843155b42ca26fb5",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.6": {
+      "commit": "d2bdde99bd3e4ff2907e70c001901982f83492ce",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.6-1": {
+      "commit": "b3799b4e691a37a8d99783b26f5a9d9cc8f1b980",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.7": {
+      "commit": "717efdcffbbea0a66b5c6113889e1d0562550e3c",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.8": {
+      "commit": "d62c5728597f6dd708ac856b25befb3f62b1fca1",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    },
+    "v2026.12.9": {
+      "commit": "1ffc7c24dd1d7def70742d88cb6137c91f8f2d39",
+      "dreaming_file": true,
+      "entrypoint": "375bb31c425a4187563490158511c4fcac8c1392",
+      "registers_dreaming": true
+    }
+  }
+}

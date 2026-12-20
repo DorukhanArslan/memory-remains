@@ -1,0 +1,951 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "sdkCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "sdkTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+  "python": "3.12.14",
+  "input": {
+    "nowMs": 1775210460000,
+    "store": {
+      "version": 1,
+      "updatedAt": "2026-04-03T10:01:00.000Z",
+      "entries": {
+        "boundary": {
+          "key": "boundary",
+          "path": "memory/2026-04-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "source": "memory",
+          "snippet": "The boundary durable note records a glacier expedition.",
+          "recallCount": 4,
+          "dailyCount": 1,
+          "groundedCount": 1,
+          "totalScore": 3,
+          "maxScore": 0.75,
+          "firstRecalledAt": "2026-04-01T10:00:00.000Z",
+          "lastRecalledAt": "2026-04-03T10:01:00.000Z",
+          "queryHashes": [
+            "query-a"
+          ],
+          "userQueryHashes": [
+            "query-a"
+          ],
+          "recallDays": [
+            "2026-04-03"
+          ],
+          "conceptTags": []
+        },
+        "corpus": {
+          "key": "corpus",
+          "path": "memory/.dreams/session-corpus/2026-04-01.txt",
+          "startLine": 1,
+          "endLine": 1,
+          "source": "memory",
+          "snippet": "A second note has different content.",
+          "recallCount": 4,
+          "dailyCount": 1,
+          "groundedCount": 1,
+          "totalScore": 3,
+          "maxScore": 0.75,
+          "firstRecalledAt": "2026-04-01T10:00:00.000Z",
+          "lastRecalledAt": "2026-04-03T10:01:00.000Z",
+          "queryHashes": [
+            "query-a"
+          ],
+          "userQueryHashes": [
+            "query-a"
+          ],
+          "recallDays": [
+            "2026-04-03"
+          ],
+          "conceptTags": []
+        }
+      }
+    },
+    "notePath": "memory/2026-04-05.md",
+    "notes": {
+      "regular": "# Session ID: target\nRemove this.\n# Keep\nPublic note.\n",
+      "emptyId": "# Session ID: target\nRemove this.\nSession ID:\nKeep this.\n# End\n",
+      "legacy": "# Session ID: target\nRemove this.\nSession ID: retained\nKeep this.\n"
+    }
+  },
+  "upstream": {
+    "regular": [
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": true,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Session ID: target\nRemove this.\n# Keep\nPublic note.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Keep\nPublic note.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 0,
+            "memoryEntries": 0,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Keep\nPublic note.\n"
+      }
+    ],
+    "emptyId": [
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": true,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Session ID: target\nRemove this.\nSession ID:\nKeep this.\n# End\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "Session ID:\nKeep this.\n# End\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 0,
+            "memoryEntries": 0,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "Session ID:\nKeep this.\n# End\n"
+      }
+    ],
+    "legacy": [
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": true,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Session ID: target\nRemove this.\nSession ID: retained\nKeep this.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "Session ID: retained\nKeep this.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 0,
+            "memoryEntries": 0,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "Session ID: retained\nKeep this.\n"
+      }
+    ],
+    "ranking": [
+      {
+        "key": "corpus",
+        "path": "memory/.dreams/session-corpus/2026-04-01.txt",
+        "startLine": 1,
+        "endLine": 1,
+        "source": "memory",
+        "snippet": "A second note has different content.",
+        "recallCount": 4,
+        "dailyCount": 1,
+        "groundedCount": 1,
+        "signalCount": 6,
+        "avgScore": 0.5,
+        "maxScore": 0.75,
+        "uniqueQueries": 1,
+        "firstRecalledAt": "2026-04-01T10:00:00.000Z",
+        "lastRecalledAt": "2026-04-03T10:01:00.000Z",
+        "ageDays": 0,
+        "score": 0.5580951484430731,
+        "recallDays": [
+          "2026-04-03"
+        ],
+        "conceptTags": [],
+        "components": {
+          "frequency": 0.8115075629572489,
+          "relevance": 0.5,
+          "diversity": 0.2,
+          "recency": 1,
+          "consolidation": 0.3333333333333333,
+          "conceptual": 0
+        }
+      },
+      {
+        "key": "boundary",
+        "path": "memory/2026-04-01.md",
+        "startLine": 1,
+        "endLine": 1,
+        "source": "memory",
+        "snippet": "The boundary durable note records a glacier expedition.",
+        "recallCount": 4,
+        "dailyCount": 1,
+        "groundedCount": 1,
+        "signalCount": 6,
+        "avgScore": 0.5,
+        "maxScore": 0.75,
+        "uniqueQueries": 1,
+        "firstRecalledAt": "2026-04-01T10:00:00.000Z",
+        "lastRecalledAt": "2026-04-03T10:01:00.000Z",
+        "ageDays": 0,
+        "score": 0.5580951484430731,
+        "recallDays": [
+          "2026-04-03"
+        ],
+        "conceptTags": [],
+        "components": {
+          "frequency": 0.8115075629572489,
+          "relevance": 0.5,
+          "diversity": 0.2,
+          "recency": 1,
+          "consolidation": 0.3333333333333333,
+          "conceptual": 0
+        }
+      }
+    ],
+    "repair": [
+      {
+        "changed": true,
+        "archivedSessionCorpus": true,
+        "warnings": [],
+        "keys": [
+          "boundary"
+        ]
+      },
+      {
+        "changed": false,
+        "archivedSessionCorpus": false,
+        "warnings": [],
+        "keys": [
+          "boundary"
+        ]
+      }
+    ]
+  },
+  "sdk": {
+    "regular": [
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": true,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Session ID: target\nRemove this.\n# Keep\nPublic note.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Keep\nPublic note.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 0,
+            "memoryEntries": 0,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Keep\nPublic note.\n"
+      }
+    ],
+    "emptyId": [
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": true,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Session ID: target\nRemove this.\nSession ID:\nKeep this.\n# End\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# End\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 0,
+            "memoryEntries": 0,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# End\n"
+      }
+    ],
+    "legacy": [
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": true,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "# Session ID: target\nRemove this.\nSession ID: retained\nKeep this.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 1,
+            "memoryEntries": 1,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "Session ID: retained\nKeep this.\n"
+      },
+      {
+        "receipt": {
+          "agentId": "main",
+          "dryRun": false,
+          "sessionIds": [
+            "target"
+          ],
+          "participantMatches": [],
+          "sessionResolutions": [
+            {
+              "sessionId": "target",
+              "source": "unresolved"
+            }
+          ],
+          "entryKeys": [],
+          "mixedLineageEntryKeys": [],
+          "untargetableEntryKeys": [],
+          "curatedWrites": [],
+          "artifacts": {
+            "memoryFiles": 0,
+            "memoryEntries": 0,
+            "memoryLines": 0,
+            "sessionCorpusFiles": 0,
+            "sessionCorpusLines": 0,
+            "indexChunks": 0,
+            "indexSources": 0,
+            "ftsRows": 0,
+            "vectorRows": 0,
+            "embeddingCacheRows": 0,
+            "shortTermEntries": 0,
+            "seenHashScopes": 0,
+            "backups": 0,
+            "originRows": 0
+          },
+          "refusals": []
+        },
+        "content": "Session ID: retained\nKeep this.\n"
+      }
+    ],
+    "ranking": [
+      {
+        "key": "corpus",
+        "path": "memory/.dreams/session-corpus/2026-04-01.txt",
+        "startLine": 1,
+        "endLine": 1,
+        "source": "memory",
+        "snippet": "A second note has different content.",
+        "recallCount": 4,
+        "dailyCount": 1,
+        "groundedCount": 1,
+        "signalCount": 6,
+        "avgScore": 0.5,
+        "maxScore": 0.75,
+        "uniqueQueries": 1,
+        "firstRecalledAt": "2026-04-01T10:00:00.000Z",
+        "lastRecalledAt": "2026-04-03T10:01:00.000Z",
+        "ageDays": 0.0,
+        "score": 0.5580951484430731,
+        "recallDays": [
+          "2026-04-03"
+        ],
+        "conceptTags": [],
+        "components": {
+          "frequency": 0.8115075629572489,
+          "relevance": 0.5,
+          "diversity": 0.2,
+          "recency": 1.0,
+          "consolidation": 0.3333333333333333,
+          "conceptual": 0.0
+        }
+      },
+      {
+        "key": "boundary",
+        "path": "memory/2026-04-01.md",
+        "startLine": 1,
+        "endLine": 1,
+        "source": "memory",
+        "snippet": "The boundary durable note records a glacier expedition.",
+        "recallCount": 4,
+        "dailyCount": 1,
+        "groundedCount": 1,
+        "signalCount": 6,
+        "avgScore": 0.5,
+        "maxScore": 0.75,
+        "uniqueQueries": 1,
+        "firstRecalledAt": "2026-04-01T10:00:00.000Z",
+        "lastRecalledAt": "2026-04-03T10:01:00.000Z",
+        "ageDays": 0.0,
+        "score": 0.5580951484430731,
+        "recallDays": [
+          "2026-04-03"
+        ],
+        "conceptTags": [],
+        "components": {
+          "frequency": 0.8115075629572489,
+          "relevance": 0.5,
+          "diversity": 0.2,
+          "recency": 1.0,
+          "consolidation": 0.3333333333333333,
+          "conceptual": 0.0
+        }
+      }
+    ],
+    "repair": [
+      {
+        "changed": true,
+        "archivedSessionCorpus": true,
+        "warnings": [],
+        "keys": [
+          "boundary",
+          "corpus"
+        ]
+      },
+      {
+        "changed": false,
+        "archivedSessionCorpus": false,
+        "warnings": [],
+        "keys": [
+          "boundary",
+          "corpus"
+        ]
+      }
+    ]
+  },
+  "results": {
+    "regular": "MATCH",
+    "emptyId": "MISMATCH",
+    "legacy": "MATCH",
+    "ranking": "MATCH",
+    "repair": "MISMATCH"
+  }
+}

@@ -1,0 +1,4900 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "sdk": {
+    "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "tree": "fe7c9774378de322eef4221e96c4cd3450100909",
+    "comparisonTree": "0fe5e269d83f68cc3760b5a5597a642cc6e548e7"
+  },
+  "pythonVersion": "3.12.14",
+  "hostTimezone": "Pacific/Honolulu",
+  "locale": "en_GB.UTF-8",
+  "pnpmLockSha256": "ceef19b4c79ffdb03c1aade90e0f7d6ff6a43a31010f6c141d77ec94eb719d81",
+  "drivers": {
+    "replay.py": "e892d8312fa6099507c04bf2ea42b2c4ad485348db5e6cf60156eb92baaaacae",
+    "replay.mjs": "a5a3abe266ac88e388d4539c49e605d141bd02a7e6473e333fc581cf9054e7bc"
+  },
+  "totals": {
+    "match": 172,
+    "difference": 27
+  },
+  "noStoreDiagnostic": "No-store reader error SessionTranscriptStorageUnavailableError",
+  "observations": [
+    {
+      "id": "reserve/1",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 1,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w1-t0",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 1,
+        "entry": {
+          "totalTokens": 0,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w1-t1",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 1,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/2",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 2,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w2-t0",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 2,
+        "entry": {
+          "totalTokens": 0,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w2-t1",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 2,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/3",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 3,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w3-t0",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 3,
+        "entry": {
+          "totalTokens": 0,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w3-t1",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 3,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w3-t2",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 3,
+        "entry": {
+          "totalTokens": 2,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/4",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 4,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 1
+      },
+      "python": {
+        "value": 1
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w4-t1",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 4,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w4-t2",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 4,
+        "entry": {
+          "totalTokens": 2,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w4-t3",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 4,
+        "entry": {
+          "totalTokens": 3,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/5",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 5,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 1
+      },
+      "python": {
+        "value": 1
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w5-t1",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 5,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w5-t2",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 5,
+        "entry": {
+          "totalTokens": 2,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w5-t3",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 5,
+        "entry": {
+          "totalTokens": 3,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/7",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 7,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 1
+      },
+      "python": {
+        "value": 1
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w7-t1",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 7,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w7-t2",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 7,
+        "entry": {
+          "totalTokens": 2,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w7-t3",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 7,
+        "entry": {
+          "totalTokens": 3,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/10",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 10,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 2
+      },
+      "python": {
+        "value": 2
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w10-t3",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 10,
+        "entry": {
+          "totalTokens": 3,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w10-t4",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 10,
+        "entry": {
+          "totalTokens": 4,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w10-t5",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 10,
+        "entry": {
+          "totalTokens": 5,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/64",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 16
+      },
+      "python": {
+        "value": 16
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w64-t23",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w64-t24",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w64-t25",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 25,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/257",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 257,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 64
+      },
+      "python": {
+        "value": 64
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w257-t96",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 257,
+        "entry": {
+          "totalTokens": 96,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w257-t97",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 257,
+        "entry": {
+          "totalTokens": 97,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w257-t98",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 257,
+        "entry": {
+          "totalTokens": 98,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/2048",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 2048,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 512
+      },
+      "python": {
+        "value": 512
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w2048-t767",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 2048,
+        "entry": {
+          "totalTokens": 767,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w2048-t768",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 2048,
+        "entry": {
+          "totalTokens": 768,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w2048-t769",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 2048,
+        "entry": {
+          "totalTokens": 769,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/8000",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 8000,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 2000
+      },
+      "python": {
+        "value": 2000
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w8000-t2999",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 8000,
+        "entry": {
+          "totalTokens": 2999,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w8000-t3000",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 8000,
+        "entry": {
+          "totalTokens": 3000,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w8000-t3001",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 8000,
+        "entry": {
+          "totalTokens": 3001,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/10667",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 10667,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 2666
+      },
+      "python": {
+        "value": 2666
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w10667-t4000",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 10667,
+        "entry": {
+          "totalTokens": 4000,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w10667-t4001",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 10667,
+        "entry": {
+          "totalTokens": 4001,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w10667-t4002",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 10667,
+        "entry": {
+          "totalTokens": 4002,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/79999",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 79999,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 19999
+      },
+      "python": {
+        "value": 19999
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w79999-t55999",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 79999,
+        "entry": {
+          "totalTokens": 55999,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w79999-t56000",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 79999,
+        "entry": {
+          "totalTokens": 56000,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w79999-t56001",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 79999,
+        "entry": {
+          "totalTokens": 56001,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/80000",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 80000,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 20000
+      },
+      "python": {
+        "value": 20000
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w80000-t55999",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 80000,
+        "entry": {
+          "totalTokens": 55999,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w80000-t56000",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 80000,
+        "entry": {
+          "totalTokens": 56000,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w80000-t56001",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 80000,
+        "entry": {
+          "totalTokens": 56001,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/80001",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 80001,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 20000
+      },
+      "python": {
+        "value": 20000
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w80001-t56000",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 80001,
+        "entry": {
+          "totalTokens": 56000,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w80001-t56001",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 80001,
+        "entry": {
+          "totalTokens": 56001,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w80001-t56002",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 80001,
+        "entry": {
+          "totalTokens": 56002,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/133334",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 133334,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 20000
+      },
+      "python": {
+        "value": 20000
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w133334-t109332",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 133334,
+        "entry": {
+          "totalTokens": 109332,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w133334-t109333",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 133334,
+        "entry": {
+          "totalTokens": 109333,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w133334-t109334",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 133334,
+        "entry": {
+          "totalTokens": 109334,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/200000",
+      "operation": "reserve",
+      "scope": "ordinary",
+      "input": {
+        "contextTokenBudget": 200000,
+        "reserveTokens": 20000
+      },
+      "upstream": {
+        "value": 20000
+      },
+      "python": {
+        "value": 20000
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w200000-t165999",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 200000,
+        "entry": {
+          "totalTokens": 165999,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w200000-t166000",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 200000,
+        "entry": {
+          "totalTokens": 166000,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/w200000-t166001",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 200000,
+        "entry": {
+          "totalTokens": 166001,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/small",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 64,
+        "reserveTokensFloor": 16,
+        "minimumThresholdTokens": null
+      },
+      "upstream": {
+        "value": 48
+      },
+      "python": {
+        "value": 48
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/fraction",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 127.9,
+        "reserveTokensFloor": 17.9,
+        "minimumThresholdTokens": 0.1
+      },
+      "upstream": {
+        "value": 107
+      },
+      "python": {
+        "value": 107
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/zero",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 0,
+        "reserveTokensFloor": 0,
+        "minimumThresholdTokens": null
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/clamp",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": -1,
+        "reserveTokensFloor": -1,
+        "minimumThresholdTokens": null
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/over",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 16,
+        "reserveTokensFloor": 32,
+        "minimumThresholdTokens": null
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/server",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 128,
+        "reserveTokensFloor": 32,
+        "minimumThresholdTokens": 110
+      },
+      "upstream": {
+        "value": 110
+      },
+      "python": {
+        "value": 110
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/above-window",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 128,
+        "reserveTokensFloor": 32,
+        "minimumThresholdTokens": 2048
+      },
+      "upstream": {
+        "value": 2048
+      },
+      "python": {
+        "value": 2048
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/wide",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 200000,
+        "reserveTokensFloor": 20000,
+        "minimumThresholdTokens": 0
+      },
+      "upstream": {
+        "value": 170000
+      },
+      "python": {
+        "value": 170000
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/no-reserve",
+      "operation": "threshold",
+      "scope": "ordinary",
+      "input": {
+        "contextWindowTokens": 128000,
+        "reserveTokensFloor": 0,
+        "minimumThresholdTokens": 0
+      },
+      "upstream": {
+        "value": 108800
+      },
+      "python": {
+        "value": 108800
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/null",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": null,
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "must be real number, not NoneType"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "reserve/null",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": null
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "must be real number, not NoneType"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "gate/null",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": null
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "'>' not supported between instances of 'NoneType' and 'int'"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "snapshot/null",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": null,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-null",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": null,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/boolean",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": true,
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "value": 0
+      },
+      "result": "match"
+    },
+    {
+      "id": "reserve/boolean",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": true
+      },
+      "upstream": {
+        "value": 1
+      },
+      "python": {
+        "value": 1
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/boolean",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": true
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/boolean",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": true,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-boolean",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": true,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/text",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": "20",
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "must be real number, not str"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "reserve/text",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": "20"
+      },
+      "upstream": {
+        "value": 16
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "must be real number, not str"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "gate/text",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": "20"
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "'>' not supported between instances of 'str' and 'int'"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "snapshot/text",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": "20",
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-text",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": "20",
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/invalid",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": "unknown",
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": {
+          "number": "NaN"
+        }
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "must be real number, not str"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "reserve/invalid",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": "unknown"
+      },
+      "upstream": {
+        "value": {
+          "number": "NaN"
+        }
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "must be real number, not str"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "gate/invalid",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": "unknown"
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "error": "TypeError",
+        "message": "'>' not supported between instances of 'str' and 'int'"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "snapshot/invalid",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": "unknown",
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-invalid",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": "unknown",
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/nan",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": {
+          "number": "NaN"
+        },
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": {
+          "number": "NaN"
+        }
+      },
+      "python": {
+        "error": "ValueError",
+        "message": "cannot convert float NaN to integer"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "reserve/nan",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": {
+          "number": "NaN"
+        }
+      },
+      "upstream": {
+        "value": {
+          "number": "NaN"
+        }
+      },
+      "python": {
+        "error": "ValueError",
+        "message": "cannot convert float NaN to integer"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "gate/nan",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": {
+          "number": "NaN"
+        }
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/nan",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": {
+            "number": "NaN"
+          },
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-nan",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": {
+          "number": "NaN"
+        },
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/positive-inf",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": {
+          "number": "Infinity"
+        },
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": {
+          "number": "Infinity"
+        }
+      },
+      "python": {
+        "error": "OverflowError",
+        "message": "cannot convert float infinity to integer"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "reserve/positive-inf",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": {
+          "number": "Infinity"
+        }
+      },
+      "upstream": {
+        "value": 16
+      },
+      "python": {
+        "error": "OverflowError",
+        "message": "cannot convert float infinity to integer"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "gate/positive-inf",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": {
+          "number": "Infinity"
+        }
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/positive-inf",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": {
+            "number": "Infinity"
+          },
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-positive-inf",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": {
+          "number": "Infinity"
+        },
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "threshold/negative-inf",
+      "operation": "threshold",
+      "scope": "invalid",
+      "input": {
+        "contextWindowTokens": {
+          "number": "-Infinity"
+        },
+        "reserveTokensFloor": 20
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "error": "OverflowError",
+        "message": "cannot convert float infinity to integer"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "reserve/negative-inf",
+      "operation": "reserve",
+      "scope": "invalid",
+      "input": {
+        "contextTokenBudget": 64,
+        "reserveTokens": {
+          "number": "-Infinity"
+        }
+      },
+      "upstream": {
+        "value": 0
+      },
+      "python": {
+        "error": "OverflowError",
+        "message": "cannot convert float infinity to integer"
+      },
+      "result": "difference"
+    },
+    {
+      "id": "gate/negative-inf",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "threshold": {
+          "number": "-Infinity"
+        }
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/negative-inf",
+      "operation": "snapshot",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": {
+            "number": "-Infinity"
+          },
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:main"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/projection-negative-inf",
+      "operation": "gate",
+      "scope": "invalid",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": {
+          "number": "-Infinity"
+        },
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/below",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": null,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/at",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": null,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/above",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 25,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": null,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/positive-wins",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": 24,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/decrease",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 100,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": 23,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/zero-falls-back",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": 0,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/negative-falls-back",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": -1,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/fraction",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": 23.99,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/fraction-floor",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": 0.9,
+        "threshold": 1
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/zero-threshold",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 100,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": 25,
+        "threshold": 0
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/no-entry",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": null,
+        "tokenCount": 40,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/stale",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": false,
+          "totalTokensVersion": 2
+        },
+        "tokenCount": null,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/old-version",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 1
+        },
+        "tokenCount": null,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": false
+      },
+      "python": {
+        "value": false
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/empty",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {},
+        "tokenCount": 25,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "gate/stale-override",
+      "operation": "gate",
+      "scope": "ordinary",
+      "input": {
+        "entry": {},
+        "tokenCount": 24,
+        "threshold": 24
+      },
+      "upstream": {
+        "value": true
+      },
+      "python": {
+        "value": true
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/absent",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {},
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/zero",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 0,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": 0,
+          "read": false
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": 0,
+          "read": false
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/negative",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": -1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/fraction",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 2.5,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": 2.5,
+          "read": false
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": 2.5,
+          "read": false
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/old",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 1
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/not-fresh",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": false,
+          "totalTokensVersion": 2
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/operator",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "createdVia": "operator",
+          "forkSource": {}
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": false
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": false
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/channel",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "createdVia": "channel",
+          "forkSource": {}
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": false
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": false
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/explicit",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "createdVia": "channel",
+          "forkSource": {
+            "entryId": "e1"
+          }
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "snapshot/spawned",
+      "operation": "snapshot",
+      "scope": "ordinary",
+      "input": {
+        "entry": {
+          "createdVia": "channel",
+          "forkSource": {},
+          "spawnDepth": 1
+        },
+        "sessionKey": "agent:main:fork:example"
+      },
+      "upstream": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "python": {
+        "value": {
+          "fresh": null,
+          "read": true
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/empty",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": ""
+      },
+      "upstream": {
+        "value": null
+      },
+      "python": {
+        "value": null
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-empty",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/blank",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": " \r\n"
+      },
+      "upstream": {
+        "value": null
+      },
+      "python": {
+        "value": null
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-blank",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": " \r\n"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/ascii",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": "four"
+      },
+      "upstream": {
+        "value": 1
+      },
+      "python": {
+        "value": 1
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-ascii",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "four"
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/long",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": 25
+      },
+      "python": {
+        "value": 25
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-long",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/trim",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": "\ufeffhello \u00a0"
+      },
+      "upstream": {
+        "value": 2
+      },
+      "python": {
+        "value": 2
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-trim",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "\ufeffhello \u00a0"
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/ideographs",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": "\u6f22\u5b57\u6f22\u5b57\u6f22\u5b57"
+      },
+      "upstream": {
+        "value": 6
+      },
+      "python": {
+        "value": 6
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-ideographs",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "\u6f22\u5b57\u6f22\u5b57\u6f22\u5b57"
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/emoji",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": "\ud83d\ude80\ud83d\ude80\ud83d\ude80"
+      },
+      "upstream": {
+        "value": 2
+      },
+      "python": {
+        "value": 2
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-emoji",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "\ud83d\ude80\ud83d\ude80\ud83d\ude80"
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "prompt/combining",
+      "operation": "prompt",
+      "scope": "ordinary",
+      "input": {
+        "prompt": "a\u0301a\u0301a\u0301"
+      },
+      "upstream": {
+        "value": 2
+      },
+      "python": {
+        "value": 2
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/prompt-combining",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 23,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "a\u0301a\u0301a\u0301"
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "usage/at",
+      "operation": "usage",
+      "scope": "ordinary",
+      "input": {
+        "input": 22,
+        "output": 1,
+        "trailing": [],
+        "window": 64,
+        "prompt": "next"
+      },
+      "upstream": {
+        "value": 24
+      },
+      "python": {
+        "value": 24
+      },
+      "result": "match"
+    },
+    {
+      "id": "usage/below",
+      "operation": "usage",
+      "scope": "ordinary",
+      "input": {
+        "input": 21,
+        "output": 1,
+        "trailing": [],
+        "window": 64,
+        "prompt": "next"
+      },
+      "upstream": {
+        "value": 23
+      },
+      "python": {
+        "value": 23
+      },
+      "result": "match"
+    },
+    {
+      "id": "usage/zero-output",
+      "operation": "usage",
+      "scope": "ordinary",
+      "input": {
+        "input": 23,
+        "output": 0,
+        "trailing": [],
+        "window": 64,
+        "prompt": "next"
+      },
+      "upstream": {
+        "value": 24
+      },
+      "python": {
+        "value": 24
+      },
+      "result": "match"
+    },
+    {
+      "id": "usage/trailing",
+      "operation": "usage",
+      "scope": "ordinary",
+      "input": {
+        "input": 20,
+        "output": 2,
+        "trailing": [
+          {
+            "role": "user",
+            "content": "test"
+          }
+        ],
+        "window": 64,
+        "prompt": "next"
+      },
+      "upstream": {
+        "value": 24
+      },
+      "python": {
+        "value": 24
+      },
+      "result": "match"
+    },
+    {
+      "id": "usage/image",
+      "operation": "usage",
+      "scope": "ordinary",
+      "input": {
+        "input": 1,
+        "output": 2,
+        "trailing": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image",
+                "data": "AA==",
+                "mimeType": "image/png"
+              }
+            ]
+          }
+        ],
+        "window": 64,
+        "prompt": "next"
+      },
+      "upstream": {
+        "value": 2018
+      },
+      "python": {
+        "value": 2018
+      },
+      "result": "match"
+    },
+    {
+      "id": "usage/fractional-usage",
+      "operation": "usage",
+      "scope": "invalid",
+      "input": {
+        "input": 20.25,
+        "output": 1.25,
+        "trailing": [],
+        "window": 64,
+        "prompt": "next"
+      },
+      "upstream": {
+        "value": 22
+      },
+      "python": {
+        "value": 22
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/west",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735693200000,
+        "zone": "America/Los_Angeles"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "America/Los_Angeles",
+          "formattedTime": "Tuesday, December 31st, 2024 - 17:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 17:00 (America/Los_Angeles)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "America/Los_Angeles",
+          "formattedTime": "Tuesday, December 31st, 2024 - 17:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 17:00 (America/Los_Angeles)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-west",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "America/Los_Angeles",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/east",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735642800000,
+        "zone": "Pacific/Kiritimati"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "Pacific/Kiritimati",
+          "formattedTime": "Wednesday, January 1st, 2025 - 01:00",
+          "timeLine": "Current time: Wednesday, January 1st, 2025 - 01:00 (Pacific/Kiritimati)\nReference UTC: 2024-12-31 11:00 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "Pacific/Kiritimati",
+          "formattedTime": "Wednesday, January 1st, 2025 - 01:00",
+          "timeLine": "Current time: Wednesday, January 1st, 2025 - 01:00 (Pacific/Kiritimati)\nReference UTC: 2024-12-31 11:00 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-east",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735642800000,
+        "zone": "Pacific/Kiritimati",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/fall-first",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1762061400000,
+        "zone": "America/New_York"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, November 2nd, 2025 - 01:30",
+          "timeLine": "Current time: Sunday, November 2nd, 2025 - 01:30 (America/New_York)\nReference UTC: 2025-11-02 05:30 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, November 2nd, 2025 - 01:30",
+          "timeLine": "Current time: Sunday, November 2nd, 2025 - 01:30 (America/New_York)\nReference UTC: 2025-11-02 05:30 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-fall-first",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1762061400000,
+        "zone": "America/New_York",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-11-02.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-11-02.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/fall-second",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1762065000000,
+        "zone": "America/New_York"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, November 2nd, 2025 - 01:30",
+          "timeLine": "Current time: Sunday, November 2nd, 2025 - 01:30 (America/New_York)\nReference UTC: 2025-11-02 06:30 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, November 2nd, 2025 - 01:30",
+          "timeLine": "Current time: Sunday, November 2nd, 2025 - 01:30 (America/New_York)\nReference UTC: 2025-11-02 06:30 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-fall-second",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1762065000000,
+        "zone": "America/New_York",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-11-02.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-11-02.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/spring-before",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1741503599000,
+        "zone": "America/New_York"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, March 9th, 2025 - 01:59",
+          "timeLine": "Current time: Sunday, March 9th, 2025 - 01:59 (America/New_York)\nReference UTC: 2025-03-09 06:59 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, March 9th, 2025 - 01:59",
+          "timeLine": "Current time: Sunday, March 9th, 2025 - 01:59 (America/New_York)\nReference UTC: 2025-03-09 06:59 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-spring-before",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1741503599000,
+        "zone": "America/New_York",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-03-09.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-03-09.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/spring-after",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1741503600000,
+        "zone": "America/New_York"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, March 9th, 2025 - 03:00",
+          "timeLine": "Current time: Sunday, March 9th, 2025 - 03:00 (America/New_York)\nReference UTC: 2025-03-09 07:00 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "America/New_York",
+          "formattedTime": "Sunday, March 9th, 2025 - 03:00",
+          "timeLine": "Current time: Sunday, March 9th, 2025 - 03:00 (America/New_York)\nReference UTC: 2025-03-09 07:00 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-spring-after",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1741503600000,
+        "zone": "America/New_York",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-03-09.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-03-09.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/fractional",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735668900000,
+        "zone": "Asia/Kathmandu"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "Asia/Kathmandu",
+          "formattedTime": "Wednesday, January 1st, 2025 - 00:00",
+          "timeLine": "Current time: Wednesday, January 1st, 2025 - 00:00 (Asia/Kathmandu)\nReference UTC: 2024-12-31 18:15 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "Asia/Kathmandu",
+          "formattedTime": "Wednesday, January 1st, 2025 - 00:00",
+          "timeLine": "Current time: Wednesday, January 1st, 2025 - 00:00 (Asia/Kathmandu)\nReference UTC: 2024-12-31 18:15 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-fractional",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735668900000,
+        "zone": "Asia/Kathmandu",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/offset",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735668900000,
+        "zone": "+05:45"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "+05:45",
+          "formattedTime": "Wednesday, January 1st, 2025 - 00:00",
+          "timeLine": "Current time: Wednesday, January 1st, 2025 - 00:00 (+05:45)\nReference UTC: 2024-12-31 18:15 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "+05:45",
+          "formattedTime": "Wednesday, January 1st, 2025 - 00:00",
+          "timeLine": "Current time: Wednesday, January 1st, 2025 - 00:00 (+05:45)\nReference UTC: 2024-12-31 18:15 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-offset",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735668900000,
+        "zone": "+05:45",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/malformed",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735693200000,
+        "zone": "Invalid/Zone"
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "Pacific/Honolulu",
+          "formattedTime": "Tuesday, December 31st, 2024 - 15:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 15:00 (Pacific/Honolulu)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "Pacific/Honolulu",
+          "formattedTime": "Tuesday, December 31st, 2024 - 15:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 15:00 (Pacific/Honolulu)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-malformed",
+      "operation": "runtime",
+      "scope": "host-default",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "Invalid/Zone",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/host-malformed",
+      "operation": "runtime",
+      "scope": "host-adapted",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "Invalid/Zone",
+        "settings": {},
+        "prompt": "",
+        "adaptHost": true
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/blank",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735693200000,
+        "zone": " "
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "Pacific/Honolulu",
+          "formattedTime": "Tuesday, December 31st, 2024 - 15:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 15:00 (Pacific/Honolulu)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "Pacific/Honolulu",
+          "formattedTime": "Tuesday, December 31st, 2024 - 15:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 15:00 (Pacific/Honolulu)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-blank",
+      "operation": "runtime",
+      "scope": "host-default",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": " ",
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/host-blank",
+      "operation": "runtime",
+      "scope": "host-adapted",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": " ",
+        "settings": {},
+        "prompt": "",
+        "adaptHost": true
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "clock/missing",
+      "operation": "clock",
+      "scope": "ordinary",
+      "input": {
+        "now": 1735693200000,
+        "zone": null
+      },
+      "upstream": {
+        "value": {
+          "userTimezone": "Pacific/Honolulu",
+          "formattedTime": "Tuesday, December 31st, 2024 - 15:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 15:00 (Pacific/Honolulu)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "python": {
+        "value": {
+          "userTimezone": "Pacific/Honolulu",
+          "formattedTime": "Tuesday, December 31st, 2024 - 15:00",
+          "timeLine": "Current time: Tuesday, December 31st, 2024 - 15:00 (Pacific/Honolulu)\nReference UTC: 2025-01-01 01:00 UTC"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/date-missing",
+      "operation": "runtime",
+      "scope": "host-default",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": null,
+        "settings": {},
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/host-missing",
+      "operation": "runtime",
+      "scope": "host-adapted",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": null,
+        "settings": {},
+        "prompt": "",
+        "adaptHost": true
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2024-12-31.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/soft-zero",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {
+          "softThresholdTokens": 0
+        },
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/too-high",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {
+          "softThresholdTokens": 300
+        },
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/fraction",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {
+          "softThresholdTokens": 2.5
+        },
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/malformed",
+      "operation": "runtime",
+      "scope": "invalid",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {
+          "softThresholdTokens": "2"
+        },
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/negative",
+      "operation": "runtime",
+      "scope": "invalid",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {
+          "softThresholdTokens": -5
+        },
+        "prompt": ""
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "runtime/fresh-zero",
+      "operation": "runtime",
+      "scope": "ordinary",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 0,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "no-store/below",
+      "operation": "no-store",
+      "scope": "no-store",
+      "input": {
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "window": 64
+      },
+      "upstream": {
+        "value": {
+          "context": null,
+          "estimate": 23,
+          "projected": 0
+        }
+      },
+      "python": {
+        "value": {
+          "context": 0,
+          "estimate": 23,
+          "projected": 23
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/missing-total-below",
+      "operation": "runtime",
+      "scope": "no-store",
+      "input": {
+        "window": 64,
+        "entry": {},
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    },
+    {
+      "id": "no-store/at",
+      "operation": "no-store",
+      "scope": "no-store",
+      "input": {
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "window": 64
+      },
+      "upstream": {
+        "value": {
+          "context": null,
+          "estimate": 24,
+          "projected": 0
+        }
+      },
+      "python": {
+        "value": {
+          "context": 0,
+          "estimate": 24,
+          "projected": 24
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/missing-total-at",
+      "operation": "runtime",
+      "scope": "no-store",
+      "input": {
+        "window": 64,
+        "entry": {},
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "no-store/above",
+      "operation": "no-store",
+      "scope": "no-store",
+      "input": {
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "window": 64
+      },
+      "upstream": {
+        "value": {
+          "context": null,
+          "estimate": 25,
+          "projected": 0
+        }
+      },
+      "python": {
+        "value": {
+          "context": 0,
+          "estimate": 25,
+          "projected": 25
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/missing-total-above",
+      "operation": "runtime",
+      "scope": "no-store",
+      "input": {
+        "window": 64,
+        "entry": {},
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/old-total",
+      "operation": "runtime",
+      "scope": "no-store",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 1
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/unconfirmed",
+      "operation": "runtime",
+      "scope": "no-store",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": false,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/invalid-total",
+      "operation": "runtime",
+      "scope": "invalid",
+      "input": {
+        "window": 64,
+        "entry": {
+          "totalTokens": "24",
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "upstream": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/recovery-small",
+      "operation": "runtime",
+      "scope": "recovery",
+      "input": {
+        "window": 128,
+        "entry": {
+          "totalTokens": 1,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "",
+        "recovery": 64
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": false,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "difference"
+    },
+    {
+      "id": "runtime/recovery-at",
+      "operation": "runtime",
+      "scope": "recovery",
+      "input": {
+        "window": 128,
+        "entry": {
+          "totalTokens": 24,
+          "totalTokensFresh": true,
+          "totalTokensVersion": 2
+        },
+        "now": 1735693200000,
+        "zone": "UTC",
+        "settings": {},
+        "prompt": "",
+        "recovery": 64
+      },
+      "upstream": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "python": {
+        "value": {
+          "started": true,
+          "path": "memory/2025-01-01.md"
+        }
+      },
+      "result": "match"
+    }
+  ]
+}
