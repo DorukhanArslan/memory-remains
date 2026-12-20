@@ -24,6 +24,7 @@ CROSS_REFERENCE = "[main/sessions/main/survivor#L2] User: See [main/sessions/mai
         pytest.param("", "", id="plain-control"),
         pytest.param(BY_LABEL, "", id="other-session-label"),
         pytest.param(BY_PATH, "", id="other-session-path"),
+        pytest.param(f"- [main:other] {QUOTE}\r\n", "", id="other-session-scope"),
         pytest.param("", CROSS_REFERENCE, id="other-session-cites-target"),
         pytest.param(BY_LABEL + BY_PATH, CROSS_REFERENCE, id="combined"),
     ],
@@ -80,13 +81,22 @@ def test_forget_preserves_other_sessions_on_disk(
         assert [plan[key] for plan in plans] == [1, 1, 0], key
 
 
-def test_cross_reference_cannot_seed_deletion_of_an_unattributed_copy(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "reference",
+    [
+        pytest.param(CROSS_REFERENCE, id="other-cites-target-path"),
+        pytest.param(
+            "[main/sessions/main/target#L1] User: See main:other\n", id="target-cites-other-scope"
+        ),
+    ],
+)
+def test_cross_reference_cannot_seed_deletion_of_a_copy(tmp_path: Path, reference: str) -> None:
     corpus = tmp_path / "memory/.dreams/session-corpus/2026-08-26.txt"
     corpus.parent.mkdir(parents=True)
-    retained = CROSS_REFERENCE.replace("\n", "\r\n")
+    retained = reference.replace("\n", "\r\n")
     corpus.write_bytes((retained + f"[main/sessions/main/target#L1] {QUOTE}").encode())
     note = tmp_path / "MEMORY.md"
-    copied = b"User: See [main/sessions/main/target#L1].\r\n"
+    copied = retained.split("] ", 1)[1].encode()
     note.write_bytes(copied + QUOTE.encode())
     report = forget_memory_entries(
         config=MemoryConfig(tmp_path),
@@ -115,6 +125,8 @@ def _scrub(content: str, *selected: str) -> str:
     [
         "sEsSiOn ID: survivor;",
         "Session ID: Target;",
+        "main:other",
+        "[main:other.jsonl#L2]",
         "[other/sessions/main/target#L3]",
         "[main/sessions/other/target#L4]",
         "[see also](sessions/main/other#L5)",
@@ -131,6 +143,18 @@ def test_all_cited_sessions_selected_including_transcript_names() -> None:
         f"- Session ID: target; [main/sessions/main/other#L2] {QUOTE}\n"
         f"- [main/sessions/main/target.jsonl#L1] {QUOTE}\n"
         f"- [main/sessions/main/target.jsonl.reset.2026-05-26T16-00-00.123Z#L2] {QUOTE}\n"
+    )
+    assert _scrub(rows, "other") == ""
+
+
+def test_scope_protection_respects_boundaries_and_selected_ids() -> None:
+    rows = (
+        f"- [main:target.jsonl] {QUOTE}\n"
+        f"- [main:sessions/main/target#L2] {QUOTE}\n"
+        f"- Unrelated prefix domain:survivor {QUOTE}\n"
+        f"- Session key agent:main:dm:alice {QUOTE}\n"
+        f"- See https://example.org/main:survivor {QUOTE}\n"
+        "## From main:target and main:other\nRemove both.\n"
     )
     assert _scrub(rows, "other") == ""
 

@@ -76,11 +76,12 @@ PROMOTION_MARKER = re.compile(rf"^[{_S}]*<!--[{_S}]*(?:{_PREFIXES})([^\n]*?)[{_S
 _LINEAGE_PREFIXES = "|".join(re.escape(prefix) for prefix in LINEAGE_MARKER_PREFIXES)
 LINEAGE_MARKER = re.compile(rf"^[{_S}]*<!--[{_S}]*(?:{_LINEAGE_PREFIXES})[^\n]*?-->[{_S}]*\Z")
 _CONTINUATION_LINE = re.compile(rf"^[{_S}]+[^{_S}]")
-_HEADING = re.compile(r"^(#{1,6})" + f"[{_S}]")
+_HEADING = re.compile(r"^ {0,3}(#{1,6})" + rf"(?:[{_S}]|\Z)")
 _ROW_INDENT = re.compile(rf"^([{_S}]*)[-*+][{_S}]")
 # An empty label still separates sections, but cannot identify a session to forget.
 _SESSION_ID_LABEL_RE = re.compile(rf"(?<![{JS_IU_WORD_CLASS}]){js_iu_keyword_pattern('Session ID')}:")
 _SESSION_ID_ROW_RE = re.compile(rf"{_SESSION_ID_LABEL_RE.pattern}[{_S}]*([^;{_S}]+)")
+_SESSION_REFERENCE = rf"[^{_S}\]#;:/]+"
 _SESSION_PATH_RE = re.compile(rf"(?:\[([^/{_S}\]]+)/)?\bsessions/([^{_S}\]#);:]+)", re.ASCII)
 _THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\r?")
 _TOP_LEVEL_LIST_ITEM = re.compile(r"^(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
@@ -293,7 +294,7 @@ def references_session(value: str, agent_id: str, session_ids: Iterable[str]) ->
     wanted = set(session_ids)
     agent = re.escape(agent_id)
     references = re.compile(
-        rf"(?:^|[{_S}\[/:])(?:sessions/{agent}/|{agent}:(?!sessions/))([^{_S}\]#;:/]+)"
+        rf"(?:^|[{_S}\[/:])(?:sessions/{agent}/|{agent}:(?!sessions/))({_SESSION_REFERENCE})"
     )
     for match in references.finditer(value):
         if _session_reference_id(match.group(1)) in wanted:
@@ -305,6 +306,12 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
     """A shared quotation or a link to a target cannot establish exclusive ownership."""
     if any(match.group(1) not in session_ids for match in _SESSION_ID_ROW_RE.finditer(line)):
         return True
+    if f"{agent_id}:" in line:
+        # Match standalone agent:id scopes. A session key (agent:main:dm:alice) or
+        # ingestion path (main:sessions/main/id) must not yield a partial scope.
+        scope = rf"(?:^|[{_S}\[]){re.escape(agent_id)}:({_SESSION_REFERENCE})(?=[{_S}\]#;]|\Z)"
+        if any(_session_reference_id(m.group(1)) not in session_ids for m in re.finditer(scope, line)):
+            return True
     if "sessions/" in line:
         for match in _SESSION_PATH_RE.finditer(line):
             owner, source = match.groups()
@@ -399,7 +406,9 @@ def scrub_memory_content(
             removed_lines += 1
             index += 1
             continue
-        heading = _HEADING.match(line)
+        # Indented headings end deletion ranges, but can belong to a list item.
+        # Only a top-level heading can start a whole section deletion.
+        heading = _HEADING.match(line) if line.startswith("#") else None
         if not (heading or _SESSION_ID_LABEL_RE.search(line)) or not references_session(
             line, agent_id, session_ids
         ):

@@ -21,9 +21,10 @@ def _check_forget(tmp_path: Path, source: str, retained: str) -> None:
     store_memory_preimage(workspace, source, now_ms=1000)
 
     # Reopen the ledger and read the file from disk on every pass.
+    changed = int(source != retained)
     for phase, expected, changes in (
-        ("preview", source, 1),
-        ("apply", retained, 1),
+        ("preview", source, changed),
+        ("apply", retained, changed),
         ("repeat", retained, 0),
     ):
         ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "ledger.sqlite")
@@ -53,6 +54,26 @@ def test_empty_session_label_ends_selected_heading(tmp_path: Path) -> None:
     _check_forget(tmp_path, "# Session ID: target\nRemove this.\n" + retained, retained)
 
 
+def test_nested_heading_with_another_session_scope_ends_the_selected_section(
+    tmp_path: Path,
+) -> None:
+    prefix = "# Notebook\n\n"
+    retained = "### From main:other\nKeep this.\n"
+    _check_forget(
+        tmp_path, prefix + "## From main:target\nRemove this.\n" + retained, prefix + retained
+    )
+
+
+def test_heading_shared_by_two_session_scopes_stays_intact(tmp_path: Path) -> None:
+    original = "# Notebook\n\n## From main:target and main:other\nKeep this.\n"
+    _check_forget(tmp_path, original, original)
+
+
+def test_indented_heading_inside_a_list_cannot_claim_sibling_entries(tmp_path: Path) -> None:
+    original = "- Parent\n  ## From main:target\n  Details.\n- Keep this sibling.\n"
+    _check_forget(tmp_path, original, original)
+
+
 @pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
 @pytest.mark.parametrize(
     "boundary",
@@ -63,6 +84,9 @@ def test_empty_session_label_ends_selected_heading(tmp_path: Path) -> None:
         pytest.param("- ", id="bullet"),
         pytest.param("1. ", id="numbered"),
         pytest.param("## Other\n", id="heading-control"),
+        pytest.param(" ## Other\n", id="heading-one-space"),
+        pytest.param("  ## Other note\n", id="heading-two-spaces"),
+        pytest.param("   ## Other\n", id="heading-three-spaces"),
         pytest.param("Session ID: other\n", id="session-control"),
     ],
 )
