@@ -73,6 +73,7 @@ from memory_remains.index.keyword_search import (
 from memory_remains.index.identity import (
     DEFAULT_FTS_TOKENIZER,
     FTS_ONLY_MODEL,
+    INDEX_ARCHIVE_OWNERS_TABLE,
     INDEX_SOURCES_TABLE,
     INDEX_SYNC_TABLE,
     MEMORY_CHUNKING_VERSION,
@@ -162,6 +163,11 @@ class IndexSourceSnapshot:
     kind: str = "markdown"
     canonical_path: str | None = None
     index_entry: Any | None = None
+    archive_session_id: str | None = None
+
+    @property
+    def publication_identity(self) -> tuple[str, str | None]:
+        return self.hash, self.archive_session_id
 
 
 def _text_hash(text: str) -> str:
@@ -239,6 +245,7 @@ def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
             file.rel_path, file.source,
             source_hash, text, mtime, size,
             index_entry=deepcopy(index_entry),
+            archive_session_id=getattr(file, "archive_session_id", None),
         )
     try:
         info = file.abs_path.lstat()
@@ -879,11 +886,18 @@ class SQLiteMemoryStore:
         revision = self._owned_keyword_revision(db)
         if revision is None or workspace.root.resolve() != Path(self.config.workspace_dir).resolve():
             return
-        published = {(source, path): digest for source, path, digest in db.execute(
-            f"SELECT source, path, hash FROM {INDEX_SOURCES_TABLE}"
+        published = {(source, path): (digest, owner) for source, path, digest, owner in db.execute(
+            f"SELECT source, path, hash, session_id FROM {INDEX_SOURCES_TABLE} "
+            f"LEFT JOIN {INDEX_ARCHIVE_OWNERS_TABLE} USING (source, path)"
         )}
         snapshots = self._read_source_snapshots(workspace)
-        if published == {key: entry.hash for key, entry in snapshots.items()}:
+        # A legacy vector index can only be read until its provider returns.
+        # Require every admitted path and content hash, and verify ownership
+        # whenever the publication recorded it.
+        if published.keys() == snapshots.keys() and all(
+            snapshots[key].hash == digest and (owner is None or snapshots[key].archive_session_id == owner)
+            for key, (digest, owner) in published.items()
+        ):
             self._verified_keyword_revision = revision
 
     def refresh_on_open(self, workspace: MemoryWorkspace, *, reindex: bool = True) -> None:
@@ -1023,6 +1037,9 @@ class SQLiteMemoryStore:
             }
             previous_source_metadata = {(source, path): (chunk_hash, mtime, size)
                                         for source, path, chunk_hash, _, mtime, size in previous_source_rows}
+            archive_owners = {(source, path): session_id for source, path, session_id in db.execute(
+                f"SELECT source, path, session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE}"
+            )}
             previous_counts = {
                 (source, path): count for source, path, count in db.execute(
                     "SELECT source, path, COUNT(*) FROM chunks GROUP BY source, path"
@@ -1048,6 +1065,7 @@ class SQLiteMemoryStore:
             key for key, entry in snapshots.items()
             if rebuild or force_sources or key in metadata_missing
             or key not in previous_sources
+            or archive_owners.get(key) != entry.archive_session_id
             or previous_sources[key][1] != previous_counts.get(key, 0)
             or content_hash(key, previous_sources[key][0]) != content_hash(key, entry.hash)
         }
@@ -1145,13 +1163,13 @@ class SQLiteMemoryStore:
             observed = current if candidate is None else {
                 key: current[key] for key in expected if key in current
             }
-            if ({key: entry.hash for key, entry in observed.items()}
-                    != {key: entry.hash for key, entry in expected.items()}):
+            if ({key: entry.publication_identity for key, entry in observed.items()}
+                    != {key: entry.publication_identity for key, entry in expected.items()}):
                 raise MemoryIndexSourceChangedError(
                     "Memory source changed while refresh was being prepared; retry the index refresh."
                 )
             if candidate is None and any(
-                key not in current or current[key].hash != entry.hash
+                key not in current or current[key].publication_identity != entry.publication_identity
                 for key, entry in prepared_snapshots.items()
             ):
                 raise MemoryIndexSourceChangedError(
@@ -1366,7 +1384,8 @@ class SQLiteMemoryStore:
                 ))
                 offset += 1
             sources.append(PreparedSource(entry.path, entry.source, entry.hash,
-                                          entry.mtime, entry.size, tuple(published_chunks)))
+                                          entry.mtime, entry.size, tuple(published_chunks),
+                                          archive_session_id=entry.archive_session_id))
         self.publish_prepared_index(
             PreparedIndexRevision(tuple(sources), js_json_stringify(published_meta),
                                   workspace=workspace_root, replace_all=bool(rebuild),

@@ -385,6 +385,9 @@ class MemoryEntryOriginLedger:
                 if not is_current(origins):
                     db.execute("ROLLBACK")
                     return False
+                # Match Forget's session selectors. Catalog path normalization
+                # also folds punctuation and can alias distinct ledger owners.
+                retry_owner = js_trim(agent_id).lower()
                 for start in range(0, len(unique), TOMBSTONE_INSERT_BATCH_SIZE):
                     for session_id in unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]:
                         inserted = db.execute(
@@ -392,12 +395,13 @@ class MemoryEntryOriginLedger:
                             "VALUES (?, ?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
                             (session_id, agent_id, reason, stamp),
                         ).rowcount
-                        # IDs are unique per database. Only this agent's existing
-                        # marker makes a retry safe to commit and purge.
-                        if not inserted and db.execute(
-                            "SELECT 1 FROM memory_session_tombstones WHERE session_id=? AND agent_id=?",
-                            (session_id, agent_id),
-                        ).fetchone() is None:
+                        if inserted:
+                            continue
+                        owner = db.execute(
+                            "SELECT agent_id FROM memory_session_tombstones WHERE session_id=?",
+                            (session_id,),
+                        ).fetchone()
+                        if owner is None or js_trim(owner[0]).lower() != retry_owner:
                             raise ValueError(
                                 "Cannot forget a session marked by another agent in this origins database. "
                                 "Use separate origins databases for agents with overlapping session IDs."
