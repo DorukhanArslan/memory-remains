@@ -3,6 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.concepts import _classify_concept_tag_script, derive_concept_tags
+from memory_remains.consolidation.corpus_archive import CorpusArchive, pending_corpus_archive, read_archive_snapshot
 from memory_remains.consolidation.light_phase import filter_live_short_term_recall_entries
 from memory_remains.consolidation.recall import MAX_RECALL_DAYS, merge_recent_distinct, normalize_iso_day
 from memory_remains.consolidation.store import (
@@ -16,6 +17,12 @@ from memory_remains.consolidation.store_normalization import (
 )
 
 
+def _dangling_keys(workspace: Path, store: dict) -> set[str]:
+    entries = store["entries"]
+    live = filter_live_short_term_recall_entries(workspace, list(entries.values()))
+    return entries.keys() - {entry["key"] for entry in live}
+
+
 def audit_workspace_recall(workspace: Path, now_ms: int):
     from memory_remains.consolidation.audit import ShortTermAuditIssue, ShortTermAuditSummary
 
@@ -26,7 +33,7 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
         issues.append(ShortTermAuditIssue("warn", code, message, True))
 
     try:
-        raw = read_store_entries(path, "recall")
+        raw, archive = read_archive_snapshot(path, lambda p: read_store_entries(p, "recall"))
     except (OSError, UnicodeError, ValueError):
         return ShortTermAuditSummary(True, 0, 0, 0, 0, 0, (
             ShortTermAuditIssue("error", "recall-store-unreadable",
@@ -36,14 +43,19 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
     entries = list(store["entries"].values())
     exists = bool(raw["entries"])
     invalid = len(raw["entries"]) - len(entries)
-    dangling = len(entries) - len(filter_live_short_term_recall_entries(workspace, entries))
+    archived = archive.matching_keys(raw["entries"]) if archive else set()
+    if archived:
+        for key in archived:
+            del raw["entries"][key]
+        store = normalize_short_term_recall_store(raw, now_ms)
+    dangling = len(archived) + len(_dangling_keys(workspace, store))
     if invalid:
         noun = "entry" if invalid == 1 else "entries"
         warn("recall-store-invalid", f"Short-term recall store contains {invalid} invalid {noun}.")
     if dangling:
         noun = "entry" if dangling == 1 else "entries"
         warn("recall-store-dangling", f"Short-term recall store contains {dangling} {noun} "
-             "whose source file is missing or not a regular file.")
+             "whose source file was archived, is missing or is not a regular file.")
     if len(entries) > SHORT_TERM_RECALL_MAX_ENTRIES:
         warn("recall-store-over-limit", f"Short-term recall store contains {len(entries)} entries; "
              f"only the newest {SHORT_TERM_RECALL_MAX_ENTRIES} are kept at runtime.")
@@ -87,12 +99,48 @@ def _write_repaired_recall(workspace: Path, store: dict, removed_keys: set[str])
         raise
 
 
-def prune_archived_recall_entries(workspace: Path, source: Path, now_ms: int) -> None:
-    """Prune only evidence for the path just moved under the caller's workspace lock."""
-    path = recall_store_path(workspace)
+def _remove_archived_keys(workspace: Path, raw: dict, keys: set[str]) -> None:
+    # Keep unrelated rows and metadata exactly as stored, without applying retention.
+    if keys:
+        phase_keys = keys.copy()
+        # Empty keys are stored verbatim but ranked under a derived key. Remove
+        # that signal only if the last observation using the key was retired.
+        rows = raw["entries"]
+        if "" in rows:
+            derived = normalize_short_term_recall_store({"entries": {"": rows[""]}}, 0)["entries"]
+            if "" in keys:
+                phase_keys.update(derived)
+            else:
+                phase_keys.difference_update(derived)
+        for key in keys:
+            del rows[key]
+        _write_repaired_recall(workspace, raw, phase_keys - rows.keys())
+
+
+def _read_for_cleanup(path: Path) -> dict:
     if path.is_symlink():
         raise ValueError(f"Refusing to update symlinked recall store: {path}")
-    raw = read_store_entries(path, "recall")
+    return read_store_entries(path, "recall")
+
+
+def resume_corpus_cleanup(workspace: Path) -> int:
+    """Retire old claims under lock before a writer can reuse their keys or drop their rows."""
+    path = recall_store_path(workspace)
+    archive = pending_corpus_archive(path)
+    if not archive:
+        return 0
+    raw = _read_for_cleanup(path)
+    keys = archive.matching_keys(raw["entries"])
+    _remove_archived_keys(workspace, raw, keys)
+    archive.finish()
+    return len(keys)
+
+
+def prune_archived_recall_entries(
+    workspace: Path, source: Path, now_ms: int, archive: CorpusArchive | None = None
+) -> None:
+    """Prune only evidence for the path just moved under the caller's workspace lock."""
+    raw = _read_for_cleanup(recall_store_path(workspace))
     # A generated key for an unkeyed row can collide with a different persisted row.
     keyed = {key: row for key, row in raw["entries"].items() if key}
     store = normalize_short_term_recall_store({"entries": keyed}, now_ms)
@@ -105,13 +153,11 @@ def prune_archived_recall_entries(workspace: Path, source: Path, now_ms: int) ->
             affected.append(entry)
     live = filter_live_short_term_recall_entries(workspace, affected)
     keys = {entry["key"] for entry in affected} - {entry["key"] for entry in live}
-    if not keys:
-        return
-
-    # Keep unrelated rows and metadata exactly as stored, without applying retention.
-    for key in keys:
-        del raw["entries"][key]
-    _write_repaired_recall(workspace, raw, keys)
+    if archive:
+        keys |= archive.matching_keys(raw["entries"])
+    _remove_archived_keys(workspace, raw, keys)
+    if archive:
+        archive.finish()
 
 
 def repair_workspace_recall(workspace: Path, now_ms: int):
@@ -122,11 +168,12 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
     removed_lock = lock.exists() and lock_is_stale(lock, now_ms) and remove_stale_lock(lock, now_ms)
     invalid = overflow = 0
     dangling = set()
-    rewrote = False
     path = recall_store_path(workspace)
     with memory_workspace_lock(workspace, now_ms=now_ms):
+        archived = resume_corpus_cleanup(workspace)
+        rewrote = bool(archived)
         if path.exists():
-            payload = read_store_entries(path, "recall")
+            payload = _read_for_cleanup(path)
             store = normalize_short_term_recall_store(payload, now_ms)
             original = deepcopy(store["entries"])
             invalid = max(0, len(payload.get("entries", {})) - len(original))
@@ -137,8 +184,7 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
                 if not entry["recallDays"]:
                     day = normalize_iso_day(entry["lastRecalledAt"]) or timestamp[:10]
                     entry["recallDays"] = merge_recent_distinct(entry["recallDays"], day, MAX_RECALL_DAYS)
-            live = filter_live_short_term_recall_entries(workspace, list(store["entries"].values()))
-            dangling = store["entries"].keys() - {e["key"] for e in live}
+            dangling = _dangling_keys(workspace, store)
             for key in dangling:
                 del store["entries"][key]
             overflow = _enforce_short_term_recall_store_retention(store)
@@ -146,7 +192,9 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
                 store["updatedAt"] = timestamp
                 _write_repaired_recall(workspace, store, dangling)
                 rewrote = True
-    return ShortTermRepairResult(rewrote or removed_lock, invalid, rewrote, removed_lock, len(dangling), overflow)
+    return ShortTermRepairResult(
+        rewrote or removed_lock, invalid, rewrote, removed_lock, archived + len(dangling), overflow
+    )
 
 
 def repair_dreaming_recall(workspace, now_ms):
