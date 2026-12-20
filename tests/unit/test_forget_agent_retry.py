@@ -1,4 +1,4 @@
-"""Retry a catalog Forget after the marker committed but the index purge failed."""
+"""Agent ownership of catalog Forget markers during retries and index refreshes."""
 
 from contextlib import closing
 import sqlite3
@@ -11,7 +11,20 @@ from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 from memory_remains.session_catalog import MemorySessionCatalog
 
 WORDS = {"target": "cedar913target", "anchor": "maple428anchor"}
-KEYS = {sid: f"agent:main:dm:{sid}" for sid in WORDS}
+
+
+def _catalog(tmp_path, agent):
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", agent_id=agent)
+    for sid, word in WORDS.items():
+        key = f"agent:{catalog.agent_id}:dm:{sid}"
+        catalog.upsert_session(key, {"sessionId": sid, "chatType": "direct"})
+        catalog.append_message(
+            sid,
+            {"role": "user", "content": f"Remember {word}."},
+            session_key=key,
+            event_id=sid,
+        )
+    return catalog
 
 
 def _fts(memory):
@@ -24,13 +37,20 @@ def _fts(memory):
         }
 
 
-def _assert_search(memory, sid, expected):
+def _search(memory, sid):
+    anchor_key = f"agent:{memory.workspace.session_catalog.agent_id}:dm:anchor"
     word = WORDS[sid]
-    hits = memory.store.search(word, session_key=KEYS["anchor"], min_score=0)
-    assert [hit.path for hit in hits if word in hit.snippet] == expected
-    reply = memory.search(word, agent_session_key=KEYS["anchor"], min_score=0)
+    hits = memory.store.search(word, session_key=anchor_key, min_score=0)
+    reply = memory.search(word, agent_session_key=anchor_key, min_score=0)
     assert not reply.get("disabled") and not reply.get("unavailable")
-    assert [hit["path"] for hit in reply["results"] if word in hit["snippet"]] == expected
+    return (
+        [hit.path for hit in hits if word in hit.snippet],
+        [hit["path"] for hit in reply["results"] if word in hit["snippet"]],
+    )
+
+
+def _assert_search(memory, sid, expected):
+    assert _search(memory, sid) == (expected, expected)
 
 
 @pytest.mark.parametrize("split", [False, True], ids=["colocated", "split"])
@@ -39,15 +59,7 @@ def test_retry_purges_a_marked_session_without_rebuilding_first(tmp_path, split,
     config = MemoryConfig(tmp_path / "workspace", store_path=tmp_path / "index.sqlite")
     ledger_path = tmp_path / "origins.sqlite" if split else config.resolved_store_path()
     ledger = MemoryEntryOriginLedger(lambda _: ledger_path)
-    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite")
-    for sid, word in WORDS.items():
-        catalog.upsert_session(KEYS[sid], {"sessionId": sid, "chatType": "direct"})
-        catalog.append_message(
-            sid,
-            {"role": "user", "content": f"Remember {word}."},
-            session_key=KEYS[sid],
-            event_id=sid,
-        )
+    catalog = _catalog(tmp_path, "main")
 
     with Memory.from_workspace(
         config.workspace_dir,
@@ -61,7 +73,9 @@ def test_retry_purges_a_marked_session_without_rebuilding_first(tmp_path, split,
                 config=config,
                 agent_id=agent,
                 session_ids=["target"],
-                instances=[SessionInstance("main", sid, key, 1) for sid, key in KEYS.items()],
+                instances=[
+                    SessionInstance("main", sid, f"agent:main:dm:{sid}", 1) for sid in WORDS
+                ],
                 origins=ledger,
                 store=memory.store,
             )
@@ -105,3 +119,64 @@ def test_retry_rejects_distinct_agents_even_if_catalog_names_collide(tmp_path, o
     assert ledger.index_revision(owner) == revision
     assert ledger.list_session_tombstones("team-ops") == []
     assert [row.session_id for row in ledger.list_session_tombstones(owner)] == ["target"]
+
+
+@pytest.mark.parametrize("split", [False, True], ids=["colocated", "split"])
+@pytest.mark.parametrize("agent,other", [("team.ops", "team-ops"), ("team-ops", "team.ops")])
+def test_refresh_ignores_another_agents_marker_for_the_same_catalog_path(
+    tmp_path, split, agent, other
+):
+    config = MemoryConfig(
+        tmp_path / "workspace", agent_id=agent, store_path=tmp_path / "index.sqlite"
+    )
+    ledger_path = tmp_path / "shared.sqlite" if split else config.resolved_store_path()
+    ledger = MemoryEntryOriginLedger(lambda _: ledger_path)
+    catalog = _catalog(tmp_path, agent)
+    assert catalog.agent_id == "team-ops"
+
+    with Memory.from_workspace(
+        config.workspace_dir,
+        config=config,
+        session_catalog=catalog,
+        revision_fence=ledger.revision_fence(agent) if split else None,
+    ) as memory:
+        assert _fts(memory) == {"target": 1, "anchor": 1}
+        # The SDK can withhold a dotted agent's results even before Forget.
+        # The underlying index must retain the anchor in either direction.
+        direct, visible = _search(memory, "anchor")
+        assert direct == ["sessions/team-ops/anchor.jsonl"]
+        if agent == "team-ops":
+            assert visible == direct
+
+        # Both agent IDs produce the same catalog directory. Only whitespace
+        # and case differences represent aliases in the origins ledger.
+        ledger.record_session_tombstones(other, ["anchor"])
+        ledger.record_session_tombstones(f" {agent.upper()} ", ["target"])
+        for force in (False, True):
+            memory.store.reindex(memory.workspace, force=force)
+            assert _fts(memory) == {"target": 0, "anchor": 1}
+            assert memory.store.is_session_forgotten("target")
+            assert not memory.store.is_session_forgotten("anchor")
+            _assert_search(memory, "target", [])
+            assert _search(memory, "anchor") == (direct, visible)
+
+
+def test_split_ledger_requires_a_fence_for_the_current_agent(tmp_path):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    ledger.record_session_tombstones("team-ops", ["target"])
+    config = MemoryConfig(tmp_path / "workspace", agent_id="team-ops")
+    with Memory.from_workspace(
+        config.workspace_dir,
+        config=config,
+        session_catalog=_catalog(tmp_path, "team-ops"),
+        revision_fence=ledger.revision_fence("team.ops"),
+    ) as memory:
+        assert not memory.store.is_session_forgotten("target")
+        assert _fts(memory) == {"target": 1, "anchor": 1}
+        _assert_search(memory, "target", ["sessions/team-ops/target.jsonl"])
+        memory.store.revision_fence = ledger.revision_fence(" TEAM-OPS ")
+        memory.store.reindex(memory.workspace)
+        assert memory.store.is_session_forgotten("target")
+        assert _fts(memory) == {"target": 0, "anchor": 1}
+        _assert_search(memory, "target", [])
+        _assert_search(memory, "anchor", ["sessions/team-ops/anchor.jsonl"])
