@@ -40,7 +40,9 @@ edits = preview.byte_ranges
 
 Each edit gives a workspace-relative `relativePath` and a zero-based interval `[startByte, endByte)` in the original document. Adjacent selected rows form one interval. For notes and session corpus files, count the original bytes, including line endings and invalid UTF-8. For a backup, `backupIndex` is the zero-based position returned by `read_memory_preimages()`. Measure the decoded `content` as UTF-8, replacing any lone surrogate with U+FFFD.
 
-The backup reader lists only JSON objects. An object without a text `content` field still occupies a position. Forget leaves these objects, other unrecognized rows and metadata intact. If the backup file changes during application, the checked rewrite raises `MemoryWriteConflictError`. Earlier cleanup steps may already have completed. Review a fresh preview before retrying.
+The backup reader lists only JSON objects. An object without a text `content` field still occupies a position. Forget changes only the selected text and its content hash, preserving unrelated bytes including escapes, numbers and spacing. Backup rotation retains unrecognized rows alongside the eight most recent recognized snapshots.
+
+Duplicate object keys make a backup ambiguous and raise `MemoryWriteConflictError` even in a preview. Repair the duplicate keys before retrying. Forget skips unreadable backups, and the backup writer refuses to replace them. If another writer changes the backup after it was read, Forget or the writer raises `MemoryWriteConflictError`. Earlier cleanup steps may already have completed. Review a fresh preview before retrying.
 
 `replacementBytes` counts any bytes inserted to keep adjacent Markdown code intact. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
 

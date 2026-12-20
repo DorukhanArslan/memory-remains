@@ -98,19 +98,23 @@ def parse_day_ms(value: str) -> int | None:
         return None
 
 
-def write_json_atomic(path: Path, payload: dict[str, Any], *, expected_hash: str | None = None) -> None:
+def write_json_atomic(
+    path: Path, payload: dict[str, Any] | bytes, *, expected_hash: str | None = None
+) -> None:
     """Publish JSON atomically, optionally checking the original bytes before replacement."""
     # JSON.stringify output escapes a lone surrogate from a UTF-16 snippet cut.
-    text = js_json_stringify(payload, indent=2) + "\n"
+    text = payload if isinstance(payload, bytes) else js_json_stringify(payload, indent=2) + "\n"
     if expected_hash is not None:
         commit_memory_content(
             path,
-            content=text.encode("utf-8"),
+            content=text if isinstance(text, bytes) else text.encode("utf-8"),
             expected_hash=expected_hash,
             conflict_message=f"{path.name} changed before the JSON rewrite could commit",
             temp_prefix=f".{path.name}",
         )
         return
+    if isinstance(text, bytes):
+        raise ValueError("A backup edit requires the original document hash")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
     temporary_path.write_text(text, encoding="utf-8")

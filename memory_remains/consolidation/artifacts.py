@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end, truncate_utf16_safe, utf16_len
+from memory_remains.consolidation._preimage_json import read_preimage_document
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.markers import extract_promotion_markers
 from memory_remains.consolidation.origins import (
@@ -34,22 +35,13 @@ def preimage_path(workspace: str | Path) -> Path:
     return Path(workspace) / "memory" / ".dreams" / PREIMAGE_FILE
 
 
-def _read_preimage_document(workspace: str | Path) -> tuple[dict[str, Any], bytes]:
-    """Read the complete envelope and the exact bytes used to plan an edit."""
-    try:
-        original = preimage_path(workspace).read_bytes()
-        document = json.loads(original.decode("utf-8"))
-    except (OSError, ValueError, RecursionError):
-        return {}, b""
-    if not isinstance(document, dict) or not isinstance(document.get("entries"), list):
-        return {}, b""
-    return document, original
-
-
 def read_memory_preimages(workspace: str | Path) -> list[dict[str, Any]]:
     """``readMemoryPreimages``: stored MEMORY.md snapshots, oldest first (an unreadable store is empty)."""
-    document, _ = _read_preimage_document(workspace)
-    return [item for item in document.get("entries", ()) if isinstance(item, dict)]
+    try:
+        entries = json.loads(preimage_path(workspace).read_text(encoding="utf-8"))["entries"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return []
+    return [item for item in entries if isinstance(item, dict)] if isinstance(entries, list) else []
 
 
 def store_memory_preimage(
@@ -69,30 +61,34 @@ def store_memory_preimage(
     ``retained_entry_keys`` (nor a diary or index, see :func:`prune_memory_entry_origins`) retains:
     only expired backup references are released.
     """
-    current = read_memory_preimages(workspace)
-    created_at = iso_ms(now_ms)
+    path = preimage_path(workspace)
+    document = read_preimage_document(path, for_append=True)
+    assert document is not None
     digest = hashlib.sha256(content.encode("utf-8", "surrogatepass")).hexdigest()
-    entry = {"createdAt": created_at, "content": content, "contentHash": digest}
-    # Entries are keyed ``<createdAt>:<first 12 hash digits>``; a repeat replaces its predecessor.
-    by_key = {
-        f"{item.get('createdAt')}:{str(item.get('contentHash', ''))[:12]}": item for item in current
-    }
-    by_key[f"{created_at}:{digest[:12]}"] = entry
-    entries = sorted(by_key.values(), key=lambda item: str(item.get("createdAt", "")))
-    kept = entries[-CONSOLIDATION_BACKUP_LIMIT:]
-    write_json_atomic(preimage_path(workspace), {"version": 1, "entries": kept})
-    retained = {key for item in kept for key in extract_promotion_markers(str(item.get("content", "")), identity=identity)}
-    if ledger is not None:
-        prune_memory_entry_origins(
-            ledger,
-            workspace_dir=workspace,
-            agent_ids=agent_ids,
-            entry_keys=[
-                key for item in current for key in extract_promotion_markers(str(item.get("content", "")), identity=identity)
-            ],
-            retained_entry_keys={*retained, *retained_entry_keys},
-            identity=identity,
-        )
+    entry = {"createdAt": iso_ms(now_ms), "content": content, "contentHash": digest}
+    payload, kept = document.rotate(entry, CONSOLIDATION_BACKUP_LIMIT)
+
+    def markers(entries: Iterable[Any]) -> set[str]:
+        return {
+            key for item in entries
+            if isinstance(item, dict) and isinstance(item.get("content"), str)
+            for key in extract_promotion_markers(item["content"], identity=identity)
+        }
+
+    # Forget may have committed since our read. Re-enter the promotion lock
+    # when called by consolidation, then check the exact bytes before publish.
+    with memory_workspace_lock(workspace):
+        write_json_atomic(path, payload, expected_hash=document.digest)
+        retained = markers(kept)
+        if ledger is not None:
+            prune_memory_entry_origins(
+                ledger,
+                workspace_dir=workspace,
+                agent_ids=agent_ids,
+                entry_keys=markers(document.entries),
+                retained_entry_keys={*retained, *retained_entry_keys},
+                identity=identity,
+            )
     return retained
 
 

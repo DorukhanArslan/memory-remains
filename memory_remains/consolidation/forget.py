@@ -39,9 +39,10 @@ from memory_remains.bootstrap._js import (
     utf16_len,
 )
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
+from memory_remains.consolidation._preimage_json import read_preimage_document
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
-from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, _read_preimage_document, preimage_path
+from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path
 from memory_remains.consolidation.markers import LINEAGE_MARKER_PREFIXES, PROMOTION_MARKER_PREFIXES
 from memory_remains.consolidation.origins import (
     MemoryEntryOrigin,
@@ -294,12 +295,13 @@ class _RangeRecorder:
     ranges: list[dict[str, Any]]
     relative_path: str
     backup_index: int | None = None
+    line_edits: list[tuple[int, int, str]] = field(default_factory=list)
 
     def record(
         self,
         lines: list[str],
         retained: list[int],
-        replacements: dict[int, int],
+        replacements: dict[int, str],
         *,
         remove_file: bool = False,
     ) -> None:
@@ -327,10 +329,11 @@ class _RangeRecorder:
                         "relativePath": self.relative_path,
                         "startByte": start,
                         "endByte": offset,
-                        "replacementBytes": replacements.get(index, 0),
+                        "replacementBytes": len(replacements.get(index, "")),
                     }
                     if self.backup_index is not None:
                         edit["backupIndex"] = self.backup_index
+                        self.line_edits.append((previous + 1, index, replacements.get(index, "")))
                     if remove_file:
                         edit["removeFile"] = True
                     self.ranges.append(edit)
@@ -485,7 +488,7 @@ def _retain_lines(lines: list[str], indices: list[int]) -> str:
 
 
 def _retain_markdown(
-    lines: list[str], retained: list[int], blocks: _MarkdownBoundaries, replacements: dict[int, int]
+    lines: list[str], retained: list[int], blocks: _MarkdownBoundaries, replacements: dict[int, str]
 ) -> str:
     """Keep indented code inert when a deletion joins previously separate blocks."""
     if not blocks.indented_code or len(retained) == len(lines):
@@ -517,7 +520,7 @@ def _retain_markdown(
                     rows.extend(restored)
                     # All separators are ASCII. Attribute them to the deletion
                     # immediately before the first retained line after the gap.
-                    replacements[retained[gap]] = sum(map(len, restored))
+                    replacements[retained[gap]] = "".join(restored)
                     separator = "<!-- -->" + (ending if blanks else "")
                 if blocks.item_ends:
                     length = blocks.indented_code[index] - index
@@ -536,7 +539,7 @@ def _retain_markdown(
             length, before, separator, following = candidates[row]
             if any(i not in after.opaque for i in range(row, row + length)):
                 rows[before] = separator + rows[before]
-                replacements[following] = replacements.get(following, 0) + len(separator)
+                replacements[following] = separator + replacements.get(following, "")
                 # A marker inside the restored example cannot open another list.
                 list_end = 0
                 row += length
@@ -748,7 +751,7 @@ def scrub_memory_content(
             continue
         index = _session_block_end(lines, index, blocks, deletion_barriers=protected)
         removed_entries += 1
-    replacements: dict[int, int] = {}
+    replacements: dict[int, str] = {}
     rewritten = _retain_markdown(lines, retained, blocks, replacements)
     if _ranges is not None and rewritten != content:
         _ranges.record(lines, retained, replacements)
@@ -1467,8 +1470,9 @@ def _forget_workspace_memory(
         if not references_session(key, agent_id, session_ids)
     }
     rewritten_backups = 0
-    backup_document, original_bytes = _read_preimage_document(workspace)
-    backups = backup_document.get("entries", [])
+    backup_document = read_preimage_document(preimage_path(workspace))
+    backups = backup_document.entries if backup_document else []
+    backup_edits: dict[int, list[tuple[int, int, str]]] = {}
     next_backups = list(backups)
     backup_path = preimage_path(workspace).relative_to(workspace).as_posix()
     # read_memory_preimages exposes only object rows. Keep its public indices
@@ -1481,18 +1485,15 @@ def _forget_workspace_memory(
         content = backup.get("content")
         if not isinstance(content, str):
             continue
-        scrubbed = scrub(
-            content,
-            ranges=_RangeRecorder(byte_ranges, backup_path, backup_index),
-        )
+        recorder = _RangeRecorder(byte_ranges, backup_path, backup_index)
+        scrubbed = scrub(content, ranges=recorder)
         if scrubbed.content == content:
             continue
         rewritten_backups += 1
         next_backups[slot] = {
             **backup, "content": scrubbed.content, "contentHash": hash_memory_content(scrubbed.content)
         }
-    backup_hash = _hash_memory_content(original_bytes) if rewritten_backups else None
-    del original_bytes
+        backup_edits[slot] = recorder.line_edits
 
     excluded_session_ids: set[str] = set()
     for entry in corpus_entries(agent_id) if corpus_entries is not None else ():
@@ -1677,9 +1678,11 @@ def _forget_workspace_memory(
         )
     if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
-    if backup_hash is not None:
+    if backup_edits and backup_document is not None:
         write_json_atomic(
-            preimage_path(workspace), {**backup_document, "entries": next_backups}, expected_hash=backup_hash
+            preimage_path(workspace),
+            backup_document.scrubbed(next_backups, backup_edits),
+            expected_hash=backup_document.digest,
         )
     for rewrite in [*memory_rewrites, *corpus_rewrites]:
         commit_memory_content(
