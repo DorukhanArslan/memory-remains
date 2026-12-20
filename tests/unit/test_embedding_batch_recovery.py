@@ -239,3 +239,43 @@ def test_malformed_json_with_retryable_looking_offset_is_terminal(tmp_path, monk
     assert len(calls) == 1
     assert waits == []
     assert store.count_chunks() == 0
+
+
+@pytest.mark.parametrize("status,reason,code,split", [
+    (431, None, "request_rejected", True),
+    (431, b"Rejected", "request_rejected", True),
+    (400, b"Request Header Fields Too Large", "request_rejected", True),
+    (431, None, "insufficient_quota", False),
+    (403, b"Request Header Fields Too Large", "forbidden", False),
+    (413, None, "request_rejected", False),
+])
+def test_http_batch_split_preserves_status_and_reason(tmp_path, monkeypatch, waits, status, reason, code, split):
+    store = store_for(tmp_path)
+    (tmp_path / "MEMORY.md").write_text("- north\n- south\n")
+    calls = []
+
+    def post(url, *, json, **_):
+        texts = json["input"]
+        calls.append(len(texts))
+        request = httpx.Request("POST", url)
+        if len(texts) > 1:
+            return httpx.Response(
+                status, request=request, extensions={"reason_phrase": reason} if reason else {},
+                json={"error": {"code": code, "message": "Reduce the request size"}},
+            )
+        vector = [1, 0] if texts[0].strip() == "- north" else [0, 1]
+        return httpx.Response(200, request=request, json={"data": [{"index": 0, "embedding": vector}]})
+
+    monkeypatch.setattr(httpx, "post", post)
+    if split:
+        store.reindex(MemoryWorkspace(tmp_path))
+    else:
+        with pytest.raises(httpx.HTTPStatusError) as caught:
+            store.reindex(MemoryWorkspace(tmp_path))
+        assert caught.value.response.status_code == status
+    assert waits == []
+    assert calls == ([2, 1, 1] if split else [2])
+    assert store.count_chunks() == (2 if split else 0)
+    with closing(store.connect()) as db:
+        entries = db.execute("SELECT embedding FROM memory_embedding_cache ORDER BY rowid")
+        assert [decode_memory_embedding(v) for v, in entries] == ([[1, 0], [0, 1]] if split else [])
