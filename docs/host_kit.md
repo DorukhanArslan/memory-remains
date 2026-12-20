@@ -56,6 +56,12 @@ Use a positive integer in `maxResults` to cap the results returned by `memory_se
 
 If you use the registered search tool directly, call `tool.prepare_arguments(args)` before validating against `tool.parameters` and passing the prepared arguments to `tool.execute()`. The schema requires a positive integer when the count is present. Direct execution without schema validation accepts numeric text and treats `null` as an omitted count.
 
+## Diagnose an unavailable search
+
+If a storage bridge raises an exception with the exact code `SQLITE_READONLY_WORKER_SCOPE_CLOSED`, `memory_search` reports a closed storage scope. Reopen the memory store or restart the host. A second search in the same process can return the cached failure for up to one minute. This diagnostic alone does not trigger a store refresh or index rebuild.
+
+The code belongs to the backend exception. Similar text in a provider message or a model-supplied `code` argument cannot select this diagnosis. Preserve the returned `warning` and `action` when presenting the failure. Hosts using `OPENCLAW_COMPAT_RUNTIME_IDENTITY` receive the Gateway recovery instructions instead.
+
 ## Workspace context
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
