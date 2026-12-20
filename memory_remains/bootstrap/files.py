@@ -14,6 +14,7 @@ import errno
 import os
 import re
 import stat
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -161,6 +162,16 @@ def _unreadable(message: str | None, fallback_kind: str) -> BootstrapFileRead:
     return BootstrapFileRead("unreadable", reason=truncate_utf16_safe(collapsed, UNREADABLE_REASON_MAX_CHARS))
 
 
+def _transient_workspace_error(error: OSError) -> bool:
+    # retryWorkspaceRead handles POSIX codes and their libuv representations.
+    # Keep file names out of the fallback and honor explicit terminal errors.
+    if error.errno is not None:
+        return error.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINTR, -11, -4)
+    if getattr(error, "code", None) in ("EAGAIN", "EWOULDBLOCK", "EINTR"):
+        return True
+    return bool(re.search(r"Unknown system error -(?:11|4)\b", str(error.strerror or error), re.I))
+
+
 def read_workspace_bootstrap_file(
     file_path: str | os.PathLike[str],
     root: str | os.PathLike[str],
@@ -169,6 +180,7 @@ def read_workspace_bootstrap_file(
 ) -> BootstrapFileRead:
     """Guarded bootstrap read (``readWorkspaceFileWithGuards`` + ``openRootFile``).
 
+    Retry transient failures up to twice, 50 ms apart, with a fresh guarded open.
     Parent components may be symlinks that stay inside the real root; the final component
     must not be a symlink (even one pointing inside the root), must be a regular file and must
     have one hard link. ENOENT/ENOTDIR mean ``missing``; every other failure is
@@ -178,17 +190,32 @@ def read_workspace_bootstrap_file(
     for the open errors in ``_NODE_OPEN_ERROR_TEXT``.
     """
     path_value = os.fspath(file_path)
+    for attempt in range(3):
+        try:
+            return _read_bootstrap_once(path_value, root, max_bytes)
+        except OSError as error:
+            if attempt == 2 or not _transient_workspace_error(error):
+                break
+        # Release the descriptor and discard partial data before resolving the path again.
+        time.sleep(0.05)
+    return _unreadable(None, "io")
+
+
+def _read_bootstrap_once(
+    path_value: str, root: str | os.PathLike[str], max_bytes: int
+) -> BootstrapFileRead:
     try:
-        real_root = os.path.realpath(root)
-        parent = os.path.realpath(os.path.dirname(path_value) or ".")
+        # Default realpath suppresses lookup errors, including transient ones.
+        real_root = os.path.realpath(root, strict=True)
+        parent = os.path.realpath(os.path.dirname(path_value) or ".", strict=True)
         if not _is_inside(parent, real_root):
             return _unreadable(None, "validation")
         candidate = os.path.join(parent, os.path.basename(path_value))
         info = os.lstat(candidate)
     except (FileNotFoundError, NotADirectoryError):
         return BootstrapFileRead("missing")
-    except OSError as exc:
-        return _unreadable(None, "io" if not isinstance(exc, PermissionError) else "validation")
+    except PermissionError:
+        return _unreadable(None, "validation")
     if stat.S_ISLNK(info.st_mode):
         return _unreadable(FS_SAFE_SYMLINK_MESSAGE, "validation")
     if not stat.S_ISREG(info.st_mode):
@@ -197,10 +224,12 @@ def read_workspace_bootstrap_file(
         return _unreadable(FS_SAFE_HARDLINK_MESSAGE, "validation")
     try:
         fd = os.open(candidate, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (FileNotFoundError, NotADirectoryError):
+        return BootstrapFileRead("missing")
     except OSError as exc:
         text = _NODE_OPEN_ERROR_TEXT.get(exc.errno or 0)
         if text is None:
-            return _unreadable(None, "io")
+            raise
         code = errno.errorcode.get(exc.errno or 0, "EIO")
         return _unreadable(f"{code}: {text}, open '{candidate}'", "io")
     try:
@@ -221,8 +250,6 @@ def read_workspace_bootstrap_file(
             data += chunk
         if len(data) > max_bytes:
             return _unreadable(f"File exceeds {max_bytes} bytes", "validation")
-    except OSError:
-        return _unreadable(None, "io")
     finally:
         os.close(fd)
     return BootstrapFileRead("ok", content=data.decode("utf-8", errors="replace"))
@@ -232,7 +259,7 @@ def exact_workspace_entry_exists(root: str | os.PathLike[str], name: str) -> boo
     """Port of ``exactWorkspaceEntryExists`` (src/memory/root-memory-files.ts)."""
     try:
         return name in os.listdir(root)
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return False
 
 
@@ -253,8 +280,8 @@ def load_workspace_bootstrap_files(
 
     ``names`` restricts the load to those files, keeping load order. A file in
     ``layout.skip_absent_files`` (USER.md, MEMORY.md, the extensions) is skipped entirely
-    unless the directory lists its exact name. A missing file is returned with
-    ``missing=True``; a file the guarded read refuses carries ``[UNREADABLE: <reason>]``.
+    when absent. If enumeration fails, try the guarded read for its content or diagnostic.
+    Other missing files have ``missing=True``. A refused file carries ``[UNREADABLE: <reason>]``.
     """
     display_root = _display_root(root)
     wanted = None if names is None else set(names)
@@ -263,15 +290,20 @@ def load_workspace_bootstrap_files(
         if wanted is not None and name not in wanted:
             continue
         file_path = os.path.join(display_root, name)
-        if name in layout.skip_absent_files and not exact_workspace_entry_exists(
-            display_root, name
-        ):
-            continue
+        optional = name in layout.skip_absent_files
+        if optional:
+            try:
+                if not exact_workspace_entry_exists(display_root, name):
+                    continue
+            except OSError:
+                # A searchable directory can still deny enumeration.
+                pass
         read = read_workspace_bootstrap_file(file_path, display_root, max_bytes=max_bytes)
         if read.status == "ok":
             files.append(WorkspaceBootstrapFile(name=name, path=file_path, content=read.content))
         elif read.status == "missing":
-            files.append(WorkspaceBootstrapFile(name=name, path=file_path, missing=True))
+            if not optional:
+                files.append(WorkspaceBootstrapFile(name=name, path=file_path, missing=True))
         else:
             files.append(
                 WorkspaceBootstrapFile(

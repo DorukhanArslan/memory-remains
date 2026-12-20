@@ -20,6 +20,12 @@ The curator updates the index after each of these writes. If the result has an `
 
 With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can also call `memory.curator(layout=EXTENDED_WORKSPACE_LAYOUT).set_proactive_preferences(text)`. This replaces `PROACTIVE_PREFERENCES.md` without adding it to search.
 
+## Diagnose missing bootstrap instructions
+
+`load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
+
+A transient filesystem error (`EAGAIN`, `EWOULDBLOCK` or `EINTR`) allows up to three attempts, 50 ms apart. Each retry checks the path again and reads from the beginning with a fresh descriptor. Permission denials, links at the final path, hard links and oversized files stop the read immediately.
+
 ## Read a citation
 
 Continue the [quickstart](../README.md#quickstart). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
