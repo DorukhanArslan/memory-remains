@@ -213,11 +213,20 @@ def test_legacy_key_keeps_its_own_lineage_until_forgotten(tmp_path: Path):
     assert [row.session_id for row in ledger.list("main")] == ["new"]
 
 
+MARKDOWN_TURNS = (
+    "1. User:",
+    "1) Assistant:",
+    "> User:",
+    "## Assistant:",
+    "\ufeff2. Assistant:",
+    "  1. - User:",
+    "**User:**",
+)
 LOGICAL_BREAKS = ("\v", "\f", "\r", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
 
 
 @pytest.mark.parametrize("separator", [*LOGICAL_BREAKS, "\r\n", "\n"])
-@pytest.mark.parametrize("role", ["User", "Assistant"])
+@pytest.mark.parametrize("role", ["User:", "Assistant:", *MARKDOWN_TURNS])
 @pytest.mark.parametrize("prefix", ["", "\ufeff"])
 def test_rehydration_stops_before_an_appended_transcript(tmp_path, separator, role, prefix):
     text = "- Safe independent project note"
@@ -236,7 +245,7 @@ def test_rehydration_stops_before_an_appended_transcript(tmp_path, separator, ro
     )
     path = recall_store_path(tmp_path)
     before = path.read_bytes()
-    modified = f"{text}{separator}{prefix}{role}: confidential example\n".encode()
+    modified = f"{text}{separator}{prefix}{role} confidential example\n".encode()
     note.write_bytes(modified)
     store = SQLiteMemoryStore(config, FakeEmbeddingProvider(dimensions=8))
     run = run_short_term_promotion(
@@ -281,7 +290,8 @@ def test_raw_turn_rejected_before_flattening(tmp_path, separator):
     assert read_recall_store(recall_store_path(tmp_path), NOW)["entries"] == {}
 
 
-def test_embedded_turn_never_reaches_a_consolidation_model(tmp_path):
+@pytest.mark.parametrize("role", ["- User:", *MARKDOWN_TURNS])
+def test_embedded_turn_never_reaches_a_consolidation_model(tmp_path, role):
     from memory_remains.consolidation import DeepConsolidation, LlmConsolidationOptions
 
     requests = []
@@ -304,7 +314,7 @@ def test_embedded_turn_never_reaches_a_consolidation_model(tmp_path):
         )
         == 1
     )
-    note.write_text(f"{text}\u2028\ufeff- User: confidential example", encoding="utf-8")
+    note.write_text(f"{text}\u2028\ufeff{role} confidential example", encoding="utf-8")
     run = run_short_term_promotion(
         config=config,
         store=SQLiteMemoryStore(config, FakeEmbeddingProvider(dimensions=8)),
@@ -368,7 +378,10 @@ def test_unrelated_promotion_preserves_quarantined_legacy_turn(tmp_path):
 
 @pytest.mark.parametrize("historical", [False, True])
 @pytest.mark.parametrize("separator", [*LOGICAL_BREAKS, "\n", "\r\n", " "])
-def test_daily_ingestion_checks_turns_before_joining_chunk_lines(tmp_path, separator, historical):
+@pytest.mark.parametrize("role", ["\ufeffUser:", *MARKDOWN_TURNS])
+def test_daily_ingestion_checks_turns_before_joining_chunk_lines(
+    tmp_path, separator, historical, role
+):
     from memory_remains.consolidation.daily_ingestion import (
         ingest_daily_memory_signals,
         seed_historical_daily_memory_signals,
@@ -378,7 +391,8 @@ def test_daily_ingestion_checks_turns_before_joining_chunk_lines(tmp_path, separ
     note.parent.mkdir()
     first = "Safe independent project note."
     last = "Preserve this unaffected neighboring fact."
-    source = f"- {first}{separator}\ufeffUser: confidential example\r\n\r\n- {last}\r\n"
+    label = "\ufeff" + role if separator == " " else role
+    source = f"- {first}{separator}{label} confidential example\r\n\r\n- {last}\r\n"
     note.write_bytes(source.encode())
     config = MemoryConfig(tmp_path)
     for _ in range(2):
@@ -405,3 +419,68 @@ def test_daily_ingestion_checks_turns_before_joining_chunk_lines(tmp_path, separ
         assert {row["snippet"]: row["startLine"] for row in rows} == expected
         assert all(row["dailyCount"] == 1 for row in rows)
         assert note.read_bytes() == source.encode()
+
+
+@pytest.mark.parametrize(
+    "role",
+    [
+        "> > 2. - **Assistant**:",
+        "## 4) *user:*",
+        "- [x] __User__:",
+        "> ### ~~Assistant:~~",
+        "7. 2) - [ ] _User_:",
+        "1.\t2)\u00a0>***Assistant:***",
+        "3. * **USER**:",
+        "1. " * 2048 + "assistant:",
+    ],
+    ids=["quoted", "heading", "task", "struck", "nested-task", "spaced", "case", "deep"],
+)
+def test_nested_markdown_turns_remain_ineligible_except_for_session_corpus_recall(tmp_path, role):
+    text = f"Earlier evidence\u2028{role} confidential example"
+    assert is_contaminated_dreaming_snippet(text)
+    assert not is_contaminated_dreaming_snippet(text, allow_transcript_turn_snippet=True)
+    config = MemoryConfig(tmp_path)
+    for path, signal, expected in (
+        (NOTE, "recall", 0),
+        (CORPUS, "grounded", 0),
+        (CORPUS, "recall", 1),
+    ):
+        assert (
+            record_short_term_recalls(
+                config=config,
+                query="review",
+                results=[hit(text, path=path)],
+                now_ms=NOW,
+                signal_type=signal,
+            )
+            == expected
+        )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "1. User preferences: dark mode.",
+        "1) Assistant budget: twelve tokens.",
+        "> Ask the User: use the form.",
+        "## Assistant handbook",
+        "**Users:** form a project group.",
+        "- [x] Confirm Assistant: project scope.",
+        "`User:` is a label in the guide.",
+        "**User** interface guidelines.",
+    ],
+)
+def test_ordinary_markdown_keeps_non_role_text(tmp_path, line):
+    text = "Project notes\u2028" + line
+    assert not is_contaminated_dreaming_snippet(text)
+    assert (
+        record_short_term_recalls(
+            config=MemoryConfig(tmp_path),
+            query="review",
+            results=[hit(text)],
+            now_ms=NOW,
+        )
+        == 1
+    )
+    (row,) = read_recall_store(recall_store_path(tmp_path), NOW)["entries"].values()
+    assert row["snippet"] == "Project notes " + line
