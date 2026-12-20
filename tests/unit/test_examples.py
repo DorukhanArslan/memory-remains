@@ -224,6 +224,13 @@ def test_readme_quickstart_saves_and_recalls_without_a_provider(tmp_path: Path, 
     assert "I keep mornings free for focused work." in output
     assert decision["citation"] in output
 
+    usage = (Path(quickstart.__file__).parents[1] / "docs/usage.md").read_text(encoding="utf-8")
+    preview_section = usage.split("\n## Preview a session deletion\n", 1)[1]
+    exec(preview_section.split("```python\n", 1)[1].split("\n```\n", 1)[0], namespace)
+    assert namespace["preview"].dry_run
+    assert not namespace["edits"]
+    assert namespace["preview"].to_json(include_byte_ranges=True)["byteRanges"] == []
+
 
 def test_offline_chat_routes_one_message_to_three_files_and_recalls_the_decision(tmp_path: Path):
     demo = asyncio.run(host_session_lifecycle.demonstrate(tmp_path))

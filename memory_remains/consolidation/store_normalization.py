@@ -158,6 +158,17 @@ def phase_signal_key(map_key: str, value: Any) -> str:
     return _nonblank(_record(value).get("key")) or map_key
 
 
+def phase_signal_rows(entries: dict):
+    """Use the same property order, key and counts for ranking and persisted updates."""
+    for map_key, value in _entries(entries):
+        if isinstance(value, dict):
+            yield phase_signal_key(map_key, value), {
+                **value,
+                "lightHits": _finite_count(value.get("lightHits", _UNDEFINED)),
+                "remHits": _finite_count(value.get("remHits", _UNDEFINED)),
+            }
+
+
 def normalize_short_term_phase_signal_store(raw: Any, now_ms: int) -> dict[str, Any]:
     """Keep positive phase signals for scoring, including old signals and omitted fields."""
     now_iso = iso_ms(now_ms)
@@ -165,12 +176,9 @@ def normalize_short_term_phase_signal_store(raw: Any, now_ms: int) -> dict[str, 
     if not isinstance(record.get("entries"), dict):
         return {"version": 1, "updatedAt": now_iso, "entries": {}}
     entries = {}
-    for map_key, value in _entries(record["entries"]):
-        if not isinstance(value, dict):
-            continue
-        key = phase_signal_key(map_key, value)
-        light = _finite_count(value.get("lightHits", _UNDEFINED))
-        rem = _finite_count(value.get("remHits", _UNDEFINED))
+    for key, value in phase_signal_rows(record["entries"]):
+        light = value["lightHits"]
+        rem = value["remHits"]
         if light == 0 and rem == 0:
             continue
         result = {"key": key, "lightHits": light, "remHits": rem}

@@ -2,15 +2,19 @@
 
 ## Unreleased
 
+- After an interrupted session archive, a new session can reuse the same file path without inheriting the old recall counts or dreaming signals. Repair preserves the new session and unrelated notes.
 - Repeating a completed Forget leaves the index revisions, rebuild flag and retained embedding cache unchanged. After an interruption, a retry keeps clean search results published when the workspace reopened. Indented examples following nested lists and HTML blocks stay intact in notes and backups.
 - Forgotten sessions stay out of search when the SDK reopens or rebuilds an index from a host catalog. The index records the session that owns each archive so a concurrent refresh or restart preserves the right rows. Forget accepts retries with a different capitalization of the same agent name. The original transcripts stay in the catalog. If your origins ledger uses a separate database, pass its `revision_fence` whenever you open the reader.
 - Forget preserves malformed UTF-8 bytes in surviving notes and session corpus rows. It also detects edits that would look identical after decoding with replacement characters.
 - Forget keeps shared quotations attributed to another session by a heading, a `Session ID:` label or a parent list item. A bracketed citation such as `[other:target]` also protects the other agent's copy when both agents use the same session ID.
 - Forget now preserves neighboring items in nested numbered lists, in both Markdown notes and stored backups. This covers lists numbered with `1.` or `1)`.
+- Forget previews and completed reports expose workspace paths and original byte ranges in `report.byte_ranges`. Use `report.to_json(include_byte_ranges=True)` to include them in JSON. The default JSON format stays unchanged.
+- Forget preserves unrelated JSON bytes in backups, including escaped text and precise numbers. Forget and backup rotation now reject duplicate object keys and raise `MemoryWriteConflictError` when another writer changes a backup after it was read.
 - Forget preserves lines that cite an unselected session, including references like `main:other`, even if they quote the selected session verbatim. This applies to notes, stored backups and the session corpus. A heading indented by up to three spaces ends a plain session block. Markdown code examples also stay intact.
 - Archiving a dreaming source now removes its short-term recall entries and phase signals when no live source remains. If cleanup fails, the archive stays available and the repair report includes a warning.
 - Dreaming recognizes user and assistant turns behind a byte order mark in daily notes. New claim keys and promoted text follow OpenClaw’s whitespace rules. Unicode separators within a line no longer shift the cited line numbers.
 - Forget now preserves adjacent notes in Markdown files and their stored backups. An empty session label ends the preceding section. After a plain session label, indent list items that belong to that session. A top-level item starts a separate entry.
+- [Private sessions](docs/private_sessions.md) stay out of durable host runners. Incognito searches skip recall recording and observer events with either Dreaming option.
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
 - Schedule session checks with `HostKit.heartbeat_scheduler()`. By default, checks wait for the agent to be idle. Set `active_hours` to limit when they run.
 - Keep pending checks across restarts and record each result in the session job history. Scheduled checks can deliver the same alert again. Return `NO_REPLY` to stay silent.

@@ -190,3 +190,30 @@ def test_active_hours_track_both_folds_and_skip_missing_local_minutes():
 def test_invalid_windows_are_rejected(change):
     with pytest.raises(ValueError, match="activeHours"):
         validate_active_hours({"start": "08:00", "end": "17:00", **change})
+
+
+@pytest.mark.parametrize("known_start", [None, 10])
+def test_same_pid_legacy_worker_requires_proof_of_exit(claim, monkeypatch, known_start):
+    owner = {**lifecycle._writer_process(), "start": known_start}
+    alternate = {**owner, "start": 10 if known_start is None else None}
+    identities = iter([alternate, owner])
+    monkeypatch.setattr(lifecycle, "_writer_process", lambda: next(identities))
+    running = replace(claim, runtime_state={"heartbeatWorker": owner})
+    assert recover_interrupted(running, NOW) is running
+
+
+def test_same_pid_can_be_recovered_after_confirmed_process_reuse(claim):
+    old = {**lifecycle._writer_process(), "start": 9}
+    running = replace(claim, runtime_state={"heartbeatWorker": old})
+    assert recover_interrupted(running, NOW).running_at_ms is None
+
+
+@pytest.mark.parametrize("field", ["machine", "boot", "namespace", "start"])
+def test_conflicting_local_claim_identity_is_not_a_completed_invocation(claim, monkeypatch, field):
+    from memory_remains import heartbeat_policy
+
+    here = {**lifecycle._writer_process(), "machine": "a", "boot": "b", "namespace": "c"}
+    monkeypatch.setattr(lifecycle, "_writer_process", lambda: here)
+    owner = {**here, "scope": heartbeat_policy._EXECUTION_SCOPE, "invocation": "f" * 32, field: "other"}
+    running = replace(claim, runtime_state={"heartbeatWorker": owner})
+    assert recover_interrupted(running, NOW) is running

@@ -83,7 +83,7 @@ from memory_remains.memory_paths import UnsafeMemoryPathError
 from memory_remains.prompt_section import build_prompt_section
 from memory_remains.runtime_context_prompt import build_runtime_context_system_context
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, OPENCLAW_COMPAT_RUNTIME_IDENTITY, RuntimeIdentity
-from memory_remains.session_catalog import MemorySessionCatalog
+from memory_remains.session_catalog import MemorySessionCatalog, _is_private_session
 from memory_remains.session_memory import SessionMemoryResult, SlugGenerator, save_session_memory
 from memory_remains.project_name import workspace_state_dir
 from memory_remains.standing_intents import IntentAudience, StandingIntentStore, execute_intent, intent_tool_definition, render_standing_intents
@@ -434,8 +434,14 @@ class HostKit:
             *self._curator.tool_definitions(dated_daily_notes=dated_daily_notes),
         ]
 
+    def _private_session(self, session: SessionState) -> bool:
+        return bool(session.entry.get("incognito")) or _is_private_session(
+            self._memory.config.agent_id, session.session_key, self._memory.workspace.session_catalog,
+            self._session_visibility, session.session_id,
+        )
+
     def _intent_audience(self, session, audience):
-        if audience is None or session.entry.get("incognito") or is_incognito_session_key(session.session_key):
+        if audience is None or self._private_session(session):
             return None
         if not isinstance(audience, IntentAudience):
             raise TypeError("intent_audience must be an authenticated IntentAudience")
@@ -529,14 +535,17 @@ class HostKit:
         automatic = memory._dreaming
         events: list[dict[str, Any]] = []
         if automatic is not None and automatic.enabled:
-            recording = not (session.entry.get("incognito") or is_incognito_session_key(session.session_key))
+            recording = True
             on_event = events.append
+        if session.entry.get("incognito") or is_incognito_session_key(session.session_key):
+            recording, on_event = False, None
         tool = create_memory_search_tool(
             memory.config,
             memory.store,
             context=MemorySearchToolContext(
                 clock=self._clock,
                 session_visibility=self._session_visibility,
+                requester_session_id=session.session_id,
                 source_policy=self._source_policy,
             ),
             agent_session_key=session.session_key,
@@ -612,7 +621,7 @@ class HostKit:
         )
         project_memory = ""
         if (self._active_project_keys and allow_project_recall and context_mode == "full"
-                and session.kind in {"main", "direct"} and not is_incognito_session_key(session.session_key)
+                and session.kind in {"main", "direct"} and not self._private_session(session)
                 and resolve_session_agent_id(session.session_key, self._memory.config.agent_id) == self._memory.config.agent_id
                 and self._memory.store.flags.memory and offer_tools
                 and (self._source_policy is None or "memory" in self._source_policy.get("searchSources", ()))):
@@ -718,6 +727,18 @@ class HostKit:
             memory_flush_writable=memory_flush_writable, is_cli=is_cli,
         )
 
+    def _flush_authority(self, session: SessionState, assert_current: Callable[[], None] | None):
+        if self._memory.workspace.session_catalog is None and self._session_visibility is None:
+            return assert_current
+
+        def check() -> None:
+            if assert_current is not None:
+                assert_current()
+            if self._private_session(session):
+                raise ValueError("Incognito sessions cannot flush memory")
+
+        return check
+
     def prepare_flush(
         self,
         session: SessionState,
@@ -751,6 +772,8 @@ class HostKit:
         )
         recorded = session
         entry = dict(recorded.entry)
+        if self._private_session(recorded):
+            entry["incognito"] = True
         heartbeat = recorded.kind == "heartbeat" if is_heartbeat is None else is_heartbeat
         skip = resolve_memory_flush_runtime_skip(
             entry=entry, session_key=recorded.session_key,
@@ -758,6 +781,7 @@ class HostKit:
         )
         if skip is not None:
             return TurnRecord(session=recorded, flush_plan=None, flush_decision=skip)
+        assert_current = self._flush_authority(session, assert_current)
         plan = self._flush_plan(window)
         events = transcript_events if transcript_events is not None else tuple(
             {"type": "message", "message": dict(message)} for message in transcript
@@ -838,10 +862,11 @@ class HostKit:
         that cannot be created raises (``UnsafeMemoryPathError``, ``OSError``) and records
         nothing. ``assert_current`` has the same cancellation checks as :meth:`after_turn`.
         """
-        if resolve_memory_flush_runtime_skip(
+        if self._private_session(session) or resolve_memory_flush_runtime_skip(
             entry=session.entry, session_key=session.session_key, is_heartbeat=session.kind == "heartbeat",
         ) or has_already_flushed_for_current_compaction(dict(session.entry)):
             return None
+        assert_current = self._flush_authority(session, assert_current)
         plan = self._flush_plan(DEFAULT_CONTEXT_WINDOW_TOKENS)
         if plan is None:
             return None
@@ -902,11 +927,12 @@ class HostKit:
         if command not in ("new", "reset"):
             raise ValueError(f"command must be 'new' or 'reset', got {command!r}")
         now = self._clock()
+        private = self._private_session(ending)
         saved = save_session_memory(
             self._root,
             session_key=ending.session_key,
             session_id=ending.session_id,
-            incognito=ending.entry.get("incognito") is True,
+            incognito=private,
             session_file=session_file,
             messages=transcript,
             source=source,
@@ -945,7 +971,7 @@ class HostKit:
                 prompt=state.prompt,
             )
         successor = SessionState.new(session_key=ending.session_key, session_id=session_id, kind=ending.kind)
-        if ending.entry.get("incognito") is True:
+        if private:
             successor = replace(successor, entry={**successor.entry, "incognito": True})
         return NewSession(
             session=successor,

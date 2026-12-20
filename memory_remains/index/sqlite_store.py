@@ -1310,6 +1310,7 @@ class SQLiteMemoryStore:
                     run_memory_embedding_batch_retry_with_split(
                         batch,
                         lambda items: embedding_provider.embed_documents([document_text(item) for item in items]),
+                        max_inputs_per_request=getattr(embedding_provider, "max_inputs_per_request", None),
                         on_success=lambda items, values: accept_generated(items, values, entry),
                     )
 

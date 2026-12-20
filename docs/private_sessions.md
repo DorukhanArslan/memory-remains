@@ -1,0 +1,44 @@
+# Keep a conversation private
+
+Choose a private identity before the first turn. Give each person a separate workspace and catalog. Workspace notes are shared by conversations that can access that workspace.
+
+## Store a private conversation in memory
+
+Use a fresh session ID and an incognito key. Pass the key on every transcript operation so the catalog can distinguish private and durable conversations even if two IDs collide.
+
+```python
+from uuid import uuid4
+
+from memory_remains import SessionState
+from memory_remains.session_catalog import MemorySessionCatalog
+
+catalog = MemorySessionCatalog("sessions.sqlite")
+state = SessionState.new(
+    session_key=f"agent:main:dashboard:incognito-{uuid4().hex}",
+    session_id=uuid4().hex,
+)
+catalog.upsert_session(state.session_key, state.entry)
+catalog.append_message(
+    state.session_id,
+    {"role": "user", "content": "What did we discuss?"},
+    session_key=state.session_key,
+)
+```
+
+The catalog routes this conversation to process-local SQLite. A second handle in the same process can read it with the same catalog path, agent and key. A new process starts without its entries. Short keys such as `dashboard:incognito-demo` resolve under the catalog's agent before storage selection.
+
+## Keep private turns out of durable runners
+
+`HostSessionRunner.open()` checks the incoming flag, canonical key, catalog and any supplied visibility context before opening the workspace. The managed runner applies the same check. Either a private key or an `incognito=True` flag in the incoming or stored session vetoes durable admission. A reused ordinary key and ID cannot override a private request. The runner rechecks permissions after preparing the prompt. The catalog checks both current and retained records in the same transaction as host metadata, transcript and control writes.
+
+A flag alone cannot move an ordinary chat to volatile storage or erase its earlier history. Use a private key for catalog writes. If the host changes modes, start a new conversation. Treat a rejected admission as a request to select the correct identity.
+
+## Search and maintenance
+
+With [HostKit](host_kit.md), pass the session on every call. Authorized search hits remain available. A private search contributes no recall counts, query hashes, recorded or skipped recall events, or Dreaming jobs. This covers legacy tracking with `dreaming_enabled=True` and automatic Dreaming with `dreaming=True`. If the catalog privacy check fails, the search skips recall recording. An application calling the search tool directly must supply its trusted `agent_session_key`. For a retained conversation, include its ID in `MemorySearchToolContext.requester_session_id` as well.
+
+Private sessions skip automatic and forced flushes. Resetting one preserves its private flag and skips the session note. Explicitly permitted tools such as `append_daily_note` still write shared files. Withhold write tools during private turns or open a kit with `FeatureFlags(curated_memory_writes=False)` in its memory configuration. Review provider, callback and application logging separately.
+
+An independent visibility reader can veto recording even when the workspace catalog permits it. The search checks privacy again when its queued recall worker starts. Serialize external permission changes with your own requests when you need a transaction across separate systems. An earlier authorized write remains committed when a later operation is denied.
+
+These safeguards describe SDK host behavior. The [pinned OpenClaw search tool](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/tools.ts#L448-L478) submits surfaced primary hits when Dreaming is enabled. That code alone does not establish how a Gateway chooses a private session's store.

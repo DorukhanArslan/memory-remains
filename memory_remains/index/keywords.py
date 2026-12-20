@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from memory_remains.bootstrap._js import JS_WHITESPACE, js_trim
+
 STOP_WORDS_EN = frozenset(
     (
         "a", "an", "the", "this", "that", "these", "those", "i", "me", "my", "we", "our",
@@ -94,6 +96,7 @@ _HIRAGANA_KATAKANA_RE = re.compile("[぀-ヿ]")
 _JAPANESE_PART_RE = re.compile(
     "[a-z0-9_]+|[゠-ヿー]+|[一-鿿]+|[぀-ゟ]{2,}"
 )
+_HAN_PART_RE = re.compile(r"[a-z0-9_]+|[\u4e00-\u9fff]+")
 _KANJI_ONLY_RE = re.compile("^[一-鿿]+$")
 _CJK_RE = re.compile("[一-鿿]")
 _HANGUL_RE = re.compile("[가-힯ㄱ-ㅣ]")
@@ -149,7 +152,7 @@ def _split_segments(text: str) -> list[str]:
     segments: list[str] = []
     current: list[str] = []
     for char in text:
-        if char.isspace() or unicodedata.category(char).startswith("P"):
+        if char in JS_WHITESPACE or unicodedata.category(char).startswith("P"):
             if current:
                 segments.append("".join(current))
                 current = []
@@ -182,24 +185,22 @@ def _tokenize(text: str) -> list[str]:
     no proper segmenter. For English, text splits on whitespace and punctuation.
     """
     tokens: list[str] = []
-    normalized = text.strip().lower() if isinstance(text, str) else ""
+    normalized = js_trim(text).lower() if isinstance(text, str) else ""
 
     for segment in _split_segments(normalized):
-        if _HIRAGANA_KATAKANA_RE.search(segment):
-            # Japanese text often mixes scripts (kanji/kana/ASCII) without
-            # spaces. Extract script-specific chunks so technical terms like
-            # "API" / "バグ" are retained.
-            for part in _JAPANESE_PART_RE.findall(segment):
-                if _KANJI_ONLY_RE.match(part):
-                    tokens.append(part)
-                    tokens.extend(part[i : i + 2] for i in range(len(part) - 1))
+        japanese = bool(_HIRAGANA_KATAKANA_RE.search(segment))
+        if japanese or _CJK_RE.search(segment):
+            # Keep embedded ASCII runs and form pairs only within one Han run.
+            # Japanese queries keep whole runs, even when longer than a pair.
+            pattern = _JAPANESE_PART_RE if japanese else _HAN_PART_RE
+            for part in pattern.findall(segment):
+                han = bool(_KANJI_ONLY_RE.fullmatch(part))
+                if han and not japanese:
+                    tokens.extend(part)
                 else:
                     tokens.append(part)
-        elif _CJK_RE.search(segment):
-            # Chinese: unigrams plus bigrams for phrase matching.
-            chars = [char for char in segment if _CJK_RE.match(char)]
-            tokens.extend(chars)
-            tokens.extend(chars[i] + chars[i + 1] for i in range(len(chars) - 1))
+                if han:
+                    tokens.extend(part[i : i + 2] for i in range(len(part) - 1))
         elif _HANGUL_RE.search(segment):
             # For Korean (Hangul syllables and jamo), keep the word as-is
             # unless it is effectively a stop word once trailing particles are

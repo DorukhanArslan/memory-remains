@@ -129,7 +129,8 @@ def test_real_host_index_sources_and_ordinary_query_sources_stay_distinct(tmp_pa
     assert disabled["error"] == "Chat history search is not enabled."
 
 
-def test_host_clock_context_preserves_authoritative_session_visibility(tmp_path):
+@pytest.mark.parametrize("caps", [{}, {"limit": 1}])
+def test_host_clock_context_preserves_authoritative_session_visibility(tmp_path, caps):
     catalog = MemorySessionCatalog(tmp_path / "sessions.sqlite", clock_ms=lambda: NOW)
     other = "agent:main:dm:hidden"
     for key, identifier, text in ((KEY, STATE.session_id, "Shared cedar marker visible."),
@@ -143,7 +144,7 @@ def test_host_clock_context_preserves_authoritative_session_visibility(tmp_path)
         session_visibility=visibility, source_policy=policy, now_ms=lambda: NOW)
 
     result = kit.dispatch("memory_search", {"query": "Shared cedar marker", "corpus": "sessions", "minScore": 0,
-        "requesterSessionKey": other, "visibility": "all"}, session=STATE)
+        "requesterSessionKey": other, "visibility": "all", **caps}, session=STATE)
 
     assert len(result["results"]) == 1
     assert "visible" in result["results"][0]["snippet"]
