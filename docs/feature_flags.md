@@ -11,6 +11,10 @@ config = MemoryConfig(workspace_dir=Path("."), flags=FeatureFlags(vector_search=
 memory = Memory.from_workspace(".", config=config)
 ```
 
+### Keyword fallback
+
+When both precise searches return no hits, the default SQLite tokenizer uses up to six additional keywords. A term such as `API` between two Han characters remains searchable. Only neighboring characters in the same Han run form a pair. Japanese queries keep whole Han runs as well as adjacent pairs.
+
 ### Hybrid search
 
 Supply an embedding provider to combine keyword and vector scores.
