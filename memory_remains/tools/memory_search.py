@@ -48,6 +48,7 @@ from memory_remains.index.identity import lexical_format_upgrade
 from memory_remains.index.hybrid import HYBRID_METADATA_MISSING
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
+from memory_remains.session_catalog import _is_private_session
 from memory_remains.session_visibility import (
     SessionAgentSelectionRequiredError,
     SessionVisibilityContext,
@@ -562,6 +563,8 @@ class MemorySearchToolContext:
     conversation_recall: Mapping[str, Any] | None = None
     source_policy: Mapping[str, Any] | None = None
     recall: MemorySearchRecallOwner | None = None
+    # A host can address a retained session after the active key has rotated.
+    requester_session_id: str | None = None
 
 
 def read_memory_search_params(params: object) -> MemorySearchParams:
@@ -887,6 +890,20 @@ def _store_owner(config: MemoryConfig, store: SQLiteMemoryStore) -> tuple[Path, 
     )
 
 
+def _allows_recall(
+    store: SQLiteMemoryStore, agent_id: str, session_key: str | None, context: MemorySearchToolContext,
+) -> bool:
+    """The optional recorder must stay silent when privacy cannot be established."""
+    if not session_key:
+        return True
+    try:
+        return not _is_private_session(
+            agent_id, session_key, store.session_catalog, context.session_visibility, context.requester_session_id,
+        )
+    except Exception:
+        return False
+
+
 def _run_memory_search_tool(
     config: MemoryConfig,
     store: SQLiteMemoryStore,
@@ -919,6 +936,8 @@ def _run_memory_search_tool(
     )
     searches_memory = requested_corpus != "wiki"
     searches_wiki = requested_corpus in {"wiki", "all"}
+    recording = (searches_memory and context.recall is not None
+                 and _allows_recall(store, config.agent_id, agent_session_key, context))
     initial_owner = _store_owner(config, store)
     cooldown = (
         read_memory_search_tool_cooldown_failure(
@@ -1219,7 +1238,8 @@ def _run_memory_search_tool(
     # receives the manager's corpus/citation/annotation presentation.
     surfaced = {id(result) for result in results}
     recalled = [result for result in memory_results if id(result) in surfaced]
-    if context.recall is not None and memory is not None and memory.outcome in {"ok", "partial"}:
+    if (recording and memory is not None and memory.outcome in {"ok", "partial"}
+            and _allows_recall(store, config.agent_id, agent_session_key, context)):
         try:
             context.recall.submit(context=context, store=store, config=config, query=params.query,
                                   results=recalled, now_ms=int(context.clock()))

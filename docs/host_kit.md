@@ -23,7 +23,7 @@ The short example omits maintenance. A due flush needs a separate `execute_flush
 
 To resume interrupted work, check the caller's current permission to run the agent. Send the restart event to the original session with a stable request ID. A removed or replaced session cannot receive the event.
 
-For incognito chats, use the in-memory session catalog directly. `HostSessionRunner` rejects incognito session keys.
+For [private chats](private_sessions.md), use an incognito key with the in-memory session catalog. `HostSessionRunner` rejects private keys and incognito flags from either the caller or the stored session.
 
 Use [`ManagedHostSession`](../memory_remains/host/managed_session.py) to manage the catalog and index together. Searches read the last published index. New session messages normally appear after 30 seconds without writes or active turns. A five-minute background check finds missed updates.
 

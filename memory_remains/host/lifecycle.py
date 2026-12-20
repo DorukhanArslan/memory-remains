@@ -427,7 +427,7 @@ class HostTurn:
             result = self._runner.catalog.append_message(
                 self.session.session_id, message, session_key=self.session.session_key,
                 event_id=f"{self.turn_id}:message:{self._counter}", now_ms=self._runner._clock(),
-                cwd=str(self._runner.kit.memory.workspace.root))
+                cwd=str(self._runner.kit.memory.workspace.root), _host_write=True)
             self._counter += 1
             self._appends.append(deepcopy(result))
             saved = result["message"]
@@ -653,6 +653,25 @@ class FlushModelExecutor:
         return await self.execute_candidate(turn, routes[-1], selection)
 
 
+def _durable_session(
+    catalog: MemorySessionCatalog, session: SessionState,
+) -> tuple[str, dict[str, Any] | None]:
+    """Either the caller or the catalog can veto durable admission."""
+    if not isinstance(session, SessionState) or not session.session_key or not session.session_id:
+        raise ValueError("A runner requires an explicit nonempty SessionState identity")
+    key = catalog._session_key(session.session_key)
+    if not key:
+        raise ValueError("The canonical session key must be nonempty")
+    if key.startswith("agent:") and resolve_session_agent_id(key) != catalog.agent_id:
+        raise ValueError("The session key belongs to another catalog agent")
+    if is_incognito_session_key(key) or session.entry.get("incognito"):
+        raise ValueError("Incognito host lifecycle writes are unsupported. Use the volatile catalog APIs directly.")
+    current, private = catalog._read_host_session(key, session.session_id)
+    if private:
+        raise ValueError("Incognito host lifecycle writes are unsupported")
+    return key, current
+
+
 class HostSessionRunner:
     """One reusable host session with durable context and a publication barrier.
 
@@ -667,10 +686,7 @@ class HostSessionRunner:
         self.interrupted_publication = _validate_interrupted_publication(interrupted_publication)
         if not isinstance(kit, HostKit) or not isinstance(catalog, MemorySessionCatalog):
             raise TypeError("A runner requires HostKit and MemorySessionCatalog")
-        if not isinstance(session, SessionState) or not session.session_key or not session.session_id:
-            raise ValueError("A runner requires an explicit nonempty SessionState identity")
-        if is_incognito_session_key(session.session_key):
-            raise ValueError("Incognito host lifecycle writes are unsupported; use the volatile catalog APIs directly")
+        key, _ = _durable_session(catalog, session)
         if catalog.agent_id != normalize_session_agent_id(kit.memory.config.agent_id):
             raise ValueError("HostKit and session catalog belong to different agents")
         ledger = kit.memory.store.artifact_provenance
@@ -680,13 +696,6 @@ class HostSessionRunner:
         if kit.memory.workspace.session_catalog is not catalog:
             raise ValueError("HostKit must use this exact session catalog for indexing")
         self.kit, self.catalog, self.artifact_provenance = kit, catalog, ledger
-        # Reuse the catalog's actual canonical-key owner; do not duplicate its
-        # provider-owned identity normalization rules in a host adapter.
-        key = catalog._session_key(session.session_key)
-        if not key:
-            raise ValueError("The canonical session key must be nonempty")
-        if key.startswith("agent:") and resolve_session_agent_id(key) != catalog.agent_id:
-            raise ValueError("The session key belongs to another catalog agent")
         if Path(kit.memory.config.workspace_dir).resolve() != kit.memory.workspace.root.resolve():
             raise ValueError("HostKit config and workspace must describe the same owner")
         self.session = replace(session, session_key=key)
@@ -717,21 +726,22 @@ class HostSessionRunner:
              **kit_options) -> HostSessionRunner:
         """Create the ledger before the immutable kit; pass its normal provider options."""
         _validate_interrupted_publication(interrupted_publication)
-        if is_incognito_session_key(session.session_key):
-            raise ValueError("Incognito host lifecycle writes are unsupported; use the volatile catalog APIs directly")
+        _durable_session(catalog, session)
         config = config or MemoryConfig(workspace_dir=Path(workspace_dir).resolve(), agent_id=catalog.agent_id)
         if normalize_session_agent_id(config.agent_id) != catalog.agent_id:
             raise ValueError("HostKit and session catalog belong to different agents")
-        key = catalog._session_key(session.session_key)
-        if key and key.startswith("agent:") and resolve_session_agent_id(key) != catalog.agent_id:
-            raise ValueError("The session key belongs to another catalog agent")
         if Path(config.workspace_dir).resolve() != Path(workspace_dir).resolve():
             raise ValueError("HostKit config and workspace must describe the same owner")
         index = config.resolved_store_path().resolve()
         ledger = artifact_provenance or MemoryArtifactProvenanceStore(index.with_name(f"{index.stem}.provenance.sqlite"))
         kit = HostKit.open(workspace_dir, config=config, session_catalog=catalog,
                            artifact_provenance=ledger, **kit_options)
-        return cls(kit, catalog, session=session, extra_tools=extra_tools, interrupted_publication=interrupted_publication)
+        try:
+            return cls(kit, catalog, session=session, extra_tools=extra_tools,
+                       interrupted_publication=interrupted_publication)
+        except BaseException:
+            kit.close()
+            raise
 
     def _activity(self):
         return agent_activity(self.kit.memory.workspace.root, self.catalog.agent_id, self.session.session_key)
@@ -831,7 +841,7 @@ class HostSessionRunner:
                                                    inherited=capture.memory_publication))
 
     def _assert_identity(self) -> None:
-        current = self.catalog.get_session_entry(self.session.session_key)
+        _, current = _durable_session(self.catalog, self.session)
         if current is None or current.get("sessionId") != self.session.session_id:
             raise RuntimeError("The current session incarnation changed; reopen the runner")
 
@@ -872,22 +882,22 @@ class HostSessionRunner:
             self._intent_turn_id = turn_id
 
     def _load(self, *, create: bool = True) -> tuple[SessionState, dict[str, Any], bool]:
-        current = self.catalog.get_session_entry(self.session.session_key)
+        _, current = _durable_session(self.catalog, self.session)
         if current is None:
             if not create:
                 raise RuntimeError("Restart recovery requires the original session")
             entry = deepcopy(dict(self.session.entry))
             entry["sessionId"] = self.session.session_id
-            self.catalog.upsert_session(self.session.session_key, entry)
-            current = self.catalog.get_session_entry(self.session.session_key)
-        if current.get("sessionId") != self.session.session_id:
+            self.catalog.upsert_session(self.session.session_key, entry, _expected_host_entry=None)
+            _, current = _durable_session(self.catalog, self.session)
+        if current is None or current.get("sessionId") != self.session.session_id:
             raise RuntimeError("The current session incarnation changed; reopen the runner")
-        if current.get("incognito") is True:
-            raise ValueError("Incognito host lifecycle writes are unsupported")
         continuation = self.catalog.read_continuation(self.session.session_id, session_key=self.session.session_key)
         if continuation is None:
             raise RuntimeError("The registered conversation has no continuation snapshot")
         entry = continuation["instanceEntry"]
+        if entry.get("incognito") or (continuation["entry"] or {}).get("incognito"):
+            raise ValueError("Incognito host lifecycle writes are unsupported")
         auxiliary = entry.get(_STATE, {})
         if (not isinstance(auxiliary, Mapping) or type(auxiliary.get("version", 1)) is not int
                 or auxiliary.get("version", 1) != 1):
@@ -906,13 +916,15 @@ class HostSessionRunner:
                  active_writer: bool = False,
                  runtime_admission: Mapping[str, Any] | None = None,
                  index_scope: Literal["all", "memory", "transcript"] = "all") -> None:
-        current = self.catalog.get_session_entry(state.session_key)
+        _, current = _durable_session(self.catalog, state)
         if current is None or current.get("sessionId") != state.session_id:
             raise RuntimeError("The current session incarnation changed during this turn")
         continuation = self.catalog.read_continuation(state.session_id, session_key=state.session_key)
         if continuation is None:
             raise RuntimeError("The current transcript disappeared during this turn")
         previous = continuation["instanceEntry"]
+        if previous.get("incognito"):
+            raise ValueError("Incognito host lifecycle writes are unsupported")
         entry = deepcopy(previous)
         auxiliary = deepcopy(dict(entry.get(_STATE, {})))
         pending = _stored_pending_publication(entry)
@@ -1513,6 +1525,7 @@ class HostSessionRunner:
                     queued_append["_host_admission"] = (auxiliary, updated)
                 saved = self.catalog.append_message(state.session_id, user, session_key=state.session_key,
                     event_id=f"{turn_id}:user", now_ms=self._clock(), cwd=str(self.kit.memory.workspace.root),
+                    _host_write=True,
                     **queued_append)
                 appends.append(saved)
                 if not saved["appended"]:

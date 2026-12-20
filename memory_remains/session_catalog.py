@@ -38,7 +38,9 @@ from memory_remains.session_transcript_append import (
     resolve_message_append_parent,
     timestamp_ms_to_iso,
 )
-from memory_remains.session_visibility import is_incognito_session_key, resolve_session_agent_id
+from memory_remains.session_visibility import (
+    SessionVisibilityContext, is_incognito_session_key, resolve_session_agent_id,
+)
 from memory_remains.tools.common import MemoryToolError, format_error_message
 from memory_remains.transcript_tree import UNSET, select_visible_transcript_events
 
@@ -98,6 +100,29 @@ def _normalize_store_key(value: str) -> str:
         result += js_trim(raw[start:end]) if trim else raw[start:end]
         cursor = end
     return result + js_trim(raw[cursor:]).lower()
+
+
+def _canonical_session_key(agent_id: str, value: str) -> str:
+    """Expand short keys before deciding whether a session is process-only."""
+    key = _normalize_store_key(value)
+    if not key or key in {"global", "unknown"} or key.startswith("agent:"):
+        return key
+    return f"agent:{agent_id}:{key}"
+
+
+def _is_private_session(
+    agent_id: str, session_key: str, catalog: MemorySessionCatalog | None,
+    visibility: SessionVisibilityContext | None, session_id: str | None = None,
+) -> bool:
+    """Check the trusted host's key and any available catalog privacy flags."""
+    key = _canonical_session_key(agent_id, session_key)
+    if is_incognito_session_key(key):
+        return True
+    if catalog is not None:
+        _, private = catalog._read_host_session(key, session_id)
+        return private
+    current = visibility.load_catalog().get(key) if visibility is not None else None
+    return bool(current and current.get("incognito"))
 
 
 def _json(value: object) -> str:
@@ -630,17 +655,13 @@ class MemorySessionCatalog:
             return view
 
     def _key_catalog(self, session_key: str | None, *, create: bool = False) -> MemorySessionCatalog | None:
+        session_key = self._session_key(session_key)
         if self._memory_uri is not None or not is_incognito_session_key(session_key):
             return self
         return self._process_catalog(resolve_session_agent_id(session_key), create=create)
 
     def _session_key(self, value: str | None) -> str | None:
-        if value is None:
-            return None
-        key = _normalize_store_key(value)
-        if not key or key in {"global", "unknown"} or key.startswith("agent:"):
-            return key
-        return f"agent:{self.agent_id}:{key}"
+        return _canonical_session_key(self.agent_id, value) if value is not None else None
 
     def _transcript_catalog(
         self, session_id: str, session_key: str | None, *, write_fallback: bool = False,
@@ -686,6 +707,26 @@ class MemorySessionCatalog:
             row = db.execute("SELECT entry_json FROM memory_session_nodes WHERE agent=? AND session_key=?",
                              (agent, session_key)).fetchone()
             return _project_session_participants(db, agent, session_key, json.loads(row[0])) if row is not None else None
+
+    def _read_host_session(
+        self, key: str, session_id: str | None,
+    ) -> tuple[dict[str, Any] | None, bool]:
+        """Read current and retained privacy state from one catalog snapshot."""
+        with closing(self._connect()) as db:
+            db.execute("BEGIN")
+            node = db.execute("SELECT entry_json FROM memory_session_nodes WHERE agent=? AND session_key=?",
+                              (self.agent_id, key)).fetchone()
+            current = json.loads(node[0]) if node else None
+            if current and current.get("incognito"):
+                return current, True
+            identity = session_id or (current or {}).get("sessionId")
+            if not identity:
+                return current, False
+            window = db.execute(
+                "SELECT entry_json FROM memory_session_windows WHERE agent=? AND session_id=? AND session_key=?",
+                (self.agent_id, identity, key),
+            ).fetchone()
+            return current, bool(window and json.loads(window[0]).get("incognito"))
 
     def _changed(self, db: sqlite3.Connection) -> None:
         db.execute("UPDATE memory_session_catalog_state SET revision=revision+1 WHERE agent=?", (self.agent_id,))
@@ -813,7 +854,18 @@ class MemorySessionCatalog:
             ).fetchone()
             previous_entry = json.loads(previous[0]) if previous is not None else {}
             previous_id = previous_entry.get("sessionId")
-            if _expected_host_entry is not UNSET and (
+            if _expected_host_entry is None:
+                # A new runner observed an absent node. Never overwrite a racing
+                # registration or repurpose a retained private transcript.
+                window = db.execute(
+                    "SELECT session_key,entry_json FROM memory_session_windows WHERE agent=? AND session_id=?",
+                    (self.agent_id, session_id),
+                ).fetchone()
+                if previous is not None or (window is not None and (
+                    window["session_key"] != session_key or json.loads(window["entry_json"]).get("incognito")
+                )):
+                    raise RuntimeError("The current host lifecycle state changed before registration")
+            elif _expected_host_entry is not UNSET and (
                 previous_id != session_id or previous_entry != _expected_host_entry
             ):
                 raise RuntimeError("The current host lifecycle state changed during this turn")
@@ -933,7 +985,9 @@ class MemorySessionCatalog:
                 actual_version = {"rawSeq": record - 1 if record is not None else None,
                                   "generation": state[0] if state is not None else None,
                                   "updatedAt": window["transcript_updated_at"]}
-                if (active is None or json.loads(active[0]).get("sessionId") != session_id
+                current = json.loads(active[0]) if active else {}
+                if (current.get("sessionId") != session_id
+                        or (self._memory_uri is None and current.get("incognito"))
                         or actual_version != expected_version):
                     raise RuntimeError("The session or transcript changed before recovery could be published")
             if session_key is not None and window["session_key"] != session_key:
@@ -1070,6 +1124,7 @@ class MemorySessionCatalog:
         expected_mutation_at: Any = UNSET, logging_config: LoggingConfig | None = None,
         detach_queued_user: str | None = None, admission_compactions: Sequence[Mapping[str, Any]] = (),
         _host_admission: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None,
+        _host_write: bool = False,
     ) -> dict[str, Any]:
         """Append one ordinary JSON agent message in a single durable transaction.
 
@@ -1087,6 +1142,7 @@ class MemorySessionCatalog:
                 parent_id=parent_id, now_ms=now_ms, cwd=cwd, append_intent=append_intent,
                 expected_mutation_at=expected_mutation_at, logging_config=logging_config, detach_queued_user=detach_queued_user,
                 admission_compactions=admission_compactions, _host_admission=_host_admission,
+                _host_write=_host_write,
             )
         if parent_id is not UNSET and parent_id is not None and not isinstance(parent_id, str):
             raise TypeError("parent_id must be a string, null, or omitted")
@@ -1101,6 +1157,16 @@ class MemorySessionCatalog:
             ).fetchone()
             if window is None or window["session_key"] != session_key:
                 raise ValueError("Transcript identity does not belong to the requested session_key")
+            if _host_write or _host_admission is not None:
+                # A privacy or identity change after prompt preparation must
+                # still win under the same write lock as the message append.
+                node = db.execute("SELECT entry_json FROM memory_session_nodes WHERE agent=? AND session_key=?",
+                                  (self.agent_id, session_key)).fetchone()
+                current = json.loads(node[0]) if node else {}
+                retained = json.loads(window["entry_json"])
+                if any(row.get("sessionId") != session_id or row.get("incognito")
+                       for row in (current, retained)):
+                    raise RuntimeError("The current host lifecycle state changed before admission")
             before = window["transcript_updated_at"]
             if expected_mutation_at is not UNSET:
                 matches = (before is None if expected_mutation_at is None else
@@ -1141,12 +1207,7 @@ class MemorySessionCatalog:
                 # The interrupt record and its successor's *new* durable user
                 # share one commit. Replayed admission keys above never consume it.
                 expected, updated = _host_admission
-                node = db.execute("SELECT entry_json FROM memory_session_nodes WHERE agent=? AND session_key=?",
-                                  (self.agent_id, session_key)).fetchone()
-                current = json.loads(node[0]) if node else {}
-                retained = json.loads(window["entry_json"])
-                if (current.get("sessionId") != session_id or retained.get("sessionId") != session_id
-                        or any(row.get("sdkHostLifecycle", {}) != expected for row in (current, retained))):
+                if any(row.get("sdkHostLifecycle", {}) != expected for row in (current, retained)):
                     raise RuntimeError("The current host lifecycle state changed before admission")
                 current["sdkHostLifecycle"] = retained["sdkHostLifecycle"] = updated
                 db.execute("UPDATE memory_session_nodes SET entry_json=? WHERE agent=? AND session_key=?",
