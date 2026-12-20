@@ -9,6 +9,7 @@ caller, not to this storage kernel.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import json
 import math
 import sqlite3
 import struct
@@ -16,6 +17,7 @@ import time
 from typing import Any
 
 from memory_remains.index.identity import UNDEFINED
+from memory_remains.index.publication import CHUNK_DETAILS_TABLE
 
 
 MEMORY_EMBEDDING_CACHE_TABLE = "memory_embedding_cache"
@@ -141,6 +143,39 @@ def _cache_capacity(max_entries: object) -> int | None:
     return None
 
 
+def _evict_cache_rows(
+    db: sqlite3.Connection, count: int, identities: Sequence[Mapping[str, Any]],
+) -> None:
+    # Standalone cache users may have no publication schema. An empty index
+    # also prefers nothing, because MIN(updated_at) then returns NULL.
+    if identities and db.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?", (CHUNK_DETAILS_TABLE,),
+    ).fetchone():
+        # One binding covers even a long alias list. Casting the provider to
+        # its own type lets SQLite walk the age index and stop at the limit.
+        spaces = [(row["provider"], row["model"], row["providerKey"]) for row in identities]
+        cursor = db.execute(
+            "DELETE FROM memory_embedding_cache WHERE rowid IN ("
+            "SELECT rowid FROM memory_embedding_cache "
+            "WHERE (CAST(provider AS TEXT), model, provider_key) IN ("
+            "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), "
+            "json_extract(value, '$[2]') FROM json_each(?)) "
+            f"AND updated_at < (SELECT MIN(updated_at) FROM {CHUNK_DETAILS_TABLE}) "
+            f"AND hash NOT IN (SELECT hash FROM {CHUNK_DETAILS_TABLE}) "
+            "ORDER BY updated_at, rowid LIMIT ?)",
+            (json.dumps(spaces), count),
+        )
+        # SQLite can return a count row when PRAGMA count_changes is on.
+        cursor.fetchall()
+        count -= cursor.rowcount
+    if count > 0:
+        db.execute(
+            "DELETE FROM memory_embedding_cache WHERE rowid IN ("
+            "SELECT rowid FROM memory_embedding_cache ORDER BY updated_at, rowid LIMIT ?)",
+            (count,),
+        )
+
+
 def upsert_memory_embedding_cache(
     db: sqlite3.Connection,
     *,
@@ -149,9 +184,14 @@ def upsert_memory_embedding_cache(
     provider_key: str | None,
     entries: Sequence[Mapping[str, Any] | None],
     max_entries: object = None,
+    provider_identities: Sequence[Mapping[str, Any]] | None = None,
     now: int | None = None,
 ) -> None:
-    """Retain last-occurrence entries, with native global oldest-row eviction.
+    """Retain last occurrences and reserve capacity before inserting.
+
+    Prefer unused vectors older than every published chunk in the active
+    spaces. These default to the writer's identity. Pass an empty sequence
+    for global oldest-first eviction without a preference.
 
     This storage kernel encodes each row as it is written. Provider response
     validation must happen before calling it: the native orchestration validates
@@ -173,7 +213,9 @@ def upsert_memory_embedding_cache(
     retained = unique if capacity in (None, 0) else unique[-capacity:]
     if not retained:
         return
-    if capacity is not None:
+    if capacity is not None and (
+        db.execute("SELECT COUNT(*) FROM memory_embedding_cache").fetchone()[0] + len(retained) > capacity
+    ):
         hashes = [entry["hash"] for entry in retained]
         for start in range(0, len(hashes), EMBEDDING_CACHE_BATCH_SIZE):
             batch = hashes[start:start + EMBEDDING_CACHE_BATCH_SIZE]
@@ -184,12 +226,14 @@ def upsert_memory_embedding_cache(
                 f"AND hash IN ({placeholders})",
                 (provider["id"], provider["model"], provider_key, *batch),
             )
-        db.execute(
-            "DELETE FROM memory_embedding_cache WHERE rowid IN ("
-            "SELECT rowid FROM memory_embedding_cache "
-            "ORDER BY updated_at DESC, rowid DESC LIMIT -1 OFFSET ?)",
-            (capacity - len(hashes),),
-        )
+        size = db.execute("SELECT COUNT(*) FROM memory_embedding_cache").fetchone()[0]
+        excess = size + len(hashes) - capacity
+        if excess > 0:
+            if provider_identities is None:
+                provider_identities = [{
+                    "provider": provider["id"], "model": provider["model"], "providerKey": provider_key,
+                }]
+            _evict_cache_rows(db, excess, provider_identities)
     timestamp = time.time_ns() // 1_000_000 if now is None else now
     for entry in retained:
         embedding = entry.get("embedding")
