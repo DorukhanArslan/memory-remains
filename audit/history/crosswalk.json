@@ -1,0 +1,3168 @@
+{
+  "sdk": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "retirement": "fac94cef72e0a2c3d88daaccbb9000d2768488a0",
+  "archives": {
+    "september": "55431924b700793770516bb1dd50f7edf82f11e6",
+    "septemberReport": "independent-review/first-recall/independent-46170496898.json",
+    "december": "d47254724413848ada25667f55b98d4e6ae4c68d",
+    "decemberReport": "independent-review/december-2026/comparison.json",
+    "ceilingBlob": "f7a4c53acd95c269fe3bdd6d59c0787c21d64d14",
+    "ruleReviewBlob": "db8dd77b42c8c153b8a777917345ea36f66749f6"
+  },
+  "catalog": {
+    "source": "d607da18f5cc5f140a44113558110ab30b1613af",
+    "digest": "785eafa7199e5b9c323f63c610b14f9c28694f5f4b1980a57bd7dbc578baa57b",
+    "scopeDigest": "a8e066e63970dd0be734485d62a5932640894b8c0a42f47ac3eb67f784cbc7b9",
+    "scope": "equivalence/scope.json",
+    "excluded": [
+      "Gateway process startup, transport implementation and the OpenClaw daemon lifecycle, except their externally observable memory ordering and failure effects.",
+      "Browser UI, channel integrations, CLI surface and plugin packaging.",
+      "Operating-system scheduling, deployment authentication and sandbox implementation; the memory admission, trust and explicitly driven scheduling decisions they supply remain in scope.",
+      "Provider/plugin registration and transport SDK internals; memory-facing embedding, usage, cancellation and error semantics remain in scope.",
+      "Binary interchange with OpenClaw's private SQLite schema; observable memory contents, identities, concurrency and durability remain in scope.",
+      "Python-only curation/live/framework conveniences have separate regression tests and do not count as native equivalence evidence."
+    ],
+    "inputs": 1674
+  },
+  "september": {
+    "reference": {
+      "tag": "v2026.9.9",
+      "commit": "bcfc88812a35243893585dbeca87ca41b48272ca",
+      "tree": "702b8f6a50264e8de42f105992aff6406b073275",
+      "nodeVersion": "v24.16.0",
+      "packageVersion": "2026.9.9",
+      "packageSha256": "09f313df5a3b93723c7f408bba1887e9978156bbcfd4fa0b3c3bccb61c4779c8"
+    },
+    "cases": {
+      "matched": 1671,
+      "mismatched": 3,
+      "blocked": 0
+    },
+    "mismatches": [
+      "model-tool-complete-tool-result",
+      "model-tool-utf16-redaction-truncation-order",
+      "engine-datetime-unverified-legacy-grammar"
+    ],
+    "verified": 125
+  },
+  "december3": {
+    "reference": {
+      "tag": "v2026.12.3",
+      "commit": "c690870c055d6fa0c7b421b5e95ed207b2f79704",
+      "tree": "16c74b57159ecf53aa404277ac68cc83f7c54c67",
+      "nodeVersion": "v24.22.1",
+      "packageVersion": "2026.12.3",
+      "packageSha256": "10a12166a7a486cddc31362addf1140c022de46c6d9b14996a2d362eda00e5d1"
+    },
+    "sdk": {
+      "commit": "f5d026378dbfd557c23956851fdf6a32b444a3d8",
+      "tree": "7a8d09cdce13088eee81bd2660d0711674a8752f",
+      "comparisonTree": "8f11ee1f8f36fe3facbfc0ff6f29dc32a67918a2"
+    },
+    "cases": {
+      "matched": 899,
+      "blocked": 19,
+      "mismatched": 1
+    },
+    "conditions": {
+      "verified": 59,
+      "unmeasured": 68,
+      "mismatched": 1
+    },
+    "unmeasuredCases": 755,
+    "frozenRuleStatus": {
+      "verified": 59,
+      "open": 35,
+      "contradicted-rule": 31,
+      "no-scoring-case": 3
+    }
+  },
+  "december4": {
+    "directlyReusedScores": 0,
+    "inputReplay": {
+      "matched": 572,
+      "mismatched": 10
+    },
+    "pointsWithInputReplay": 28,
+    "reviewPolicy": "Links identify related surfaces only. Every legacy score expires at the version boundary."
+  },
+  "tests": {
+    "deletedAtRetirement": {
+      "demo": {
+        "modules": 1,
+        "definitions": 20
+      },
+      "equivalence": {
+        "modules": 167,
+        "definitions": 1320
+      },
+      "integration": {
+        "modules": 30,
+        "definitions": 273
+      },
+      "parity": {
+        "modules": 3,
+        "definitions": 8
+      }
+    },
+    "deletedTestModules": [
+      "tests/demo/test_openclaw_oracle.py",
+      "tests/equivalence/test_atomic_publication_bindings.py",
+      "tests/equivalence/test_atomic_publication_evidence.py",
+      "tests/equivalence/test_atomic_publication_sdk_profile.py",
+      "tests/equivalence/test_automation_job_outcomes.py",
+      "tests/equivalence/test_automation_job_state.py",
+      "tests/equivalence/test_bootstrap_budget_cases.py",
+      "tests/equivalence/test_bootstrap_discovery_bindings.py",
+      "tests/equivalence/test_bootstrap_discovery_evidence.py",
+      "tests/equivalence/test_bootstrap_discovery_profile.py",
+      "tests/equivalence/test_bootstrap_discovery_sdk.py",
+      "tests/equivalence/test_cases.py",
+      "tests/equivalence/test_deadline_contract_cases.py",
+      "tests/equivalence/test_deadline_partial_bindings.py",
+      "tests/equivalence/test_deadline_partial_runtime_bindings.py",
+      "tests/equivalence/test_december_target.py",
+      "tests/equivalence/test_deep_consolidation_equivalence.py",
+      "tests/equivalence/test_dependencies.py",
+      "tests/equivalence/test_dream_deep_evidence.py",
+      "tests/equivalence/test_dream_diary_publication.py",
+      "tests/equivalence/test_dream_light_registration.py",
+      "tests/equivalence/test_dream_light_sdk_evidence.py",
+      "tests/equivalence/test_dream_phase_registration.py",
+      "tests/equivalence/test_durable_session_cases.py",
+      "tests/equivalence/test_durable_session_evidence.py",
+      "tests/equivalence/test_durable_session_fixtures.py",
+      "tests/equivalence/test_embedding_cache_cases.py",
+      "tests/equivalence/test_embedding_cache_lifecycle.py",
+      "tests/equivalence/test_entry_provenance_evidence.py",
+      "tests/equivalence/test_entry_provenance_profile.py",
+      "tests/equivalence/test_entry_provenance_profiles.py",
+      "tests/equivalence/test_exact_path_bindings.py",
+      "tests/equivalence/test_exact_path_priority_cases.py",
+      "tests/equivalence/test_exact_path_runtime_bindings.py",
+      "tests/equivalence/test_fixture_provider_capture.py",
+      "tests/equivalence/test_flush_contract_cases.py",
+      "tests/equivalence/test_flush_execution_cases.py",
+      "tests/equivalence/test_flush_first_recall.py",
+      "tests/equivalence/test_flush_plan_target_acceptance.py",
+      "tests/equivalence/test_flush_runtime_cases.py",
+      "tests/equivalence/test_flush_target_cases.py",
+      "tests/equivalence/test_forget_boundaries.py",
+      "tests/equivalence/test_forget_lineage_outcomes.py",
+      "tests/equivalence/test_forget_lineage_profile.py",
+      "tests/equivalence/test_get_contract_bindings.py",
+      "tests/equivalence/test_get_contract_cases.py",
+      "tests/equivalence/test_get_contract_runtime_bindings.py",
+      "tests/equivalence/test_get_fixture_home_paths.py",
+      "tests/equivalence/test_get_read_race_profile.py",
+      "tests/equivalence/test_harness.py",
+      "tests/equivalence/test_heartbeat_doctor_guards.py",
+      "tests/equivalence/test_heartbeat_scratch_authority.py",
+      "tests/equivalence/test_heartbeat_scratch_outcomes.py",
+      "tests/equivalence/test_heartbeat_scratch_registration.py",
+      "tests/equivalence/test_host_restart.py",
+      "tests/equivalence/test_host_restart_capability.py",
+      "tests/equivalence/test_host_restart_managed.py",
+      "tests/equivalence/test_host_restart_policy.py",
+      "tests/equivalence/test_host_restart_policy_capability.py",
+      "tests/equivalence/test_host_restart_publication.py",
+      "tests/equivalence/test_host_restart_publication_capability.py",
+      "tests/equivalence/test_host_restart_session_acceptance.py",
+      "tests/equivalence/test_host_restart_session_capability.py",
+      "tests/equivalence/test_host_restart_session_evidence.py",
+      "tests/equivalence/test_host_restart_session_harness.py",
+      "tests/equivalence/test_host_turn_barrier_acceptance.py",
+      "tests/equivalence/test_host_turn_barrier_boundaries_capability.py",
+      "tests/equivalence/test_host_turn_barrier_boundaries_evidence.py",
+      "tests/equivalence/test_host_turn_barrier_boundaries_harness.py",
+      "tests/equivalence/test_host_turn_barrier_boundaries_lease.py",
+      "tests/equivalence/test_host_turn_barrier_capability.py",
+      "tests/equivalence/test_host_turn_barrier_evidence.py",
+      "tests/equivalence/test_host_turn_barrier_harness.py",
+      "tests/equivalence/test_host_turn_notice_observation_native.py",
+      "tests/equivalence/test_host_turn_notice_observation_sdk.py",
+      "tests/equivalence/test_host_update_isolation_acceptance.py",
+      "tests/equivalence/test_host_update_isolation_capability.py",
+      "tests/equivalence/test_host_update_isolation_evidence.py",
+      "tests/equivalence/test_host_update_isolation_harness.py",
+      "tests/equivalence/test_hybrid_bindings.py",
+      "tests/equivalence/test_hybrid_scoring_cases.py",
+      "tests/equivalence/test_importance_project_bindings.py",
+      "tests/equivalence/test_importance_project_cases.py",
+      "tests/equivalence/test_importance_project_runtime_bindings.py",
+      "tests/equivalence/test_incremental_index_cases.py",
+      "tests/equivalence/test_index_identity.py",
+      "tests/equivalence/test_index_identity_boundaries_capability.py",
+      "tests/equivalence/test_index_identity_boundaries_evidence.py",
+      "tests/equivalence/test_index_identity_boundaries_harness.py",
+      "tests/equivalence/test_index_identity_boundaries_sdk.py",
+      "tests/equivalence/test_index_lifecycle_cases.py",
+      "tests/equivalence/test_index_publication_cases.py",
+      "tests/equivalence/test_index_runtime_bindings.py",
+      "tests/equivalence/test_interrupted_turn_acceptance.py",
+      "tests/equivalence/test_markdown_chunking_cases.py",
+      "tests/equivalence/test_memory_budget_evidence.py",
+      "tests/equivalence/test_memory_budget_profiles.py",
+      "tests/equivalence/test_model_runtime_bindings.py",
+      "tests/equivalence/test_model_runtime_evidence.py",
+      "tests/equivalence/test_model_tool_error_bindings.py",
+      "tests/equivalence/test_model_tool_error_evidence.py",
+      "tests/equivalence/test_next_turn_notice_evidence.py",
+      "tests/equivalence/test_promotion_apply_bindings.py",
+      "tests/equivalence/test_promotion_apply_evidence.py",
+      "tests/equivalence/test_promotion_apply_family.py",
+      "tests/equivalence/test_promotion_apply_family_acceptance.py",
+      "tests/equivalence/test_promotion_apply_family_capability.py",
+      "tests/equivalence/test_promotion_apply_family_evidence.py",
+      "tests/equivalence/test_promotion_apply_profile.py",
+      "tests/equivalence/test_promotion_apply_runtime.py",
+      "tests/equivalence/test_promotion_ranking_acceptance.py",
+      "tests/equivalence/test_promotion_ranking_evidence.py",
+      "tests/equivalence/test_promotion_ranking_profile.py",
+      "tests/equivalence/test_prompt_history_repair.py",
+      "tests/equivalence/test_prompt_runtime_context.py",
+      "tests/equivalence/test_query_sync_boundaries_capability.py",
+      "tests/equivalence/test_query_sync_boundaries_evidence.py",
+      "tests/equivalence/test_query_sync_boundaries_harness.py",
+      "tests/equivalence/test_query_sync_boundaries_native_protocol.py",
+      "tests/equivalence/test_query_sync_boundaries_sdk_observation.py",
+      "tests/equivalence/test_query_sync_cold_retry_capability.py",
+      "tests/equivalence/test_query_sync_cold_retry_evidence.py",
+      "tests/equivalence/test_query_sync_cold_retry_sdk.py",
+      "tests/equivalence/test_query_sync_outcomes_capability.py",
+      "tests/equivalence/test_query_sync_outcomes_evidence.py",
+      "tests/equivalence/test_query_sync_outcomes_harness.py",
+      "tests/equivalence/test_query_sync_outcomes_sdk.py",
+      "tests/equivalence/test_recall_signals.py",
+      "tests/equivalence/test_redaction_policy_source_evidence.py",
+      "tests/equivalence/test_redaction_sdk.py",
+      "tests/equivalence/test_reference_bindings.py",
+      "tests/equivalence/test_rejected_runtime_evidence.py",
+      "tests/equivalence/test_release_harness.py",
+      "tests/equivalence/test_release_runtime.py",
+      "tests/equivalence/test_report_cli.py",
+      "tests/equivalence/test_reuse_bindings.py",
+      "tests/equivalence/test_runtime_oracle_transport.py",
+      "tests/equivalence/test_search_contract_bindings.py",
+      "tests/equivalence/test_search_contract_cases.py",
+      "tests/equivalence/test_search_contract_runtime_bindings.py",
+      "tests/equivalence/test_session_admission_bindings.py",
+      "tests/equivalence/test_session_admission_runtime_bindings.py",
+      "tests/equivalence/test_session_contract_cases.py",
+      "tests/equivalence/test_session_projection_cases.py",
+      "tests/equivalence/test_session_reset_boundaries.py",
+      "tests/equivalence/test_session_runtime_transport.py",
+      "tests/equivalence/test_source_map.py",
+      "tests/equivalence/test_source_workspace_aliases.py",
+      "tests/equivalence/test_storage_boundary_cases.py",
+      "tests/equivalence/test_storage_discovery_evidence.py",
+      "tests/equivalence/test_storage_path_acceptance.py",
+      "tests/equivalence/test_storage_path_contract.py",
+      "tests/equivalence/test_tool_error_profile.py",
+      "tests/equivalence/test_tool_error_profile_phase.py",
+      "tests/equivalence/test_transcript_boundary_cases.py",
+      "tests/equivalence/test_transcript_boundary_evidence.py",
+      "tests/equivalence/test_trust_redaction_source_guards.py",
+      "tests/equivalence/test_trust_worker_guards.py",
+      "tests/equivalence/test_trust_worker_profile.py",
+      "tests/equivalence/test_trust_worker_profile_evidence.py",
+      "tests/equivalence/test_turn_trust_bindings.py",
+      "tests/equivalence/test_turn_trust_evidence.py",
+      "tests/equivalence/test_turn_trust_fixtures.py",
+      "tests/equivalence/test_turn_trust_runtime.py",
+      "tests/equivalence/test_turn_trust_source_authority.py",
+      "tests/equivalence/test_vector_bindings.py",
+      "tests/equivalence/test_vector_scoring_cases.py",
+      "tests/equivalence/test_workspace_isolation_native_evidence.py",
+      "tests/integration/test_consolidation_oracle.py",
+      "tests/integration/test_daily_ingestion_oracle.py",
+      "tests/integration/test_deep_consolidation_oracle.py",
+      "tests/integration/test_dreaming_lookback_oracle.py",
+      "tests/integration/test_forget_oracle.py",
+      "tests/integration/test_memory_write_provenance_oracle.py",
+      "tests/integration/test_openclaw_assistant_overflow_oracle.py",
+      "tests/integration/test_openclaw_cache_ttl_oracle.py",
+      "tests/integration/test_openclaw_compaction_checkpoint_oracle.py",
+      "tests/integration/test_openclaw_overflow_recovery_oracle.py",
+      "tests/integration/test_openclaw_overflow_tables_oracle.py",
+      "tests/integration/test_openclaw_preemptive_replay_oracle.py",
+      "tests/integration/test_openclaw_replay_callers_oracle.py",
+      "tests/integration/test_openclaw_responses_converter_oracle.py",
+      "tests/integration/test_openclaw_run_loop_oracle.py",
+      "tests/integration/test_openclaw_session_context_window_oracle.py",
+      "tests/integration/test_openclaw_tool_result_projection_oracle.py",
+      "tests/integration/test_openclaw_transcript_rewrite_oracle.py",
+      "tests/integration/test_openclaw_transcript_tree_oracle.py",
+      "tests/integration/test_openclaw_ts_oracle.py",
+      "tests/integration/test_origins_callers_oracle.py",
+      "tests/integration/test_promotion_apply_oracle.py",
+      "tests/integration/test_promotion_ranking_options_oracle.py",
+      "tests/integration/test_recall_events_oracle.py",
+      "tests/integration/test_redact_oracle.py",
+      "tests/integration/test_redact_policies_oracle.py",
+      "tests/integration/test_redact_user_regex_oracle.py",
+      "tests/integration/test_session_artifacts_oracle.py",
+      "tests/integration/test_session_ingestion_oracle.py",
+      "tests/integration/test_session_memory_provenance_oracle.py",
+      "tests/parity/test_oracle_environment.py",
+      "tests/parity/test_parity_matrix_evidence.py",
+      "tests/parity/test_upstream_metadata.py"
+    ],
+    "deletedEquivalenceFiles": 535,
+    "activeAtBaseline": {
+      "demo": {
+        "modules": 1,
+        "definitions": 5
+      },
+      "equivalence": {
+        "modules": 1,
+        "definitions": 11
+      },
+      "integration": {
+        "modules": 43,
+        "definitions": 84
+      },
+      "parity": {
+        "modules": 5,
+        "definitions": 60
+      },
+      "typing": {
+        "modules": 1,
+        "definitions": 2
+      },
+      "unit": {
+        "modules": 213,
+        "definitions": 2367
+      }
+    }
+  },
+  "conditions": {
+    "storage.discovery.outcomes": {
+      "criterion": "Compare roots, nested Markdown, case sensitivity, order, hidden artifacts and disappearing files.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 76,
+        "matched": 76
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "fileDiscovery"
+      ],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "storage_discovery"
+      ],
+      "december4InputReplay": {
+        "matched": 76
+      },
+      "unverified": "Interleaved symlink replacement during discovery and subsequent file open"
+    },
+    "storage.discovery.boundaries": {
+      "criterion": "Exclude or admit symlinks and non-regular files exactly as the pinned reference does.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 13,
+        "matched": 13
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "fileDiscovery"
+      ],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "storage_discovery"
+      ],
+      "december4InputReplay": {
+        "matched": 13
+      },
+      "unverified": "Interleaved symlink replacement during discovery and subsequent file open"
+    },
+    "storage.path-safety.outcomes": {
+      "criterion": "Exercise absolute, relative, traversal, encoded and symlink paths.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "excerpt"
+      ],
+      "december4RelatedModules": [
+        "memory_get_source"
+      ],
+      "december4RelatedUnitTests": [
+        "storage_read_paths"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Traversal and write side effects"
+    },
+    "storage.path-safety.boundaries": {
+      "criterion": "Compare rejected operations, result shapes and absence of unintended writes.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "excerpt"
+      ],
+      "december4RelatedModules": [
+        "memory_get_source"
+      ],
+      "december4RelatedUnitTests": [
+        "storage_read_paths"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Traversal and write side effects"
+    },
+    "storage.atomic-writes.outcomes": {
+      "criterion": "Compare append, replace, exclusive creation and concurrent rename outcomes.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "atomic_publication"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Process death and partial fsync during concurrent rename"
+    },
+    "storage.atomic-writes.boundaries": {
+      "criterion": "Inject write, flush, fsync and publication failures and inspect the surviving files.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "atomic_publication"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Process death and partial fsync during concurrent rename"
+    },
+    "storage.workspace-isolation.outcomes": {
+      "criterion": "Reuse one host configuration across distinct workspaces and subjects.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "live_privacy"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Cross-subject background publication"
+    },
+    "storage.workspace-isolation.boundaries": {
+      "criterion": "Prove files, indexes, recalls and maintenance state cannot cross the selected boundary.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "live_privacy"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Cross-subject background publication"
+    },
+    "lexical.tokenization.tokens": {
+      "criterion": "Compare exported token sets for empty, repeated, ASCII, mixed-script, CJK and Unicode boundary inputs.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 23,
+        "matched": 23
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "mmr"
+      ],
+      "december4InputReplay": {
+        "matched": 23
+      },
+      "unverified": "Compare keyword expansion separately from MMR token sets"
+    },
+    "lexical.tokenization.generated": {
+      "criterion": "Use deterministic generated strings as well as named cases; preserve all observable tokens.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 16,
+        "matched": 16
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "mmr"
+      ],
+      "december4InputReplay": {
+        "matched": 16
+      },
+      "unverified": "Compare keyword expansion separately from MMR token sets"
+    },
+    "lexical.fts-query.query": {
+      "criterion": "Compare query strings and no-query outcomes for punctuation, quotes, identifiers, whitespace and mixed scripts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 24,
+        "matched": 24
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "keywords"
+      ],
+      "december4InputReplay": {
+        "matched": 18,
+        "mismatched": 6
+      },
+      "unverified": "Resolve fallback query differences and retest actual hit sets"
+    },
+    "lexical.fts-query.generated": {
+      "criterion": "Exercise deterministic generated inputs without reconstructing the reference algorithm in the oracle.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 16,
+        "matched": 16
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "keywords"
+      ],
+      "december4InputReplay": {
+        "matched": 10,
+        "mismatched": 6
+      },
+      "unverified": "Resolve fallback query differences and retest actual hit sets"
+    },
+    "lexical.bm25.ranks": {
+      "criterion": "Compare positive, negative, zero and boundary ranks, including supported non-finite input representations.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 9,
+        "matched": 9
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "hybrid_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 9
+      },
+      "unverified": "Confirm database-specific ranking on the same corpus"
+    },
+    "lexical.bm25.boundaries": {
+      "criterion": "Report numerical differences rather than masking score-gate changes with a blanket tolerance.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 9,
+        "matched": 9
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "hybrid_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 9
+      },
+      "unverified": "Confirm database-specific ranking on the same corpus"
+    },
+    "chunking.markdown-boundaries.outcomes": {
+      "criterion": "Compare ordered chunks, lines, overlap, empty content, headings and per-entry curated files.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 26,
+        "matched": 26
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "chunking"
+      ],
+      "december4InputReplay": {
+        "matched": 26
+      },
+      "unverified": "Reconstruct every source line and compare chunk identities"
+    },
+    "chunking.markdown-boundaries.boundaries": {
+      "criterion": "Read the original source through every returned line range.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 26,
+        "matched": 26
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "chunking"
+      ],
+      "december4InputReplay": {
+        "matched": 26
+      },
+      "unverified": "Reconstruct every source line and compare chunk identities"
+    },
+    "chunking.utf16-cjk-budget.outcomes": {
+      "criterion": "Exercise surrogate pairs, malformed surrogates, CJK weighting and exact budget boundaries.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 34,
+        "matched": 34
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "chunking"
+      ],
+      "december4InputReplay": {
+        "matched": 28
+      },
+      "unverified": "Restore helper-level truncation and slicing probes"
+    },
+    "chunking.utf16-cjk-budget.boundaries": {
+      "criterion": "Compare truncation and overlap without splitting valid pairs or changing source ranges.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 34,
+        "matched": 34
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "chunking"
+      ],
+      "december4InputReplay": {
+        "matched": 28
+      },
+      "unverified": "Restore helper-level truncation and slicing probes"
+    },
+    "chunking.entry-provenance.outcomes": {
+      "criterion": "Compare chunk hashes, entry boundaries, source identities and provenance fields.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 3,
+        "matched": 3
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "entry_provenance_collisions"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare hashes and invalidation with equal text across entries"
+    },
+    "chunking.entry-provenance.boundaries": {
+      "criterion": "Verify unchanged and changed inputs produce the reference identities and invalidation decisions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 3,
+        "matched": 3
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "entry_provenance_collisions"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare hashes and invalidation with equal text across entries"
+    },
+    "indexing.identity.outcomes": {
+      "criterion": "Vary provider, model, endpoint settings, scope, sources, tokenizer and chunking versions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "Three incomplete provider descriptors threw upstream while the SDK diagnosed invalid metadata",
+        "replacement": "Compare model validation before opening an index",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/index-identity.mjs#L8",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/index_identity.py#L25"
+        ]
+      },
+      "december4RelatedObservations": [
+        "vectorReopen",
+        "hybridReopen"
+      ],
+      "december4RelatedModules": [
+        "embedding_cache_source"
+      ],
+      "december4RelatedUnitTests": [
+        "index_identity_boundaries"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Missing metadata and stale upgrade refusal"
+    },
+    "indexing.identity.boundaries": {
+      "criterion": "Compare missing, matching and stale metadata diagnostics before any query is admitted.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release repaired a stale index while the frozen test expected refusal",
+        "replacement": "Check migration identity and safe automatic repair",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/index_identity_boundaries_evidence.py#L746"
+        ]
+      },
+      "december4RelatedObservations": [
+        "vectorReopen",
+        "hybridReopen"
+      ],
+      "december4RelatedModules": [
+        "embedding_cache_source"
+      ],
+      "december4RelatedUnitTests": [
+        "index_identity_boundaries"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Missing metadata and stale upgrade refusal"
+    },
+    "indexing.incremental-sync.outcomes": {
+      "criterion": "Create, update, rename and delete files and sessions while retaining an index.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 26,
+        "matched": 26
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "sessionIndexAfterReopen",
+        "sessionIndexMissedNotification"
+      ],
+      "december4RelatedModules": [
+        "index_watch_source",
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "index_source_publication"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare unchanged-file skip decisions and concurrent rename"
+    },
+    "indexing.incremental-sync.boundaries": {
+      "criterion": "Compare discovery, chunk replacement and unchanged-file handling across reopen.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 26,
+        "matched": 26
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "sessionIndexAfterReopen",
+        "sessionIndexMissedNotification"
+      ],
+      "december4RelatedModules": [
+        "index_watch_source",
+        "index_file_source"
+      ],
+      "december4RelatedUnitTests": [
+        "index_source_publication"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare unchanged-file skip decisions and concurrent rename"
+    },
+    "indexing.transaction-publication.outcomes": {
+      "criterion": "Interleave readers with successful and failing rebuilds.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 17,
+        "matched": 17
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "forgetDuringRefresh"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source"
+      ],
+      "december4RelatedUnitTests": [
+        "index_publication"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Interleaved readers across each FTS and vector failure"
+    },
+    "indexing.transaction-publication.boundaries": {
+      "criterion": "Compare visible old/new revisions and prevent partial chunk, FTS or provenance publication.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 17,
+        "matched": 17
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "forgetDuringRefresh"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source"
+      ],
+      "december4RelatedUnitTests": [
+        "index_publication"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Interleaved readers across each FTS and vector failure"
+    },
+    "indexing.embedding-cache.outcomes": {
+      "criterion": "Use a deterministic instrumented embedder to count query and document calls.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The referenced cache observation found no rows under the December storage layout",
+        "replacement": "Trace hits and misses through the active storage owner",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/embedding_cache_lifecycle_evidence.py#L401"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "embedding_cache_source"
+      ],
+      "december4RelatedUnitTests": [
+        "managed_index_identity_phase"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Disable and re-enable cache around failed batches"
+    },
+    "indexing.embedding-cache.boundaries": {
+      "criterion": "Compare cache identity, batching, changed chunks, failed batches and retained entries.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The referenced cache observation found no rows under the December storage layout",
+        "replacement": "Trace hits and misses through the active storage owner",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/embedding_cache_lifecycle_evidence.py#L401"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "embedding_cache_source"
+      ],
+      "december4RelatedUnitTests": [
+        "managed_index_identity_phase"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Disable and re-enable cache around failed batches"
+    },
+    "indexing.query-sync.outcomes": {
+      "criterion": "Query an empty or stale index before and after source changes.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "search_deadline_source"
+      ],
+      "december4RelatedUnitTests": [
+        "managed_query_sync_boundaries"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Immediate stale-source retry and exact dispatch counts"
+    },
+    "indexing.query-sync.boundaries": {
+      "criterion": "Compare forced-sync/retry policy, unavailable outcomes and dispatch counts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "Automatic repair upgraded to format 7 and retrieved the note",
+        "replacement": "Exercise lazy upgrade and a failed publication before querying",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/docs/query_sync_boundaries_closeout.md#L43",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/query_sync_boundaries_evidence.py#L1029"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "search_deadline_source"
+      ],
+      "december4RelatedUnitTests": [
+        "managed_query_sync_boundaries"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Immediate stale-source retry and exact dispatch counts"
+    },
+    "retrieval.vector-scoring.outcomes": {
+      "criterion": "Compare cosine scoring, candidate bounds, zero vectors and incompatible dimensions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 24,
+        "matched": 24
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "vectorSemantic",
+        "vectorTie",
+        "vectorThreshold"
+      ],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "vector_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 24
+      },
+      "unverified": "Native KNN subprocess and cross-backend precision at score cutoffs"
+    },
+    "retrieval.vector-scoring.boundaries": {
+      "criterion": "Compare ordered source/range identities before downstream hybrid ranking.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 17,
+        "matched": 17
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "vectorSemantic",
+        "vectorTie",
+        "vectorThreshold"
+      ],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "vector_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 17
+      },
+      "unverified": "Native KNN subprocess and cross-backend precision at score cutoffs"
+    },
+    "retrieval.hybrid-scoring.outcomes": {
+      "criterion": "Compare vector-only, text-only, overlapping and disjoint candidates with configured weights.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 56,
+        "matched": 56
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "hybridMixed",
+        "hybridThreshold"
+      ],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "december_hybrid_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 56
+      },
+      "unverified": "Regenerate selector-only fixtures with eligibility scores"
+    },
+    "retrieval.hybrid-scoring.boundaries": {
+      "criterion": "Check selection, minimum-score boundaries and lexical fallback without dropping result fields.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 26,
+        "matched": 26
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "hybridMixed",
+        "hybridThreshold"
+      ],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "december_hybrid_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 16
+      },
+      "unverified": "Regenerate selector-only fixtures with eligibility scores"
+    },
+    "retrieval.exact-path-priority.outcomes": {
+      "criterion": "Exercise exact paths, basename matches, partial paths and body-only matches.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 60,
+        "matched": 60
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "exact_path_priority"
+      ],
+      "december4InputReplay": {
+        "matched": 16
+      },
+      "unverified": "Matcher coverage does not establish SQL candidate admission"
+    },
+    "retrieval.exact-path-priority.boundaries": {
+      "criterion": "Compare path specificity tiers, ties and interaction with content score.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 34,
+        "matched": 34
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "exact_path_priority"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Matcher coverage does not establish SQL candidate admission"
+    },
+    "retrieval.mmr.order": {
+      "criterion": "Compare disabled/enabled MMR, duplicate text, equal scores, stable ties and lambda boundaries.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 21,
+        "matched": 21
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "mmr"
+      ],
+      "december4InputReplay": {
+        "matched": 19
+      },
+      "unverified": "Replay disabled cases through the configuration owner"
+    },
+    "retrieval.mmr.text-boundaries": {
+      "criterion": "Exercise CJK, empty and punctuation-only snippets and preserve output ordering.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 14,
+        "matched": 14
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "mmr"
+      ],
+      "december4InputReplay": {
+        "matched": 13
+      },
+      "unverified": "Replay disabled cases through the configuration owner"
+    },
+    "retrieval.temporal-decay.time-inputs": {
+      "criterion": "Compare enabled/disabled decay, half-life boundaries, future dates and missing timestamps.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 10,
+        "matched": 10
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "hybridDated"
+      ],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "december_hybrid_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 10
+      },
+      "unverified": "Include evergreen custom paths and invalid mtimes"
+    },
+    "retrieval.temporal-decay.sources": {
+      "criterion": "Compare dated versus evergreen memory paths and session activity timestamps under a fixed clock.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 4,
+        "matched": 4
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "hybridDated"
+      ],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "december_hybrid_scoring"
+      ],
+      "december4InputReplay": {
+        "matched": 4
+      },
+      "unverified": "Include evergreen custom paths and invalid mtimes"
+    },
+    "retrieval.importance-project.outcomes": {
+      "criterion": "Exercise importance annotations, triggers and active/inactive project keys.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source",
+        "pre_reply_project_source"
+      ],
+      "december4RelatedUnitTests": [
+        "importance_project_ranking"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Interaction with trigger matching and path priority"
+    },
+    "retrieval.importance-project.boundaries": {
+      "criterion": "Compare multipliers and their order relative to path tiers, decay and MMR.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source",
+        "pre_reply_project_source"
+      ],
+      "december4RelatedUnitTests": [
+        "importance_project_ranking"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Interaction with trigger matching and path priority"
+    },
+    "tools.search-contract.outcomes": {
+      "criterion": "Compare definitions, accepted parameters, coercion, defaults, corpora and rejection errors.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 45,
+        "matched": 45
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "keywordSearch",
+        "citations"
+      ],
+      "december4RelatedModules": [
+        "search_deadline_source"
+      ],
+      "december4RelatedUnitTests": [
+        "search_contract"
+      ],
+      "december4InputReplay": {
+        "matched": 27
+      },
+      "unverified": "Prepare raw aliases and compare complete success and rejection envelopes"
+    },
+    "tools.search-contract.boundaries": {
+      "criterion": "Compare complete ordered payloads, citations, warnings and source metadata.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 26,
+        "matched": 26
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "keywordSearch",
+        "citations"
+      ],
+      "december4RelatedModules": [
+        "search_deadline_source"
+      ],
+      "december4RelatedUnitTests": [
+        "search_contract"
+      ],
+      "december4InputReplay": {
+        "matched": 15,
+        "mismatched": 3
+      },
+      "unverified": "Prepare raw aliases and compare complete success and rejection envelopes"
+    },
+    "tools.get-contract.outcomes": {
+      "criterion": "Compare allowed files, line windows, UTF-16 budgets, continuation hints and missing sources.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 36,
+        "matched": 36
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "excerpt"
+      ],
+      "december4RelatedModules": [
+        "memory_get_source"
+      ],
+      "december4RelatedUnitTests": [
+        "storage_read_paths"
+      ],
+      "december4InputReplay": {
+        "matched": 25
+      },
+      "unverified": "Compare all registered supplement errors"
+    },
+    "tools.get-contract.boundaries": {
+      "criterion": "Compare exact status/error shapes and returned source text.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 56,
+        "matched": 56
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "excerpt"
+      ],
+      "december4RelatedModules": [
+        "memory_get_source"
+      ],
+      "december4RelatedUnitTests": [
+        "storage_read_paths"
+      ],
+      "december4InputReplay": {
+        "matched": 44
+      },
+      "unverified": "Compare all registered supplement errors"
+    },
+    "tools.deadline-cooldown.outcomes": {
+      "criterion": "Control clocks and slow providers to exercise absolute deadlines and cooldown transitions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release reused a previous failure instead of starting a second call",
+        "replacement": "Compare both invocation count and remaining cooldown under a fixed clock",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/deadline_contract.py#L160"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "search_deadline_source"
+      ],
+      "december4RelatedUnitTests": [
+        "search_deadline_contract"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Memory and wiki cooldown independence under overlap"
+    },
+    "tools.deadline-cooldown.boundaries": {
+      "criterion": "Compare subsequent admission, provider call counts and memory/wiki/session independence.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release reused a previous failure instead of starting a second call",
+        "replacement": "Compare both invocation count and remaining cooldown under a fixed clock",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/deadline_contract.py#L160"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "search_deadline_source"
+      ],
+      "december4RelatedUnitTests": [
+        "search_deadline_contract"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Memory and wiki cooldown independence under overlap"
+    },
+    "tools.unavailable-partial.outcomes": {
+      "criterion": "Fail individual providers and supplemental corpora independently.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The next request issued a fresh provider call",
+        "replacement": "Separate retry rules by error type and corpus",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/deadline_contract.py#L198"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "search_deadline_source",
+        "provider_selection_source"
+      ],
+      "december4RelatedUnitTests": [
+        "sqlite_search_partials"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Fail each corpus independently including recovery"
+    },
+    "tools.unavailable-partial.boundaries": {
+      "criterion": "Compare partial results, timed-out flags, warnings and recovery on a later explicit query.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The next request issued a fresh provider call",
+        "replacement": "Separate retry rules by error type and corpus",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/deadline_contract.py#L198"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "search_deadline_source",
+        "provider_selection_source"
+      ],
+      "december4RelatedUnitTests": [
+        "sqlite_search_partials"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Fail each corpus independently including recovery"
+    },
+    "sessions.corpus-admission.outcomes": {
+      "criterion": "Compare accepted session kinds, ownership, participants, archives and generated maintenance sessions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "sessionIndexAfterQuietPeriod"
+      ],
+      "december4RelatedModules": [
+        "session_visibility_source",
+        "private_index_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_corpus_admission"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Generated maintenance and cross-agent participant matrix"
+    },
+    "sessions.corpus-admission.boundaries": {
+      "criterion": "Provide the same host metadata and compare included and excluded entries.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "sessionIndexAfterQuietPeriod"
+      ],
+      "december4RelatedModules": [
+        "session_visibility_source",
+        "private_index_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_corpus_admission"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Generated maintenance and cross-agent participant matrix"
+    },
+    "sessions.transcript-filtering.outcomes": {
+      "criterion": "Compare JSONL trees, tool rows, heartbeat markers, recalled content and failed or mirrored messages.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "mismatched",
+        "cases": 79,
+        "matched": 78,
+        "mismatched": 1
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "history"
+      ],
+      "december4RelatedModules": [
+        "archive_read_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_transcript_boundaries"
+      ],
+      "december4InputReplay": {
+        "matched": 72,
+        "mismatched": 1
+      },
+      "unverified": "Decide credential-pattern policy and test downstream callback isolation"
+    },
+    "sessions.transcript-filtering.boundaries": {
+      "criterion": "Exercise reset fences, malformed rows and supported archives without inventing stored text.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 9,
+        "matched": 9
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "history"
+      ],
+      "december4RelatedModules": [
+        "archive_read_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_transcript_boundaries"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Decide credential-pattern policy and test downstream callback isolation"
+    },
+    "sessions.visibility-lineage.outcomes": {
+      "criterion": "Vary visible sessions, source identities, trust and forgotten origins.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "sessionIndexAfterReopen"
+      ],
+      "december4RelatedModules": [
+        "session_visibility_source",
+        "recall_lifecycle_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_visibility"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Check forgotten lineages before and after reset"
+    },
+    "sessions.visibility-lineage.boundaries": {
+      "criterion": "Compare hits, provenance and source reads before and after reset or deletion.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "sessionIndexAfterReopen"
+      ],
+      "december4RelatedModules": [
+        "session_visibility_source",
+        "recall_lifecycle_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_visibility"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Check forgotten lineages before and after reset"
+    },
+    "sessions.reset-hook.outcomes": {
+      "criterion": "Compare transcript projection, naming, timezone, slug behavior and exclusive publication.",
+      "septemberVerified": false,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "no-scoring-case",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "session_memory_reset_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_memory_save"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Same-minute collisions and failed exclusive publication"
+    },
+    "sessions.reset-hook.boundaries": {
+      "criterion": "Verify source lines, trust records, collision handling and recall after the hook.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The injected failure never reached the production connection",
+        "replacement": "Interrupt the real writer after acquiring the reservation",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/session_reset_boundaries_evidence.py#L122",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/session_reset_boundaries.py"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "session_memory_reset_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_memory_save"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Same-minute collisions and failed exclusive publication"
+    },
+    "sessions.durable-context.outcomes": {
+      "criterion": "Persist actual transcript and session metadata and reconstruct the host in a fresh process.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 2,
+        "matched": 2
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "history",
+        "overlappingReads",
+        "restart",
+        "followup"
+      ],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "session_durable_context"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Separate raw persistence and model-visible context"
+    },
+    "sessions.durable-context.boundaries": {
+      "criterion": "Compare continuation, ordering and retained context without relying on process-local lists.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 2,
+        "matched": 2
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "history",
+        "overlappingReads",
+        "restart",
+        "followup"
+      ],
+      "december4RelatedModules": [],
+      "december4RelatedUnitTests": [
+        "session_durable_context"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Separate raw persistence and model-visible context"
+    },
+    "prompt.bootstrap-discovery.outcomes": {
+      "criterion": "Exercise setup states, session kinds, available files and compatibility layouts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "obsolete-input",
+        "archivedObservation": "Three of five package templates changed bytes",
+        "replacement": "Resolve the current package templates and record effective prompt text",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/bootstrap-discovery-runtime.mjs#L86",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/bootstrap_discovery_evidence.py#L98"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "bootstrap_workspace_source"
+      ],
+      "december4RelatedUnitTests": [
+        "bootstrap_files"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare all ensure and layout decisions"
+    },
+    "prompt.bootstrap-discovery.boundaries": {
+      "criterion": "Compare ensure decisions, selected files and their order under the same inputs.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "obsolete-input",
+        "archivedObservation": "Three of five package templates changed bytes",
+        "replacement": "Resolve the current package templates and record effective prompt text",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/bootstrap-discovery-runtime.mjs#L86",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/bootstrap_discovery_evidence.py#L98"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "bootstrap_workspace_source"
+      ],
+      "december4RelatedUnitTests": [
+        "bootstrap_files"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare all ensure and layout decisions"
+    },
+    "prompt.bootstrap-budget.outcomes": {
+      "criterion": "Exercise per-file, USER.md and aggregate UTF-16 limits and exact boundary values.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 58,
+        "matched": 58
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "bootstrap_workspace_source"
+      ],
+      "december4RelatedUnitTests": [
+        "bootstrap_budget"
+      ],
+      "december4InputReplay": {
+        "matched": 58
+      },
+      "unverified": "Exercise the final assembled model prompt and independent sessions under a shared process cache"
+    },
+    "prompt.bootstrap-budget.boundaries": {
+      "criterion": "Compare clipping, omitted files, warning modes and once-per-session state.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 19,
+        "matched": 19
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "bootstrap_workspace_source"
+      ],
+      "december4RelatedUnitTests": [
+        "bootstrap_budget"
+      ],
+      "december4InputReplay": {
+        "matched": 19
+      },
+      "unverified": "Exercise the final assembled model prompt and independent sessions under a shared process cache"
+    },
+    "prompt.runtime-context.outcomes": {
+      "criterion": "Compare memory guidance, tools, runtime markers and fixed clock/timezone fragments.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "session_reset_prompt_source"
+      ],
+      "december4RelatedUnitTests": [
+        "runtime_context_prompt"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Exercise live memory guidance and trust-boundary ordering"
+    },
+    "prompt.runtime-context.boundaries": {
+      "criterion": "Compare insertion order and isolation of untrusted or recalled text.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "session_reset_prompt_source"
+      ],
+      "december4RelatedUnitTests": [
+        "runtime_context_prompt"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Exercise live memory guidance and trust-boundary ordering"
+    },
+    "prompt.history-repair.outcomes": {
+      "criterion": "Exercise missing results, duplicate or invalid calls, failed turns and provider replay metadata.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "compactionAllowedPending",
+        "compactionRefusedPending"
+      ],
+      "december4RelatedModules": [
+        "compaction_routes_source"
+      ],
+      "december4RelatedUnitTests": [
+        "replay_repair"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Invalid and duplicate calls with unchanged durable transcript"
+    },
+    "prompt.history-repair.boundaries": {
+      "criterion": "Compare repaired model-visible messages while preserving the original durable transcript.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "compactionAllowedPending",
+        "compactionRefusedPending"
+      ],
+      "december4RelatedModules": [
+        "compaction_routes_source"
+      ],
+      "december4RelatedUnitTests": [
+        "replay_repair"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Invalid and duplicate calls with unchanged durable transcript"
+    },
+    "flush.plan-target.outcomes": {
+      "criterion": "Compare enabled/disabled configuration, model selection, timezone and daily target validation.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The CLI rejected a frozen configuration before the planner ran",
+        "replacement": "Check direct planner input separately from CLI validation",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/flush_plan_target_evidence.py#L92"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "flush_trigger_boundaries"
+      ],
+      "december4RelatedUnitTests": [
+        "memory_flush_plan"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Profile acceptance and exact target prompts"
+    },
+    "flush.plan-target.boundaries": {
+      "criterion": "Compare prompts, reserve terms and failure before a target can be safely prepared.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The CLI rejected a frozen configuration before the planner ran",
+        "replacement": "Check direct planner input separately from CLI validation",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/flush_plan_target_evidence.py#L92"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "flush_trigger_boundaries"
+      ],
+      "december4RelatedUnitTests": [
+        "memory_flush_plan"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Profile acceptance and exact target prompts"
+    },
+    "flush.trigger-usage.outcomes": {
+      "criterion": "Feed fresh/stale usage, missing usage, transcript byte limits and compaction counters.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 39,
+        "matched": 39
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "flush_trigger_boundaries",
+        "flush_failure_source"
+      ],
+      "december4RelatedUnitTests": [
+        "flush_runtime_accounting"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Freshness and scheduler interactions across restarts"
+    },
+    "flush.trigger-usage.boundaries": {
+      "criterion": "Compare trigger decisions, heartbeat exclusions and retry/exhaustion state.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 32,
+        "matched": 32
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "flush_trigger_boundaries",
+        "flush_failure_source"
+      ],
+      "december4RelatedUnitTests": [
+        "flush_runtime_accounting"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Freshness and scheduler interactions across restarts"
+    },
+    "flush.execute-finalize.outcomes": {
+      "criterion": "Run the same labelled model/tool sequence through both hosts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The SDK wrote a note on a step skipped by the December release",
+        "replacement": "Trace model entry and persistence phase by phase",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/flush_execution.py#L41",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/runtime_oracle.py#L2153"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "flush_append_source",
+        "flush_cancel_reopen",
+        "flush_failure_source"
+      ],
+      "december4RelatedUnitTests": [
+        "flush_execution"
+      ],
+      "december4InputReplay": {},
+      "unverified": "First recall under multiple publication schedules"
+    },
+    "flush.execute-finalize.boundaries": {
+      "criterion": "Compare append-only writes, index readiness, provenance and successful or failed cycle stamps.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The required first-failure outcome changed from failed to skipped",
+        "replacement": "Prove when failed and skipped states count toward the same cycle",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/flush_first_recall.py#L21"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "flush_append_source",
+        "flush_cancel_reopen",
+        "flush_failure_source"
+      ],
+      "december4RelatedUnitTests": [
+        "flush_execution"
+      ],
+      "december4InputReplay": {},
+      "unverified": "First recall under multiple publication schedules"
+    },
+    "compaction.memory-budget.outcomes": {
+      "criterion": "Exercise promotion sections mixed with user text and exact size/loss limits.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 13,
+        "matched": 13
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "memory_budget"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Replay reconciliation markers and exact loss thresholds"
+    },
+    "compaction.memory-budget.boundaries": {
+      "criterion": "Compare preserved bytes, removed sections, deferral and reconciliation markers.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 13,
+        "matched": 13
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "memory_budget"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Replay reconciliation markers and exact loss thresholds"
+    },
+    "compaction.context-assembly.outcomes": {
+      "criterion": "Compare active transcript projections, summaries, checkpoints, tool-result bounds and replay decisions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The reopened model request violated the previous fixed order",
+        "replacement": "Compare complete post-restart requests and replay authorization",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/compaction_active_history.py#L89"
+        ]
+      },
+      "december4RelatedObservations": [
+        "compaction",
+        "compactionAppend"
+      ],
+      "december4RelatedModules": [
+        "compaction_routes_source",
+        "queued_checkpoint_recovery"
+      ],
+      "december4RelatedUnitTests": [
+        "compaction_replay"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Provider metadata and full converted requests after restart"
+    },
+    "compaction.context-assembly.boundaries": {
+      "criterion": "Retain trailing required results and provider continuation data across restart.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The reopened model request violated the previous fixed order",
+        "replacement": "Compare complete post-restart requests and replay authorization",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/compaction_assembly.py#L110"
+        ]
+      },
+      "december4RelatedObservations": [
+        "compaction",
+        "compactionAppend"
+      ],
+      "december4RelatedModules": [
+        "compaction_routes_source",
+        "queued_checkpoint_recovery"
+      ],
+      "december4RelatedUnitTests": [
+        "compaction_replay"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Provider metadata and full converted requests after restart"
+    },
+    "compaction.provider-overflow.outcomes": {
+      "criterion": "Drive preflight and mid-turn overflow, truncation, compact/retry and terminal failures.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release rejected a small context before invoking the provider",
+        "replacement": "Check preflight refusal separately from a real provider overflow",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/provider_overflow_cases.py#L35",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/provider_overflow_native.py#L177"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "overflow_limits_source",
+        "foreground_admission_source"
+      ],
+      "december4RelatedUnitTests": [
+        "overflow_recovery"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare nested retries and dispatch counts"
+    },
+    "compaction.provider-overflow.boundaries": {
+      "criterion": "Compare dispatch counts, protected messages and exact continuation/admission decisions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release rejected a small context before invoking the provider",
+        "replacement": "Check preflight refusal separately from a real provider overflow",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/provider_overflow_cases.py#L35",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/provider_overflow_native.py#L177"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "overflow_limits_source",
+        "foreground_admission_source"
+      ],
+      "december4RelatedUnitTests": [
+        "overflow_recovery"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare nested retries and dispatch counts"
+    },
+    "promotion.recall-signals.outcomes": {
+      "criterion": "Compare filtering, deduplication, query hashes, day boundaries, retention and recall events.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 6,
+        "matched": 6
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "recall_lifecycle_source"
+      ],
+      "december4RelatedUnitTests": [
+        "recall_citation_boundary"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Multi-day expiry and query deduplication"
+    },
+    "promotion.recall-signals.boundaries": {
+      "criterion": "Verify ground truth source ranges and origin recording before published recall state.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 6,
+        "matched": 6
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "recall_lifecycle_source"
+      ],
+      "december4RelatedUnitTests": [
+        "recall_citation_boundary"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Multi-day expiry and query deduplication"
+    },
+    "promotion.ranking-gates.outcomes": {
+      "criterion": "Compare scores, custom weights, tie order, diversity, age, trust and visibility gates.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 15,
+        "matched": 15
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "promotionRanking"
+      ],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "promotion_ranking_options"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Score gates at machine precision under concurrent changes"
+    },
+    "promotion.ranking-gates.boundaries": {
+      "criterion": "Include exact score thresholds and promoted-entry visibility.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 16,
+        "matched": 16
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "promotionRanking"
+      ],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "promotion_ranking_options"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Score gates at machine precision under concurrent changes"
+    },
+    "promotion.apply-reconcile.outcomes": {
+      "criterion": "Compare MEMORY.md/DREAMS.md, markers, authoritative candidates and applied/rejected receipts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 8,
+        "matched": 8
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "promotionWrite"
+      ],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "promotion_apply"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare lock-time rechecks and stale receipts"
+    },
+    "promotion.apply-reconcile.boundaries": {
+      "criterion": "Interleave candidate changes and verify lock-time rechecks and publication order.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 8,
+        "matched": 8
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "promotionWrite"
+      ],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "promotion_apply"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare lock-time rechecks and stale receipts"
+    },
+    "promotion.deep-consolidation.outcomes": {
+      "criterion": "Feed identical deterministic model plans for added, merged, superseded and rejected entries.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 7,
+        "matched": 7
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "deep_consolidation"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Inject identical model plans and compare all rejected operations"
+    },
+    "promotion.deep-consolidation.boundaries": {
+      "criterion": "Compare preimages, loss safeguards, history, origin changes and deterministic fallback.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 7,
+        "matched": 7
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "deep_consolidation"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Inject identical model plans and compare all rejected operations"
+    },
+    "dreaming.light.outcomes": {
+      "criterion": "Compare ingestion, freshness, ordering, deduplication, evidence grouping and selection.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 7,
+        "matched": 7
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "dreaming_lookback"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Inspect historical ingestion and staged-key state"
+    },
+    "dreaming.light.boundaries": {
+      "criterion": "Compare live-source checks, staged-key state, phase signals and published artifacts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 7,
+        "matched": 7
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "dreaming_lookback"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Inspect historical ingestion and staged-key state"
+    },
+    "dreaming.rem.outcomes": {
+      "criterion": "Compare narrative/evidence extraction and staged-key preference, consumption and freshness.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release selected fern-copy in place of fern",
+        "replacement": "Exercise tie resolution and the resulting source identity",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_rem.py#L104",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_rem_sdk_evidence.py#L14"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "consolidation"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare selected staged keys and publication recovery"
+    },
+    "dreaming.rem.boundaries": {
+      "criterion": "Compare diary outputs, live-source checks and failure/publication semantics.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The release selected fern-copy in place of fern",
+        "replacement": "Exercise tie resolution and the resulting source identity",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_rem.py#L104",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_rem_sdk_evidence.py#L14"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "consolidation"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare selected staged keys and publication recovery"
+    },
+    "dreaming.deep.outcomes": {
+      "criterion": "Compare eligibility, consolidation invocation, fallback and phase composition.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "obsolete-input",
+        "archivedObservation": "Maintenance listeners changed relative to the frozen callback list",
+        "replacement": "Audit production registrations and scheduling outcomes",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_deep.py#L99",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_deep_bindings.py#L76",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_deep_evidence.py#L178"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "automatic_dreaming"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Automatic trigger semantics after SDK opt-in"
+    },
+    "dreaming.deep.boundaries": {
+      "criterion": "Compare phase ordering, source provenance and all resulting memory/recall state.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "obsolete-input",
+        "archivedObservation": "Maintenance listeners changed relative to the frozen callback list",
+        "replacement": "Audit production registrations and scheduling outcomes",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_deep.py#L99",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_deep_bindings.py#L76",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_deep_evidence.py#L178"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "automatic_dreaming"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Automatic trigger semantics after SDK opt-in"
+    },
+    "dreaming.diary-provenance.outcomes": {
+      "criterion": "Compare diary structure, coverage, evidence references, timestamps and artifact trust.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "Diary publication no longer created the required durable lock record",
+        "replacement": "Measure duplicate prevention and crash recovery directly",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_diary_evidence.py#L230"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "consolidation_markers"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Concurrent diary publication and lock recovery"
+    },
+    "dreaming.diary-provenance.boundaries": {
+      "criterion": "Inject publisher failures and concurrent changes and compare locks and durable receipts.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "Diary publication no longer created the required durable lock record",
+        "replacement": "Measure duplicate prevention and crash recovery directly",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/dream_diary_evidence.py#L230"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "managed_dreaming_source"
+      ],
+      "december4RelatedUnitTests": [
+        "consolidation_markers"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Concurrent diary publication and lock recovery"
+    },
+    "forget.lineage-tombstones.outcomes": {
+      "criterion": "Exercise dry-run and commit for direct, promoted, mixed-lineage and missing origins.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 3,
+        "matched": 3
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "forgetContent",
+        "forgetWorkspace"
+      ],
+      "december4RelatedModules": [
+        "recall_lifecycle_source"
+      ],
+      "december4RelatedUnitTests": [
+        "managed_forget_recovery"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Replay mixed lineage and same-session admission"
+    },
+    "forget.lineage-tombstones.boundaries": {
+      "criterion": "Compare retained/deleted memory, lineage, tombstones and same-session replay admission.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 1,
+        "matched": 1
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "forgetContent",
+        "forgetWorkspace"
+      ],
+      "december4RelatedModules": [
+        "recall_lifecycle_source"
+      ],
+      "december4RelatedUnitTests": [
+        "managed_forget_recovery"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Replay mixed lineage and same-session admission"
+    },
+    "forget.index-fence.outcomes": {
+      "criterion": "Interleave forget with rebuild, search and promotion using the same source revisions.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "forgetDuringRefresh",
+        "forgetAfterRetry"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source"
+      ],
+      "december4RelatedUnitTests": [
+        "forget_publication_guard"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Interleave promotion and reset during reindex"
+    },
+    "forget.index-fence.boundaries": {
+      "criterion": "Prove a stale rebuild cannot republish forgotten entries, including after restart.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "forgetDuringRefresh",
+        "forgetAfterRetry"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source"
+      ],
+      "december4RelatedUnitTests": [
+        "forget_publication_guard"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Interleave promotion and reset during reindex"
+    },
+    "trust.secret-redaction.outcomes": {
+      "criterion": "Compare literal registered secrets, structured credentials and model/tool/transcript policies.",
+      "septemberVerified": false,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "no-scoring-case",
+      "december4RelatedObservations": [
+        "redactionOpenAI",
+        "redactionOpenRouter",
+        "redactionAnthropic",
+        "redactionGoogle"
+      ],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "redact_model_visible"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Repeated raw identity and structured credential truncation"
+    },
+    "trust.secret-redaction.boundaries": {
+      "criterion": "Compare bounded chunks, sanitization order and failure diagnostics without leaking live credentials.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "redactionOpenAI",
+        "redactionOpenRouter",
+        "redactionAnthropic",
+        "redactionGoogle"
+      ],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "redact_model_visible"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Repeated raw identity and structured credential truncation"
+    },
+    "trust.configured-redaction.outcomes": {
+      "criterion": "Compare supported JavaScript regex patterns, mode overrides and full-context walking.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "turn_trust_masking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "turn_trust"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Full-context pattern matching in diagnostics"
+    },
+    "trust.configured-redaction.boundaries": {
+      "criterion": "Compare owner/taint/provenance transitions at tool time and through stored session state.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "A local read event exposed a tool name without the expected argument and result digests",
+        "replacement": "Check the permitted event payload and correlated trust record independently",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/turn_trust_evidence.py#L155"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "turn_trust_masking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "turn_trust"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Full-context pattern matching in diagnostics"
+    },
+    "heartbeat.scratch.outcomes": {
+      "criterion": "Compare read/write/unset/delete, size limits, tombstones and doctor migrations.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "heartbeat_migration_source"
+      ],
+      "december4RelatedUnitTests": [
+        "heartbeat_doctor_migration"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Operator diagnostics and shared profiles"
+    },
+    "heartbeat.scratch.boundaries": {
+      "criterion": "Compare persisted state and diagnostics after reconstruction.",
+      "septemberVerified": false,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "no-scoring-case",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "heartbeat_migration_source"
+      ],
+      "december4RelatedUnitTests": [
+        "heartbeat_doctor_migration"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Operator diagnostics and shared profiles"
+    },
+    "heartbeat.turn-decisions.outcomes": {
+      "criterion": "Compare skip/run decisions, prompt inputs, due tasks, NO_REPLY and HEARTBEAT_OK handling.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "heartbeat_policy_source",
+        "heartbeat_due_source"
+      ],
+      "december4RelatedUnitTests": [
+        "heartbeat_automation_reply"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Corpus exclusion and stale counters for ordinary turns"
+    },
+    "heartbeat.turn-decisions.boundaries": {
+      "criterion": "Compare flush exclusion and removal from the session-memory corpus.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The legacy token counter at the 176000 boundary no longer triggered a write",
+        "replacement": "Compare current usage versions and persisted admission state",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/heartbeat_turn_boundaries.py#L143"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "heartbeat_policy_source",
+        "heartbeat_due_source"
+      ],
+      "december4RelatedUnitTests": [
+        "heartbeat_automation_reply"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Corpus exclusion and stale counters for ordinary turns"
+    },
+    "automation.job-state.outcomes": {
+      "criterion": "Compare schedule parsing, due decisions, run recording and migration outcomes under a fixed clock.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "automation_result_source",
+        "ordinary_job_history_source"
+      ],
+      "december4RelatedUnitTests": [
+        "heartbeat_jobs"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare actual delivered payloads and duplicates"
+    },
+    "automation.job-state.boundaries": {
+      "criterion": "Drive jobs explicitly; compare observable memory inputs and outputs without cloning an OS scheduler.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "automation_result_source",
+        "ordinary_job_history_source"
+      ],
+      "december4RelatedUnitTests": [
+        "heartbeat_jobs"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Compare actual delivered payloads and duplicates"
+    },
+    "concurrency.workspace-locks.outcomes": {
+      "criterion": "Exercise simultaneous writers in separate processes, lock timeout, owner death and stale recovery.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The new process-local queue has no direct measurement of the seven writer histories",
+        "replacement": "Replay the competing histories in independent processes",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/workspace_lock_native.py#L139"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "recall_concurrent_publication"
+      ],
+      "december4RelatedUnitTests": [
+        "atomic_settlement"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Two-sided process death and stale reclaim policy"
+    },
+    "concurrency.workspace-locks.boundaries": {
+      "criterion": "Compare exclusion, lease/reclaim behavior and absence of cross-workspace interference.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "recheck",
+        "archivedObservation": "The new process-local queue has no direct measurement of the seven writer histories",
+        "replacement": "Replay the competing histories in independent processes",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/workspace_lock_native.py#L139"
+        ]
+      },
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "recall_concurrent_publication"
+      ],
+      "december4RelatedUnitTests": [
+        "atomic_settlement"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Two-sided process death and stale reclaim policy"
+    },
+    "recovery.repair-diagnostics.outcomes": {
+      "criterion": "Corrupt recall stores, indexes, provenance and lock artifacts independently.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 9,
+        "matched": 9
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "repair"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source"
+      ],
+      "december4RelatedUnitTests": [
+        "host_kit_repair"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Lock and provenance diagnostics on partial repairs"
+    },
+    "recovery.repair-diagnostics.boundaries": {
+      "criterion": "Compare diagnostic codes, retained valid state and repair effects without silently resetting data.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 9,
+        "matched": 9
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [
+        "repair"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source"
+      ],
+      "december4RelatedUnitTests": [
+        "host_kit_repair"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Lock and provenance diagnostics on partial repairs"
+    },
+    "recovery.failure-publication.outcomes": {
+      "criterion": "Interrupt write, index, flush, consolidation, forget and diary publication at defined boundaries.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "forgetAfterReopen"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source",
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "interrupted_publication_custody"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Crash and retry at all durable publication boundaries"
+    },
+    "recovery.failure-publication.boundaries": {
+      "criterion": "Compare next-open behavior, partial outcomes, unknown operations and retry policy.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "forgetAfterReopen"
+      ],
+      "december4RelatedModules": [
+        "index_rebuild_recovery_source",
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "interrupted_publication_custody"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Crash and retry at all durable publication boundaries"
+    },
+    "engine.numeric-boundaries.outcomes": {
+      "criterion": "Exercise coercion, non-finite numbers, negative zero, integer limits and exact score gates.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 4,
+        "matched": 4
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "js_exp"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Negative zero and serialized binary64 call inputs"
+    },
+    "engine.numeric-boundaries.boundaries": {
+      "criterion": "Compare decisions and serialization; document any operation-specific tolerance without masking inclusion changes.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 4,
+        "matched": 4
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "hybrid_ranking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "js_exp"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Negative zero and serialized binary64 call inputs"
+    },
+    "engine.unicode-collation.outcomes": {
+      "criterion": "Exercise UTF-16 units, lone surrogates, case folding, segmentation and path ordering.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 4,
+        "matched": 4
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "cjk_retrieval_source"
+      ],
+      "december4RelatedUnitTests": [
+        "unicode_letter_property"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Generated path ordering and segmentation"
+    },
+    "engine.unicode-collation.boundaries": {
+      "criterion": "Compare ordering and truncation for deterministic generated and named multilingual cases.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "verified",
+        "cases": 4,
+        "matched": 4
+      },
+      "december3FrozenRule": "verified",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "cjk_retrieval_source"
+      ],
+      "december4RelatedUnitTests": [
+        "unicode_letter_property"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Generated path ordering and segmentation"
+    },
+    "engine.datetime-regex.outcomes": {
+      "criterion": "Compare supported date parsing, offsets, DST boundaries, locale-independent clocks and regex options.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "heartbeat_policy_source",
+        "turn_trust_masking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "current_time"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Unsupported date grammar and regex options"
+    },
+    "engine.datetime-regex.boundaries": {
+      "criterion": "Classify unsupported source behavior as a mismatch or uncovered requirement, never an implicit match.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "heartbeat_policy_source",
+        "turn_trust_masking_source"
+      ],
+      "december4RelatedUnitTests": [
+        "current_time"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Unsupported date grammar and regex options"
+    },
+    "host.turn-barrier.outcomes": {
+      "criterion": "Drive a natural first-turn save and an immediate follow-up in both host paths.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "contradicted-rule",
+      "replacementReview": {
+        "disposition": "superseded",
+        "archivedObservation": "The note was found but the model-visible tool name and payload changed",
+        "replacement": "Check retrieval success and the actual model request independently",
+        "frozenRuleLinks": [
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/host_turn_barrier_v4.py#L49",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/host_turn_barrier_v4_evidence.py#L330",
+          "https://github.com/DorukhanArslan/memory-core/blob/d607da18f5cc5f140a44113558110ab30b1613af/equivalence/host_turn_barrier_evidence.py#L214"
+        ]
+      },
+      "december4RelatedObservations": [
+        "followupAdmission"
+      ],
+      "december4RelatedModules": [
+        "foreground_admission_source"
+      ],
+      "december4RelatedUnitTests": [
+        "host_kit_after_turn"
+      ],
+      "december4InputReplay": {},
+      "unverified": "First-turn save and second-turn index readiness"
+    },
+    "host.turn-barrier.boundaries": {
+      "criterion": "Compare committed and searchable memory, serialized maintenance and visible failure before next admission.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "followupAdmission"
+      ],
+      "december4RelatedModules": [
+        "foreground_admission_source"
+      ],
+      "december4RelatedUnitTests": [
+        "host_kit_after_turn"
+      ],
+      "december4InputReplay": {},
+      "unverified": "First-turn save and second-turn index readiness"
+    },
+    "host.restart-recall.outcomes": {
+      "criterion": "Use the same saved corpus with a fresh session and then a fresh host process.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "restartAdmission",
+        "vectorReopen"
+      ],
+      "december4RelatedModules": [
+        "pre_reply_project_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_durable_context"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Prove a new host retrieves the source when the prompt omits it"
+    },
+    "host.restart-recall.boundaries": {
+      "criterion": "Compare source-backed retrieval and state continuity with facts omitted from the new prompt.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [
+        "restartAdmission",
+        "vectorReopen"
+      ],
+      "december4RelatedModules": [
+        "pre_reply_project_source"
+      ],
+      "december4RelatedUnitTests": [
+        "session_durable_context"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Prove a new host retrieves the source when the prompt omits it"
+    },
+    "host.update-isolation.outcomes": {
+      "criterion": "Replace a prior preference, retain unrelated facts and query from independent user/workspace scopes.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "curation"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Replaced preference visibility and failed publication across users"
+    },
+    "host.update-isolation.boundaries": {
+      "criterion": "Compare current versus superseded answers and honest write/index failure reporting.",
+      "septemberVerified": true,
+      "december3": {
+        "status": "unmeasured",
+        "cases": 0
+      },
+      "december3FrozenRule": "open",
+      "december4RelatedObservations": [],
+      "december4RelatedModules": [
+        "memory_safeguards"
+      ],
+      "december4RelatedUnitTests": [
+        "curation"
+      ],
+      "december4InputReplay": {},
+      "unverified": "Replaced preference visibility and failed publication across users"
+    }
+  }
+}

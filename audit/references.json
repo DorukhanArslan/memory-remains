@@ -1,0 +1,5 @@
+{
+  "python": {"commit":"d51d9a60553250748dfba890224b619aa3a6eadd","tree":"46ab073159d692831d61a316f249bf7175bf5cee"},
+  "stable": {"tag":"v2026.12.16","tagObject":"2008d4ddb4408924385b07b45d2c8f283f0ac878","commit":"012a4574c4f1eb233ebdcdf75fc0b4fcd9786c76","tree":"1c136545cc9879c0ee1b13f6ba2bfa32ff9ec117","npmIntegrity":"sha512-mhLE3PUWgGa3Uemsh3ZMEGFV382XaVJAp+ithRkh4kGlp7Rc8fkNzsQ3JOP7PquJGr8n/bcGkNoicWlB/mnQXw=="},
+  "main": {"tag":"main","commit":"e3f342a97f426d678c3dc1cb656003ae71567b37","tree":"0b78501acd518adce07c6d14261ffdea5fe60d78"}
+}

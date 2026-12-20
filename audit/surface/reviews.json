@@ -1,0 +1,444 @@
+{
+  "revision": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "fingerprints": {
+    "README.md": "9ed8659d600fe02a3dc2658f9919c5f84b074551e4f5c2bb01e2f7542fed8885",
+    "docs/feature_flags.md": "d8937c091ab71cdb10066a6c5fd4296e5957c7aa7020f4bbc35eaae070e972f4",
+    "docs/host_kit.md": "5d7122a401dc13bb6d6f62682e8475eac28eeb81eb94f34c251926ada0cfb485",
+    "docs/integrations/langgraph.md": "df1cb8fed144ce87ae470ead132f4196dbe8cceec6f27295f93dfa66b299dfcf",
+    "docs/openclaw-2026-12-4.md": "5225cb512a163664697aca6f0301d482537747391d2daac8708cebf8e6d8893d",
+    "docs/usage.md": "57e48c6328607b0cde6ab6a9f3f259cbb5e323a4c85b648df5a6c0e51c550dd4",
+    "examples/live_streaming.py": "86a13c30853ef346df4d2fcf9d99fee5259ba2f04f7afba94d4dd76f88400025",
+    "memory_remains/__init__.py": "c60df23f78abf178473089fb9ecd9085c1af9e7a02307791ab8c3c6eae1f8969",
+    "memory_remains/adapters/langgraph.py": "a63a9aeeeaabbb91c53799b003803a687f8523a7d0ff1c4a1974e2c381416b65",
+    "memory_remains/bootstrap/layout.py": "57a452b1f5c611b7bbb44f7bbbb854473267370c0fd6fa329d923f6be8e9ebcf",
+    "memory_remains/bootstrap/lifecycle.py": "5e99f33552de0a9fb408b514023eb4fdbbec9ebff0a4806efc1eb71a2ff744d0",
+    "memory_remains/client.py": "a75f10e6d928e9d7385216cef6b41eefb53824fff183c2026d9f7755a02ca995",
+    "memory_remains/config.py": "3feaf96fab9fd35ba68f74be2a2ffe5ac0ebd881fd4079e1419e7f5044ce83a0",
+    "memory_remains/curation.py": "5b168ff4451ba448af11bf535acf36895228390382ab92a10c978217d8ada46a",
+    "memory_remains/embeddings/base.py": "b324958ad0a624ddd31fbcc6976375f05f62f28398a07b43994ee984c17a4445",
+    "memory_remains/embeddings/openai_compatible.py": "162476e595c9edd79d77955c933d14e5307bdedb2aeb5aac8e648dfe1b473723",
+    "memory_remains/flags.py": "c52e9e23b4fc3d322a7320763516c5018517337fbd51573891ebc99e064034cf",
+    "memory_remains/history_replay.py": "9a6d821ef6e9d18d0ff50a3b2aac31b1924a667c7a5d7186975c39f43889db7a",
+    "memory_remains/host/flush.py": "5ed1f7afe71abdba49afd125a1b3f25123e1cd0e6d86cddec60387d1099cfe14",
+    "memory_remains/host/heartbeat_run.py": "da166e5d878b6b999f66289b1d406d09b1886b9c2ac4ab27b4504804aa103973",
+    "memory_remains/host/heartbeat_scheduler.py": "9ba076d7fa2da916eb6785cd121fcf9ecb36195cc1e54d5b69badaed4c54bf9f",
+    "memory_remains/host/kit.py": "a727511e6c0d4f03d8079d55b144c25fbfaf758f0570d81b6982937e481cd8ea",
+    "memory_remains/host/lifecycle.py": "f1e817528d8726e4fe4ed7b1474ca1c12ca442fd0051c86f7d5d5ae1783191e6",
+    "memory_remains/host/managed_session.py": "8958cbbe4614b366b3c2f96fb097ebb26b746a746e05b1ec107dd5069195c538",
+    "memory_remains/host/provider_overflow.py": "15fa780abfd490a20a85f7d5473089a6d66007219d71f7bba3e099c2457376e4",
+    "memory_remains/host/session.py": "27fbee3e432de38d847cb3fdf07f92363517daa2c6f1f7d606a7d36c26af0f55",
+    "memory_remains/host/tool_calls.py": "71c4207fb802ae84687df124ee6dcff81ba002861f29321185e6664b6b1da2e8",
+    "memory_remains/host/turn.py": "1fef5859ae1e3353bd3b1828aec2c29c496f296f00c098b5d10d3905fd48770f",
+    "memory_remains/live/__init__.py": "95625c239ad05b0f9d4bedb6e4ba6dfba4e39ebbaa4feed034c949094ac25505",
+    "memory_remains/live/consolidation.py": "fbe9f06fe1560712da36535fe2be33d0f7efd61e747e3ab1c20f7cbb386f8849",
+    "memory_remains/memory_paths.py": "ace1048bfdddcf2dbace9031f19a8fdfdbf59ac66b11ef83934d90d86ce76b8a",
+    "memory_remains/model_prompt.py": "367d897b60a5da52f00030803ef6961c501dac457de459544ba3087a208acee6",
+    "memory_remains/session_catalog.py": "ef0d03e3e297c5d05fbe9008808cea6790a12560139db6cb1f900a4261f580a9",
+    "memory_remains/standing_intents.py": "aa39b55d4e711f1c5fccc2d56bcb4e6a3608a062a98b0967ffb11ccf916c884f",
+    "memory_remains/tools/common.py": "8df3a281c2e758c4dfb6e1551a6f3c395ff70a8cc84cc0ed5e89faf2351123b9"
+  },
+  "groups": [
+    {
+      "id": "E01",
+      "role": "extension",
+      "title": "Narrow curation operations",
+      "responsibility": "The SDK exposes named entry edits, directive replacement, daily appends and tool dispatch instead of requiring a host to provide unrestricted file tools.",
+      "limit": "The operation interface and directive history are SDK choices. Publication safety and daily appends still have native comparison targets. The class documents the factory return contract. Its indexed subclass also wraps dispatch and appends.",
+      "evidence": [
+        "docs/usage.md#L7-L21",
+        "memory_remains/curation.py#L1-L31",
+        "memory_remains/client.py#L41-L80"
+      ],
+      "targets": [
+        "memory_remains/client.py#Memory.curator",
+        "memory_remains/curation.py#CurationError",
+        "memory_remains/curation.py#MemoryCurator",
+        "memory_remains/curation.py#MemoryCurator.__init__",
+        "memory_remains/curation.py#MemoryCurator.add_memory_entry",
+        "memory_remains/curation.py#MemoryCurator.append_daily_note",
+        "memory_remains/curation.py#MemoryCurator.available_operations",
+        "memory_remains/curation.py#MemoryCurator.dispatch",
+        "memory_remains/curation.py#MemoryCurator.remove_memory_entry",
+        "memory_remains/curation.py#MemoryCurator.replace_memory_entry",
+        "memory_remains/curation.py#MemoryCurator.set_proactive_preferences",
+        "memory_remains/curation.py#MemoryCurator.today",
+        "memory_remains/curation.py#MemoryCurator.tool_definitions",
+        "memory_remains/curation.py#MemoryCurator.upsert_user_directive",
+        "memory_remains/host/kit.py#HostKit.curator"
+      ]
+    },
+    {
+      "id": "E02",
+      "role": "extension",
+      "title": "Extended layout",
+      "responsibility": "An opt-in layout adds a proactive preferences document and two workspace directories.",
+      "limit": "The scope is the additional preset and filename. Original file ordering, access and related native personalization features need independent comparisons.",
+      "evidence": [
+        "docs/usage.md#L21",
+        "memory_remains/bootstrap/layout.py#L18-L28"
+      ],
+      "targets": [
+        "memory_remains/bootstrap/layout.py#EXTENDED_WORKSPACE_LAYOUT",
+        "memory_remains/bootstrap/layout.py#PROACTIVE_PREFERENCES_FILENAME"
+      ]
+    },
+    {
+      "id": "E03",
+      "role": "extension",
+      "title": "Subject-level consolidation",
+      "responsibility": "The live facade runs recall, promotion, audit and repair inside a subject directory, with separate automatic and manual controls.",
+      "limit": "The extension is the subject-specific entry point. Scoring, provenance and the three underlying phases remain comparable independently.",
+      "evidence": [
+        "docs/usage.md#L39-L66",
+        "docs/feature_flags.md#L43",
+        "memory_remains/live/consolidation.py#L1-L13"
+      ],
+      "targets": [
+        "memory_remains/live/consolidation.py#SubjectConsolidation",
+        "memory_remains/live/consolidation.py#SubjectConsolidation.audit",
+        "memory_remains/live/consolidation.py#SubjectConsolidation.dream",
+        "memory_remains/live/consolidation.py#SubjectConsolidation.enabled",
+        "memory_remains/live/consolidation.py#SubjectConsolidation.promote",
+        "memory_remains/live/consolidation.py#SubjectConsolidation.record_recalls",
+        "memory_remains/live/consolidation.py#SubjectConsolidation.repair",
+        "memory_remains/live/consolidation.py#SubjectPromotionDisabledError"
+      ]
+    },
+    {
+      "id": "E04",
+      "role": "extension",
+      "title": "Manual flush request",
+      "responsibility": "HostKit can explicitly request a maintenance write outside the automatic token gate.",
+      "limit": "Manual invocation has separate guards. The pinned host also forces admission during recovery, so this role does not imply an absence of native forced checkpoints.",
+      "evidence": [
+        "memory_remains/host/kit.py#L820-L855",
+        "docs/host_kit.md#L36-L41"
+      ],
+      "targets": [
+        "memory_remains/host/kit.py#HostKit.request_flush"
+      ]
+    },
+    {
+      "id": "A01",
+      "role": "adapter",
+      "title": "LangGraph message conversion",
+      "responsibility": "Five functions shape framework messages, usage, dispatch replies and repair input for Python callers.",
+      "limit": "The host supplies graph persistence, tool permission and the model. A converted message alone cannot prove replay behavior.",
+      "evidence": [
+        "docs/integrations/langgraph.md#L53-L61",
+        "memory_remains/adapters/langgraph.py#L1-L8"
+      ],
+      "targets": [
+        "memory_remains/adapters/langgraph.py#has_tool_calls",
+        "memory_remains/adapters/langgraph.py#repair_tool_calls",
+        "memory_remains/adapters/langgraph.py#tool_messages",
+        "memory_remains/adapters/langgraph.py#transcript_rows",
+        "memory_remains/adapters/langgraph.py#turn_usage"
+      ]
+    },
+    {
+      "id": "A02",
+      "role": "adapter",
+      "title": "Embedding callback and HTTP adapter",
+      "responsibility": "The provider protocol and OpenAI-compatible implementation accept Python document and query callbacks. A deterministic fake exposes the same calling shape.",
+      "limit": "The fake supplies no provider evidence. HTTP retries, media support, vector dimensions and provider selection need separate fixtures.",
+      "evidence": [
+        "docs/feature_flags.md#L14-L33",
+        "memory_remains/embeddings/base.py#L7-L39"
+      ],
+      "targets": [
+        "memory_remains/embeddings/base.py#EmbeddingProvider",
+        "memory_remains/embeddings/base.py#EmbeddingProvider.embed_documents",
+        "memory_remains/embeddings/base.py#EmbeddingProvider.embed_query",
+        "memory_remains/embeddings/base.py#FakeEmbeddingProvider",
+        "memory_remains/embeddings/base.py#FakeEmbeddingProvider.__init__",
+        "memory_remains/embeddings/base.py#FakeEmbeddingProvider.embed_documents",
+        "memory_remains/embeddings/base.py#FakeEmbeddingProvider.embed_query",
+        "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider",
+        "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider.__init__",
+        "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider.cache_key_data",
+        "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider.embed_documents",
+        "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider.embed_query"
+      ]
+    },
+    {
+      "id": "A03",
+      "role": "adapter",
+      "title": "Session and turn serialization",
+      "responsibility": "JSON conversion keeps SDK value objects usable in external session records and supports persisted reset and wake state.",
+      "limit": "Serialization adapters do not certify interoperability of backing stores, migration or restart behavior.",
+      "evidence": [
+        "memory_remains/host/session.py#L1-L7",
+        "memory_remains/host/session.py#L110-L154",
+        "docs/host_kit.md#L30-L41"
+      ],
+      "targets": [
+        "memory_remains/host/heartbeat_run.py#ScheduledHeartbeatWake.to_json",
+        "memory_remains/host/kit.py#ResetTurn.from_json",
+        "memory_remains/host/kit.py#ResetTurn.to_json",
+        "memory_remains/host/session.py#SessionState.from_json",
+        "memory_remains/host/session.py#SessionState.to_json",
+        "memory_remains/host/turn.py#TurnState.from_json",
+        "memory_remains/host/turn.py#TurnState.to_json"
+      ]
+    },
+    {
+      "id": "A04",
+      "role": "adapter",
+      "title": "Streaming and trace transport",
+      "responsibility": "The live interface converts a stream into Python events and hands them to a sink. The JSONL sink accepts an optional payload redactor.",
+      "limit": "A sink can retain original content. Transport conversion gives no blanket guarantee of redaction, privacy or provider ordering.",
+      "evidence": [
+        "examples/live_streaming.py#L43-L77",
+        "memory_remains/live/__init__.py#L339-L385"
+      ],
+      "targets": [
+        "memory_remains/live/__init__.py#JsonlTraceSink",
+        "memory_remains/live/__init__.py#JsonlTraceSink.__init__",
+        "memory_remains/live/__init__.py#JsonlTraceSink.for_session",
+        "memory_remains/live/__init__.py#JsonlTraceSink.record",
+        "memory_remains/live/__init__.py#SubjectMemory.stream_live_turn",
+        "memory_remains/live/__init__.py#TraceSink",
+        "memory_remains/live/__init__.py#TraceSink.record"
+      ]
+    },
+    {
+      "id": "C01",
+      "role": "contract",
+      "title": "Package settings and layouts",
+      "responsibility": "The package exposes a version, configuration, feature switches, supported workspace layouts and typed errors to callers.",
+      "limit": "These declarations describe a Python contract. Concrete search defaults, path validation, migration and injection remain behavior questions.",
+      "evidence": [
+        "memory_remains/__init__.py#L1-L8",
+        "docs/feature_flags.md#L33-L45",
+        "memory_remains/bootstrap/layout.py#L1-L18"
+      ],
+      "targets": [
+        "memory_remains/__init__.py#__version__",
+        "memory_remains/bootstrap/layout.py#DEFAULT_WORKSPACE_LAYOUT",
+        "memory_remains/bootstrap/layout.py#MEMORY_CORE_WORKSPACE_LAYOUT",
+        "memory_remains/bootstrap/layout.py#MEMORY_REMAINS_WORKSPACE_LAYOUT",
+        "memory_remains/bootstrap/layout.py#OPENCLAW_COMPAT_LAYOUT",
+        "memory_remains/bootstrap/layout.py#WorkspaceLayout",
+        "memory_remains/bootstrap/lifecycle.py#WorkspaceStateMigrationRequiredError",
+        "memory_remains/config.py#MemoryConfig",
+        "memory_remains/config.py#MemoryConfig.effective_flags",
+        "memory_remains/config.py#MemoryConfig.resolved_store_path",
+        "memory_remains/flags.py#FeatureFlags",
+        "memory_remains/memory_paths.py#UnsafeMemoryPathError",
+        "memory_remains/tools/common.py#MemoryToolError",
+        "memory_remains/tools/common.py#MemoryToolError.__init__",
+        "memory_remains/tools/common.py#MemoryToolError.to_tool_error",
+        "memory_remains/tools/common.py#MemoryToolInputError"
+      ]
+    },
+    {
+      "id": "C02",
+      "role": "contract",
+      "title": "Host exchange records",
+      "responsibility": "Python objects carry model and tool inputs, receipts, session state, outcomes, reset information, audience identity and replay context.",
+      "limit": "The records do not authenticate the sender or guarantee publication. Protocol implementations and their state transitions require separate analysis.",
+      "evidence": [
+        "docs/host_kit.md#L15-L24",
+        "docs/host_kit.md#L55-L59",
+        "memory_remains/host/session.py#L1-L7"
+      ],
+      "targets": [
+        "memory_remains/history_replay.py#HistoryReplayContext",
+        "memory_remains/host/flush.py#FlushOutcome",
+        "memory_remains/host/heartbeat_run.py#HeartbeatDispatch",
+        "memory_remains/host/heartbeat_run.py#HeartbeatOutcome",
+        "memory_remains/host/heartbeat_run.py#ScheduledHeartbeatWake",
+        "memory_remains/host/kit.py#NewSession",
+        "memory_remains/host/kit.py#ResetTurn",
+        "memory_remains/host/kit.py#TurnContext",
+        "memory_remains/host/kit.py#TurnRecord",
+        "memory_remains/host/lifecycle.py#FlushModelRoute",
+        "memory_remains/host/lifecycle.py#FlushModelSelection",
+        "memory_remains/host/lifecycle.py#FlushModelUnavailable",
+        "memory_remains/host/lifecycle.py#HostModelResult",
+        "memory_remains/host/lifecycle.py#HostTurnFailure",
+        "memory_remains/host/lifecycle.py#HostTurnOutcome",
+        "memory_remains/host/provider_overflow.py#ProviderSummaryRequest",
+        "memory_remains/host/session.py#SessionState",
+        "memory_remains/host/session.py#TurnUsage",
+        "memory_remains/host/tool_calls.py#ToolCallRepair",
+        "memory_remains/host/turn.py#TurnState",
+        "memory_remains/model_prompt.py#RuntimePromptInput",
+        "memory_remains/standing_intents.py#IntentAudience"
+      ]
+    },
+    {
+      "id": "H01",
+      "role": "host",
+      "title": "Workspace handle lifecycle",
+      "responsibility": "The Python handle selects the workspace and store, checks agent and provider settings and drains optional background work when closed.",
+      "limit": "The optional background queue is process-local. Search and get expose core behavior and remain open in this role review.",
+      "evidence": [
+        "README.md#L43-L62",
+        "docs/usage.md#L56-L66",
+        "memory_remains/client.py#L109-L163"
+      ],
+      "targets": [
+        "memory_remains/client.py#Memory",
+        "memory_remains/client.py#Memory.__enter__",
+        "memory_remains/client.py#Memory.__exit__",
+        "memory_remains/client.py#Memory.close",
+        "memory_remains/client.py#Memory.from_workspace"
+      ]
+    },
+    {
+      "id": "H02",
+      "role": "host",
+      "title": "Host-managed turns",
+      "responsibility": "The kit composes preparation, scoped dispatch, session reset, heartbeat and flush requests around a caller-owned transcript.",
+      "limit": "The host remains responsible for authenticated identity, permission checks, model calls and saving returned session state. The kit also calls core policy functions.",
+      "evidence": [
+        "docs/host_kit.md#L30-L53",
+        "docs/host_kit.md#L55-L63",
+        "memory_remains/host/kit.py#L718-L747"
+      ],
+      "targets": [
+        "memory_remains/host/flush.py#FlushRequest",
+        "memory_remains/host/flush.py#FlushRequest.__init__",
+        "memory_remains/host/flush.py#FlushRequest.complete",
+        "memory_remains/host/flush.py#FlushRequest.dispatch",
+        "memory_remains/host/flush.py#FlushRequest.execution_session_id",
+        "memory_remains/host/flush.py#FlushRequest.execution_session_key",
+        "memory_remains/host/flush.py#FlushRequest.run_id",
+        "memory_remains/host/kit.py#HostKit",
+        "memory_remains/host/kit.py#HostKit.__enter__",
+        "memory_remains/host/kit.py#HostKit.__exit__",
+        "memory_remains/host/kit.py#HostKit.__init__",
+        "memory_remains/host/kit.py#HostKit.after_turn",
+        "memory_remains/host/kit.py#HostKit.before_turn",
+        "memory_remains/host/kit.py#HostKit.close",
+        "memory_remains/host/kit.py#HostKit.dispatch",
+        "memory_remains/host/kit.py#HostKit.dispatcher",
+        "memory_remains/host/kit.py#HostKit.ensure",
+        "memory_remains/host/kit.py#HostKit.heartbeat_prompt",
+        "memory_remains/host/kit.py#HostKit.heartbeat_task_prompt",
+        "memory_remains/host/kit.py#HostKit.matching_reminders",
+        "memory_remains/host/kit.py#HostKit.memory",
+        "memory_remains/host/kit.py#HostKit.on_new_session",
+        "memory_remains/host/kit.py#HostKit.open",
+        "memory_remains/host/kit.py#HostKit.prepare_flush",
+        "memory_remains/host/kit.py#HostKit.repair_tool_calls",
+        "memory_remains/host/kit.py#HostKit.run_heartbeat_task",
+        "memory_remains/host/kit.py#HostKit.tools",
+        "memory_remains/host/session.py#SessionState.after_compaction",
+        "memory_remains/host/session.py#SessionState.new",
+        "memory_remains/host/turn.py#TurnState.from_context"
+      ]
+    },
+    {
+      "id": "H03",
+      "role": "host",
+      "title": "Persistence and publication orchestration",
+      "responsibility": "The runner surrounds model callbacks with dispatch, receipts and publication. The managed session separately coordinates the catalog and index.",
+      "limit": "The synchronous runner and managed publisher have different visibility timelines. A wrapper role cannot establish storage durability, retry correctness or native scheduling parity.",
+      "evidence": [
+        "docs/host_kit.md#L15-L28",
+        "memory_remains/host/lifecycle.py#L1-L6",
+        "docs/openclaw-2026-12-4.md#L11-L15"
+      ],
+      "targets": [
+        "memory_remains/host/lifecycle.py#FlushModelExecutor",
+        "memory_remains/host/lifecycle.py#FlushModelExecutor.__call__",
+        "memory_remains/host/lifecycle.py#FlushModelExecutor.selection_for",
+        "memory_remains/host/lifecycle.py#HostSessionRunner",
+        "memory_remains/host/lifecycle.py#HostSessionRunner.__init__",
+        "memory_remains/host/lifecycle.py#HostSessionRunner.acknowledge_memory_publication",
+        "memory_remains/host/lifecycle.py#HostSessionRunner.open",
+        "memory_remains/host/lifecycle.py#HostSessionRunner.run_turn",
+        "memory_remains/host/lifecycle.py#HostTurn",
+        "memory_remains/host/lifecycle.py#HostTurn.__init__",
+        "memory_remains/host/lifecycle.py#HostTurn.cancelled",
+        "memory_remains/host/lifecycle.py#HostTurn.dispatch",
+        "memory_remains/host/lifecycle.py#HostTurn.dispatch_async",
+        "memory_remains/host/lifecycle.py#HostTurn.messages",
+        "memory_remains/host/lifecycle.py#HostTurn.model_prompt",
+        "memory_remains/host/lifecycle.py#HostTurn.model_request",
+        "memory_remains/host/lifecycle.py#HostTurn.record_message",
+        "memory_remains/host/lifecycle.py#HostTurn.responses_compaction_tracker",
+        "memory_remains/host/lifecycle.py#HostTurn.responses_input",
+        "memory_remains/host/lifecycle.py#HostTurnOutcome.ready",
+        "memory_remains/host/managed_session.py#ManagedHostSession",
+        "memory_remains/host/managed_session.py#ManagedHostSession.__init__",
+        "memory_remains/host/managed_session.py#ManagedHostSession.aclose",
+        "memory_remains/host/managed_session.py#ManagedHostSession.catalog",
+        "memory_remains/host/managed_session.py#ManagedHostSession.close",
+        "memory_remains/host/managed_session.py#ManagedHostSession.controller",
+        "memory_remains/host/managed_session.py#ManagedHostSession.kit",
+        "memory_remains/host/managed_session.py#ManagedHostSession.maintenance_status",
+        "memory_remains/host/managed_session.py#ManagedHostSession.open",
+        "memory_remains/host/managed_session.py#ManagedHostSession.publication_status",
+        "memory_remains/host/managed_session.py#ManagedHostSession.reindex",
+        "memory_remains/host/managed_session.py#ManagedHostSession.runner",
+        "memory_remains/host/managed_session.py#ManagedHostSession.store",
+        "memory_remains/host/managed_session.py#ManagedHostSession.synchronize",
+        "memory_remains/host/provider_overflow.py#ProviderTurnExecutor",
+        "memory_remains/host/provider_overflow.py#ProviderTurnExecutor.__call__",
+        "memory_remains/host/provider_overflow.py#ProviderTurnExecutor.preflight",
+        "memory_remains/host/provider_overflow.py#ProviderTurnExecutor.prepare_admission",
+        "memory_remains/session_catalog.py#MemorySessionCatalog",
+        "memory_remains/session_catalog.py#MemorySessionCatalog.__init__"
+      ]
+    },
+    {
+      "id": "H04",
+      "role": "host",
+      "title": "Local heartbeat worker",
+      "responsibility": "The SDK runs callbacks on a worker thread, coordinates in-process activity and exposes start, close and job management to the embedding host.",
+      "limit": "Cron due-time, ownership, cancellation, external activity and delivery guarantees remain independent contracts. This classification concerns the worker interface.",
+      "evidence": [
+        "docs/host_kit.md#L65-L99",
+        "memory_remains/host/heartbeat_scheduler.py#L40-L70",
+        "memory_remains/host/kit.py#L954-L973"
+      ],
+      "targets": [
+        "memory_remains/host/heartbeat_run.py#HeartbeatRun",
+        "memory_remains/host/heartbeat_run.py#HeartbeatRun.__init__",
+        "memory_remains/host/heartbeat_run.py#HeartbeatRun.complete",
+        "memory_remains/host/heartbeat_run.py#HeartbeatRun.dispatch",
+        "memory_remains/host/heartbeat_run.py#HeartbeatRun.write_scratch",
+        "memory_remains/host/heartbeat_run.py#ScheduledHeartbeatWake.reason",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.__enter__",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.__exit__",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.__init__",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.cancel",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.close",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.schedule",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.session",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.set_enabled",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.setup",
+        "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler.start",
+        "memory_remains/host/kit.py#HostKit.agent_activity",
+        "memory_remains/host/kit.py#HostKit.heartbeat_scheduler"
+      ]
+    },
+    {
+      "id": "H05",
+      "role": "host",
+      "title": "Live subject handles",
+      "responsibility": "The Python application opens one handle per authenticated subject, prepares live turns and supplies optional summary callbacks.",
+      "limit": "The host chooses identifiers and a workspace. Streaming, retention and the underlying retrieval algorithms each require their own checks.",
+      "evidence": [
+        "docs/usage.md#L39-L66",
+        "memory_remains/live/__init__.py#L388-L456"
+      ],
+      "targets": [
+        "memory_remains/live/__init__.py#SubjectMemory",
+        "memory_remains/live/__init__.py#SubjectMemory.__enter__",
+        "memory_remains/live/__init__.py#SubjectMemory.__exit__",
+        "memory_remains/live/__init__.py#SubjectMemory.__init__",
+        "memory_remains/live/__init__.py#SubjectMemory.async_record_session_summary",
+        "memory_remains/live/__init__.py#SubjectMemory.close",
+        "memory_remains/live/__init__.py#SubjectMemory.open",
+        "memory_remains/live/__init__.py#SubjectMemory.prepare_live_turn",
+        "memory_remains/live/__init__.py#SubjectMemory.record_session_summary"
+      ]
+    }
+  ]
+}
