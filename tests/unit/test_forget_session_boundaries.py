@@ -145,9 +145,9 @@ def test_code_after_a_plain_label_keeps_its_existing_blank_rows(tmp_path: Path) 
     )
 
 
-def test_separate_lists_each_need_their_own_code_boundary(tmp_path: Path) -> None:
+@pytest.mark.parametrize("second", ["1. Next.\n", "- Next.\n"])
+def test_separate_lists_each_need_their_own_code_boundary(tmp_path: Path, second: str) -> None:
     first = "- Parent.\n"
-    second = "1. Next.\n"
     code = "    Session ID: target\n    Keep this example.\n"
     selected = "# Session ID: target\n"
     _check_forget(
