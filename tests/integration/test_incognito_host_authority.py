@@ -336,3 +336,197 @@ def test_private_flag_revokes_an_already_prepared_flush(tmp_path, forced):
             flush.dispatch("write", {"path": flush.target, "content": "- " + MESSAGE})
         assert (root / flush.target).read_bytes() == b""
     _assert_absent(tmp_path, "crystalmarker")
+
+
+@pytest.mark.parametrize("automatic", [False, True], ids=["legacy", "automatic"])
+@pytest.mark.parametrize("source", [
+    "bound-visibility", "retained-visibility", "retained-padded", "short-agent-case",
+    "short-visibility", "queued-update",
+])
+def test_all_private_authorities_veto_recall_and_flush(tmp_path, monkeypatch, source, automatic):
+    from memory_remains import MemoryConfig
+    import memory_remains.tools.memory_search as search
+
+    root = tmp_path / "workspace"
+    _note(root)
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", clock_ms=_now)
+    catalog.upsert_session(CHAT.session_key, CHAT.entry)
+    session = CHAT
+    options = {"session_catalog": catalog}
+    switched = []
+    if source == "bound-visibility":
+        options["session_visibility"] = SessionVisibilityContext(load_catalog=lambda: {CHAT.session_key: FLAG.entry})
+    elif source.startswith("retained-"):
+        if source == "retained-padded":
+            session = replace(CHAT, session_id=" sample ")
+        else:
+            options = {"session_visibility": SessionVisibilityContext.from_catalog(catalog)}
+        catalog.upsert_session(CHAT.session_key, {"sessionId": "next"})
+        catalog.retain_transcript(CHAT.session_key, {**FLAG.entry, "sessionId": session.session_id},
+                                  provenance_known=True)
+    elif source == "short-agent-case":
+        options["config"] = MemoryConfig(root, agent_id="Main")
+        session = replace(CHAT, session_key="dm:sample")
+        catalog.upsert_session(CHAT.session_key, FLAG.entry)
+    elif source == "short-visibility":
+        session = replace(CHAT, session_key="dm:sample")
+        options = {"session_visibility": SessionVisibilityContext(load_catalog=lambda: {session.session_key: FLAG.entry})}
+    else:
+        record = search._record_search_recalls
+
+        def revoke(*args, **kwargs):
+            MemorySessionCatalog(catalog.path).upsert_session(CHAT.session_key, FLAG.entry)
+            switched.append(True)
+            return record(*args, **kwargs)
+
+        monkeypatch.setattr(search, "_record_search_recalls", revoke)
+    events = []
+    with HostKit.open(root, now_ms=_now, on_event=events.append, dreaming=automatic,
+                      dreaming_enabled=not automatic, **options) as kit:
+        assert _search(kit, session)[0]["path"] == DAY
+        assert bool(switched) == (source == "queued-update")
+        assert kit.request_flush(session, transcript=[]) is None
+    assert not events and not recall_store_path(root).exists()
+    _assert_absent(tmp_path, "amberprobe", hash_query(QUERY))
+
+
+def test_retained_privacy_wins_after_the_host_reads_both_catalog_entries(tmp_path, monkeypatch):
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", clock_ms=_now)
+    catalog.upsert_session(CHAT.session_key, CHAT.entry)
+    peer = MemorySessionCatalog(catalog.path, clock_ms=_now)
+    runner = HostSessionRunner.open(tmp_path / "workspace", catalog=catalog, session=CHAT, now_ms=_now)
+    upsert = catalog.upsert_session
+    revoked, called = [], []
+
+    def compete(*args, **kwargs):
+        if kwargs.get("_expected_host_entry") and not revoked:
+            peer.retain_transcript(CHAT.session_key, FLAG.entry, provenance_known=True)
+            revoked.append(True)
+        return upsert(*args, **kwargs)
+
+    async def reply(turn):
+        called.append(True)
+        turn.record_message({"role": "assistant", "content": [{"type": "text", "text": "postvetomarker"}],
+                             "usage": {"input": 20, "output": 2}})
+        return HostModelResult(TurnUsage(20, 2))
+
+    monkeypatch.setattr(catalog, "upsert_session", compete)
+    try:
+        outcome = asyncio.run(runner.run_turn(MESSAGE, execute=reply))
+    finally:
+        runner.kit.close()
+    assert revoked and not called and not outcome.ready
+    state = peer.read_continuation(CHAT.session_id, session_key=CHAT.session_key)
+    assert state["instanceEntry"]["incognito"] is True
+    _assert_absent(tmp_path, "postvetomarker")
+
+
+@pytest.mark.parametrize("source", ["node", "retained"])
+def test_private_change_before_suppressed_turn_leaves_no_control_record(tmp_path, monkeypatch, source):
+    from memory_remains.model_prompt import RuntimePromptInput
+
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", clock_ms=_now)
+    catalog.upsert_session(CHAT.session_key, CHAT.entry)
+    peer = MemorySessionCatalog(catalog.path, clock_ms=_now)
+    runner = HostSessionRunner.open(tmp_path / "workspace", catalog=catalog, session=CHAT, now_ms=_now)
+    append = catalog.append_events
+    revoked = []
+
+    def compete(*args, **kwargs):
+        if source == "node":
+            peer.upsert_session(CHAT.session_key, FLAG.entry)
+        else:
+            peer.retain_transcript(CHAT.session_key, FLAG.entry, provenance_known=True)
+        revoked.append(True)
+        return append(*args, **kwargs)
+
+    async def reply(turn):
+        pytest.fail("A private turn reached the model")
+
+    monkeypatch.setattr(catalog, "append_events", compete)
+    try:
+        prompt = RuntimePromptInput(suppress_next_user_message_persistence=True)
+        outcome = asyncio.run(runner.run_turn(MESSAGE, execute=reply, prompt_context=prompt))
+    finally:
+        runner.kit.close()
+    assert revoked and not outcome.ready and not outcome.transcript_committed
+    assert peer.read_transcript(CHAT.session_id, session_key=CHAT.session_key).events == ()
+
+
+@pytest.mark.parametrize("key", ["dm:sample", CHAT.session_key])
+def test_visibility_can_reject_an_ordinary_runner_before_workspace_creation(tmp_path, key):
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", clock_ms=_now)
+    catalog.upsert_session(CHAT.session_key, CHAT.entry)
+    visibility = SessionVisibilityContext(load_catalog=lambda: {key: FLAG.entry})
+    workspace = tmp_path / "workspace"
+    with pytest.raises(ValueError, match="Incognito"):
+        HostSessionRunner.open(workspace, catalog=catalog, session=CHAT, session_visibility=visibility)
+    assert not workspace.exists()
+
+
+@pytest.mark.parametrize("mode", ["prompt", "model"])
+def test_external_visibility_revocation_prevents_later_messages(tmp_path, monkeypatch, mode):
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", clock_ms=_now)
+    catalog.upsert_session(CHAT.session_key, CHAT.entry)
+    external = {}
+    visibility = SessionVisibilityContext(load_catalog=lambda: external)
+    runner = HostSessionRunner.open(tmp_path / "workspace", catalog=catalog, session=CHAT,
+                                    now_ms=_now, session_visibility=visibility)
+    original = runner.kit.before_turn
+    called = []
+
+    def prepare(*args, **kwargs):
+        context = original(*args, **kwargs)
+        if mode == "prompt":
+            external[CHAT.session_key] = FLAG.entry
+        return context
+
+    async def reply(turn):
+        called.append(True)
+        external[CHAT.session_key] = FLAG.entry
+        turn.record_message({"role": "assistant", "content": [{"type": "text", "text": "postvetomarker"}],
+                             "usage": {"input": 20, "output": 2}})
+        return HostModelResult(TurnUsage(20, 2))
+
+    monkeypatch.setattr(runner.kit, "before_turn", prepare)
+    try:
+        outcome = asyncio.run(runner.run_turn(MESSAGE, execute=reply))
+    finally:
+        runner.kit.close()
+    assert not outcome.ready and bool(called) == (mode == "model")
+    _assert_absent(tmp_path, "postvetomarker")
+    if mode == "prompt":
+        _assert_absent(tmp_path, "crystalmarker")
+
+
+def test_model_snapshot_cannot_bypass_a_new_retained_veto(tmp_path, monkeypatch):
+    from memory_remains.compaction_replay import ReplayModel
+    from memory_remains.host import HistoryReplayContext, RuntimePromptInput
+
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", clock_ms=_now)
+    catalog.upsert_session(CHAT.session_key, CHAT.entry)
+    peer = MemorySessionCatalog(catalog.path, clock_ms=_now)
+    runner = HostSessionRunner.open(tmp_path / "workspace", catalog=catalog, session=CHAT, now_ms=_now)
+    append = catalog.append_events
+    revoked, called = [], []
+
+    def compete(*args, **kwargs):
+        if any(item.get("customType") == "model-snapshot" for item in args[1]):
+            peer.retain_transcript(CHAT.session_key, FLAG.entry, provenance_known=True)
+            revoked.append(True)
+        return append(*args, **kwargs)
+
+    async def reply(turn):
+        called.append(True)
+        return HostModelResult(TurnUsage(20, 2))
+
+    monkeypatch.setattr(catalog, "append_events", compete)
+    model = ReplayModel("fixture", "openai-responses", "fixture-model")
+    try:
+        prompt = RuntimePromptInput(history_replay=HistoryReplayContext(model))
+        outcome = asyncio.run(runner.run_turn(MESSAGE, execute=reply, prompt_context=prompt))
+    finally:
+        runner.kit.close()
+    assert revoked and not called and not outcome.ready
+    events = peer.read_transcript(CHAT.session_id, session_key=CHAT.session_key).events
+    assert all(row.get("customType") != "model-snapshot" for row in events)

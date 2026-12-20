@@ -113,6 +113,11 @@ class SessionVisibilityContext:
     load_spawned_keys: Callable[[str], SessionOwnershipLookup] | None = None
     read_reset_cutoff: Callable[[str, str, str], Mapping[str, Any]] | None = None
     scoped_access: Callable[[str, str], str | None] | None = None
+    # Keep a narrow reader for active and retained privacy. The ordinary
+    # visibility projection contains only active entries.
+    _privacy_source: Callable[[], tuple[Callable, SessionCatalogReader]] | None = field(
+        default=None, repr=False, compare=False,
+    )
 
     @classmethod
     def from_catalog(
@@ -148,8 +153,11 @@ class SessionVisibilityContext:
                     keys.append(key)
             return SessionOwnershipLookup(tuple(keys))
 
+        def entries():
+            return catalog.snapshot().entries
+
         return cls(
-            policy=resolved, load_catalog=lambda: catalog.snapshot().entries,
+            policy=resolved, load_catalog=entries, _privacy_source=lambda: (entries, catalog),
             load_archives=archives, load_spawned_keys=spawned,
             read_reset_cutoff=lambda agent, session, key: catalog.read_reset_cutoff(
                 session, agent_id=agent, session_key=key,
