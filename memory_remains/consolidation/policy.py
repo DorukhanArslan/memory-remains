@@ -58,9 +58,9 @@ class DeepDreamingPolicy:
 def resolve_deep_dreaming_policy(config: Mapping[str, Any] | None = None) -> DeepDreamingPolicy:
     """Resolve the deep dreaming policy from an OpenClaw-shaped config mapping.
 
-    Accepts either a full config (``plugins.entries["memory-core"].config``)
-    or the memory-core plugin config itself, like the oracle runner's
-    ``resolveMemoryCorePluginConfig``. Reads ``dreaming.enabled`` and
+    Accepts either a full config or a plugin config. The selected memory
+    plugin takes precedence when it declares ``dreaming``. Otherwise the
+    host uses the memory-core declaration. Reads ``dreaming.enabled`` and
     ``dreaming.phases.deep.{enabled, limit, minScore, minRecallCount,
     minUniqueQueries, maxAgeDays, recencyHalfLifeDays, maxPromotedSnippetTokens}``.
     Integers are parsed like ``parseStrictNonNegativeInteger`` /
@@ -70,10 +70,33 @@ def resolve_deep_dreaming_policy(config: Mapping[str, Any] | None = None) -> Dee
     to the default. Scores keep ``normalizeScore``: JavaScript ``Number()`` conversion, a
     blank string falls back, as does a non-finite value or one outside [0, 1].
     """
-    plugin_config = _memory_core_plugin_config(dict(config or {}))
-    dreaming = _as_dict(plugin_config.get("dreaming"))
-    phases = _as_dict(dreaming.get("phases"))
-    deep = _as_dict(phases.get("deep"))
+    return _deep_policy(_dreaming_settings(config or {}))
+
+
+def _dreaming_settings(config: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Select one complete block, as in resolveMemoryDreamingPluginConfig."""
+    if "plugins" not in config:
+        return _mapping(config.get("dreaming"))
+    plugins = _mapping(config.get("plugins"))
+    entries = _mapping(plugins.get("entries"))
+    slot = _mapping(plugins.get("slots")).get("memory")
+    owner = js_trim(slot) if isinstance(slot, str) else ""
+    if owner and owner.lower() != "none":
+        selected = _mapping(_mapping(entries.get(owner)).get("config"))
+        # Even a null or empty declaration suppresses fallback to another plugin.
+        if "dreaming" in selected:
+            return _mapping(selected["dreaming"])
+    core = _mapping(_mapping(entries.get("memory-core")).get("config"))
+    return _mapping(core.get("dreaming"))
+
+
+def _mapping(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _deep_policy(dreaming: Mapping[str, Any]) -> DeepDreamingPolicy:
+    phases = _mapping(dreaming.get("phases"))
+    deep = _mapping(phases.get("deep"))
     dreaming_enabled = _bool(dreaming.get("enabled"), DEFAULT_DEEP_DREAMING_ENABLED)
     deep_enabled = _bool(deep.get("enabled"), True)
     return DeepDreamingPolicy(
@@ -104,22 +127,11 @@ def resolve_deep_dreaming_policy(config: Mapping[str, Any] | None = None) -> Dee
     )
 
 
-def _memory_core_plugin_config(config: dict[str, Any]) -> dict[str, Any]:
-    plugins = _as_dict(config.get("plugins"))
-    entries = _as_dict(plugins.get("entries"))
-    memory_core = _as_dict(entries.get("memory-core"))
-    return _as_dict(memory_core.get("config")) or config
-
-
-def _as_dict(value: Any) -> dict[str, Any]:
-    return value if isinstance(value, dict) else {}
-
-
 def _bool(value: Any, fallback: bool) -> bool:
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
-        normalized = value.strip().lower()
+        normalized = js_trim(value).lower()
         if normalized == "true":
             return True
         if normalized == "false":
