@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Forget preserves lines that cite an unselected session, even if they quote the selected session verbatim. This applies to notes, stored backups and the session corpus. Markdown code examples also stay intact.
 - Archiving a dreaming source now removes its short-term recall entries and phase signals when no live source remains. If cleanup fails, the archive stays available and the repair report includes a warning.
 - Forget now preserves adjacent notes in Markdown files and their stored backups. An empty session label ends the preceding section. After a plain session label, indent list items that belong to that session. A top-level item starts a separate entry.
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
