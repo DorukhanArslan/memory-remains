@@ -43,3 +43,11 @@ Set `base_url` on the provider to use another compatible endpoint. With explicit
 | `subject_promotion` | False | Enable manual subject consolidation. For [automatic phases](usage.md#consolidate-notes), pass `dreaming=True` when you open a subject. |
 
 Keep at least one search mode enabled. An explicit `FeatureFlags` object takes precedence over the scoring switches in `MemoryConfig`.
+
+### OpenAI-compatible embedding batches
+
+The SDK accepts an ordered list of vectors without indices or a complete set of unique, zero-based indices. Indexed replies can arrive in any order. Both query and document responses must contain exactly one nonempty vector per input with finite coordinates and consistent dimensions. A malformed response raises a `ValueError` with code `INVALID_EMBEDDING_RESPONSE`. No vector from that response enters the cache or the published index.
+
+**Upgrade impact.** Earlier OpenAI-compatible indexes and caches cannot verify vector ownership. The first refresh with the updated adapter rebuilds that vector space from the current source files. Plan for one round of embedding requests and any associated provider costs. If automatic refresh is disabled, call `memory.store.reindex(memory.workspace)` with the provider available before vector search. Existing cache entries remain isolated under the previous key until normal eviction or cleanup. Avoid using older SDK versions or declaring those keys as compatible aliases.
+
+Set `max_inputs_per_request` to the provider's positive document count limit. Indexing defaults to 2,048 items for `api.openai.com` and uses the existing byte budget for every endpoint. The SDK can split a rejected batch on an explicit item limit, an aggregate token limit requesting more batches, or a batch watchdog timeout. Completed, validated slices remain reusable after a later failure. The SQLite index retains its previous publication until every slice succeeds.
