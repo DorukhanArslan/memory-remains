@@ -75,6 +75,38 @@ def test_indented_heading_inside_a_list_cannot_claim_sibling_entries(tmp_path: P
 
 
 @pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
+@pytest.mark.parametrize("delimiter", [".", ")"], ids=["ordered-dot", "ordered-paren"])
+def test_nested_ordered_session_preserves_sibling(
+    tmp_path: Path, delimiter: str, ending: str
+) -> None:
+    parent = f"- Parent.{ending}"
+    selected = f"  1{delimiter} Session ID: target{ending}     Remove this.{ending}"
+    siblings = f"  2{delimiter} Keep this sibling.{ending}- Keep outer.{ending}"
+    _check_forget(tmp_path, parent + selected + siblings, parent + siblings)
+
+
+def test_ordered_sibling_can_be_indented_further_than_the_selected_item(tmp_path: Path) -> None:
+    parent = "- Parent.\n"
+    sibling = "   2. Keep this sibling.\n"
+    _check_forget(tmp_path, parent + "  1. Session ID: target\n" + sibling, parent + sibling)
+
+
+@pytest.mark.parametrize("indent", ["      ", "\t\t"], ids=["spaces", "tabs"])
+def test_ordered_session_removes_its_child_but_not_the_next_item(tmp_path: Path, indent: str) -> None:
+    prefix = "- Parent.\n  1. Keep first.\n"
+    selected = f"  10. Session ID: target\n{indent}1. Remove nested detail.\n"
+    suffix = "    11. Keep next item.\n- Keep outer.\n"
+    _check_forget(tmp_path, prefix + selected + suffix, prefix + suffix)
+
+
+def test_numbering_can_resume_immediately_after_parent_text(tmp_path: Path) -> None:
+    parent = "- Parent.\n"
+    selected = "  10. Session ID: target\n      Remove this.\n"
+    sibling = "  11. Keep this sibling.\n"
+    _check_forget(tmp_path, parent + selected + sibling, parent + sibling)
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
 @pytest.mark.parametrize(
     "boundary",
     [
