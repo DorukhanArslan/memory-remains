@@ -34,6 +34,8 @@ for hit in result["results"]:
         print(hit["citation"], source["text"])
 ```
 
+Keyword ranking uses Unicode simple case folding for word and path matches. A search for `iris` gives `IRIS-project.md` a filename boost. The same search gives `ıris.md` and `İris.md` no such boost. Their contents can still match. Exact filename priority uses the lowercased name, and SQLite selects candidates using its own tokenizer.
+
 For vector search, see [hybrid search](feature_flags.md#hybrid-search).
 
 ## Consolidate notes

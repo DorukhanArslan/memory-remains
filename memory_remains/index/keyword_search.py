@@ -11,12 +11,11 @@ and the merge/limit/compare of hits; the SQL is in :mod:`sqlite_store`.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from memory_remains._icu import lowercase, normalize_nfc
+from memory_remains._icu import lowercase, normalize_nfc, normalize_nfd, simple_case_fold, uppercase
 from memory_remains.bootstrap._js import js_trim, locale_sort_key
 from memory_remains.index.cjk_chars import utf16_length
 from memory_remains.index.fts import unicode_word_tokens
@@ -81,20 +80,18 @@ def normalize_search_tokens(raw: str) -> list[str]:
     return [lowercase(token) for token in unicode_word_tokens(normalize_nfc(raw))]
 
 
-def _literal_matcher(value: str, *, whole: bool = False) -> re.Pattern[str]:
-    literal = re.escape(unicodedata.normalize("NFC", value))
-    return re.compile(f"^(?:{literal})$" if whole else literal, re.IGNORECASE)
+def _fold_literal(value: str) -> str:
+    return simple_case_fold(normalize_nfc(value))
 
 
-def prepare_query_matchers(
-    ranking_query: str) -> list[tuple[re.Pattern[str], re.Pattern[str]]]:
-    tokens = dict.fromkeys(normalize_search_tokens(ranking_query))
-    return [(_literal_matcher(token, whole=True), _literal_matcher(token)) for token in tokens]
+def prepare_query_matchers(ranking_query: str) -> list[str]:
+    """Deduplicate lowercase tokens before folding, as in manager-search.ts."""
+    return [_fold_literal(token) for token in dict.fromkeys(normalize_search_tokens(ranking_query))]
 
 
 def score_fallback_keyword_result(
     *,
-    query_matchers: list[tuple[re.Pattern[str], re.Pattern[str]]],
+    query_matchers: list[str],
     path: str,
     text: str,
     fts_score: float,
@@ -102,17 +99,17 @@ def score_fallback_keyword_result(
     """``scoreFallbackKeywordResult``: the BM25 score plus lexical overlap, path and length boosts."""
     if not query_matchers:
         return fts_score
-    text_tokens = normalize_search_tokens(text)
-    token_set = set(text_tokens)
-    overlap = sum(
-        1 for word, _ in query_matchers if any(word.search(token) for token in text_tokens)
-    )
+    # Distinct lowercase spellings still count separately for density.
+    token_set = set(normalize_search_tokens(text))
+    words = {simple_case_fold(token) for token in token_set}
+    overlap = sum(literal in words for literal in query_matchers)
     unique_query_overlap = overlap / len(query_matchers)
     density = overlap / max(len(token_set), 1)
-    normalized_path = normalize_nfc(path)
+    normalized_path = _fold_literal(path)
     path_boost = 0.0
-    for _, substring in query_matchers:
-        path_boost += 0.18 if substring.search(normalized_path) else 0.0
+    for literal in query_matchers:
+        if literal in normalized_path:
+            path_boost += 0.18
     text_length_boost = min(utf16_length(text) / 160, 0.18)
     lexical_boost = unique_query_overlap * 0.45 + density * 0.2 + path_boost + text_length_boost
     return (fts_score + lexical_boost) / (1 + lexical_boost)
@@ -122,7 +119,8 @@ def _normalize_path_identifier(value: str) -> str:
     text = js_trim(value).replace("\\", "/")
     if text.startswith("./"):
         text = text[2:]
-    return unicodedata.normalize("NFC", text).lower()
+    # Exact path tiers use toLowerCase(), separately from the /iu lexical boost.
+    return lowercase(normalize_nfc(text))
 
 
 def prepare_exact_path_matcher(query: str) -> Callable[[str], int]:
@@ -155,14 +153,12 @@ def build_exact_path_candidate_patterns(query: str) -> list[str]:
         normalized = normalized[2:]
     if not normalized or normalized == ".":
         return []
-    canonical = list(dict.fromkeys(
-        (unicodedata.normalize("NFC", normalized), unicodedata.normalize("NFD", normalized))
-    ))
+    canonical = list(dict.fromkeys((normalize_nfc(normalized), normalize_nfd(normalized))))
     forms = dict.fromkeys(canonical)
     if not normalized.isascii():
         for form in canonical:
-            forms[form.lower()] = None
-            forms[form.upper()] = None
+            forms[lowercase(form)] = None
+            forms[uppercase(form)] = None
 
     def escape_like(value: str) -> str:
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -175,42 +171,21 @@ def build_exact_path_candidate_patterns(query: str) -> list[str]:
             for value in (f"{escaped}.%", f"%/{escaped}", f"%/{escaped}.%"):
                 patterns[value] = None
     if not normalized.isascii():
-        anchors = re.findall(r"[a-z0-9_]+", unicodedata.normalize("NFD", normalized).lower())
+        anchors = re.findall(r"[a-z0-9_]+", lowercase(normalize_nfd(normalized)))
         if anchors:
             patterns[f"%{escape_like(max(anchors, key=len))}%"] = None
-        if normalized.lower() != normalized.upper():
+        if lowercase(normalized) != uppercase(normalized):
             first = next(character for character in normalized if not character.isascii())
-            for anchor in dict.fromkeys((first, first.lower(), first.upper())):
+            for anchor in dict.fromkeys((first, lowercase(first), uppercase(first))):
                 patterns[f"%{escape_like(anchor)}%"] = None
     return list(patterns)
-
-
-def _simple_case_fold(value: str) -> str:
-    """Single-code-point Unicode folding used by literal JavaScript /iu matching.
-
-    Full case folding expands sharp-s and ligatures, unlike a literal /iu
-    expression. Lowercase provides the simple mapping for capital sharp-s and
-    Greek prosgegrammeni; long-s+t has an additional simple ligature mapping.
-    """
-    folded: list[str] = []
-    for character in value:
-        if character == "\ufb05":
-            folded.append("\ufb06")
-            continue
-        full = character.casefold()
-        lower = character.lower()
-        folded.append(full if len(full) == 1 else lower if len(lower) == 1 else character)
-    return "".join(folded)
 
 
 def normalized_literal_contains(value: object, term: object) -> int:
     """NFC literal substring admission with Unicode simple case folding."""
     if not isinstance(value, str) or not isinstance(term, str):
         return 0
-    return int(
-        _simple_case_fold(unicodedata.normalize("NFC", term))
-        in _simple_case_fold(unicodedata.normalize("NFC", value))
-    )
+    return int(_fold_literal(term) in _fold_literal(value))
 
 
 def _body_score(hit: KeywordHit) -> float:
