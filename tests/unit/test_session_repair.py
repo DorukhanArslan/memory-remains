@@ -215,3 +215,106 @@ def test_unreadable_store_blocks_cleanup_without_overwriting_either_store(
     [warning] = result["warnings"]
     assert "Archive completed but recall cleanup failed" in warning
     assert [path.read_bytes() for path in stores] == before
+
+
+def _leave_cleanup_pending(root, monkeypatch):
+    stores = _seed(root)
+    replace = Path.replace
+
+    def fail_recall(path, destination):
+        if destination == stores[0]:
+            raise OSError("Interrupted recall update")
+        return replace(path, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail_recall)
+        report = repair_dreaming_artifacts(root, now_ms=NOW)
+    assert report["archivedSessionCorpus"] and "Interrupted recall update" in report["warnings"][0]
+    replacement = root / CORPUS
+    replacement.parent.mkdir()
+    replacement.write_bytes(b"Replacement session.\n")
+    return stores
+
+
+@pytest.mark.parametrize("compat", [True, False], ids=["openclaw", "sdk"])
+def test_repaired_archive_does_not_claim_a_recreated_file(tmp_path, monkeypatch, compat):
+    from memory_remains.consolidation import audit_short_term_promotion_artifacts
+    from memory_remains.consolidation.store import read_canonical_recall_store
+
+    root = tmp_path / "real"
+    stores = _leave_cleanup_pending(root, monkeypatch)
+    # A host can publish replacement evidence independently of the SDK.
+    for path in stores:
+        payload = json.loads(path.read_bytes())
+        rows = payload["entries"]
+        rows["new"] = {**rows["corpus"], "key": "new"}
+        if path == stores[0]:
+            rows["new"]["snippet"] = "Replacement session."
+        write_json_atomic(path, payload)
+    alias = tmp_path / "workspace"
+    alias.symlink_to(root, target_is_directory=True)
+    config = MemoryConfig(alias)
+    options = {"identity": OPENCLAW_COMPAT_RUNTIME_IDENTITY} if compat else {}
+    before = [path.read_bytes() for path in stores]
+    audit = audit_short_term_promotion_artifacts(config, NOW + 1, **options)
+    assert audit.dangling_entry_count == 1
+    ranked = read_canonical_recall_store(recall_store_path(alias), NOW + 1)
+    assert set(ranked["entries"]) == {"new", "boundary"}
+    assert [path.read_bytes() for path in stores] == before
+
+    result = repair_short_term_promotion_artifacts(config, NOW + 2, **options)
+    assert result.removed_dangling_entries == 1
+    for path in stores:
+        assert set(json.loads(path.read_bytes())["entries"]) == {"new", "boundary"}
+    assert (root / CORPUS).read_bytes() == b"Replacement session.\n"
+    assert not repair_short_term_promotion_artifacts(config, NOW + 3, **options).changed
+
+
+def test_failed_second_move_keeps_the_replacement_and_finishes_the_first_cleanup(tmp_path, monkeypatch):
+    stores = _leave_cleanup_pending(tmp_path, monkeypatch)
+
+    def fail_rename(path, destination):
+        raise OSError("Second move failed")
+
+    monkeypatch.setattr(Path, "rename", fail_rename)
+    result = repair_dreaming_artifacts(tmp_path, now_ms=NOW + 1)
+    assert not result["changed"] and result["warnings"] == ["Second move failed"]
+    assert (tmp_path / CORPUS).read_bytes() == b"Replacement session.\n"
+    for path in stores:
+        assert set(json.loads(path.read_bytes())["entries"]) == {"boundary"}
+
+
+def test_path_recreated_immediately_after_rename_does_not_retain_old_claims(tmp_path, monkeypatch):
+    stores = _seed(tmp_path)
+    rename = Path.rename
+
+    def recreate(path, destination):
+        moved = rename(path, destination)
+        _file(tmp_path, CORPUS).write_bytes(b"Replacement session.\n")
+        return moved
+
+    monkeypatch.setattr(Path, "rename", recreate)
+    result = repair_dreaming_artifacts(tmp_path, now_ms=NOW)
+    assert result["archivedSessionCorpus"] and not result["warnings"]
+    for path in stores:
+        assert set(json.loads(path.read_bytes())["entries"]) == {"boundary"}
+    assert (tmp_path / CORPUS).read_bytes() == b"Replacement session.\n"
+
+
+def test_interruption_before_rename_keeps_live_observations(tmp_path, monkeypatch):
+    from memory_remains.consolidation.store import read_canonical_recall_store
+
+    stores = _seed(tmp_path)
+
+    def interrupt(path, destination):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "rename", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        repair_dreaming_artifacts(tmp_path, now_ms=NOW)
+    ranked = read_canonical_recall_store(stores[0], NOW + 1)
+    assert set(ranked["entries"]) == {"boundary", "corpus"}
+    repair_short_term_promotion_artifacts(MemoryConfig(tmp_path), NOW + 2)
+    assert (tmp_path / CORPUS).is_file()
+    for path in stores:
+        assert set(json.loads(path.read_bytes())["entries"]) == {"boundary", "corpus"}

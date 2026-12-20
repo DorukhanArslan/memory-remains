@@ -285,6 +285,9 @@ def record_short_term_recalls(
             if session_origin is not None:
                 source_sessions.setdefault(session_origin["agentId"], set()).add(session_origin["sessionId"])
     with memory_workspace_lock(config.workspace_dir), ExitStack() as publication:
+        from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
+
+        resume_corpus_cleanup(config.workspace_dir)
         store = read_recall_store(store_path, now_ms, for_update=True)
         entries = store["entries"]
         if origins is not None and source_sessions:

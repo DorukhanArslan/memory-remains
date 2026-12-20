@@ -10,6 +10,7 @@ from typing import Any
 from memory_remains.config import MemoryConfig
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, OPENCLAW_COMPAT_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.consolidation._util import iso_ms
+from memory_remains.consolidation.corpus_archive import pending_corpus_archive
 from memory_remains.consolidation.store import (
     is_valid_short_term_recall_entry,
     lock_is_stale,
@@ -107,7 +108,8 @@ def audit_short_term_promotion_artifacts(
         )
     try:
         raw = json.loads(store_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        archive = pending_corpus_archive(store_path)
+    except (OSError, ValueError):
         return ShortTermAuditSummary(
             exists=True,
             entry_count=0,
@@ -153,6 +155,12 @@ def audit_short_term_promotion_artifacts(
             concept_tagged_entry_count += 1
         if not entry.get("key") or not entry.get("path") or not entry.get("snippet"):
             invalid_entry_count += 1
+    archived = archive.matching_keys(entries) if archive else set()
+    issues = ()
+    if archived:
+        issues = (ShortTermAuditIssue(
+            "warn", "recall-store-dangling", "Archived corpus entries await recall cleanup.", True
+        ),)
     return ShortTermAuditSummary(
         exists=True,
         entry_count=entry_count,
@@ -160,7 +168,8 @@ def audit_short_term_promotion_artifacts(
         spaced_entry_count=spaced_entry_count,
         concept_tagged_entry_count=concept_tagged_entry_count,
         invalid_entry_count=invalid_entry_count,
-        issues=(),
+        dangling_entry_count=len(archived),
+        issues=issues,
     )
 
 
@@ -179,12 +188,15 @@ def repair_short_term_promotion_artifacts(
     store_path = recall_store_path(config.workspace_dir)
     lock_path = promotion_lock_path(config.workspace_dir)
     removed_invalid_entries = 0
-    rewrote_store = False
     removed_stale_lock = False
 
     if lock_path.exists() and lock_is_stale(lock_path, now_ms):
         removed_stale_lock = remove_stale_lock(lock_path, now_ms)
     with memory_workspace_lock(config.workspace_dir, now_ms=now_ms):
+        from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
+
+        archived = resume_corpus_cleanup(config.workspace_dir)
+        rewrote_store = bool(archived)
         if store_path.exists():
             raw = json.loads(store_path.read_text(encoding="utf-8"))
             entries = raw.get("entries") if isinstance(raw, dict) else None
@@ -203,4 +215,5 @@ def repair_short_term_promotion_artifacts(
         removed_invalid_entries=removed_invalid_entries,
         rewrote_store=rewrote_store,
         removed_stale_lock=removed_stale_lock,
+        removed_dangling_entries=archived or None,
     )
