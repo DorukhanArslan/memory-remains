@@ -87,7 +87,7 @@ _SESSION_PATH_RE = re.compile(rf"(?:\[([^/{_S}\]]+)/)?\bsessions/([^{_S}\]#);:]+
 # Markdown citations and relative sessions/<agent>/<id> destinations visible.
 _URL_PATH_RE = re.compile(rf"(?<![\w/])//(?:\[[0-9a-fA-F:.]+\])?[^{_S}\[\]<>]+")
 _THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\r?")
-_TOP_LEVEL_LIST_ITEM = re.compile(r"^(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
+_LIST_ITEM = re.compile(r"^([ \t]*)(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
 _CORPUS_SNIPPET_RE = re.compile(rf"^\[[^\]]+#L[0-9]+\][{_S}]*({_NOT_LINE_END}+)\Z")
 _CORPUS_FILE_RE = re.compile(r"\.(?:txt|md)\Z", re.IGNORECASE | re.ASCII)
 _CONSOLIDATION_HISTORY_RE = re.compile(
@@ -337,21 +337,35 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
     return False
 
 
-def _protected_markdown_lines(content: str) -> set[int]:
-    """Keep examples and opaque import receipts out of the SDK's deletion ranges."""
+def _markdown_boundaries(content: str) -> tuple[set[int], dict[int, int]]:
+    """Return protected lines and the exclusive end line of each ordered list item."""
     protected: set[int] = set()
+    ordered_ends: dict[int, int] = {}
     receipt = "<!-- openclaw:session-import:"
-    if not any(marker in content for marker in ("~~~", "```", "    ", "\t", receipt)):
-        return protected
+    if not any(marker in content for marker in ("~~~", "```", "    ", "\t", receipt)) and not (
+        re.search(r"[0-9][.)][ \t]", content) and _SESSION_ID_LABEL_RE.search(content)
+    ):
+        return protected, ordered_ends
 
     from markdown_it import MarkdownIt
 
     # Align CommonMark source offsets with split("\n") even in files with a stray CR.
     markdown = content.replace("\r\n", "\n").replace("\r", " ")
     for token in MarkdownIt("commonmark").disable("inline").parse(markdown):
-        if token.map and (token.type in ("fence", "code_block") or receipt in token.content):
+        if not token.map:
+            continue
+        if token.type in ("fence", "code_block") or receipt in token.content:
             protected.update(range(*token.map))
-    return protected
+        elif token.type == "list_item_open" and token.markup in (".", ")"):
+            start, end = token.map
+            ordered_ends[start] = end
+    return protected, ordered_ends
+
+
+def _list_item_column(line: str) -> int | None:
+    """Measure the marker's column using CommonMark's four-column tab stops."""
+    item = _LIST_ITEM.match(line)
+    return len(item.group(1).expandtabs(4)) if item else None
 
 
 def _retain_lines(lines: list[str], indices: list[int]) -> str:
@@ -376,7 +390,7 @@ def scrub_memory_content(
 ) -> _Scrubbed:
     """``scrubMemoryContent``: remove the promoted entries, corpus quotes and session sections."""
     lines = content.split("\n")
-    protected = _protected_markdown_lines(content)
+    protected, ordered_ends = _markdown_boundaries(content)
     protected.update(
         index for index, line in enumerate(lines) if _cites_unselected_session(line, agent_id, session_ids)
     )
@@ -427,8 +441,13 @@ def scrub_memory_content(
         row_indent_match = _ROW_INDENT.match(line)
         row_indent = len(row_indent_match.group(1)) if row_indent_match else None
         plain_block = heading is None and row_indent is None
+        # Ordered siblings can have different indentation. Never cross the item's source range.
+        limit = ordered_ends.get(index, len(lines))
+        # Only an ordered list starting at 1 can interrupt a paragraph in CommonMark.
+        # For unparsed numbering, still stop at a peer or an outer list item.
+        boundary_column = 0 if index in ordered_ends else (_list_item_column(line) or 0)
         end = index + 1
-        while end < len(lines) and end not in protected:
+        while end < limit and end not in protected:
             next_line = lines[end]
             next_heading = _HEADING.match(next_line)
             first_non_space = re.search(rf"[^{_S}]", next_line)
@@ -442,12 +461,12 @@ def scrub_memory_content(
             ):
                 break
             # Only unheaded prose ends at an independent Markdown block.
-            if plain_block and (
-                first_non_space is None
-                or _THEMATIC_BREAK.fullmatch(next_line)
-                or _TOP_LEVEL_LIST_ITEM.match(next_line)
-            ):
-                break
+            if plain_block:
+                if first_non_space is None or _THEMATIC_BREAK.fullmatch(next_line):
+                    break
+                next_column = _list_item_column(next_line)
+                if next_column is not None and next_column <= boundary_column:
+                    break
             end += 1
         index = end
         removed_entries += 1
