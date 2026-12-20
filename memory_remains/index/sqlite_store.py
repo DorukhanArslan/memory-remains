@@ -27,6 +27,7 @@ from memory_remains.consolidation.origins import (
     IndexRevisionFence,
     MemoryIndexRevisionConflictError,
     normalize_ledger_agent_id,
+    read_owned_session_tombstones,
 )
 from memory_remains.embeddings.base import EmbeddingProvider
 from memory_remains.embeddings.input_format import embedding_input_format_version, embedding_input_prefixes
@@ -554,34 +555,11 @@ class SQLiteMemoryStore:
         if (fence is not None and normalize_ledger_agent_id(fence.agent_id) == agent
                 and not fence.same_database(self.path)):
             paths.append(fence.database_path)
-        forgotten = set()
-        for path in paths:
-            if path.exists():
-                forgotten.update(self._read_session_tombstones(path, agent, session_ids))
-        return forgotten
-
-    @staticmethod
-    def _read_session_tombstones(path: Path, agent: str, session_ids: Sequence[str]) -> Iterator[str]:
-        # The host catalog has a table of the same name with a different schema.
-        # Never create an origins table or copy markers into that catalog.
-        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
-            db.execute("BEGIN")
-            if db.execute(
-                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones'"
-            ).fetchone() is None:
-                return
-            columns = {row[1] for row in db.execute("PRAGMA table_info(memory_session_tombstones)")}
-            if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
-                return
-            for start in range(0, len(session_ids), 500):
-                batch = session_ids[start:start + 500]
-                marks = ",".join("?" * len(batch))
-                for session_id, owner in db.execute(
-                    f"SELECT session_id, agent_id FROM memory_session_tombstones WHERE session_id IN ({marks})",
-                    batch,
-                ):
-                    if normalize_ledger_agent_id(owner) == agent:
-                        yield session_id
+        return {
+            marker.session_id
+            for path in paths
+            for marker in read_owned_session_tombstones(path, agent, session_ids)
+        }
 
     @staticmethod
     def _existing_forget_revision(db: sqlite3.Connection) -> int | None:

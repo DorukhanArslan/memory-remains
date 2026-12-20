@@ -13,7 +13,7 @@ from memory_remains.consolidation.forget import forget_memory_entries, scrub_mem
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 
 
-def _check_forget(tmp_path: Path, source: str, retained: str) -> None:
+def _check_forget(tmp_path: Path, source: str, retained: str, *, entries: int = 1) -> None:
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     note = workspace / "MEMORY.md"
@@ -38,7 +38,7 @@ def _check_forget(tmp_path: Path, source: str, retained: str) -> None:
         )
         assert not report.refusals
         assert report.artifacts["memoryFiles"] == changes
-        assert report.artifacts["memoryEntries"] == changes
+        assert report.artifacts["memoryEntries"] == entries * changes
         assert report.artifacts["backups"] == changes
         assert note.read_bytes() == expected.encode(), phase
         [backup] = read_memory_preimages(workspace)
@@ -93,6 +93,118 @@ def test_unselected_citation_protects_a_nested_setext_subsection(tmp_path: Path)
 def test_indented_heading_inside_a_list_cannot_claim_sibling_entries(tmp_path: Path) -> None:
     original = "- Parent\n  ## From main:target\n  Details.\n- Keep this sibling.\n"
     _check_forget(tmp_path, original, original)
+
+
+@pytest.mark.parametrize(
+    ("selected", "separator", "indent"),
+    [
+        ("# Session ID: target\nForget this.\n", "\n", "    "),
+        ("# Session ID: target\r\nForget this.\r\n", " \t\r\n", "\t"),
+        ("# Session ID: target\r\n", "", "    "),
+    ],
+    ids=["blank", "whitespace", "directly-after-heading"],
+)
+def test_repeat_keeps_indented_code_separate_from_a_paragraph(
+    tmp_path: Path, selected: str, separator: str, indent: str
+) -> None:
+    prefix = "Regular text.\n"
+    retained = f"{indent}Session ID: target\n{indent}Keep this code.\nIndependent fact."
+    _check_forget(
+        tmp_path,
+        prefix + selected + separator + retained,
+        prefix + (separator or "\r\n") + retained,
+    )
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
+@pytest.mark.parametrize(
+    ("parent", "example"),
+    [
+        ("- Retained.", "    Session ID: target"),
+        ("1. Retained.", "    - Session ID: target"),
+        ("- Retained.", "\t10. Session ID: target"),
+        ("1. Retained.", "    # Session ID: target"),
+        ("- Retained.", "      Example:\n    Session ID: target"),
+    ],
+    ids=["label", "bullet", "tab-number", "heading", "mixed-indents"],
+)
+def test_repeat_does_not_turn_an_indented_example_into_a_list_session(
+    tmp_path: Path, ending: str, parent: str, example: str
+) -> None:
+    code = f" \t\n{example}\n    Keep this example.\nIndependent fact.\n"
+    source = f"{parent}\n## Session ID: target\nForget this.\n{code}"
+    retained = f"{parent}\n<!-- -->\n{code}"
+    _check_forget(tmp_path, source.replace("\n", ending), retained.replace("\n", ending))
+
+
+def test_code_after_a_plain_label_keeps_its_existing_blank_rows(tmp_path: Path) -> None:
+    prefix = "- Retained.\n\n"
+    code = "\t \r\n\n    Session ID: target\n    Keep this example.\n"
+    _check_forget(
+        tmp_path, prefix + "Session ID: target\r\n" + code, prefix + "<!-- -->\r\n" + code
+    )
+
+
+@pytest.mark.parametrize("second", ["1. Next.\n", "- Next.\n"])
+def test_separate_lists_each_need_their_own_code_boundary(tmp_path: Path, second: str) -> None:
+    first = "- Parent.\n"
+    code = "    Session ID: target\n    Keep this example.\n"
+    selected = "# Session ID: target\n"
+    _check_forget(
+        tmp_path,
+        first + selected + code + second + selected + code,
+        first + "<!-- -->\n" + code + second + "<!-- -->\n" + code,
+        entries=2,
+    )
+
+
+def test_example_bullet_does_not_require_a_second_code_boundary(tmp_path: Path) -> None:
+    prefix = "- Parent.\n"
+    first = "    - Session ID: target\n    Keep this example.\n"
+    second = "    Session ID: target\n    Keep this too.\n"
+    selected = "## Session ID: target\n"
+    _check_forget(
+        tmp_path,
+        prefix + selected + first + selected + second,
+        prefix + "<!-- -->\n" + first + second,
+        entries=2,
+    )
+
+
+@pytest.mark.parametrize(
+    "selected",
+    [
+        "    1. Session ID: target\n       Remove this.\n",
+        "    - Session ID: target\n      Remove this.\n",
+        "  Session ID: target\n  Remove this.\n",
+        "    Session ID: target\n    Remove this.\n",
+    ],
+    ids=["nested-number", "nested-bullet", "shallow-label", "indented-label"],
+)
+def test_blank_line_before_a_list_session_still_allows_removal(
+    tmp_path: Path, selected: str
+) -> None:
+    prefix = "- Parent.\n\n"
+    suffix = "- Keep this.\n"
+    _check_forget(tmp_path, prefix + selected + suffix, prefix + suffix)
+
+
+@pytest.mark.parametrize(
+    ("prefix", "code"),
+    [
+        ("", "    Session ID: target\n"),
+        ("Already separated.\n\n", "    Session ID: target\n"),
+        ("# Retained heading\n", "    Session ID: target\n"),
+        ("Regular text.\n", "```text\nSession ID: target\n```\n"),
+        ("- Retained.\n\n", "      Session ID: target\n"),
+    ],
+    ids=["first-block", "already-separated", "after-heading", "fenced", "still-code-in-list"],
+)
+def test_forget_preserves_existing_code_boundaries_without_extra_separators(
+    tmp_path: Path, prefix: str, code: str
+) -> None:
+    selected = "# Session ID: target\nForget this.\n\n"
+    _check_forget(tmp_path, prefix + selected + code, prefix + code)
 
 
 @pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
