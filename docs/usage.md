@@ -20,6 +20,30 @@ The curator updates the index after each of these writes. If the result has an `
 
 With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can also call `memory.curator(layout=EXTENDED_WORKSPACE_LAYOUT).set_proactive_preferences(text)`. This replaces `PROACTIVE_PREFERENCES.md` without adding it to search.
 
+## Preview a session deletion
+
+Use the session's authorized workspace and origins ledger. This example assumes a single agent whose ledger shares the search database.
+
+```python
+from memory_remains.consolidation import MemoryEntryOriginLedger, forget_memory_entries
+
+preview = forget_memory_entries(
+    config=memory.config,
+    origins=MemoryEntryOriginLedger(lambda _: memory.config.resolved_store_path()),
+    agent_id="main",
+    session_ids=["session-42"],
+    store=memory.store,
+    dry_run=True,
+)
+edits = preview.byte_ranges
+```
+
+Each edit gives a workspace-relative `relativePath` and a zero-based interval `[startByte, endByte)` in the original document. Adjacent selected rows form one interval. For notes and session corpus files, count the original bytes, including line endings and invalid UTF-8. For a backup, `backupIndex` is the zero-based position returned by `read_memory_preimages()`. Measure the decoded `content` as UTF-8, replacing any lone surrogate with U+FFFD.
+
+`replacementBytes` counts any bytes inserted to keep adjacent Markdown code intact. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
+
+Use `preview.to_json(include_byte_ranges=True)` for a `byteRanges` array. The default JSON stays compatible with OpenClaw. The ranges omit excerpts, but paths may be sensitive. Keep the report private. A dry run leaves the workspace unchanged. Applying the request plans again, so repeat the preview if the workspace changes before approval.
+
 ## Read a citation
 
 Continue the [quickstart](../README.md#quickstart). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
