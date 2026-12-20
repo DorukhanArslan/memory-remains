@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Forget keeps shared quotations attributed to another session by a heading, a `Session ID:` label or a parent list item. A bracketed citation such as `[other:target]` also protects the other agent's copy when both agents use the same session ID.
 - Forget now preserves neighboring items in nested numbered lists, in both Markdown notes and stored backups. This covers lists numbered with `1.` or `1)`.
 - Forget preserves lines that cite an unselected session, including references like `main:other`, even if they quote the selected session verbatim. This applies to notes, stored backups and the session corpus. A heading indented by up to three spaces ends a plain session block. Markdown code examples also stay intact.
 - Archiving a dreaming source now removes its short-term recall entries and phase signals when no live source remains. If cleanup fails, the archive stays available and the repair report includes a warning.

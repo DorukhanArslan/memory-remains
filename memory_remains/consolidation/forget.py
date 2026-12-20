@@ -35,7 +35,7 @@ from memory_remains.bootstrap._js import (
     locale_compare,
     utf16_len,
 )
-from memory_remains.config import MemoryConfig
+from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, read_memory_preimages
@@ -83,6 +83,12 @@ _SESSION_ID_LABEL_RE = re.compile(rf"(?<![{JS_IU_WORD_CLASS}]){js_iu_keyword_pat
 _SESSION_ID_ROW_RE = re.compile(rf"{_SESSION_ID_LABEL_RE.pattern}[{_S}]*([^;{_S}]+)")
 _SESSION_REFERENCE = rf"[^{_S}\]#;:/]+"
 _SESSION_PATH_RE = re.compile(rf"(?:\[([^/{_S}\]]+)/)?\bsessions/([^{_S}\]#);:]+)", re.ASCII)
+# Accept blockquote and emphasis markers at the start of a citation, but keep
+# the left boundary outside the markup so URL paths and queries stay excluded.
+_BRACKETED_SCOPE_RE = re.compile(
+    rf"(?<![^{_S}(\]])>*[*_~]{{0,3}}\[([^:{_S}\[\]]+):([^{_S}\[\]#;:/@]+(?:#L[0-9]+)?)\]"
+)
+_CLOCK_RE = re.compile(r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?:am|pm|z)?", re.ASCII | re.I)
 # Skip URL authorities and paths, including protocol-relative links. Leave adjacent
 # Markdown citations and relative sessions/<agent>/<id> destinations visible.
 _URL_PATH_RE = re.compile(rf"(?<![\w/])//(?:\[[0-9a-fA-F:.]+\])?[^{_S}\[\]<>]+")
@@ -311,16 +317,24 @@ def references_session(value: str, agent_id: str, session_ids: Iterable[str]) ->
     return any(match.group(1) in wanted for match in _SESSION_ID_ROW_RE.finditer(value))
 
 
-def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -> bool:
-    """A shared quotation or a link to a target cannot establish exclusive ownership."""
-    if any(match.group(1) not in session_ids for match in _SESSION_ID_ROW_RE.finditer(line)):
-        return True
+def _citation_ids(line: str, agent_id: str) -> Iterator[str | None]:
+    """Yield local session IDs and use None for citations outside this agent."""
+    for match in _SESSION_ID_ROW_RE.finditer(line):
+        yield match.group(1)
+    # Foreign scopes need explicit brackets. Bare key:value text and [12:30] are ambiguous.
+    if "[" in line and ":" in line:
+        for match in _BRACKETED_SCOPE_RE.finditer(line):
+            owner, reference = match.groups()
+            if owner == agent_id or not SAFE_AGENT_ID_RE.fullmatch(owner):
+                continue
+            if not _CLOCK_RE.fullmatch(f"{owner}:{reference}"):
+                yield None
     if f"{agent_id}:" in line:
         # Match standalone agent:id scopes. A session key (agent:main:dm:alice) or
         # ingestion path (main:sessions/main/id) must not yield a partial scope.
         scope = rf"(?:^|[{_S}\[]){re.escape(agent_id)}:({_SESSION_REFERENCE})(?=[{_S}\]#;]|\Z)"
-        if any(_session_reference_id(m.group(1)) not in session_ids for m in re.finditer(scope, line)):
-            return True
+        for match in re.finditer(scope, line):
+            yield _session_reference_id(match.group(1))
     if "sessions/" in line:
         for match in _SESSION_PATH_RE.finditer(_without_url_paths(line)):
             owner, source = match.groups()
@@ -328,24 +342,33 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
             if not owner and not separator and ".jsonl" not in source:
                 # An ordinary URL such as /sessions/new has no session namespace.
                 continue
-            if (
-                (owner is not None and owner != agent_id)
-                or agent != agent_id
-                or _session_reference_id(reference) not in session_ids
-            ):
-                return True
-    return False
+            if (owner is not None and owner != agent_id) or agent != agent_id:
+                yield None
+            else:
+                yield _session_reference_id(reference)
 
 
-def _markdown_boundaries(content: str) -> tuple[set[int], dict[int, int]]:
-    """Return protected lines and the exclusive end line of each ordered list item."""
-    protected: set[int] = set()
-    ordered_ends: dict[int, int] = {}
+def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -> bool:
+    """A shared quotation or a link to a target cannot establish exclusive ownership."""
+    return any(sid not in session_ids for sid in _citation_ids(line, agent_id))
+
+
+@dataclass
+class _MarkdownBoundaries:
+    opaque: set[int] = field(default_factory=set)
+    item_ends: dict[int, int] = field(default_factory=dict)
+    setext_levels: dict[int, int] = field(default_factory=dict)
+
+
+def _markdown_boundaries(content: str) -> _MarkdownBoundaries:
+    """Map Markdown blocks to the original lines without rendering or rewriting them."""
+    blocks = _MarkdownBoundaries()
     receipt = "<!-- openclaw:session-import:"
     if not any(marker in content for marker in ("~~~", "```", "    ", "\t", receipt)) and not (
-        re.search(r"[0-9][.)][ \t]", content) and _SESSION_ID_LABEL_RE.search(content)
+        (":" in content or "sessions/" in content)
+        and re.search(r"(?m)^[ \t]*(?:[-+*=]|[0-9]{1,9}[.)][ \t])", content)
     ):
-        return protected, ordered_ends
+        return blocks
 
     from markdown_it import MarkdownIt
 
@@ -355,11 +378,13 @@ def _markdown_boundaries(content: str) -> tuple[set[int], dict[int, int]]:
         if not token.map:
             continue
         if token.type in ("fence", "code_block") or receipt in token.content:
-            protected.update(range(*token.map))
-        elif token.type == "list_item_open" and token.markup in (".", ")"):
+            blocks.opaque.update(range(*token.map))
+        elif token.type == "list_item_open":
             start, end = token.map
-            ordered_ends[start] = end
-    return protected, ordered_ends
+            blocks.item_ends[start] = end
+        elif token.type == "heading_open" and token.markup in ("-", "="):
+            blocks.setext_levels[token.map[0]] = 1 if token.markup == "=" else 2
+    return blocks
 
 
 def _list_item_column(line: str) -> int | None:
@@ -371,6 +396,104 @@ def _list_item_column(line: str) -> int | None:
 def _retain_lines(lines: list[str], indices: list[int]) -> str:
     # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
     return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
+
+
+def _session_block_end(
+    lines: list[str],
+    index: int,
+    blocks: _MarkdownBoundaries,
+    *,
+    deletion_barriers: set[int] | None = None,
+) -> int:
+    """Bound both selected sections and the attribution of retained quotations."""
+    line = lines[index]
+    heading = _HEADING.match(line) if line.startswith("#") else None
+    # Only a selected heading owns subsections. Reassess quotation ownership
+    # at every new heading, including a nested one.
+    attributing = deletion_barriers is None
+    section_level = len(heading[1]) if heading and not attributing else None
+    row_indent_match = _ROW_INDENT.match(line)
+    row_indent = len(row_indent_match.group(1).expandtabs(4)) if row_indent_match else None
+    # CommonMark can parse a session label, its body and a horizontal rule
+    # as one multiline Setext heading. Keep the plain label's boundaries.
+    setext_owner = (
+        attributing
+        and index in blocks.setext_levels
+        and not _SESSION_ID_LABEL_RE.match(line.lstrip())
+    )
+    plain_block = heading is None and row_indent is None and not setext_owner
+    # Siblings can have different indentation. Never cross the item's source range.
+    limit = blocks.item_ends.get(index, len(lines))
+    # Only an ordered list starting at 1 can interrupt a paragraph in CommonMark.
+    # For unparsed numbering, still stop at a peer or an outer list item.
+    boundary_column = 0 if index in blocks.item_ends else (_list_item_column(line) or 0)
+    end = index + 1
+    while end < limit:
+        # Deletion stops before code or a separate citation. Inside a retained
+        # section, code is inert and inline references do not end attribution.
+        if deletion_barriers is not None and end in deletion_barriers:
+            break
+        if end in blocks.opaque:
+            end += 1
+            continue
+        next_line = lines[end]
+        next_heading = _HEADING.match(next_line)
+        next_level = len(next_heading[1]) if next_heading else blocks.setext_levels.get(end)
+        if next_level is not None and (section_level is None or next_level <= section_level):
+            break
+        first_non_space = re.search(rf"[^{_S}]", next_line)
+        if attributing and index in blocks.item_ends and first_non_space is None:
+            # An item can own more than one paragraph inside its source range.
+            end += 1
+            continue
+        if row_indent is not None and (
+            not first_non_space
+            or len(next_line[: first_non_space.start()].expandtabs(4)) <= row_indent
+        ):
+            break
+        # A label inside a quote or a nested list cannot end the outer owner.
+        label = (
+            _SESSION_ID_LABEL_RE.match(next_line.lstrip())
+            if attributing
+            else _SESSION_ID_LABEL_RE.search(next_line)
+        )
+        if label or LINEAGE_MARKER.match(next_line) or PROMOTION_MARKER.match(next_line):
+            break
+        # Only unheaded prose ends at an independent Markdown block.
+        if plain_block:
+            if first_non_space is None or _THEMATIC_BREAK.fullmatch(next_line):
+                break
+            next_column = _list_item_column(next_line)
+            if next_column is not None and next_column <= boundary_column:
+                break
+        end += 1
+    return end
+
+
+def _outside_quotes(line: str, snippets: set[str]) -> str:
+    """Keep only text outside the union of all matching quotation spans."""
+    # A shorter match can expose a reference inside a longer one. Find spans
+    # in the original text so the result is independent of iteration order.
+    ends: dict[int, int] = {}
+    for snippet in snippets:
+        start = line.find(snippet)
+        while start >= 0:
+            ends[start] = max(ends.get(start, 0), start + len(snippet))
+            start = line.find(snippet, start + 1)
+    parts: list[str] = []
+    cursor = 0
+    for start in sorted(ends):
+        if cursor < start:
+            parts.append(line[cursor:start])
+        cursor = max(cursor, ends[start])
+    parts.append(line[cursor:])
+    return " ".join(parts)
+
+
+@dataclass
+class _QuoteOwner:
+    end: int
+    selected: bool
 
 
 @dataclass
@@ -390,18 +513,38 @@ def scrub_memory_content(
 ) -> _Scrubbed:
     """``scrubMemoryContent``: remove the promoted entries, corpus quotes and session sections."""
     lines = content.split("\n")
-    protected, ordered_ends = _markdown_boundaries(content)
-    protected.update(
-        index for index, line in enumerate(lines) if _cites_unselected_session(line, agent_id, session_ids)
+    blocks = _markdown_boundaries(content)
+    protected = blocks.opaque.union(
+        index
+        for index, line in enumerate(lines)
+        if _cites_unselected_session(line, agent_id, session_ids)
     )
     retained: list[int] = []
-    snippets = list(corpus_snippets)
     removed_entries = 0
     removed_lines = 0
+    owners: list[_QuoteOwner] = []
     index = 0
     while index < len(lines):
         line = lines[index]
+        # The nearest explicit owner wins until its block ends. Popping a
+        # selected item restores the outer heading for the following sibling.
+        while owners and index >= owners[-1].end:
+            owners.pop()
+        inherited = bool(owners and not owners[-1].selected)
         if index in protected:
+            # A session heading, label or list parent can attribute a quotation
+            # on a later line. An incidental reference only protects its own line.
+            if (
+                not inherited
+                and index not in blocks.opaque
+                and (
+                    _HEADING.match(line)
+                    or index in blocks.setext_levels
+                    or _SESSION_ID_ROW_RE.match(line.lstrip())
+                    or _LIST_ITEM.match(line)
+                )
+            ):
+                owners.append(_QuoteOwner(_session_block_end(lines, index, blocks), selected=False))
             retained.append(index)
             index += 1
             continue
@@ -425,7 +568,23 @@ def scrub_memory_content(
             removed_entries += 1
             index = end
             continue
-        if any(snippet in line for snippet in snippets):
+        quoted = any(snippet in line for snippet in corpus_snippets)
+        if inherited:
+            # A retry may no longer have the corpus row. Keep the owner's
+            # prose even when the quoted text mentions a session label.
+            item = _LIST_ITEM.match(line)
+            context = _outside_quotes(line, corpus_snippets) if quoted else line
+            if not (quoted or item) or not any(
+                sid in session_ids for sid in _citation_ids(context, agent_id)
+            ):
+                retained.append(index)
+                index += 1
+                continue
+            # Record the parent before removing a quote on the parent itself.
+            if item:
+                end = _session_block_end(lines, index, blocks)
+                owners.append(_QuoteOwner(end, selected=True))
+        if quoted:
             removed_lines += 1
             index += 1
             continue
@@ -438,37 +597,7 @@ def scrub_memory_content(
             retained.append(index)
             index += 1
             continue
-        row_indent_match = _ROW_INDENT.match(line)
-        row_indent = len(row_indent_match.group(1)) if row_indent_match else None
-        plain_block = heading is None and row_indent is None
-        # Ordered siblings can have different indentation. Never cross the item's source range.
-        limit = ordered_ends.get(index, len(lines))
-        # Only an ordered list starting at 1 can interrupt a paragraph in CommonMark.
-        # For unparsed numbering, still stop at a peer or an outer list item.
-        boundary_column = 0 if index in ordered_ends else (_list_item_column(line) or 0)
-        end = index + 1
-        while end < limit and end not in protected:
-            next_line = lines[end]
-            next_heading = _HEADING.match(next_line)
-            first_non_space = re.search(rf"[^{_S}]", next_line)
-            indent_of_next = first_non_space.start() if first_non_space else -1
-            if (
-                (row_indent is not None and indent_of_next <= row_indent)
-                or (next_heading and (not heading or len(next_heading.group(1)) <= len(heading.group(1))))
-                or _SESSION_ID_LABEL_RE.search(next_line)
-                or LINEAGE_MARKER.match(next_line)
-                or PROMOTION_MARKER.match(next_line)
-            ):
-                break
-            # Only unheaded prose ends at an independent Markdown block.
-            if plain_block:
-                if first_non_space is None or _THEMATIC_BREAK.fullmatch(next_line):
-                    break
-                next_column = _list_item_column(next_line)
-                if next_column is not None and next_column <= boundary_column:
-                    break
-            end += 1
-        index = end
+        index = _session_block_end(lines, index, blocks, deletion_barriers=protected)
         removed_entries += 1
     return _Scrubbed(_retain_lines(lines, retained), removed_entries, removed_lines)
 
