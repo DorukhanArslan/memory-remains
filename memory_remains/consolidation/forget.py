@@ -833,13 +833,27 @@ def hash_memory_content(content: str) -> str:
 
 def commit_memory_content(path: Path, *, expected_content: str, content: str | None, label: str) -> None:
     """``commitMemoryContent``: replace (or, with ``None``, remove) a file only if it still holds ``expected_content``."""
-    _publish_memory_content(path, expected_content=expected_content, expected_hash=_hash_memory_content(expected_content),
-                            content=content, temp_prefix=f".{path.name}.forget",
-                            conflict_message=f"{label} changed before the memory forget rewrite could commit")
+    expected = expected_content.encode("utf-8", errors="surrogateescape")
+    _publish_memory_content(
+        path,
+        expected_content=expected,
+        expected_hash=_hash_memory_content(expected),
+        content=content.encode("utf-8", errors="surrogateescape") if content is not None else None,
+        temp_prefix=f".{path.name}.forget",
+        conflict_message=f"{label} changed before the memory forget rewrite could commit",
+    )
 
 
 def _read_text(path: Path) -> str:
-    return path.read_bytes().decode("utf-8", errors="replace")
+    # Keep invalid bytes distinct during selection and restore them when publishing retained lines.
+    return path.read_bytes().decode("utf-8", errors="surrogateescape")
+
+
+def _indexed_text(text: str) -> str:
+    # Ingestion and SQLite count a truncated sequence as one replacement character.
+    if not re.search(r"[\udc80-\udcff]", text):
+        return text
+    return text.encode("utf-8", errors="surrogateescape").decode("utf-8", errors="replace")
 
 
 @dataclass
@@ -1008,6 +1022,7 @@ def _forget_workspace_memory(
 
     corpus_rewrites: list[_Rewrite] = []
     corpus_snippets: set[str] = set()
+    indexed_snippets: set[str] = set()
     removed_corpus_lines = 0
     try:
         corpus_files = sorted(
@@ -1029,11 +1044,13 @@ def _forget_workspace_memory(
                 retained.append(index)
                 continue
             snippet_match = _CORPUS_SNIPPET_RE.match(js_trim_end(line))
-            snippet = js_trim(snippet_match.group(1)) if snippet_match else None
+            snippet = js_trim(snippet_match.group(1)) if snippet_match else ""
+            indexed = _indexed_text(snippet)
             # Ingestion only admits snippets of at least 12 characters; shorter malformed corpus rows
             # must never trigger broad substring deletion.
-            if snippet and utf16_len(snippet) >= 12:
+            if utf16_len(indexed) >= 12:
                 corpus_snippets.add(snippet)
+                indexed_snippets.add(indexed)
         if len(retained) != len(lines):
             removed_corpus_lines += len(lines) - len(retained)
             rewritten = _retain_lines(lines, retained)
@@ -1047,12 +1064,12 @@ def _forget_workspace_memory(
                 )
             )
 
-    def scrub(content: str) -> _Scrubbed:
+    def scrub(content: str, *, indexed: bool = False) -> _Scrubbed:
         return scrub_memory_content(
             content=content,
             entry_keys=entry_keys,
             session_ids=session_ids,
-            corpus_snippets=corpus_snippets,
+            corpus_snippets=indexed_snippets if indexed else corpus_snippets,
             agent_id=agent_id,
         )
 
@@ -1197,7 +1214,7 @@ def _forget_workspace_memory(
             removed_paths={rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove},
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
-            matches_memory=lambda content: scrub(content).content != content,
+            matches_memory=lambda content: scrub(content, indexed=True).content != content,
             db=db,
         )
 
