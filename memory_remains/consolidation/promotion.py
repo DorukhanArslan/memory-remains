@@ -37,6 +37,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from memory_remains.bootstrap._js import (
     js_json_stringify,
     js_to_well_formed,
+    js_trim,
     js_trim_end,
     locale_sort_key,
     utf16_len,
@@ -1565,9 +1566,8 @@ def _utf16_last_index_of(value: str, needle: str) -> int:
 
 
 def _format_promoted_snippet_for_memory(raw_snippet: str, max_tokens: int) -> str:
-    normalized = re.sub(
-        r"^[-*+] +", "", normalize_snippet(raw_snippet or "(no snippet captured)")
-    ).strip()
+    snippet = normalize_snippet(raw_snippet or "(no snippet captured)")
+    normalized = js_trim(re.sub(r"^[-*+] +", "", snippet))
     truncated = _truncate_promoted_snippet(normalized or "(no snippet captured)", max_tokens)
     # A hard cut inside a surrogate pair leaves a lone surrogate; Node's UTF-8 write
     # of MEMORY.md turns it into U+FFFD (same UTF-16 length, same bytes).
@@ -1753,10 +1753,13 @@ def _rehydrate_promotion_candidate(
 ) -> PromotionCandidate | None:
     for source_path in _resolve_short_term_source_path_candidates(workspace_dir, candidate.path):
         try:
-            raw_source = source_path.read_text(encoding="utf-8")
+            with source_path.open(encoding="utf-8", newline="") as source:
+                raw_source = source.read()
         except FileNotFoundError:
             continue
-        lines = raw_source.splitlines()
+        # Use the same physical lines as daily ingestion. Unicode separators
+        # inside a claim must not move its citation or change its text.
+        lines = re.split(r"\r?\n", raw_source)
         relocated = _relocate_candidate_range(lines, candidate)
         if relocated is None:
             continue

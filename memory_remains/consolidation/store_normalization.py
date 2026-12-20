@@ -10,8 +10,8 @@ import math
 import re
 from typing import Any
 
-from memory_remains.bootstrap._js import JS_SPACE, js_trim
-from memory_remains.consolidation._util import clamp_score, iso_ms
+from memory_remains.bootstrap._js import js_trim
+from memory_remains.consolidation._util import clamp_score, iso_ms, normalize_snippet
 from memory_remains.consolidation.concepts import MAX_CONCEPT_TAGS, derive_concept_tags
 from memory_remains.consolidation.policy import _UNDEFINED, _js_number
 from memory_remains.consolidation.recall import (
@@ -123,7 +123,7 @@ def normalize_short_term_recall_store(
         last_at = entry["lastRecalledAt"] if isinstance(entry.get("lastRecalledAt"), str) else now_iso
         claim = _nonblank(entry.get("claimHash"))
         project = normalize_project_key_list(entry.get("projectKey"))
-        snippet = re.sub(JS_SPACE + "+", " ", js_trim(entry["snippet"])) if isinstance(entry.get("snippet"), str) else ""
+        snippet = normalize_snippet(entry["snippet"]) if isinstance(entry.get("snippet"), str) else ""
         if snippet and is_contaminated_dreaming_snippet(
             snippet, allow_transcript_turn_snippet=bool(_CORPUS_PATH.search(path))):
             continue
