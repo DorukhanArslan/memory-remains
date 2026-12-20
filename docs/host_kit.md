@@ -91,6 +91,8 @@ The worker uses [OpenClaw’s scheduling rules](https://github.com/openclaw/open
 | A recurring check falls outside `active_hours` | The worker skips that occurrence. The start is inclusive and the end is exclusive. Omit the window to run at any hour. |
 | The app missed checks during downtime | The first overdue job runs after two minutes. The worker spaces additional jobs five seconds apart. Each job runs once. |
 
+A temporary storage error after a check triggers one retry of the receipt write. Your reply and delivery callbacks run only once for that claim. If the worker stops before it can save a receipt, the next scan or scheduler startup can release the claim once storage is available and the worker is known to have stopped. Check the run history for an error with `deliveryStatus: unknown` before sending a replacement yourself. The scheduler skips the interrupted occurrence and keeps later checks eligible. A live worker or an older claim without enough ownership information stays reserved.
+
 `HostSessionRunner` and managed sessions report work in the same process automatically. Wrap other turns in `with kit.agent_activity(session):`. For work in another service, pass a synchronous `is_agent_busy` function to `heartbeat_scheduler()`. It must return a boolean.
 
 - **Reply.** Read `run.turn.message` in `check(run)`. Return `"NO_REPLY"` or `None` for silence. Direct delivery preserves `HEARTBEAT_OK` as text. Repeated alerts can reach `notify(text)` each time. Choose an authorized destination, set timeouts on external calls and raise an exception if delivery fails.
