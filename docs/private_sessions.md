@@ -35,6 +35,8 @@ A flag alone cannot move an ordinary chat to volatile storage or erase its earli
 
 ## Search and maintenance
 
+When search finds archived transcripts, the SDK resolves their identities before checking current conversation visibility and child ownership. If a private destination becomes shared during archive lookup, private recall withholds session hits. With the `configured` corpus, authorized workspace notes can still appear.
+
 With [HostKit](host_kit.md), pass the session on every call. Authorized search hits remain available. A private search contributes no recall counts, query hashes, recorded or skipped recall events, or Dreaming jobs. This covers legacy tracking with `dreaming_enabled=True` and automatic Dreaming with `dreaming=True`. If the catalog privacy check fails, the search skips recall recording. An application calling the search tool directly must supply its trusted `agent_session_key`. For a retained conversation, include its ID in `MemorySearchToolContext.requester_session_id` as well.
 
 Private sessions skip automatic and forced flushes. Resetting one preserves its private flag and skips the session note. Explicitly permitted tools such as `append_daily_note` still write shared files. Withhold write tools during private turns or open a kit with `FeatureFlags(curated_memory_writes=False)` in its memory configuration. Review provider, callback and application logging separately.
