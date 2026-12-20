@@ -22,6 +22,7 @@ from typing import Any, Literal
 from memory_remains.client import Memory
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
+from memory_remains.consolidation.origins import IndexRevisionFence
 from memory_remains.flags import FeatureFlags
 from memory_remains.host.kit import HostKit
 from memory_remains.host.lifecycle import (
@@ -88,6 +89,7 @@ class ManagedHostSession:
     @classmethod
     def open(cls, workspace_dir: str | Path, *, catalog: MemorySessionCatalog,
              config: MemoryConfig | None = None, source_policy: Mapping[str, Any] | None = None,
+             revision_fence: IndexRevisionFence | None = None,
              artifact_provenance: MemoryArtifactProvenanceStore | None = None,
              scheduler: Scheduler | None = None, monotonic: Callable[[], float] = time.monotonic,
              identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
@@ -114,7 +116,7 @@ class ManagedHostSession:
         index = config.resolved_store_path().resolve()
         ledger = artifact_provenance or MemoryArtifactProvenanceStore(index.with_name(f"{index.stem}.provenance.sqlite"))
         store = ManagedSQLiteMemoryStore(config, workspace, artifact_provenance=ledger, runtime_identity=identity,
-                                        memory_publication=memory_publication)
+                                        memory_publication=memory_publication, revision_fence=revision_fence)
         controller = SessionPublicationController(store, workspace, catalog, scheduler=scheduler, monotonic=monotonic)
         store.bind_session_publication(controller)
         memory = Memory(config, workspace, store, SessionVisibilityContext.from_catalog(catalog), policy)

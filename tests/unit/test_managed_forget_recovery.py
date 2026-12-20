@@ -248,13 +248,10 @@ def test_failed_real_recovery_keeps_durable_invalidation_and_actual_error(tmp_pa
         store.close()
 
 
-@pytest.mark.parametrize("publication,explicit_predicate,expected", [
-    ("on-search", None, {"retained-session"}),
-    ("on-search", False, {"selected-session", "retained-session"}),
-    ("on-write", None, {"selected-session", "retained-session"}),
-])
+@pytest.mark.parametrize("publication", ["on-search", "on-write"])
+@pytest.mark.parametrize("explicit_predicate", [None, False, True])
 def test_managed_producer_reads_existing_owned_tombstones_without_catalog_mirroring(
-    tmp_path, publication, explicit_predicate, expected,
+    tmp_path, publication, explicit_predicate,
 ):
     root = tmp_path / "workspace"
     root.mkdir()
@@ -266,6 +263,7 @@ def test_managed_producer_reads_existing_owned_tombstones_without_catalog_mirror
         catalog.append_message(session_id, {"role": "user", "content": f"Actual {session_id} transcript."},
             session_key=key, event_id=f"{session_id}:1", now_ms=NOW)
     callback = None if explicit_predicate is None else lambda _session_id: explicit_predicate
+    expected = set() if explicit_predicate else {"retained-session"}
     workspace = MemoryWorkspace(root, session_catalog=catalog,
         is_session_forgotten=callback, index_sources=["memory", "sessions"])
     store = ManagedSQLiteMemoryStore(config, workspace, memory_publication=publication)
@@ -284,8 +282,9 @@ def test_managed_producer_reads_existing_owned_tombstones_without_catalog_mirror
         assert all(any(session_id in row["text"] for row in published) for session_id in expected)
         if callback is not None:
             assert workspace.is_session_forgotten is callback
-        if publication == "on-write":
-            assert workspace.is_session_forgotten is None
+        else:
+            assert workspace.is_session_forgotten("selected-session")
+            assert not workspace.is_session_forgotten("retained-session")
     finally:
         store.close()
 

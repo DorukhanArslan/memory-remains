@@ -40,7 +40,11 @@ from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, read_memory_preimages
 from memory_remains.consolidation.markers import LINEAGE_MARKER_PREFIXES, PROMOTION_MARKER_PREFIXES
-from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
+from memory_remains.consolidation.origins import (
+    MemoryEntryOrigin,
+    MemoryEntryOriginLedger,
+    normalize_ledger_agent_id,
+)
 from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
@@ -55,8 +59,12 @@ from memory_remains.consolidation.store import (
     read_recall_store,
     recall_store_path,
 )
-from memory_remains.index.identity import INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
-from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
+from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
+from memory_remains.session_artifacts import (
+    is_session_archive_artifact_name,
+    parse_usage_counted_session_id_from_file_name,
+)
+from memory_remains.session_catalog import normalize_session_agent_id
 from memory_remains.session_entry import (
     SessionEntry,
     build_session_entry,
@@ -145,10 +153,6 @@ class MemorySessionTarget:
     participants: tuple[Mapping[str, Any], ...] = ()
 
 
-def _normalize_agent_id(value: str) -> str:
-    return js_trim(value).lower()
-
-
 def resolve_memory_session_targets(
     agent_id: str,
     *,
@@ -186,7 +190,8 @@ def resolve_memory_session_targets(
             return -1 if left.created_at < right.created_at else 1
         return locale_compare(left.session_id, right.session_id)
 
-    mine = [i for i in instances if _normalize_agent_id(i.agent_id) == _normalize_agent_id(agent_id)]
+    owner = normalize_ledger_agent_id(agent_id)
+    mine = [i for i in instances if normalize_ledger_agent_id(i.agent_id) == owner]
     for instance in sorted(mine, key=cmp_to_key(compare)):
         identities = list(instance.participants)
         source = instance.hook_external_content_source
@@ -719,6 +724,7 @@ def plan_memory_index(
     session_ids: set[str],
     excluded_session_ids: set[str],
     matches_memory: Callable[[str], bool],
+    archive_sessions: Mapping[str, str] | None = None,
     db: Any | None = None,
 ) -> IndexPlan:
     """``planMemoryIndex``: indexed sources and cache rows selected for a purge.
@@ -728,6 +734,48 @@ def plan_memory_index(
     """
     if store is None:
         return IndexPlan()
+    catalog_agent = normalize_session_agent_id(agent_id)
+    index_agent = getattr(getattr(store, "config", None), "agent_id", None)
+    owns_catalog = (
+        isinstance(index_agent, str) and normalize_ledger_agent_id(index_agent) == normalize_ledger_agent_id(agent_id)
+    )
+    # Distinct owners can share a catalog path. Even a literal match for
+    # sessions/team-ops/ may belong to a store configured for team.ops.
+    catalog_collision = (
+        isinstance(index_agent, str) and not owns_catalog and normalize_session_agent_id(index_agent) == catalog_agent
+    )
+
+    def matches_index_path(path: str, source: str, archive_owner: str | None) -> bool:
+        if source != "sessions" or not session_ids:
+            return references_session(path, agent_id, session_ids)
+        if catalog_collision:
+            return False
+        if archive_owner is not None:
+            # The committed source owns its archive identity. The live catalog
+            # may have changed since publication or since the preview.
+            return owns_catalog and (archive_owner in session_ids or archive_owner in excluded_session_ids)
+        if path.startswith("sessions/"):
+            owner, separator, name = path.removeprefix("sessions/").partition("/")
+            if not separator:
+                # Archives beside the catalog have no agent directory.
+                if not owns_catalog:
+                    return False
+                name = owner
+            elif owner != agent_id and not (owns_catalog and owner == catalog_agent):
+                return False
+            if separator and name.endswith(".jsonl"):
+                # Live SQLite IDs are opaque, including slashes and citation delimiters.
+                session_id = name.removesuffix(".jsonl")
+                return session_id in session_ids or session_id in excluded_session_ids
+            if is_session_archive_artifact_name(name):
+                session_id = archive_sessions.get(name) if archive_sessions else None
+                if session_id is None:
+                    session_id = parse_usage_counted_session_id_from_file_name(name)
+                return session_id in session_ids or session_id in excluded_session_ids
+        return references_session(path, agent_id, session_ids) or references_session(
+            path, agent_id, excluded_session_ids
+        )
+
     with _index_snapshot(store, db) as db:
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
@@ -738,20 +786,26 @@ def plan_memory_index(
             for path, text in db.execute("SELECT path, text FROM chunks WHERE source = 'memory'")
             if path not in changed and matches_memory(text)
         )
+        # Read ownership in the same snapshot as the rows being purged.
+        # Legacy and external indexes can still have only path metadata.
+        has_owners = _index_table_exists(db, INDEX_ARCHIVE_OWNERS_TABLE)
+        chunk_query = (
+            f"SELECT c.id, c.path, c.source, a.session_id FROM chunks c "
+            f"LEFT JOIN {INDEX_ARCHIVE_OWNERS_TABLE} a USING (source, path) ORDER BY c.rowid"
+            if has_owners else "SELECT id, path, source, NULL FROM chunks ORDER BY rowid"
+        )
         chunks = [
             (chunk_id, path, source)
-            for chunk_id, path, source in db.execute(
-                "SELECT id, path, source FROM chunks ORDER BY rowid"
-            )
-            if path in changed
-            or references_session(path, agent_id, session_ids)
-            or (
-                bool(session_ids)
-                and source == "sessions"
-                and references_session(path, agent_id, excluded_session_ids)
-            )
+            for chunk_id, path, source, archive_owner in db.execute(chunk_query)
+            if path in changed or matches_index_path(path, source, archive_owner)
         ]
         removed_session_paths = {path for _id, path, source in chunks if source == "sessions"}
+        if has_owners and owns_catalog and session_ids:
+            # An empty projection has a published path but no chunks.
+            removed_session_paths.update(
+                path for path, owner in db.execute(f"SELECT path, session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE}")
+                if owner in session_ids or owner in excluded_session_ids
+            )
         sources = [
             (path, source)
             for path, source in db.execute("SELECT path, source FROM paths_fts")
@@ -1205,6 +1259,12 @@ def _forget_workspace_memory(
                 excluded_session_ids.add(entry.session_id)
 
     changed_paths = {rewrite.relative_path for rewrite in [*memory_rewrites, *corpus_rewrites]}
+    catalog = getattr(store, "session_catalog", None)
+    archive_sessions = (
+        catalog.archive_session_ids()
+        if catalog is not None and catalog.agent_id == normalize_session_agent_id(agent_id) and session_ids
+        else None
+    )
 
     def current_index_plan(db: Any | None = None) -> IndexPlan:
         return plan_memory_index(
@@ -1214,6 +1274,7 @@ def _forget_workspace_memory(
             removed_paths={rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove},
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
+            archive_sessions=archive_sessions,
             matches_memory=lambda content: scrub(content, indexed=True).content != content,
             db=db,
         )

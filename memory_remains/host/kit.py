@@ -54,6 +54,7 @@ from memory_remains.bootstrap.files import (
 from memory_remains.client import Memory
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
+from memory_remains.consolidation.origins import IndexRevisionFence
 from memory_remains.current_time import DEFAULT_TIME_FORMAT, TimeFormat, resolve_time_format, resolve_user_timezone
 from memory_remains.curation import CurationPolicy, MemoryCurator
 from memory_remains.embeddings.base import EmbeddingProvider
@@ -343,6 +344,7 @@ class HostKit:
         *,
         embedding_provider: EmbeddingProvider | None = None,
         config: MemoryConfig | None = None,
+        revision_fence: IndexRevisionFence | None = None,
         session_catalog: MemorySessionCatalog | None = None,
         session_visibility: SessionVisibilityContext | None = None,
         source_policy: Mapping[str, Any] | None = None,
@@ -359,6 +361,7 @@ class HostKit:
             Path(workspace_dir),
             embedding_provider=embedding_provider,
             config=config,
+            revision_fence=revision_fence,
             initialize=False,
             reindex=False,
             session_catalog=session_catalog,
