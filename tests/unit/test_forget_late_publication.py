@@ -4,7 +4,7 @@ from contextlib import closing
 
 import pytest
 
-from memory_remains import MemoryConfig
+from memory_remains import Memory, MemoryConfig
 from memory_remains.consolidation import forget
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 from memory_remains.embeddings import FakeEmbeddingProvider
@@ -205,3 +205,128 @@ def test_retry_removes_late_quote_after_its_only_citation_was_deleted(tmp_path, 
     reopened.reindex(MemoryWorkspace(root), force=True)
     assert not any(apply(reopened).artifacts.values())
     check(reopened, set())
+
+
+@pytest.mark.parametrize("split", [False, True], ids=["shared", "split"])
+@pytest.mark.parametrize(
+    "retries", [[["first", "second"]], [["first"], ["second"]]], ids=["full", "subset"]
+)
+def test_retry_preserves_clean_rows_published_on_reopen(tmp_path, monkeypatch, split, retries):
+    root = tmp_path / "workspace"
+    (root / "memory").mkdir(parents=True)
+    first = root / "MEMORY.md"
+    second = root / "memory/second.md"
+    first.write_text("- Session ID: first; User: Remove unwanted473.\n- Keep retained447.\n")
+    second.write_text("- Session ID: second; User: Remove unwanted871.\n- Keep retained862.\n")
+    config = MemoryConfig(root, flags=FeatureFlags(vector_search=False))
+    path = tmp_path / "origins.sqlite" if split else config.resolved_store_path()
+
+    def open_memory():
+        ledger = MemoryEntryOriginLedger(lambda _: path)
+        return Memory.from_workspace(
+            root, config=config, revision_fence=ledger.revision_fence("main")
+        )
+
+    def apply(memory, selected, *, dry_run=False):
+        return forget.forget_memory_entries(
+            config=config,
+            agent_id="main",
+            origins=memory.store.revision_fence.ledger,
+            session_ids=selected,
+            store=memory.store,
+            dry_run=dry_run,
+        )
+
+    def check(memory, *, cleaned):
+        expected = {
+            "unwanted473": [] if cleaned else ["MEMORY.md"],
+            "unwanted871": [] if cleaned else ["memory/second.md"],
+            "retained447": ["MEMORY.md"],
+            "retained862": ["memory/second.md"],
+        }
+        with closing(memory.store.connect()) as db:
+            query = "SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH ?"
+            for term, paths in expected.items():
+                assert db.execute(query, (term,)).fetchone() == (len(paths),), term
+        for term, paths in expected.items():
+            assert [r["path"] for r in memory.search(term)["results"]] == paths, term
+        if cleaned:
+            assert first.read_text() == "- Keep retained447.\n"
+            assert second.read_text() == "- Keep retained862.\n"
+
+    commit = forget.commit_memory_content
+
+    def interrupt_after_rewrites(*args, **kwargs):
+        commit(*args, **kwargs)
+        if "unwanted" not in first.read_text() + second.read_text():
+            raise InterruptedError("after both source rewrites")
+
+    with open_memory() as memory, monkeypatch.context() as hook:
+        check(memory, cleaned=False)
+        hook.setattr(forget, "commit_memory_content", interrupt_after_rewrites)
+        with pytest.raises(InterruptedError, match="after both source rewrites"):
+            apply(memory, ["first", "second"])
+
+    # Opening the workspace publishes clean rows before Forget can finish its pending purge.
+    for selected in retries:
+        with open_memory() as memory:
+            check(memory, cleaned=True)
+            preview = apply(memory, selected, dry_run=True)
+            report = apply(memory, selected)
+            check(memory, cleaned=True)
+            assert preview.artifacts == report.artifacts
+            assert report.artifacts["indexChunks"] == 0
+    with open_memory() as memory:
+        check(memory, cleaned=True)
+
+
+@pytest.mark.parametrize("interrupt", [False, True], ids=["final-purge", "retry"])
+def test_mixed_publication_keeps_clean_note_and_removes_stale_corpus(
+    tmp_path, monkeypatch, interrupt
+):
+    """A single refresh can see the rewritten note and the old corpus."""
+    root = tmp_path / "workspace"
+    note = root / "MEMORY.md"
+    corpus = root / "memory/.dreams/session-corpus/2026-08-26.txt"
+    corpus.parent.mkdir(parents=True)
+    quote = "User: Remove unwanted473 from the notes."
+    kept = b"Keep retained447.\r\nTruncated \xe2\x98"
+    note.write_bytes(f"- Candidate: {quote}\r\n".encode() + kept)
+    corpus.write_text(f"[main/sessions/main/target#L1] {quote}\n")
+    config = MemoryConfig(root, flags=FeatureFlags(vector_search=False))
+    ledger = MemoryEntryOriginLedger(lambda _: config.resolved_store_path())
+    store = SQLiteMemoryStore(config, None, revision_fence=ledger.revision_fence("main"))
+    workspace = MemoryWorkspace(root)
+    store.reindex(workspace)
+
+    def apply():
+        return forget.forget_memory_entries(
+            config=config, agent_id="main", origins=ledger, session_ids=["target"], store=store
+        )
+
+    commit = forget.commit_memory_content
+
+    def publish_between_rewrites(source, **kwargs):
+        commit(source, **kwargs)
+        if source == note:
+            assert note.read_bytes() == kept
+            store.reindex(workspace, force=True)
+            assert [r.path for r in store.search("unwanted473")] == [
+                corpus.relative_to(root).as_posix()
+            ]
+        elif interrupt:
+            raise InterruptedError("after corpus deletion")
+
+    with monkeypatch.context() as hook:
+        hook.setattr(forget, "commit_memory_content", publish_between_rewrites)
+        if interrupt:
+            with pytest.raises(InterruptedError, match="after corpus deletion"):
+                apply()
+        else:
+            apply()
+    if interrupt:
+        apply()
+    assert note.read_bytes() == kept and not corpus.exists()
+    assert store.search("unwanted473") == []
+    assert [r.path for r in store.search("retained447")] == ["MEMORY.md"]
+    assert not any(apply().artifacts.values())

@@ -371,8 +371,9 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
 class _MarkdownBoundaries:
     opaque: set[int] = field(default_factory=set)
     indented_code: dict[int, int] = field(default_factory=dict)
-    paragraph_ends: set[int] = field(default_factory=set)
+    needs_blank_after: set[int] = field(default_factory=set)
     item_ends: dict[int, int] = field(default_factory=dict)
+    outer_item_ends: dict[int, int] = field(default_factory=dict)
     setext_levels: dict[int, int] = field(default_factory=dict)
 
 
@@ -399,8 +400,15 @@ def _markdown_boundaries(content: str) -> _MarkdownBoundaries:
             if token.type == "code_block":
                 blocks.indented_code[start] = end
         elif token.type == "paragraph_open":
-            blocks.paragraph_ends.add(end - 1)
+            blocks.needs_blank_after.add(end - 1)
+        elif token.type == "html_block":
+            # A selected section can lie inside a blank-terminated HTML block.
+            # Cutting it short must not let the HTML consume the following code.
+            blocks.needs_blank_after.update(range(start, end - 1))
         elif token.type == "list_item_open":
+            # For "- 1. ..." the outer item opens first and can absorb later
+            # code. Only the innermost item bounds deletion at this line.
+            blocks.outer_item_ends.setdefault(start, end)
             blocks.item_ends[start] = end
         elif token.type == "heading_open" and token.markup in ("-", "="):
             blocks.setext_levels[start] = 1 if token.markup == "=" else 2
@@ -443,9 +451,8 @@ def _retain_markdown(lines: list[str], retained: list[int], blocks: _MarkdownBou
                 ending = "\r\n" if lines[last].endswith("\r") else "\n"
                 before = len(rows) - (offset - gap)
                 separator = "<!-- -->" + ending + "".join(blanks)
-                # Indented code cannot interrupt a paragraph. Keep the separator
-                # or just the removed heading's line ending.
-                if gap == offset and retained[gap - 1] in blocks.paragraph_ends:
+                # Keep the original separator or the removed heading's line ending.
+                if gap == offset and retained[gap - 1] in blocks.needs_blank_after:
                     rows.extend(blanks or [ending])
                     separator = "<!-- -->" + (ending if blanks else "")
                 if blocks.item_ends:
@@ -469,7 +476,7 @@ def _retain_markdown(lines: list[str], retained: list[int], blocks: _MarkdownBou
                 list_end = 0
                 row += length
                 continue
-        list_end = max(list_end, after.item_ends.get(row, 0))
+        list_end = max(list_end, after.outer_item_ends.get(row, 0))
         row += 1
     return "".join(rows)
 
@@ -778,12 +785,12 @@ def _purge_receipts(
     ]
 
 
-def _read_purges(db: Any, receipts: Sequence[bytes]) -> tuple[int, set[str], set[str]]:
+def _read_purges(db: Any, receipts: Sequence[bytes]) -> tuple[int, dict[str, str | None], set[str]]:
     """Recover paths even when the only source citation disappeared before a crash."""
-    changed: set[str] = set()
+    expected: dict[str, str | None] = {}
     removed: set[str] = set()
     if not receipts or not _index_table_exists(db, INDEX_FORGET_PURGES_TABLE):
-        return 0, changed, removed
+        return 0, expected, removed
     pending = set()
     completed = 0
     for start in range(0, len(receipts), 500):
@@ -799,15 +806,22 @@ def _read_purges(db: Any, receipts: Sequence[bytes]) -> tuple[int, set[str], set
     for group in pending:
         (paths,) = db.execute(f"SELECT paths FROM {INDEX_FORGET_REWRITES_TABLE} WHERE id=?", (group,)).fetchone()
         rewrites, deletions = json.loads(paths)
-        changed.update(rewrites)
+        for path in rewrites:
+            # Older receipts recorded only paths. Conflicting groups also
+            # lack a single known clean version and require a conservative purge.
+            digest = rewrites[path] if isinstance(rewrites, dict) else None
+            if expected.setdefault(path, digest) != digest:
+                expected[path] = None
+        for path in deletions:
+            expected[path] = None
         removed.update(deletions)
-    return completed, changed, removed
+    return completed, expected, removed
 
 
 def _record_purges(
-    db: Any, receipts: Sequence[bytes], pending_rewrites: tuple[set[str], set[str]] | None,
+    db: Any, receipts: Sequence[bytes], pending_rewrites: tuple[dict[str, str], set[str]] | None,
 ) -> None:
-    # One temporary path list per operation, even for thousands of selected sessions.
+    # One temporary set of source fingerprints per operation, shared by all selected sessions.
     # The final purge replaces these references with completed receipts atomically.
     db.execute(
         f"CREATE TABLE IF NOT EXISTS {INDEX_FORGET_REWRITES_TABLE} (id INTEGER PRIMARY KEY, paths TEXT NOT NULL)"
@@ -818,7 +832,8 @@ def _record_purges(
     )
     group = None
     if pending_rewrites:
-        paths = json.dumps([sorted(entries) for entries in pending_rewrites])
+        hashes, removed = pending_rewrites
+        paths = json.dumps([hashes, sorted(removed)], sort_keys=True)
         group = db.execute(f"INSERT INTO {INDEX_FORGET_REWRITES_TABLE} (paths) VALUES (?)", (paths,)).lastrowid
     db.executemany(
         f"INSERT INTO {INDEX_FORGET_PURGES_TABLE} (receipt, pending) VALUES (?, ?) "
@@ -920,9 +935,21 @@ def plan_memory_index(
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
         # metadata so we never buffer a whole note or decode session transcripts.
-        completed, changed, removed = _read_purges(db, prior_receipts)
-        changed.update(changed_paths)
+        completed, pending, removed = _read_purges(db, prior_receipts)
+        changed = set(changed_paths)
         removed.update(removed_paths)
+        # A reader may have already published the cleaned files on reopen.
+        # Check each source separately. A matching hash only overrides the
+        # pending path, never a new change or a direct match for the target.
+        clean: set[tuple[str, str]] = set()
+        if pending and _index_table_exists(db, INDEX_SOURCES_TABLE):
+            lookup = (
+                f"SELECT source FROM {INDEX_SOURCES_TABLE} "
+                "WHERE source IN ('memory', 'sessions') AND path=? AND hash=?"
+            )
+            for path, digest in pending.items():
+                if digest:
+                    clean.update((source, path) for (source,) in db.execute(lookup, (path, digest)))
         changed.update(
             path
             for path, text in db.execute("SELECT path, text FROM chunks WHERE source = 'memory'")
@@ -939,7 +966,11 @@ def plan_memory_index(
         chunks = [
             (chunk_id, path, source)
             for chunk_id, path, source, archive_owner in db.execute(chunk_query)
-            if path in changed or matches_index_path(path, source, archive_owner)
+            if (
+                path in changed
+                or (path in pending and (source, path) not in clean)
+                or matches_index_path(path, source, archive_owner)
+            )
         ]
         removed_session_paths = {path for _id, path, source in chunks if source == "sessions"}
         if has_owners and owns_catalog and session_ids:
@@ -975,7 +1006,7 @@ def purge_memory_index(
     *,
     replan: Callable[[Any], IndexPlan] | None = None,
     receipts: Sequence[bytes] = (),
-    pending_rewrites: tuple[set[str], set[str]] | None = None,
+    pending_rewrites: tuple[dict[str, str], set[str]] | None = None,
 ) -> bool:
     """Purge index rows and unattributed cache vectors in one transaction.
 
@@ -1425,11 +1456,11 @@ def _forget_workspace_memory(
     removed_paths = {rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove}
     receipts = _purge_receipts(ledger, agent_id, session_ids, workspace) if store is not None and session_ids else []
 
-    def current_index_plan(db: Any | None = None) -> IndexPlan:
+    def current_index_plan(db: Any | None = None, *, after_rewrite: bool = False) -> IndexPlan:
         return plan_memory_index(
             store,
             agent_id=agent_id,
-            changed_paths=changed_paths,
+            changed_paths=set() if after_rewrite and receipts else changed_paths,
             removed_paths=removed_paths,
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
@@ -1512,11 +1543,20 @@ def _forget_workspace_memory(
     pending_cleanup = fence_existing or set(receipts) != set(committed_receipts)
     receipts = committed_receipts
 
-    def purge_index(*, pending_rewrites: bool) -> IndexPlan:
+    def purge_index(*, after_rewrite: bool = False) -> IndexPlan:
         plan = IndexPlan()
+        pending = None
+        if changed_paths and receipts and not after_rewrite:
+            # Match the indexer's replacement decoding, including truncated UTF-8.
+            hashes = {
+                rewrite.relative_path: hash_memory_content(_indexed_text(rewrite.content))
+                for rewrite in [*memory_rewrites, *corpus_rewrites]
+                if not rewrite.remove
+            }
+            pending = (hashes, removed_paths)
         purge_memory_index(
-            store, plan, replan=current_index_plan, receipts=receipts,
-            pending_rewrites=(changed_paths, removed_paths) if pending_rewrites else None,
+            store, plan, replan=lambda db: current_index_plan(db, after_rewrite=after_rewrite),
+            receipts=receipts, pending_rewrites=pending,
         )
         if plan.chunks or plan.sources:
             fence = getattr(store, "revision_fence", None)
@@ -1525,7 +1565,7 @@ def _forget_workspace_memory(
                 fence.bump()
         return plan
 
-    committed = purge_index(pending_rewrites=bool(changed_paths))
+    committed = purge_index()
     report.artifacts.update(
         indexChunks=len(committed.chunks), indexSources=len(committed.sources),
         ftsRows=committed.fts_rows, embeddingCacheRows=committed.embedding_cache_rows,
@@ -1556,9 +1596,9 @@ def _forget_workspace_memory(
         )
     if changed_paths and store is not None:
         # A publisher can start after the first purge and still read the old
-        # files. Fence those in-flight batches and remove any rows or cache
-        # entries that won the race before certifying the rewritten sources.
-        late = purge_index(pending_rewrites=False)
+        # files. Fence those in-flight batches, but keep a publication that
+        # already matches the clean source fingerprints in the pending group.
+        late = purge_index(after_rewrite=True)
         report.artifacts["indexChunks"] += len(late.chunks)
         report.artifacts["indexSources"] += len(late.sources)
         report.artifacts["ftsRows"] += late.fts_rows
