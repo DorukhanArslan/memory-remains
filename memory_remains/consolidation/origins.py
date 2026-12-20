@@ -70,6 +70,36 @@ class MemorySessionTombstone:
     created_at: int
 
 
+def read_owned_session_tombstones(
+    path: Path, agent_id: str, session_ids: Sequence[str],
+) -> Iterator[MemorySessionTombstone]:
+    """Read markers by ledger identity, including case variants, in bounded batches."""
+    if not session_ids or not path.exists():
+        return
+    agent = normalize_ledger_agent_id(agent_id)
+    # The host catalog has a table of the same name with a different schema.
+    # Never create an origins table or copy markers into that catalog.
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
+        db.execute("BEGIN")
+        if db.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones'"
+        ).fetchone() is None:
+            return
+        columns = {row[1] for row in db.execute("PRAGMA table_info(memory_session_tombstones)")}
+        if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
+            return
+        for start in range(0, len(session_ids), 500):
+            batch = session_ids[start:start + 500]
+            marks = ",".join("?" * len(batch))
+            for row in db.execute(
+                "SELECT session_id, agent_id, reason, created_at FROM memory_session_tombstones "
+                f"WHERE session_id IN ({marks})",
+                batch,
+            ):
+                if normalize_ledger_agent_id(row[1]) == agent:
+                    yield MemorySessionTombstone(*row)
+
+
 @dataclass(frozen=True)
 class MemoryEntryOrigin:
     """``MemoryEntryOrigin``: one session that contributed to one promoted entry."""
@@ -363,6 +393,7 @@ class MemoryEntryOriginLedger:
         session_ids: Sequence[str],
         *,
         is_current: Callable[[list[MemoryEntryOrigin]], bool],
+        fence_existing: bool = True,
         reason: str = "forgotten",
         created_at: int | None = None,
     ) -> bool:
@@ -370,16 +401,15 @@ class MemoryEntryOriginLedger:
 
         One immediate transaction: the agent's origin rows are read inside it, ``is_current`` decides
         whether the lineage the forget planned against still holds (``False`` rolls back and returns
-        ``False``: the caller plans again), the sessions are tombstoned and the index revision is bumped
-        (:meth:`record_session_tombstones` bumps when a tombstone is new; a session that was already
-        tombstoned still bumps, so every forget fences a rebuild that started before it).
+        ``False``: the caller plans again). New markers always fence earlier rebuilds. By default,
+        existing markers also advance the fence. A completed Forget with no pending work can
+        revalidate ownership and lineage without advancing the clock.
         """
         unique = list(dict.fromkeys(session_ids))
         stamp = int(time.time() * 1000) if created_at is None else created_at
         with self.guard_session_publication([agent_id]), closing(self._open_write(agent_id)) as db:
             db.execute(_TOMBSTONE_SCHEMA)
             db.execute(_INDEX_STATE_SCHEMA)
-            db.execute("INSERT OR IGNORE INTO memory_index_state (id, revision) VALUES (1, 0)")
             db.execute("BEGIN IMMEDIATE")
             try:
                 origins = (
@@ -391,25 +421,31 @@ class MemoryEntryOriginLedger:
                     db.execute("ROLLBACK")
                     return False
                 retry_owner = normalize_ledger_agent_id(agent_id)
+                advance = fence_existing
                 for start in range(0, len(unique), TOMBSTONE_INSERT_BATCH_SIZE):
-                    for session_id in unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]:
-                        inserted = db.execute(
+                    batch = unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]
+                    marks = ",".join("?" * len(batch))
+                    owners = dict(db.execute(
+                        f"SELECT session_id, agent_id FROM memory_session_tombstones WHERE session_id IN ({marks})",
+                        batch,
+                    ))
+                    if any(normalize_ledger_agent_id(owner) != retry_owner for owner in owners.values()):
+                        raise ValueError(
+                            "Cannot forget a session marked by another agent in this origins database. "
+                            "Use separate origins databases for agents with overlapping session IDs."
+                        )
+                    if len(owners) != len(batch):
+                        db.executemany(
                             "INSERT INTO memory_session_tombstones (session_id, agent_id, reason, created_at) "
-                            "VALUES (?, ?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
-                            (session_id, agent_id, reason, stamp),
-                        ).rowcount
-                        if inserted:
-                            continue
-                        owner = db.execute(
-                            "SELECT agent_id FROM memory_session_tombstones WHERE session_id=?",
-                            (session_id,),
-                        ).fetchone()
-                        if owner is None or normalize_ledger_agent_id(owner[0]) != retry_owner:
-                            raise ValueError(
-                                "Cannot forget a session marked by another agent in this origins database. "
-                                "Use separate origins databases for agents with overlapping session IDs."
-                            )
-                db.execute("UPDATE memory_index_state SET revision = revision + 1 WHERE id = 1")
+                            "VALUES (?, ?, ?, ?)",
+                            ((sid, agent_id, reason, stamp) for sid in batch if sid not in owners),
+                        )
+                        advance = True
+                if advance:
+                    db.execute(
+                        "INSERT INTO memory_index_state (id, revision) VALUES (1, 1) "
+                        "ON CONFLICT(id) DO UPDATE SET revision = revision + 1"
+                    )
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:
