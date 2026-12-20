@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import date
+from decimal import Decimal
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 import re
 from typing import Any
@@ -20,7 +22,7 @@ from memory_remains.config import MemoryConfig
 from memory_remains.consolidation import session_ingestion as ingestion
 from memory_remains.consolidation import store
 from memory_remains.consolidation._util import iso_ms
-from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, resolve_dreams_path
+from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, resolve_dreams_path
 from memory_remains.consolidation.markers import contains_promotion_marker, extract_promotion_markers
 from memory_remains.consolidation.origins import (
     MemoryEntryOrigin,
@@ -34,6 +36,7 @@ from memory_remains.consolidation.session_backfill import (
     _plan_diary_entries,
     coalesce_backfill_claims,
 )
+from memory_remains.workspace import list_memory_files
 
 _JOURNAL = Path("memory/.dreams/session-backfill")
 _PENDING = _JOURNAL / "pending.json"
@@ -72,7 +75,27 @@ def _load(data: bytes) -> dict:
         _require(len(values) == len(pairs), "Ambiguous JSON in shared state")
         return values
 
-    raw = json.loads(data.decode("utf-8"), object_pairs_hook=checked)
+    def integer(token: str) -> int:
+        _require(token != "-0", "Unsupported number in shared state")
+        return int(token)
+
+    def floating(token: str) -> float:
+        # The standard encoder rewrites arbitrary host metadata too. Reject
+        # non-finite values, lost precision and underflow before a shared write.
+        value = float(token)
+        _require(
+            math.isfinite(value) and Decimal(str(value)).as_tuple() == Decimal(token).as_tuple(),
+            "Unsupported number in shared state",
+        )
+        return value
+
+    raw = json.loads(
+        data.decode("utf-8"),
+        object_pairs_hook=checked,
+        parse_int=integer,
+        parse_float=floating,
+        parse_constant=floating,
+    )
     _require(isinstance(raw, dict), "Unreadable shared state")
     return raw
 
@@ -278,6 +301,35 @@ def _diary_lineage(
     return [row for row in rows if row.entry_key not in seen]
 
 
+def _check_retained_markers(root: Path, keys: list[str], *, remaining: dict[Path, bytes | None]) -> None:
+    """Protect links from live notes, other diary blocks and consolidation backups."""
+    owned = set(keys)
+    if not owned:
+        return
+
+    def check(text: str) -> None:
+        _require(
+            not owned.intersection(extract_promotion_markers(text)),
+            "A retained promotion marker depends on backfill lineage",
+        )
+
+    paths = set(list_memory_files(root)) | {root / name for name in DREAMS_FILENAMES}
+    for path in paths:
+        data = remaining[path] if path in remaining else _read(root, path)
+        if data is not None:
+            check(data.decode("utf-8", errors="replace"))
+    raw = _read(root, preimage_path(root))
+    if raw is None:
+        return
+    entries = _load(raw).get("entries")
+    _require(isinstance(entries, list), "Unreadable consolidation preimages")
+    for entry in entries:
+        _require(
+            isinstance(entry, dict) and isinstance(entry.get("content"), str), "Unreadable consolidation preimage"
+        )
+        check(entry["content"])
+
+
 def apply_batch(
     config: MemoryConfig,
     ledger: MemoryEntryOriginLedger,
@@ -389,6 +441,7 @@ def apply_batch(
     receipt["origins"] = _lineage(rows)
     keys = list(receipt["origins"])
     _require(not ledger.list(agent, entry_keys=keys), "Backfill would share existing lineage")
+    _check_retained_markers(root, keys, remaining={})
     complete = _receipt_path(root, batch_id)
     _require(_read(root, complete) is None)
     encoded = _encode({**receipt, "checksum": _digest(receipt)})
@@ -456,7 +509,7 @@ def _undo_recall(root: Path, proof: dict, insertions: dict, interrupted: bool) -
     return _Change(path, data, _encode(doc))
 
 
-def _undo_insert(root: Path, name: str, proof: dict, interrupted: bool) -> _Change:
+def _undo_insert(root: Path, name: str, proof: dict, expected: str | None) -> _Change:
     diary = name in DREAMS_FILENAMES
     if diary:
         path = root / name
@@ -464,7 +517,7 @@ def _undo_insert(root: Path, name: str, proof: dict, interrupted: bool) -> _Chan
         _require(date.fromisoformat(name).isoformat() == name)
         path = root / ingestion.SESSION_CORPUS_RELATIVE_DIR / f"{name}.txt"
     data = _read(root, path)
-    if interrupted and _digest(data) == proof["before"]:
+    if expected is not None and _digest(data) == expected:
         return _Change(path, data, data)
     start, length = proof["offset"], proof["length"]
     end = start + length
@@ -502,9 +555,9 @@ def rollback_session_backfill_batch(
         committed = _read(root, complete)
         if pending is None and committed is None:
             return False
-        encoded = pending or committed
-        receipt = _receipt(encoded)
-        _require(committed is None or committed == encoded)
+        receipt = _receipt(pending if pending is not None else committed)
+        rewind = receipt.pop("rewind", {})
+        _require(committed is None or _digest(_receipt(committed)) == _digest(receipt))
         _require(
             receipt["id"] == batch_id
             and receipt["agent"] == agent
@@ -515,12 +568,19 @@ def rollback_session_backfill_batch(
         forgotten = {_digest(row.session_id) for row in ledger.list_session_tombstones(agent)}
         _require(not forgotten.intersection(receipt["sessions"]), "Session forgotten since backfill")
         interrupted = pending is not None
+        insertions = {
+            name: _undo_insert(root, name, proof, rewind.get(name, proof["before"]) if interrupted else None)
+            for name, proof in receipt["insertions"].items()
+        }
         changes = [
             _undo_checkpoint(root, receipt["checkpoint"], interrupted),
             _undo_recall(root, receipt["recall"], receipt["insertions"], interrupted),
-            *(_undo_insert(root, name, proof, interrupted) for name, proof in receipt["insertions"].items()),
+            *insertions.values(),
         ]
         keys = list(receipt["origins"])
+        _check_retained_markers(
+            root, keys, remaining={change.path: change.after for change in insertions.values()}
+        )
         rows = ledger.list(agent, entry_keys=keys)
         session_ids = sorted({row.session_id for row in rows})
         _require(
@@ -528,8 +588,12 @@ def rollback_session_backfill_batch(
             "Session forgotten since backfill",
         )
         _require((interrupted and not rows) or _lineage(rows) == receipt["origins"], "Backfill lineage changed")
-        if pending is None:
-            _Change(root / _PENDING, None, encoded).publish(root)
+        # A user can add unrelated diary text or edit a corpus prefix after
+        # apply. Persist the planned surviving bytes' digests before undoing
+        # anything so a retry recognizes those edits after an interrupted undo.
+        receipt["rewind"] = {name: _digest(change.after) for name, change in insertions.items()}
+        encoded = _encode({**receipt, "checksum": _digest(receipt)})
+        _Change(root / _PENDING, pending, encoded).publish(root)
         for change in changes:
             change.publish(root)
         if rows:

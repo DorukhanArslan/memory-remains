@@ -699,3 +699,106 @@ def test_claim_payload_and_origins_match_existing_grounded_helper(tmp_path):
     )
     assert _claims(tmp_path) == _claims(compare)
     assert _ledger(tmp_path).list("main", entry_keys=list(_claims(tmp_path))) == control_ledger.list("main")
+
+
+@pytest.mark.parametrize("location", ["MEMORY.md", "memory/2026-01-01.md", "USER.md", "backup", "DREAMS.md"])
+@pytest.mark.parametrize("compat", [False, True], ids=["default", "compat"])
+def test_retained_markers_keep_forget_lineage(tmp_path, location, compat):
+    from memory_remains.consolidation.artifacts import store_memory_preimage
+    from memory_remains.consolidation.markers import format_promotion_marker
+    from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, OPENCLAW_COMPAT_RUNTIME_IDENTITY
+
+    result = _run(tmp_path, apply=True)
+    [key] = _claims(tmp_path)
+    identity = OPENCLAW_COMPAT_RUNTIME_IDENTITY if compat else MEMORY_REMAINS_RUNTIME_IDENTITY
+    text = f"{format_promotion_marker(key, identity)}\n- {SENTENCE}\n"
+    if location == "backup":
+        store_memory_preimage(tmp_path, text, NOW)
+    else:
+        with (tmp_path / location).open("ab") as handle:
+            handle.write(text.encode())
+    before = _published(tmp_path)
+    with pytest.raises(sdk.SessionBackfillConflict, match="marker"):
+        _undo(tmp_path, result.batch_id)
+    assert _published(tmp_path) == before
+    assert _ledger(tmp_path).list("main", entry_keys=[key])
+    sdk.forget_memory_entries(
+        config=MemoryConfig(tmp_path),
+        agent_id="main",
+        session_ids=["first"],
+        origins=_ledger(tmp_path),
+        now_ms=NOW,
+    )
+    if location == "backup":
+        assert all(SENTENCE not in item["content"] for item in sdk.read_memory_preimages(tmp_path))
+    else:
+        target = tmp_path / location
+        assert not target.exists() or SENTENCE.encode() not in target.read_bytes()
+
+
+@pytest.mark.parametrize("number", ["-0", "1e-400", "1e400", "9007199254740993.0", "0.1234567890123456789012345"])
+@pytest.mark.parametrize("phase", ["apply", "rollback"])
+def test_unrepresentable_host_numbers_block_changes_without_losing_precision(tmp_path, number, phase):
+    result = _run(tmp_path, apply=True) if phase == "rollback" else None
+    path = recall_store_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = json.loads(path.read_bytes()) if result else {"version": 1, "entries": {}}
+    doc["metadata"] = "SYNTHETIC_NUMBER"
+    doc["entries"]["prior"] = {"value": "SYNTHETIC_NUMBER"}
+    path.write_text(json.dumps(doc).replace('"SYNTHETIC_NUMBER"', number))
+    before = _published(tmp_path)
+    with pytest.raises(sdk.SessionBackfillConflict, match="number"):
+        if result:
+            _undo(tmp_path, result.batch_id)
+        else:
+            _run(tmp_path, apply=True)
+    assert _published(tmp_path) == before
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/host/agents/main/sessions/archive/first.jsonl",
+        "/host/agents/main/sessions/other/../first.jsonl",
+        "/host/agents/main/sessions/./first.jsonl",
+        "agents/main/sessions/first.jsonl",
+    ],
+)
+def test_file_rows_require_direct_absolute_session_path(tmp_path, path):
+    source = _source(transcript_source="file", session_file=path)
+    result = _run(tmp_path, [source], read=lambda _: pytest.fail("Non-canonical read"), apply=True)
+    assert not result.days and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("stage", ["diary", "corpus"])
+@pytest.mark.parametrize("edit", ["diary-append", "corpus-prefix"])
+def test_interrupted_rewind_retains_the_actual_host_preimage(tmp_path, stage, edit, monkeypatch):
+    from memory_remains.consolidation import store
+
+    diary = tmp_path / "DREAMS.md"
+    corpus = _corpus(tmp_path)
+    corpus.parent.mkdir(parents=True)
+    diary.write_bytes(b"Earlier note.\r\n")
+    corpus.write_bytes(b"Earlier line.\r\n")
+    expected_diary = diary.read_bytes()
+    expected_corpus = corpus.read_bytes()
+    result = _run(tmp_path, apply=True)
+    if edit == "diary-append":
+        addition = b"Other note by the host.\r\n"
+        diary.write_bytes(diary.read_bytes() + addition)
+        expected_diary += addition
+    else:
+        corpus.write_bytes(corpus.read_bytes().replace(b"Earlier", b"Updated"))
+        expected_corpus = b"Updated line.\r\n"
+    process = multiprocessing.get_context("spawn").Process(target=_crash, args=(tmp_path, stage, result.batch_id))
+    process.start()
+    process.join(25)
+    if process.is_alive():
+        process.kill()
+        process.join()
+    assert process.exitcode == 73
+    monkeypatch.setattr(store, "SHORT_TERM_LOCK_STALE_MS", -1)
+    assert _undo(tmp_path, result.batch_id)
+    assert not _undo(tmp_path, result.batch_id)
+    assert diary.read_bytes() == expected_diary and corpus.read_bytes() == expected_corpus
+    assert _run(tmp_path).candidate_count == 1
