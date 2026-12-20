@@ -12,7 +12,7 @@ class InvalidEmbeddingResponseError(ValueError):
 
 
 def _ordered_vectors(payload: object, count: int, dimensions: int | None) -> list[list[float]]:
-    from memory_remains.index.embedding_cache import _finite_number, validate_memory_embedding_batch
+    from memory_remains.index.embedding_cache import MALFORMED_VECTOR_RESPONSE, _finite_number
 
     def invalid(reason: str) -> InvalidEmbeddingResponseError:
         # Never include response values, model names, endpoints or input text.
@@ -50,10 +50,12 @@ def _ordered_vectors(payload: object, count: int, dimensions: int | None) -> lis
         if vectors[index]:
             raise invalid(f"duplicate index {index} at position {position}")
         vectors[index] = row["embedding"]
-    try:
-        validate_memory_embedding_batch(vectors, count, dimensions)
-    except ValueError as error:
-        raise InvalidEmbeddingResponseError(str(error)) from None
+    # Every entry already has nonempty, finite coordinates. Check the batch
+    # width in request order without traversing all coordinates a second time.
+    if dimensions is None and vectors:
+        dimensions = len(vectors[0])
+    if any(len(vector) != dimensions for vector in vectors):
+        raise InvalidEmbeddingResponseError(MALFORMED_VECTOR_RESPONSE)
     return vectors
 
 
