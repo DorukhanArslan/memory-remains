@@ -20,6 +20,22 @@ The curator updates the index after each of these writes. If the result has an `
 
 With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can also call `memory.curator(layout=EXTENDED_WORKSPACE_LAYOUT).set_proactive_preferences(text)`. This replaces `PROACTIVE_PREFERENCES.md` without adding it to search.
 
+## Read a citation
+
+Continue the [quickstart](../README.md#quickstart). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
+
+```python
+for hit in result["results"]:
+    start = hit["startLine"]
+    source = reopened.get(
+        hit["path"], from_line=start, lines=hit["endLine"] - start + 1
+    )
+    if source["status"] == "ok":
+        print(hit["citation"], source["text"])
+```
+
+For vector search, see [hybrid search](feature_flags.md#hybrid-search).
+
 ## Preview a session deletion
 
 Use the session's authorized workspace and origins ledger. This example assumes a single agent whose ledger shares the search database.
@@ -47,22 +63,6 @@ Duplicate object keys make a backup ambiguous and raise `MemoryWriteConflictErro
 `replacementBytes` counts any bytes inserted to keep adjacent Markdown code intact. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
 
 Use `preview.to_json(include_byte_ranges=True)` for a `byteRanges` array. The default JSON stays compatible with OpenClaw. The ranges omit excerpts, but paths may be sensitive. Keep the report private. A dry run leaves the workspace unchanged. Applying the request plans again, so repeat the preview if the workspace changes before approval.
-
-## Read a citation
-
-Continue the [quickstart](../README.md#quickstart). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
-
-```python
-for hit in result["results"]:
-    start = hit["startLine"]
-    source = reopened.get(
-        hit["path"], from_line=start, lines=hit["endLine"] - start + 1
-    )
-    if source["status"] == "ok":
-        print(hit["citation"], source["text"])
-```
-
-For vector search, see [hybrid search](feature_flags.md#hybrid-search).
 
 ## Consolidate notes
 
