@@ -146,6 +146,9 @@ def normalize_short_term_recall_store(
             **({"provenance": provenance} if provenance is not None else {}),
             **({"claimHash": claim} if claim else {}), **({"projectKey": project} if project else {}),
             **({"promotedAt": entry["promotedAt"]} if isinstance(entry.get("promotedAt"), str) and entry["promotedAt"] else {})}
+        daily_hash = entry.get("dailySourceHash")
+        if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
+            normalized["dailySourceHash"] = daily_hash
         entries[key] = normalized
     return {"version": 1, "updatedAt": record["updatedAt"] if isinstance(record.get("updatedAt"), str) else now_iso, "entries": entries}
 

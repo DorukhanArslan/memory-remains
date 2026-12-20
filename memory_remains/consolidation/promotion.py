@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from memory_remains.atomic_publication import hash_memory_content
 from memory_remains.bootstrap._js import (
     js_json_stringify,
     js_to_well_formed,
@@ -91,6 +92,7 @@ from memory_remains.consolidation.policy import (
     DEFAULT_RECENCY_HALF_LIFE_DAYS,
 )
 from memory_remains.consolidation.recall import (
+    build_claim_hash,
     contains_transcript_turn,
     is_contaminated_dreaming_snippet,
     is_short_term_memory_path,
@@ -106,6 +108,7 @@ from memory_remains.consolidation.store import (
     read_canonical_recall_store as read_recall_store,
     read_store_entries,
     recall_store_path,
+    truncate_short_term_snippet,
     write_recall_store,
 )
 from memory_remains.memory_budget import DEFAULT_MEMORY_FILE_MAX_CHARS, build_budgeted_memory_append
@@ -730,7 +733,7 @@ def _plan_apply_stage(
 
     for candidate in selected:
         before = _promotion_source_fingerprint(workspace_dir, candidate)
-        item = _rehydrate_promotion_candidate(workspace_dir, candidate)
+        item = _rehydrate_promotion_candidate(workspace_dir, candidate, entries.get(candidate.key))
         after = _promotion_source_fingerprint(workspace_dir, candidate)
         if before == after and item is not None and not is_contaminated_dreaming_snippet(item.snippet):
             plan.rehydrated.append(replace(item, snippet=normalize_snippet(item.snippet)))
@@ -1634,7 +1637,7 @@ def _append_to_memory(
     )
     if budget_chars > 0 and utf16_len(content) > budget_chars:
         return (), f"MEMORY.md budget exceeded ({utf16_len(content)} > {budget_chars} chars)"
-    from memory_remains.atomic_publication import commit_memory_content, hash_memory_content
+    from memory_remains.atomic_publication import commit_memory_content
 
     target = path.resolve() if path.is_symlink() else path
     commit_memory_content(target, content=content, expected_content=existing,
@@ -1754,8 +1757,32 @@ def _relocate_candidate_range(
     return best_match[:2] if best_match is not None else None
 
 
+def _covers_logical_lines(
+    raw: str, snippet: str, entry: Mapping[str, Any] | None
+) -> bool:
+    """A matching prefix alone cannot prove that the unseen text was present."""
+    observed = normalize_snippet(raw)
+    expected = normalize_snippet(snippet)
+    # Daily claims and search hits can omit the leading Markdown marker.
+    body = re.sub(r"^(?:[-*+]|[0-9]+\.) ", "", observed)
+    if body in expected:
+        return True
+    if not entry:
+        return False
+    daily_hash = entry.get("dailySourceHash")
+    if daily_hash and daily_hash == hash_memory_content(raw):
+        return True
+    # Recall and grounded hits hash the complete claim before the store
+    # trims it to 800 UTF-16 units. Only trust the current stored identity.
+    return any(
+        truncate_short_term_snippet(text) == expected
+        and build_claim_hash(text) == entry.get("claimHash")
+        for text in (observed, body)
+    )
+
+
 def _rehydrate_promotion_candidate(
-    workspace_dir: Path, candidate: PromotionCandidate
+    workspace_dir: Path, candidate: PromotionCandidate, entry: Mapping[str, Any] | None = None
 ) -> PromotionCandidate | None:
     for source_path in _resolve_short_term_source_path_candidates(workspace_dir, candidate.path):
         try:
@@ -1776,13 +1803,10 @@ def _rehydrate_promotion_candidate(
         raw_snippet = "\n".join(selected)
         # A containment match can expand a stale claim onto an additional
         # logical line, even when it has no recognizable speaker label.
-        # Daily claims may omit the leading Markdown list marker.
-        if any(len(line.splitlines()) > 1 for line in selected):
-            observed = normalize_snippet(raw_snippet)
-            expected = normalize_snippet(candidate.snippet)
-            body = re.sub(r"^(?:[-*+]|[0-9]+\.) ", "", observed)
-            if body not in expected:
-                return None
+        if any(len(line.splitlines()) > 1 for line in selected) and not _covers_logical_lines(
+            raw_snippet, candidate.snippet, entry
+        ):
+            return None
         # The apply gate checks the selected source before normalizing it
         # for persistence or passing the candidate to a consolidation model.
         return replace(
