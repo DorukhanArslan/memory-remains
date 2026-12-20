@@ -58,6 +58,17 @@ from memory_remains.consolidation.session_ingestion import (
     resolve_admission_policy,
     scan_session_ingestion_source,
 )
+from memory_remains.consolidation.history import (
+    SessionBackfillProvider,
+    SessionBackfillResult,
+    SessionHistorySource,
+    SessionHistoryTranscript,
+    execute_session_backfill_batch,
+)
+from memory_remains.consolidation._history_batch import (
+    SessionBackfillConflict,
+    rollback_session_backfill_batch,
+)
 from memory_remains.consolidation.llm_consolidation import (
     CONSOLIDATION_SYSTEM_PROMPT,
     ConsolidationModel,
@@ -160,6 +171,13 @@ __all__ = [
     "MemoryForgetReport",
     "MemorySessionTarget",
     "SessionAdmissionPolicy",
+    "SessionBackfillConflict",
+    "SessionBackfillProvider",
+    "SessionBackfillResult",
+    "SessionHistorySource",
+    "SessionHistoryTranscript",
+    "execute_session_backfill_batch",
+    "rollback_session_backfill_batch",
     "SessionArchive",
     "SessionCorpusEntry",
     "SessionInstance",

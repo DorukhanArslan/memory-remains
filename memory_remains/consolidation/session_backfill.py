@@ -14,7 +14,8 @@ Ported here are exactly those pieces, with the host owning the transcript scan t
   signals of ``applySessionBackfillDays``, whose origins ledger writes are the ones of
   ``recordShortTermRecalls``, see :func:`memory_remains.consolidation.recall.record_short_term_recalls`).
 
-Not ported: the transcript scan, the rewind journal and the CLI plumbing. ``--rem`` needs the REM
+For the opt-in batch API and scoped rewind, see :mod:`memory_remains.consolidation.history`.
+The CLI is outside this SDK. ``--rem`` needs the REM
 evidence preview (``previewGroundedRemForFile``), which memory-remains does not have; the host passes
 it as ``rem_preview``.
 """
@@ -89,6 +90,17 @@ def build_session_backfill_diary_entries(
     ``<rel_path>:<start>-<end>`` citations into ``content``). Without it, or when it finds nothing,
     a block is the count line plus the top five snippets.
     """
+    entries, origins = _plan_diary_entries(days, rem_preview, identity)
+    # Reserve lineage before publication, even when subsequent corpus/staging work fails.
+    ledger.record(agent_id, origins)
+    return entries
+
+
+def _plan_diary_entries(
+    days: Sequence[tuple[str, Sequence[SessionBackfillCandidate]]],
+    rem_preview: Callable[[str, str, Callable[[str, Sequence[str]], str]], str | None] | None = None,
+    identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
+) -> tuple[list[dict[str, Any]], list[MemoryEntryOrigin]]:
     origins: list[MemoryEntryOrigin] = []
 
     def mark_line(day: str, line: str, sources: Sequence[SessionBackfillCandidate]) -> str:
@@ -148,9 +160,7 @@ def build_session_backfill_diary_entries(
                 "bodyLines": body_lines,
             }
         )
-    # Reserve lineage before publication, even when subsequent corpus/staging work fails.
-    ledger.record(agent_id, origins)
-    return entries
+    return entries, origins
 
 
 def _js_number(text: str) -> float:
