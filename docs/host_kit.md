@@ -42,6 +42,12 @@ If your application already stores history, replace `call_my_llm` in the [HostKi
 
 See the [LangGraph guide](integrations/langgraph.md) or the [streaming example](../examples/live_streaming.py) for other model loops.
 
+## Limit search results
+
+Use a positive integer in `maxResults` to cap the results returned by `memory_search`. `HostKit.dispatch()` checks `maxResults`, `max_results` and `limit` in that order. The first key present wins, even if its value is invalid. For example, `{"query": "cedar", "max_results": 2, "limit": 1}` requests at most two results.
+
+If you use the registered search tool directly, call `tool.prepare_arguments(args)` before validating against `tool.parameters` and passing the prepared arguments to `tool.execute()`. The schema requires a positive integer when the count is present. Direct execution without schema validation accepts numeric text and treats `null` as an omitted count.
+
 ## Workspace context
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
