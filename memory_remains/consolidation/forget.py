@@ -12,10 +12,10 @@ import math
 import os
 import re
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from functools import cmp_to_key
-from contextlib import closing, nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -298,7 +298,9 @@ def references_session(value: str, agent_id: str, session_ids: Iterable[str]) ->
     A path or scope such as ``sessions/<agent>/<id>[.jsonl[.reset.<stamp>]]`` or ``<agent>:<id>``, or a
     ``Session ID: <id>`` row; archive file names decode with the owner's grammar.
     """
-    wanted = set(session_ids)
+    wanted = session_ids if isinstance(session_ids, (set, frozenset)) else set(session_ids)
+    if not wanted:
+        return False
     agent = re.escape(agent_id)
     references = re.compile(
         rf"(?:^|[{_S}\[/:])(?:sessions/{agent}/|{agent}:(?!sessions/))({_SESSION_REFERENCE})"
@@ -538,6 +540,28 @@ def _index_table_exists(db: Any, table: str) -> bool:
     ).fetchone() is not None
 
 
+@contextmanager
+def _index_snapshot(store: Any, db: Any | None) -> Iterator[Any]:
+    # SQLite does not implicitly start a transaction for successive SELECTs.
+    # The final plan already runs inside the purge writer's transaction.
+    with (closing(store.connect()) if db is None else nullcontext(db)) as connection:
+        if connection.in_transaction:
+            yield connection
+            return
+        connection.execute("BEGIN")
+        try:
+            yield connection
+        finally:
+            # Connection.rollback() is a no-op in Python's autocommit mode.
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+
+
+def _chunk_id_batches(chunks: list[tuple[str, str, str]]) -> Iterator[list[str]]:
+    for start in range(0, len(chunks), 500):
+        yield [chunk_id for chunk_id, _, _ in chunks[start : start + 500]]
+
+
 def plan_memory_index(
     store: Any,
     *,
@@ -556,17 +580,21 @@ def plan_memory_index(
     """
     if store is None:
         return IndexPlan()
-    with (closing(store.connect()) if db is None else nullcontext(db)) as db:
-        rows = db.execute("SELECT id, path, source, text FROM chunks").fetchall()
+    with _index_snapshot(store, db) as db:
+        # A late match selects earlier chunks of the same path, even when another
+        # agent already scrubbed the file. Discover those paths before streaming
+        # metadata so we never buffer a whole note or decode session transcripts.
         changed = set(changed_paths)
-        # Another workspace agent may already have scrubbed the shared file; its remaining indexed
-        # snapshot still owns evidence for this agent's purge.
-        for _id, path, source, text in rows:
-            if source == "memory" and matches_memory(text):
-                changed.add(path)
+        changed.update(
+            path
+            for path, text in db.execute("SELECT path, text FROM chunks WHERE source = 'memory'")
+            if path not in changed and matches_memory(text)
+        )
         chunks = [
             (chunk_id, path, source)
-            for chunk_id, path, source, _text in rows
+            for chunk_id, path, source in db.execute(
+                "SELECT id, path, source FROM chunks ORDER BY rowid"
+            )
             if path in changed
             or references_session(path, agent_id, session_ids)
             or (
@@ -578,13 +606,11 @@ def plan_memory_index(
         removed_session_paths = {path for _id, path, source in chunks if source == "sessions"}
         sources = [
             (path, source)
-            for path, source in db.execute("SELECT path, source FROM paths_fts").fetchall()
+            for path, source in db.execute("SELECT path, source FROM paths_fts")
             if path in removed_paths or (source == "sessions" and path in removed_session_paths)
         ]
-        ids = [chunk_id for chunk_id, _path, _source in chunks]
         fts_rows = 0
-        for start in range(0, len(ids), 500):
-            batch = ids[start : start + 500]
+        for batch in _chunk_id_batches(chunks):
             fts_rows += db.execute(
                 f"SELECT COUNT(*) FROM chunks_fts WHERE id IN ({','.join('?' * len(batch))})", batch
             ).fetchone()[0]
@@ -621,9 +647,7 @@ def purge_memory_index(
             plan = replan(db)
         purged = bool(plan.chunks or plan.sources or plan.purge_cache)
         if purged:
-            ids = [chunk_id for chunk_id, _path, _source in plan.chunks]
-            for start in range(0, len(ids), 500):
-                batch = ids[start : start + 500]
+            for batch in _chunk_id_batches(plan.chunks):
                 marks = ",".join("?" * len(batch))
                 db.execute(f"DELETE FROM chunks WHERE id IN ({marks})", batch)
                 db.execute(f"DELETE FROM chunks_fts WHERE id IN ({marks})", batch)
@@ -1070,6 +1094,9 @@ def _forget_workspace_memory(
     )
     if dry_run or not session_ids:
         return report
+
+    # Release the preview rows before rebuilding the plan under the writer lock.
+    index_plan = IndexPlan()
 
     def lineage_is_current(current: list[MemoryEntryOrigin]) -> bool:
         if _selected_lineage_identity(current, session_ids, entry_keys) == lineage_identity:
