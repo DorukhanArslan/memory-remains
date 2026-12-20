@@ -1,4 +1,4 @@
-"""Repair the canonical recall rows used by a managed deep dreaming sweep."""
+"""Repair recall evidence after archiving sources or during a managed deep dreaming sweep."""
 from copy import deepcopy
 from pathlib import Path
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
@@ -10,9 +10,10 @@ from memory_remains.consolidation.store import (
     promotion_lock_path, read_store_entries, recall_store_path,
     remove_stale_lock,
 )
-
-
-from memory_remains.consolidation.store_normalization import normalize_short_term_recall_store
+from memory_remains.consolidation.store_normalization import (
+    normalize_short_term_recall_store,
+    phase_signal_key,
+)
 
 
 def audit_workspace_recall(workspace: Path, now_ms: int):
@@ -60,15 +61,57 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
     )
 
 
-def _prune_phase_signals(workspace: Path, keys: set[str], now_ms: int) -> None:
+def _prune_phase_signals(workspace: Path, keys: set[str]) -> dict | None:
     path = phase_signal_store_path(workspace)
+    if path.is_symlink():
+        raise ValueError(f"Refusing to update symlinked phase signals: {path}")
     # The released prune deletes just the specified rows, leaving phase metadata untouched.
     signals = read_store_entries(path, "phase signal")
-    if keys.isdisjoint(signals["entries"]):
+    retained = {
+        key: row for key, row in signals["entries"].items() if phase_signal_key(key, row) not in keys
+    }
+    if len(retained) == len(signals["entries"]):
+        return None
+    write_json_atomic(path, {**signals, "entries": retained})
+    return signals
+
+
+def _write_repaired_recall(workspace: Path, store: dict, removed_keys: set[str]) -> None:
+    # Publish signals first so a failed write always leaves the recall row for a retry.
+    previous_signals = _prune_phase_signals(workspace, removed_keys) if removed_keys else None
+    try:
+        write_json_atomic(recall_store_path(workspace), store)
+    except Exception:
+        if previous_signals is not None:
+            write_json_atomic(phase_signal_store_path(workspace), previous_signals)
+        raise
+
+
+def prune_archived_recall_entries(workspace: Path, source: Path, now_ms: int) -> None:
+    """Prune only evidence for the path just moved under the caller's workspace lock."""
+    path = recall_store_path(workspace)
+    if path.is_symlink():
+        raise ValueError(f"Refusing to update symlinked recall store: {path}")
+    raw = read_store_entries(path, "recall")
+    # A generated key for an unkeyed row can collide with a different persisted row.
+    keyed = {key: row for key, row in raw["entries"].items() if key}
+    store = normalize_short_term_recall_store({"entries": keyed}, now_ms)
+    # Match the original path before following aliases. A regular file at an alternative
+    # source such as memory/<basename> still keeps the evidence live.
+    affected = []
+    for entry in store["entries"].values():
+        candidate = workspace / entry["path"]
+        if ".." not in candidate.parts and candidate.is_relative_to(source):
+            affected.append(entry)
+    live = filter_live_short_term_recall_entries(workspace, affected)
+    keys = {entry["key"] for entry in affected} - {entry["key"] for entry in live}
+    if not keys:
         return
+
+    # Keep unrelated rows and metadata exactly as stored, without applying retention.
     for key in keys:
-        signals["entries"].pop(key, None)
-    write_json_atomic(path, signals)
+        del raw["entries"][key]
+    _write_repaired_recall(workspace, raw, keys)
 
 
 def repair_workspace_recall(workspace: Path, now_ms: int):
@@ -100,10 +143,8 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
                 del store["entries"][key]
             overflow = _enforce_short_term_recall_store_retention(store)
             if invalid or dangling or overflow or store["entries"] != original:
-                if dangling:
-                    _prune_phase_signals(workspace, dangling, now_ms)
                 store["updatedAt"] = timestamp
-                write_json_atomic(path, store)
+                _write_repaired_recall(workspace, store, dangling)
                 rewrote = True
     return ShortTermRepairResult(rewrote or removed_lock, invalid, rewrote, removed_lock, len(dangling), overflow)
 
