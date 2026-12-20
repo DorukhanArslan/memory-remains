@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 import logging
 import math
+import os
 import re
 from threading import Lock
 from uuid import uuid4
@@ -34,6 +35,18 @@ _active_executions: set[str] = set()
 _execution_lock = Lock()
 
 
+def _reset_execution_registry() -> None:
+    # A lock owned by a parent thread may remain locked forever in the child.
+    global _EXECUTION_SCOPE, _active_executions, _execution_lock
+    _EXECUTION_SCOPE = uuid4().hex
+    _active_executions = set()
+    _execution_lock = Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_execution_registry)
+
+
 @contextmanager
 def heartbeat_execution() -> Iterator[dict]:
     """Keep a claim live from before the first durable write through settlement."""
@@ -58,27 +71,35 @@ def recover_interrupted(job: AutomationJob, now_ms: int) -> AutomationJob:
     if not _as_safe_integer_in_range(started, 0, _MAX_DATE_TIMESTAMP_MS):
         return job
 
-    from memory_remains.host.lifecycle import _assert_writer_stopped, _writer_process
+    from memory_remains.host.lifecycle import _assert_writer_process_dead, _writer_process
 
     process = worker.copy()
     scope = process.pop("scope", None)
     token = process.pop("invocation", None)
     reason = _INTERRUPTED
-    if process == _writer_process():
-        # Legacy claims and claims from other interpreters lack local proof of completion.
-        if (
-            scope != _EXECUTION_SCOPE
-            or not isinstance(token, str)
-            or not re.fullmatch("[0-9a-f]{32}", token)
-        ):
+    here = _writer_process()
+    # The PID and per-interpreter nonce identify this registry even when optional
+    # process metadata was unavailable at reservation or recovery.
+    if (
+        scope == _EXECUTION_SCOPE
+        and type(process.get("pid")) is int
+        and process["pid"] == here["pid"]
+        and process.get("host") == here["host"]
+    ):
+        if not isinstance(token, str) or not re.fullmatch("[0-9a-f]{32}", token):
             return job
+        for key in ("machine", "boot", "namespace", "start"):
+            if process.get(key) is not None and here.get(key) is not None and process[key] != here[key]:
+                return job
         with _execution_lock:
             if token in _active_executions:
                 return job
         reason = "Heartbeat worker stopped before its receipt was saved"
     else:
+        # A scheduler scan holds no session lane. Matching the local process is
+        # insufficient to release a legacy claim or another interpreter's job.
         try:
-            _assert_writer_stopped({"activeMemoryPublicationProcess": process})
+            _assert_writer_process_dead(process, here)
         except RuntimeError:
             return job
 

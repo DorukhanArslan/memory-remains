@@ -89,6 +89,11 @@ def _assert_writer_stopped(auxiliary: Mapping[str, Any]) -> None:
     # process lane. By the time it can be reacquired, their sources have joined.
     if owner == here:
         return
+    _assert_writer_process_dead(owner, here)
+
+
+def _assert_writer_process_dead(owner: object, here: Mapping[str, Any]) -> None:
+    """Require proof of exit when the caller does not own the writer's session lane."""
     if (isinstance(owner, dict) and owner.get("host") == here["host"]
             and owner.get("machine") == here.get("machine")
             and type(owner.get("pid")) is int and 0 < owner["pid"] <= 2**31 - 1):
