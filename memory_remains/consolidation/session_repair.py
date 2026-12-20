@@ -7,7 +7,9 @@ import stat
 from uuid import uuid4
 
 from memory_remains.consolidation._util import iso_ms
+from memory_remains.consolidation.dreaming_repair import prune_archived_recall_entries
 from memory_remains.consolidation.session_ingestion import SESSION_CORPUS_RELATIVE_DIR, SESSION_INGESTION_STATE_RELATIVE_PATH
+from memory_remains.consolidation.store import memory_workspace_lock, promotion_lock_path
 
 
 def _directory(workspace: Path) -> Path:
@@ -62,10 +64,13 @@ def audit_dreaming_artifacts(workspace: Path) -> dict:
 
 
 def repair_dreaming_artifacts(workspace: Path, *, now_ms: int, archive_diary: bool = False) -> dict:
-    """Move complete artifacts to collision-resistant archive paths and return actual receipts."""
+    """Archive sources and retire their stale recall evidence under the workspace lock."""
     workspace = _directory(workspace)
-    archive = _artifact(workspace, Path(".openclaw-repair/dreaming") / iso_ms(now_ms).replace(":", "-").replace(".", "-"))
-    archived, warnings = [], []
+    stamp = iso_ms(now_ms).replace(":", "-").replace(".", "-")
+    archive = _artifact(workspace, Path(".openclaw-repair/dreaming") / stamp)
+    archived: list[str] = []
+    warnings: list[str] = []
+
     def move(target: Path) -> bool:
         try:
             target = _artifact(workspace, target.relative_to(workspace))
@@ -80,16 +85,36 @@ def repair_dreaming_artifacts(workspace: Path, *, now_ms: int, archive_diary: bo
             destination = archive / f"{target.name}.{uuid4()}"
             target.rename(destination)
             archived.append(str(destination))
-            return True
         except FileNotFoundError:
             return False
         except (ValueError, OSError) as exc:
             warnings.append(str(exc))
             return False
-    corpus = move(workspace / SESSION_CORPUS_RELATIVE_DIR)
-    ingestion = move(workspace / SESSION_INGESTION_STATE_RELATIVE_PATH)
-    diary = _diary(workspace) if archive_diary else None
-    did_diary = move(diary) if diary else False
+        try:
+            prune_archived_recall_entries(workspace, target, now_ms)
+        except Exception as exc:
+            warnings.append(
+                f"Archive completed but recall cleanup failed for {target.name}. "
+                f"Run repair_workspace_recall or wait for the next managed deep sweep. {exc}"
+            )
+        return True
+
+    # Lock acquisition itself creates files in the artifact directory.
+    lock = promotion_lock_path(workspace)
+    corpus = ingestion = did_diary = False
+    try:
+        _artifact(workspace, lock.relative_to(workspace))
+        for path in (lock, lock.with_name(lock.name + ".guard")):
+            if path.is_symlink() or (path.exists() and not path.is_file()):
+                raise ValueError(f"Refusing to use unsafe workspace lock: {path}")
+    except (ValueError, OSError) as exc:
+        warnings.append(str(exc))
+    if not warnings and (lock.parent.exists() or (archive_diary and _diary(workspace))):
+        with memory_workspace_lock(workspace, now_ms=now_ms):
+            corpus = move(workspace / SESSION_CORPUS_RELATIVE_DIR)
+            ingestion = move(workspace / SESSION_INGESTION_STATE_RELATIVE_PATH)
+            diary = _diary(workspace) if archive_diary else None
+            did_diary = move(diary) if diary else False
     return {"changed": bool(archived), "archiveDir": str(archive), "archivedDreamsDiary": did_diary,
             "archivedSessionCorpus": corpus, "archivedSessionIngestion": ingestion,
             "archivedPaths": archived, "warnings": warnings}
