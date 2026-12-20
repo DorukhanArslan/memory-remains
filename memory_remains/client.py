@@ -132,6 +132,7 @@ class Memory:
             resolved_config, embedding_provider, revision_fence=revision_fence,
             artifact_provenance=artifact_provenance,
         )
+        store.bind_session_catalog(workspace)
         store.refresh_on_open(workspace, reindex=reindex)
         memory = cls(
             config=resolved_config, workspace=workspace, store=store,

@@ -56,7 +56,11 @@ from memory_remains.consolidation.store import (
     recall_store_path,
 )
 from memory_remains.index.identity import INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
-from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
+from memory_remains.session_artifacts import (
+    is_session_archive_artifact_name,
+    parse_usage_counted_session_id_from_file_name,
+)
+from memory_remains.session_catalog import normalize_session_agent_id
 from memory_remains.session_entry import (
     SessionEntry,
     build_session_entry,
@@ -719,6 +723,7 @@ def plan_memory_index(
     session_ids: set[str],
     excluded_session_ids: set[str],
     matches_memory: Callable[[str], bool],
+    archive_sessions: Mapping[str, str] | None = None,
     db: Any | None = None,
 ) -> IndexPlan:
     """``planMemoryIndex``: indexed sources and cache rows selected for a purge.
@@ -728,6 +733,35 @@ def plan_memory_index(
     """
     if store is None:
         return IndexPlan()
+    catalog_agent = normalize_session_agent_id(agent_id)
+    index_agent = getattr(getattr(store, "config", None), "agent_id", None)
+    owns_catalog = isinstance(index_agent, str) and normalize_session_agent_id(index_agent) == catalog_agent
+
+    def matches_index_path(path: str, source: str) -> bool:
+        if source != "sessions" or not session_ids:
+            return references_session(path, agent_id, session_ids)
+        if path.startswith("sessions/"):
+            owner, separator, name = path.removeprefix("sessions/").partition("/")
+            if not separator:
+                # Archives beside the catalog have no agent directory.
+                if not owns_catalog:
+                    return False
+                name = owner
+            elif owner != agent_id and not (owns_catalog and owner == catalog_agent):
+                return False
+            if separator and name.endswith(".jsonl"):
+                # Live SQLite IDs are opaque, including slashes and citation delimiters.
+                session_id = name.removesuffix(".jsonl")
+                return session_id in session_ids or session_id in excluded_session_ids
+            if is_session_archive_artifact_name(name):
+                session_id = archive_sessions.get(name) if archive_sessions else None
+                if session_id is None:
+                    session_id = parse_usage_counted_session_id_from_file_name(name)
+                return session_id in session_ids or session_id in excluded_session_ids
+        return references_session(path, agent_id, session_ids) or references_session(
+            path, agent_id, excluded_session_ids
+        )
+
     with _index_snapshot(store, db) as db:
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
@@ -743,13 +777,7 @@ def plan_memory_index(
             for chunk_id, path, source in db.execute(
                 "SELECT id, path, source FROM chunks ORDER BY rowid"
             )
-            if path in changed
-            or references_session(path, agent_id, session_ids)
-            or (
-                bool(session_ids)
-                and source == "sessions"
-                and references_session(path, agent_id, excluded_session_ids)
-            )
+            if path in changed or matches_index_path(path, source)
         ]
         removed_session_paths = {path for _id, path, source in chunks if source == "sessions"}
         sources = [
@@ -1205,6 +1233,12 @@ def _forget_workspace_memory(
                 excluded_session_ids.add(entry.session_id)
 
     changed_paths = {rewrite.relative_path for rewrite in [*memory_rewrites, *corpus_rewrites]}
+    catalog = getattr(store, "session_catalog", None)
+    archive_sessions = (
+        catalog.archive_session_ids()
+        if catalog is not None and catalog.agent_id == normalize_session_agent_id(agent_id) and session_ids
+        else None
+    )
 
     def current_index_plan(db: Any | None = None) -> IndexPlan:
         return plan_memory_index(
@@ -1214,6 +1248,7 @@ def _forget_workspace_memory(
             removed_paths={rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove},
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
+            archive_sessions=archive_sessions,
             matches_memory=lambda content: scrub(content, indexed=True).content != content,
             db=db,
         )

@@ -385,14 +385,23 @@ class MemoryEntryOriginLedger:
                 if not is_current(origins):
                     db.execute("ROLLBACK")
                     return False
-                recorded = 0
                 for start in range(0, len(unique), TOMBSTONE_INSERT_BATCH_SIZE):
                     for session_id in unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]:
-                        recorded += db.execute(
+                        inserted = db.execute(
                             "INSERT INTO memory_session_tombstones (session_id, agent_id, reason, created_at) "
                             "VALUES (?, ?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
                             (session_id, agent_id, reason, stamp),
                         ).rowcount
+                        # IDs are unique per database. Only this agent's existing
+                        # marker makes a retry safe to commit and purge.
+                        if not inserted and db.execute(
+                            "SELECT 1 FROM memory_session_tombstones WHERE session_id=? AND agent_id=?",
+                            (session_id, agent_id),
+                        ).fetchone() is None:
+                            raise ValueError(
+                                "Cannot forget a session marked by another agent in this origins database. "
+                                "Use separate origins databases for agents with overlapping session IDs."
+                            )
                 db.execute("UPDATE memory_index_state SET revision = revision + 1 WHERE id = 1")
                 db.execute("COMMIT")
             except BaseException:
