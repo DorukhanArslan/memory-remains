@@ -147,7 +147,8 @@ def _failure(error: Exception) -> _Failure:
                 if isinstance(detail, dict):
                     codes.extend((detail.get("code"), detail.get("type")))
                     if isinstance(detail.get("message"), str):
-                        message = detail["message"]
+                        # A generic JSON detail can accompany a specific HTTP reason.
+                        message = detail["message"] + "\n" + message
     if isinstance(body, str) and body:
         message += "\n" + body
     hint = (int(hint) if type(hint) in (int, float)
@@ -258,8 +259,10 @@ def run_memory_embedding_batch_retry_with_split(
                 if signal is not None:
                     signal.throw_if_aborted()
                 failure = _failure(error)
-                if (len(batch) <= 1 or failure.terminal or failure.status == 429
-                        or not is_splittable_memory_embedding_batch_error(failure.message)):
+                if len(batch) <= 1 or failure.terminal or failure.status == 429:
+                    raise
+                # HTTP 431 can also arrive with a custom or empty reason phrase.
+                if failure.status != 431 and not is_splittable_memory_embedding_batch_error(failure.message):
                     raise
                 size = _item_limit(failure.message)
                 if size is None or size >= len(batch):
