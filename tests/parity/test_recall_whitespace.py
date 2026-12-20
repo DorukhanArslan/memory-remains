@@ -221,6 +221,14 @@ MARKDOWN_TURNS = (
     "\ufeff2. Assistant:",
     "  1. - User:",
     "**User:**",
+    "**_User:_**",
+    "_**Assistant**:_",
+    "> 1. **_Assistant_:**",
+    "1) **_User_:**",
+    "- ~~**User:**~~",
+    "## __*Assistant:*__",
+    "> 1. ***User:***",
+    "## **Assistant:**",
 )
 LOGICAL_BREAKS = ("\v", "\f", "\r", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
 
@@ -432,8 +440,25 @@ def test_daily_ingestion_checks_turns_before_joining_chunk_lines(
         "1.\t2)\u00a0>***Assistant:***",
         "3. * **USER**:",
         "1. " * 2048 + "assistant:",
+        r"> 3\. \*\*_User_\*\*\:",
+        "1) [x] __**Assistant** __ :",
+        r"- \> __*User*\_:__",
+        "~~**" * 2048 + "Assistant" + "**~~" * 2048 + ":",
     ],
-    ids=["quoted", "heading", "task", "struck", "nested-task", "spaced", "case", "deep"],
+    ids=[
+        "quoted",
+        "heading",
+        "task",
+        "struck",
+        "nested-task",
+        "spaced",
+        "case",
+        "deep",
+        "escaped-list",
+        "spaced-task",
+        "escaped-prefix",
+        "deep-mixed",
+    ],
 )
 def test_nested_markdown_turns_remain_ineligible_except_for_session_corpus_recall(tmp_path, role):
     text = f"Earlier evidence\u2028{role} confidential example"
@@ -468,6 +493,10 @@ def test_nested_markdown_turns_remain_ineligible_except_for_session_corpus_recal
         "- [x] Confirm Assistant: project scope.",
         "`User:` is a label in the guide.",
         "**User** interface guidelines.",
+        "> 1. **_User accounts:_** check permissions.",
+        "- ~~**Assistant preferences:**~~ skip feedback.",
+        "## **_Ask the Assistant:_** send help.",
+        "1. **_Assistant_** should review this.",
     ],
 )
 def test_ordinary_markdown_keeps_non_role_text(tmp_path, line):
@@ -484,3 +513,78 @@ def test_ordinary_markdown_keeps_non_role_text(tmp_path, line):
     )
     (row,) = read_recall_store(recall_store_path(tmp_path), NOW)["entries"].values()
     assert row["snippet"] == "Project notes " + line
+
+
+@pytest.mark.parametrize("separator", LOGICAL_BREAKS)
+@pytest.mark.parametrize("position", ["before", "after"])
+def test_rehydration_cannot_expand_onto_an_unclaimed_logical_line(tmp_path, separator, position):
+    """A source edit can add a logical line with no recognized role label."""
+    text = "Safe independent project note"
+    note = tmp_path / NOTE
+    note.parent.mkdir()
+    note.write_text(text + "\n", encoding="utf-8")
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    assert (
+        record_short_term_recalls(
+            config=config,
+            query="review",
+            results=[hit(text)],
+            now_ms=NOW,
+        )
+        == 1
+    )
+    recall = recall_store_path(tmp_path)
+    before = recall.read_bytes()
+    lines = [text, "Speaker 7 shared a confidential example"]
+    if position == "before":
+        lines.reverse()
+    modified = (separator.join(lines) + "\r\n").encode()
+    note.write_bytes(modified)
+    run = run_short_term_promotion(
+        config=config,
+        store=SQLiteMemoryStore(config, FakeEmbeddingProvider(dimensions=8)),
+        now_ms=NOW,
+        timezone="UTC",
+        limit=1,
+        min_score=0,
+        min_recall_count=1,
+        min_unique_queries=1,
+    )
+    assert not run.outcome.should_write
+    assert "confidential" not in repr(run)
+    assert not (tmp_path / "MEMORY.md").exists()
+    assert recall.read_bytes() == before
+    assert note.read_bytes() == modified
+
+
+@pytest.mark.parametrize("separator", LOGICAL_BREAKS)
+@pytest.mark.parametrize("marker", ["- ", "1. "])
+def test_rehydration_keeps_a_complete_claim_with_a_daily_list_marker(tmp_path, separator, marker):
+    text = f"Review{separator}the updated project plan"
+    note = tmp_path / NOTE
+    note.parent.mkdir()
+    note.write_bytes((marker + text + "\r\n").encode())
+    config = MemoryConfig(tmp_path, store_path=tmp_path / "index.sqlite")
+    assert (
+        record_short_term_recalls(
+            config=config,
+            query="review",
+            results=[hit(text)],
+            now_ms=NOW,
+        )
+        == 1
+    )
+    run = run_short_term_promotion(
+        config=config,
+        store=SQLiteMemoryStore(config, FakeEmbeddingProvider(dimensions=8)),
+        now_ms=NOW,
+        timezone="UTC",
+        limit=1,
+        min_score=0,
+        min_recall_count=1,
+        min_unique_queries=1,
+    )
+    assert run.outcome.should_write
+    content = (tmp_path / "MEMORY.md").read_text(encoding="utf-8")
+    assert "the updated project plan" in content
+    assert f"source={NOTE}:1-1]" in content
