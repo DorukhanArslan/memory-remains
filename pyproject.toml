@@ -17,6 +17,7 @@ dependencies = [
   "zstandard>=0.23; python_version < '3.14'",
   "wcmatch>=10.1,<11",
   "bracex>=3.2.2,<4",
+  "markdown-it-py>=3,<5",
 ]
 
 [project.urls]
