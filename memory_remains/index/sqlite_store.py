@@ -70,8 +70,8 @@ from memory_remains.index.keyword_search import (
     keyword_hit_sort_key,
     limit_keyword_search_hits,
     merge_keyword_search_hits,
-    normalized_literal_contains,
     prepare_exact_path_matcher,
+    prepare_literal_contains,
     prepare_query_matchers,
     score_fallback_keyword_result,
 )
@@ -2166,11 +2166,12 @@ class SQLiteMemoryStore:
             lambda value: match_exact_path(value) if isinstance(value, str) else 0,
             deterministic=True,
         )
-        db.create_function("memory_normalized_contains", 2, _normalized_contains, deterministic=True)
+        plans = _path_plans(query)
+        contains = prepare_literal_contains([term for _, terms, _ in plans for term in terms])
+        db.create_function("memory_normalized_contains", 2, contains, deterministic=True)
         explicit_headroom = exact_path_limit is not None
         exact_limit = max(0, math.floor(limit if exact_path_limit is None else exact_path_limit))
         patterns = build_exact_path_candidate_patterns(exact_path_query)
-        plans = _path_plans(query)
         match_query, initial_terms, _ = plans[0] if plans else (None, [], query)
         path_filter = source_filter.and_sql.replace("c.source", "paths_fts.source")
         bounded_snippet = type(snippet_max_chars) is int and 0 < snippet_max_chars <= 2**53 - 1
@@ -2347,10 +2348,6 @@ def _path_tokens(value: str) -> list[str]:
     if current:
         tokens.append("".join(current))
     return tokens
-
-
-def _normalized_contains(value: object, term: object) -> int:
-    return normalized_literal_contains(value, term)
 
 
 def _path_plans(query: str) -> list[tuple[str | None, list[str], str]]:
