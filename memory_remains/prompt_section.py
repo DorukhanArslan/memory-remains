@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-_PRIOR_WORK = "prior work, decisions, dates, people, preferences, or todos"
+_RECALL_CONDITION = (
+    "When an answer depends on prior work, decisions, dates, people, preferences, or todos "
+    "not already present in the current turn"
+)
+_SKIP_REPEAT = "Do not repeat memory retrieval when supplied context fully answers the question."
 
 
 def build_prompt_section(available_tools: set[str], *, citations_mode: str) -> list[str]:
@@ -22,14 +26,15 @@ def build_prompt_section(available_tools: set[str], *, citations_mode: str) -> l
             else ""
         )
         guidance = (
-            f"Before answering anything about {_PRIOR_WORK}: run memory_search{get_hint}. "
-            "If low confidence after search, say you checked."
+            f"{_RECALL_CONDITION}, run memory_search without corpus to search the configured "
+            f"sources{get_hint}. {_SKIP_REPEAT} Use corpus=all only when compiled wiki "
+            "supplements are needed. If low confidence after search, say you checked."
         )
     else:
         guidance = (
-            f"Before answering anything about {_PRIOR_WORK} that point to a specific memory "
-            "file: run memory_get to pull only the needed lines. If low confidence after "
-            "reading, say you checked."
+            f"{_RECALL_CONDITION} and points to a specific memory file, run memory_get to "
+            f"pull only the needed lines. {_SKIP_REPEAT} If low confidence after reading, "
+            "say you checked."
         )
     session_guidance: list[str] = []
     if has_memory_search:
@@ -61,8 +66,10 @@ def build_prompt_section(available_tools: set[str], *, citations_mode: str) -> l
             "files to expand session hits.",
         ]
     outcome_guidance = (
-        "Report partial, unavailable, or stale recall to the user, including returned "
-        "warning and action guidance."
+        "Report recall as partial, unavailable, or stale when the result includes a top-level "
+        "warning or action guidance, or explicitly sets disabled=true or stale=true. In a "
+        "multi-corpus result without a top-level warning or action guidance, treat an optional "
+        "corpus outcome of not-registered as informational."
     )
     if citations_mode == "off":
         citation_guidance = (
