@@ -499,7 +499,8 @@ class MemorySearchRecallOwner:
         return config.workspace_dir.resolve(), config.resolved_store_path().resolve(), config.agent_id
 
     def submit(self, *, context: MemorySearchToolContext, store: SQLiteMemoryStore, config: MemoryConfig,
-               query: str, results: list[dict[str, Any]], now_ms: int) -> None:
+               query: str, results: list[dict[str, Any]], now_ms: int,
+               agent_session_key: str | None = None) -> None:
         if self._config_owner(config) != self._owner or self._config_owner(store.config) != self._owner:
             raise ValueError("Search recall recording belongs to a different workspace or index")
         # Capture the surfaced evidence before presentation mutates its shape.
@@ -510,7 +511,8 @@ class MemorySearchRecallOwner:
                 self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="memory-search-recall")
             self._pending = [future for future in self._pending if not future.done()]
             self._pending.append(self._executor.submit(_record_search_recalls,
-                context=context, store=store, config=config, query=query, results=captured, now_ms=now_ms))
+                context=context, store=store, config=config, query=query, results=captured, now_ms=now_ms,
+                agent_session_key=agent_session_key))
 
     def wait(self, timeout: float | None = None) -> None:
         """Join this owner's already submitted work at an explicit host boundary."""
@@ -522,7 +524,8 @@ class MemorySearchRecallOwner:
 
 
 def _record_search_recalls(*, context: MemorySearchToolContext, store: SQLiteMemoryStore,
-                           config: MemoryConfig, query: str, results: list[dict[str, Any]], now_ms: int) -> None:
+                           config: MemoryConfig, query: str, results: list[dict[str, Any]], now_ms: int,
+                           agent_session_key: str | None) -> None:
     owner = context.recall
     if owner is None:
         return
@@ -530,6 +533,8 @@ def _record_search_recalls(*, context: MemorySearchToolContext, store: SQLiteMem
         from memory_remains.consolidation.recall import record_short_term_recalls
 
         if owner._config_owner(config) != owner._owner or owner._config_owner(store.config) != owner._owner:
+            return
+        if not _allows_recall(store, config.agent_id, agent_session_key, context):
             return
         record_short_term_recalls(config=config, query=query, results=results, now_ms=now_ms,
                                  timezone=owner.timezone, origins=owner.origins, on_event=owner.on_event)
@@ -1242,7 +1247,7 @@ def _run_memory_search_tool(
             and _allows_recall(store, config.agent_id, agent_session_key, context)):
         try:
             context.recall.submit(context=context, store=store, config=config, query=params.query,
-                                  results=recalled, now_ms=int(context.clock()))
+                                  results=recalled, now_ms=int(context.clock()), agent_session_key=agent_session_key)
         except Exception:
             # Queue admission is also off the search failure/cooldown path.
             pass
