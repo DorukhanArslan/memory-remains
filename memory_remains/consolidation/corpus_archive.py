@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
 import re
 import stat
+from typing import Any
 
 from memory_remains.consolidation._util import write_json_atomic
 
@@ -130,3 +132,19 @@ def pending_corpus_archive(recall_path: Path) -> CorpusArchive | None:
     except FileNotFoundError:
         moved = False
     return CorpusArchive(path, frozenset(observations) if moved else frozenset())
+
+
+def read_archive_snapshot(
+    path: Path, read: Callable[[Path], Any]
+) -> tuple[Any, CorpusArchive | None]:
+    """Read recall rows and the receipt from the same archive generation."""
+    archive = pending_corpus_archive(path)
+    for _ in range(3):
+        raw = read(path)
+        current = pending_corpus_archive(path)
+        if archive == current:
+            return raw, archive
+        # Cleanup writes both stores before unlinking its receipt. A read that
+        # straddles that unlink must discard the pre-cleanup recall rows.
+        archive = current
+    raise OSError("The session corpus archive changed repeatedly during the recall read.")

@@ -1,5 +1,6 @@
 """An interrupted archive must not attach old recall evidence to a new session."""
 
+from dataclasses import replace
 import json
 import multiprocessing
 import os
@@ -10,7 +11,9 @@ import pytest
 
 from memory_remains import FeatureFlags, MemoryConfig
 from memory_remains.consolidation import (
+    LlmConsolidationOptions,
     audit_short_term_promotion_artifacts,
+    run_llm_consolidation,
     recall,
     repair_dreaming_artifacts,
     repair_short_term_promotion_artifacts,
@@ -19,7 +22,10 @@ from memory_remains.consolidation import (
     store,
 )
 from memory_remains.consolidation._util import iso_ms
-from memory_remains.consolidation.promotion import run_short_term_promotion
+from memory_remains.consolidation.promotion import (
+    rank_short_term_promotion_candidates,
+    run_short_term_promotion,
+)
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import OPENCLAW_COMPAT_RUNTIME_IDENTITY as IDENTITY
 
@@ -148,7 +154,7 @@ def test_interrupted_archive_with_reused_corpus_path(tmp_path, repair_first):
     assert [path.read_bytes() for path in stores] == before
 
 
-@pytest.mark.parametrize("promote", [False, True], ids=["direct", "promote-first"])
+@pytest.mark.parametrize("promote", ["direct", "promote-first", "model-first"])
 def test_same_claim_in_new_session_starts_with_fresh_counters(tmp_path, promote):
     config = MemoryConfig(tmp_path, flags=FeatureFlags(vector_search=False))
     snippet = "User: Cobalt preference."
@@ -162,7 +168,29 @@ def test_same_claim_in_new_session_starts_with_fresh_counters(tmp_path, promote)
     assert report["archivedSessionCorpus"] and report["warnings"]
     archive = Path(report["archivedPaths"][0]) / CORPUS.name
 
-    if promote:
+    if promote == "model-first":
+        (candidate,) = rank_short_term_promotion_candidates(
+            config=config, now_ms=NOW + 1, limit=10, min_score=0,
+            min_recall_count=1, min_unique_queries=0, for_publication=True,
+        )
+        assert candidate.key == retained
+        candidate = replace(candidate, provenance={"originClass": "owner", "sessionKind": "interactive"})
+
+        def model(request):
+            assert not store.workspace_lock_held(tmp_path)
+            assert snippet not in request.message
+            return json.dumps({"operations": [
+                {"candidateKey": retained, "action": "added", "priorEntries": []}
+            ]})
+
+        outcome = run_llm_consolidation(
+            tmp_path, [candidate], model, LlmConsolidationOptions(enabled=True), now_ms=NOW + 1
+        )
+        assert outcome.applied
+        assert note in (tmp_path / "MEMORY.md").read_text(encoding="utf-8")
+        assert set(json.loads(store.phase_signal_store_path(tmp_path).read_bytes())["entries"]) == {retained}
+
+    if promote == "promote-first":
         # A promotion rewrites the store from its ranking view. It must not strand
         # a phase signal when that view already excludes the archived observation.
         run = run_short_term_promotion(
@@ -185,3 +213,56 @@ def test_same_claim_in_new_session_starts_with_fresh_counters(tmp_path, promote)
     assert entries[claim]["dailyCount"] == signals[claim]["remHits"] == 1
     assert signals[retained]["lightHits"] == 1
     assert archive.read_bytes() == original
+
+
+@pytest.mark.parametrize("scenario", ["new-key", "same-key", "already-archived", "unchanged", "memory-edit"])
+def test_model_result_must_still_belong_to_the_session_it_observed(tmp_path, scenario):
+    config = MemoryConfig(tmp_path)
+    snippet = "User: Cobalt preference."
+    claim = _ingest(tmp_path, "original", snippet, NOW - 1)
+    candidate, = rank_short_term_promotion_candidates(
+        config=config, now_ms=NOW, limit=5, min_score=0, min_recall_count=1,
+        min_unique_queries=0, for_publication=True,
+    )
+    assert candidate.key == claim
+    memory = tmp_path / "MEMORY.md"
+    calls = []
+
+    def archive():
+        with patch.object(session_repair, "prune_archived_recall_entries", side_effect=OSError("stop")):
+            moved = repair_dreaming_artifacts(tmp_path, now_ms=NOW + 1)
+        assert moved["warnings"] and moved["archivedSessionCorpus"]
+
+    if scenario == "already-archived":
+        archive()
+
+    def model(request):
+        calls.append(request)
+        assert not store.workspace_lock_held(tmp_path)
+        if scenario in {"new-key", "same-key"}:
+            archive()
+            replacement = snippet if scenario == "same-key" else "User: Coral preference."
+            new_key = _ingest(tmp_path, "replacement", replacement, NOW + 2)
+            assert (claim == new_key) == (scenario == "same-key")
+        elif scenario == "memory-edit":
+            memory.write_text("A concurrent edit.\n", encoding="utf-8")
+        return json.dumps({"operations": [
+            {"candidateKey": claim, "action": "added", "priorEntries": []}
+        ]})
+
+    outcome = run_llm_consolidation(
+        tmp_path, [candidate], model, LlmConsolidationOptions(enabled=True), now_ms=NOW
+    )
+    assert len(calls) == (0 if scenario == "already-archived" else 1)
+    assert outcome.applied == (scenario == "unchanged")
+    entries = json.loads(store.recall_store_path(tmp_path).read_bytes())["entries"]
+    if scenario == "unchanged":
+        assert snippet in memory.read_text(encoding="utf-8")
+        assert entries[claim]["promotedAt"] == iso_ms(NOW)
+    else:
+        assert all(not row.get("promotedAt") for row in entries.values())
+        if scenario == "memory-edit":
+            assert memory.read_text(encoding="utf-8") == "A concurrent edit.\n"
+        else:
+            assert not memory.exists()
+        assert not (tmp_path / "memory/.dreams/consolidation-preimages.json").exists()

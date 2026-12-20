@@ -400,3 +400,69 @@ def test_intervening_phase_update_uses_the_same_key_as_ranking(tmp_path, monkeyp
     assert set(entries) == {"boundary"}
     assert entries["boundary"]["lightHits"] == 2
     assert entries["boundary"]["remHits"] == 1
+
+
+@pytest.mark.parametrize("alias, count, expected", [("shadow", 0, 2), ("1", 9, 2), ("alias", 9, 9)])
+def test_phase_alias_updates_preserve_the_ranked_count(tmp_path, monkeypatch, alias, count, expected):
+    from memory_remains.consolidation.recall import record_short_term_phase_signals
+    from memory_remains.consolidation.store import read_canonical_phase_signal_store
+
+    _, phase = _seed(tmp_path)
+    write_json_atomic(phase, {"entries": {
+        "corpus": {"key": "corpus", "lightHits": 5},
+        "boundary": {"key": "boundary", "lightHits": 2},
+        alias: {"key": "boundary", "lightHits": count},
+    }})
+    _interrupt_after_move(tmp_path, monkeypatch)
+    before = read_canonical_phase_signal_store(phase, NOW)["entries"]["boundary"]
+    assert before["lightHits"] == expected
+    config = MemoryConfig(tmp_path)
+    record_short_term_phase_signals(config=config, keys=["boundary"], phase="rem", now_ms=NOW + 1)
+    repair_short_term_promotion_artifacts(config, NOW + 2)
+    after = read_canonical_phase_signal_store(phase, NOW + 3)["entries"]
+    assert set(after) == {"boundary"}
+    assert after["boundary"]["lightHits"] == expected
+    assert after["boundary"]["remHits"] == 1
+
+
+@pytest.mark.parametrize("publication", [True, False])
+def test_ranking_during_receipt_retirement_cannot_restore_old_rows(
+    tmp_path, monkeypatch, publication
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from memory_remains.consolidation.promotion import rank_short_term_promotion_candidates
+
+    recall, _ = _leave_cleanup_pending(tmp_path, monkeypatch)
+    config = MemoryConfig(tmp_path)
+    started, resume = Event(), Event()
+    read = Path.read_text
+
+    def pause_after_read(path, *args, **kwargs):
+        text = read(path, *args, **kwargs)
+        if path == recall and not started.is_set():
+            started.set()
+            assert resume.wait(10)
+        return text
+
+    def rank():
+        return [row.key for row in rank_short_term_promotion_candidates(
+            config=config, now_ms=NOW + 1, limit=20, min_score=0, min_recall_count=1,
+            min_unique_queries=0, for_publication=publication,
+        )]
+
+    assert rank() == ["boundary"]
+    monkeypatch.setattr(Path, "read_text", pause_after_read)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        worker = executor.submit(rank)
+        try:
+            assert started.wait(10)
+            repair = repair_short_term_promotion_artifacts(
+                config, NOW + 2, identity=OPENCLAW_COMPAT_RUNTIME_IDENTITY
+            )
+            assert repair.removed_dangling_entries == 1
+        finally:
+            resume.set()
+        assert worker.result(timeout=10) == ["boundary"]
+    assert rank() == ["boundary"]
