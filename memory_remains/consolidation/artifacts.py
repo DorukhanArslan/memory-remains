@@ -34,13 +34,22 @@ def preimage_path(workspace: str | Path) -> Path:
     return Path(workspace) / "memory" / ".dreams" / PREIMAGE_FILE
 
 
+def _read_preimage_document(workspace: str | Path) -> tuple[dict[str, Any], bytes]:
+    """Read the complete envelope and the exact bytes used to plan an edit."""
+    try:
+        original = preimage_path(workspace).read_bytes()
+        document = json.loads(original.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}, b""
+    if not isinstance(document, dict) or not isinstance(document.get("entries"), list):
+        return {}, b""
+    return document, original
+
+
 def read_memory_preimages(workspace: str | Path) -> list[dict[str, Any]]:
     """``readMemoryPreimages``: stored MEMORY.md snapshots, oldest first (an unreadable store is empty)."""
-    try:
-        entries = json.loads(preimage_path(workspace).read_text(encoding="utf-8"))["entries"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
-    return [item for item in entries if isinstance(item, dict)] if isinstance(entries, list) else []
+    document, _ = _read_preimage_document(workspace)
+    return [item for item in document.get("entries", ()) if isinstance(item, dict)]
 
 
 def store_memory_preimage(
