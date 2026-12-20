@@ -318,3 +318,85 @@ def test_interruption_before_rename_keeps_live_observations(tmp_path, monkeypatc
     assert (tmp_path / CORPUS).is_file()
     for path in stores:
         assert set(json.loads(path.read_bytes())["entries"]) == {"boundary", "corpus"}
+
+
+@pytest.mark.parametrize("prefix", [".//", "./././", ".\\\\"])
+def test_corpus_archive_preserves_recall_with_a_live_alternative(tmp_path, prefix):
+    stores = _seed(tmp_path, alternative=prefix + CORPUS)
+    _file(tmp_path, "memory/2026-04-01.txt")
+    expected = [json.loads(path.read_bytes())["entries"] for path in stores]
+    for rows in expected:
+        del rows["corpus"]
+
+    report = repair_dreaming_artifacts(tmp_path, now_ms=NOW)
+    assert report["archivedSessionCorpus"] and not report["warnings"]
+    assert [json.loads(path.read_bytes())["entries"] for path in stores] == expected
+
+
+def _interrupt_after_move(root, monkeypatch):
+    from memory_remains.consolidation import session_repair
+
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(session_repair, "prune_archived_recall_entries", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            repair_dreaming_artifacts(root, now_ms=NOW)
+    assert not (root / CORPUS).exists()
+    _file(root, CORPUS).write_bytes(b"Replacement session.\n")
+
+
+@pytest.mark.parametrize("compat", [True, False], ids=["openclaw", "sdk"])
+@pytest.mark.parametrize("collision", [True, False], ids=["shared-key", "unique-key"])
+def test_archived_unkeyed_row_cannot_reclaim_a_reused_path(
+    tmp_path, monkeypatch, compat, collision
+):
+    from memory_remains.consolidation import audit_short_term_promotion_artifacts
+    from memory_remains.consolidation.store import read_canonical_recall_store
+
+    recall, signals = _seed(tmp_path)
+    rows = json.loads(recall.read_bytes())["entries"]
+    generated = f"memory:{CORPUS}:1:1"
+    if collision:
+        rows[generated] = {**rows["boundary"], "key": generated}
+    rows[""] = rows.pop("corpus")
+    write_json_atomic(recall, {"entries": rows})
+    write_json_atomic(signals, {"entries": {"boundary": {"lightHits": 2}, generated: {"remHits": 4}}})
+    _interrupt_after_move(tmp_path, monkeypatch)
+
+    config = MemoryConfig(tmp_path)
+    options = {"identity": OPENCLAW_COMPAT_RUNTIME_IDENTITY} if compat else {}
+    expected = {"boundary", generated} if collision else {"boundary"}
+    ranked = read_canonical_recall_store(recall, NOW + 1)["entries"]
+    assert set(ranked) == expected
+    assert all(row["path"] == DAILY for row in ranked.values())
+    assert audit_short_term_promotion_artifacts(config, NOW + 1, **options).dangling_entry_count == 1
+    result = repair_short_term_promotion_artifacts(config, NOW + 2, **options)
+    assert result.removed_dangling_entries == 1
+    for path in (recall, signals):
+        assert set(json.loads(path.read_bytes())["entries"]) == expected
+    if collision:
+        assert json.loads(signals.read_bytes())["entries"][generated]["remHits"] == 4
+    assert not repair_short_term_promotion_artifacts(config, NOW + 3, **options).changed
+
+
+def test_intervening_phase_update_uses_the_same_key_as_ranking(tmp_path, monkeypatch):
+    from memory_remains.consolidation.recall import record_short_term_phase_signals
+    from memory_remains.consolidation.store import read_canonical_phase_signal_store
+
+    _, phase = _seed(tmp_path)
+    write_json_atomic(phase, {"entries": {
+        "corpus": {"key": "boundary", "lightHits": 2},
+        "boundary": {"key": "corpus", "lightHits": 9},
+    }})
+    _interrupt_after_move(tmp_path, monkeypatch)
+    config = MemoryConfig(tmp_path)
+    assert record_short_term_phase_signals(
+        config=config, keys=["boundary"], phase="rem", now_ms=NOW + 1
+    ) == 1
+    repair_short_term_promotion_artifacts(config, NOW + 2)
+    entries = read_canonical_phase_signal_store(phase, NOW + 3)["entries"]
+    assert set(entries) == {"boundary"}
+    assert entries["boundary"]["lightHits"] == 2
+    assert entries["boundary"]["remHits"] == 1

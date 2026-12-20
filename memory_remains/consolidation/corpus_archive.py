@@ -15,21 +15,34 @@ SESSION_CORPUS_RELATIVE_DIR = "memory/.dreams/session-corpus"
 _DESTINATION = re.compile(r"[0-9T-]+Z/session-corpus\.[0-9a-f-]{36}")
 
 
-def _observations(entries: dict) -> dict[str, str]:
+def _observations(entries: dict, *, workspace: Path | None = None) -> dict[str, str]:
+    from memory_remains.consolidation.promotion import _resolve_short_term_source_path_candidates
+    from memory_remains.consolidation.recall import normalize_memory_path
+
     # The same line or even the same claim key can be written again. Include
     # the first observation, without persisting a second copy of the snippet.
     result = {}
     for key, row in entries.items():
-        if not key or not isinstance(row, dict) or row.get("source") != "memory":
+        if not isinstance(row, dict) or row.get("source") != "memory":
             continue
         if not isinstance(row.get("path"), str):
             continue
-        path = Path(row["path"].replace("\\", "/"))
-        if ".." in path.parts or not path.is_relative_to(SESSION_CORPUS_RELATIVE_DIR):
-            continue
+        path = normalize_memory_path(row["path"])
+        if workspace is not None:
+            # Select the affected sources only at preparation time. Path() alone
+            # collapses prefixes that allow a live memory/<basename> fallback.
+            corpus = workspace / SESSION_CORPUS_RELATIVE_DIR
+            candidate = workspace / path
+            if ".." in candidate.parts or not candidate.is_relative_to(corpus):
+                continue
+            if not path.startswith("memory/") and any(
+                not source.is_relative_to(corpus) and source.is_file()
+                for source in _resolve_short_term_source_path_candidates(workspace, path)
+            ):
+                continue
         identity = (
             key,
-            path.as_posix(),
+            path,
             row.get("startLine"),
             row.get("endLine"),
             row.get("firstRecalledAt"),
@@ -70,7 +83,9 @@ def prepare_corpus_archive(recall_path: Path, destination: Path) -> CorpusArchiv
     except (ValueError, OSError):
         # Archiving still preserves the source. Cleanup reports the unreadable store.
         return None
-    observations = frozenset(_observations(entries).values())
+    observations = frozenset(
+        _observations(entries, workspace=recall_path.parents[2]).values()
+    )
     if not observations:
         return None
     receipt = _receipt_path(recall_path)

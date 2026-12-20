@@ -17,13 +17,10 @@ from memory_remains.consolidation.store_normalization import (
 )
 
 
-def _dangling_keys(workspace: Path, store: dict, raw: dict, archive: CorpusArchive | None) -> set[str]:
+def _dangling_keys(workspace: Path, store: dict) -> set[str]:
     entries = store["entries"]
     live = filter_live_short_term_recall_entries(workspace, list(entries.values()))
-    missing = entries.keys() - {entry["key"] for entry in live}
-    if archive:
-        missing |= archive.matching_keys(raw["entries"]) & entries.keys()
-    return missing
+    return entries.keys() - {entry["key"] for entry in live}
 
 
 def audit_workspace_recall(workspace: Path, now_ms: int):
@@ -47,7 +44,12 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
     entries = list(store["entries"].values())
     exists = bool(raw["entries"])
     invalid = len(raw["entries"]) - len(entries)
-    dangling = len(_dangling_keys(workspace, store, raw, archive))
+    archived = archive.matching_keys(raw["entries"]) if archive else set()
+    if archived:
+        for key in archived:
+            del raw["entries"][key]
+        store = normalize_short_term_recall_store(raw, now_ms)
+    dangling = len(archived) + len(_dangling_keys(workspace, store))
     if invalid:
         noun = "entry" if invalid == 1 else "entries"
         warn("recall-store-invalid", f"Short-term recall store contains {invalid} invalid {noun}.")
@@ -101,9 +103,19 @@ def _write_repaired_recall(workspace: Path, store: dict, removed_keys: set[str])
 def _remove_archived_keys(workspace: Path, raw: dict, keys: set[str]) -> None:
     # Keep unrelated rows and metadata exactly as stored, without applying retention.
     if keys:
+        phase_keys = keys.copy()
+        # Empty keys are stored verbatim but ranked under a derived key. Remove
+        # that signal only if the last observation using the key was retired.
+        rows = raw["entries"]
+        if "" in rows:
+            derived = normalize_short_term_recall_store({"entries": {"": rows[""]}}, 0)["entries"]
+            if "" in keys:
+                phase_keys.update(derived)
+            else:
+                phase_keys.difference_update(derived)
         for key in keys:
-            del raw["entries"][key]
-        _write_repaired_recall(workspace, raw, keys)
+            del rows[key]
+        _write_repaired_recall(workspace, raw, phase_keys - rows.keys())
 
 
 def _read_for_cleanup(path: Path) -> dict:
@@ -157,11 +169,11 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
     removed_lock = lock.exists() and lock_is_stale(lock, now_ms) and remove_stale_lock(lock, now_ms)
     invalid = overflow = 0
     dangling = set()
-    rewrote = False
     path = recall_store_path(workspace)
     with memory_workspace_lock(workspace, now_ms=now_ms):
+        archived = resume_corpus_cleanup(workspace)
+        rewrote = bool(archived)
         if path.exists():
-            archive = pending_corpus_archive(path)
             payload = _read_for_cleanup(path)
             store = normalize_short_term_recall_store(payload, now_ms)
             original = deepcopy(store["entries"])
@@ -173,7 +185,7 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
                 if not entry["recallDays"]:
                     day = normalize_iso_day(entry["lastRecalledAt"]) or timestamp[:10]
                     entry["recallDays"] = merge_recent_distinct(entry["recallDays"], day, MAX_RECALL_DAYS)
-            dangling = _dangling_keys(workspace, store, payload, archive)
+            dangling = _dangling_keys(workspace, store)
             for key in dangling:
                 del store["entries"][key]
             overflow = _enforce_short_term_recall_store_retention(store)
@@ -181,9 +193,9 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
                 store["updatedAt"] = timestamp
                 _write_repaired_recall(workspace, store, dangling)
                 rewrote = True
-            if archive:
-                archive.finish()
-    return ShortTermRepairResult(rewrote or removed_lock, invalid, rewrote, removed_lock, len(dangling), overflow)
+    return ShortTermRepairResult(
+        rewrote or removed_lock, invalid, rewrote, removed_lock, archived + len(dangling), overflow
+    )
 
 
 def repair_dreaming_recall(workspace, now_ms):
