@@ -18,7 +18,7 @@ import threading
 import time
 from typing import Any, Protocol
 
-from memory_remains.index.identity import INDEX_SOURCES_TABLE
+from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE
 from memory_remains.index.sqlite_store import SQLiteMemoryStore, read_index_source
 from memory_remains.session_catalog import MemorySessionCatalog, SessionTranscriptChange, normalize_session_agent_id
 from memory_remains.tools.common import format_error_message
@@ -280,16 +280,21 @@ class SessionPublicationController:
         self.assert_bound()
         before = self._catalog.snapshot().revision
         current = {}
+        archive_owners = {}
         for file in self._workspace.discover_session_transcript_files():
             entry = read_index_source(file)
             if entry is not None:
                 current[entry.path] = {"hash": entry.hash, "mtime": entry.mtime, "size": entry.size}
+                if entry.archive_session_id is not None:
+                    archive_owners[entry.path] = entry.archive_session_id
         with closing(self._store.connect()) as db:
-            published = {path: (digest, mtime, size) for path, digest, mtime, size in db.execute(
-                f"SELECT path,hash,mtime,size FROM {INDEX_SOURCES_TABLE} WHERE source='sessions'"
+            published = {path: (digest, mtime, size, owner) for path, digest, mtime, size, owner in db.execute(
+                f"SELECT path,hash,mtime,size,session_id FROM {INDEX_SOURCES_TABLE} "
+                f"LEFT JOIN {INDEX_ARCHIVE_OWNERS_TABLE} USING (source, path) WHERE source='sessions'"
             )}
         dirty = {path: metadata for path, metadata in current.items()
-                 if published.get(path) != (metadata["hash"], metadata["mtime"], metadata["size"])}
+                 if published.get(path) != (metadata["hash"], metadata["mtime"], metadata["size"],
+                                            archive_owners.get(path))}
         stale = sorted(published.keys() - current.keys())
         return dirty, bool(stale), {"catalogRevisionBefore": before,
             "catalogRevisionAfter": self._catalog.snapshot().revision,

@@ -555,6 +555,8 @@ class MemoryFile:
     # Authoritative non-file transcript state, supplied by a session catalog.
     index_mtime_ms: float | None = None
     index_size: int | None = None
+    # A retained archive can be named after a different session.
+    archive_session_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -655,6 +657,7 @@ class MemoryWorkspace:
                     item.rel_path, item.abs_path, item.source,
                     index_text=entry.content, index_entry=entry,
                     index_mtime_ms=item.updated_at_ms, index_size=item.index_size,
+                    archive_session_id=item.session_id if item.artifact_kind == "archive-artifact" else None,
                 ))
         return files
 

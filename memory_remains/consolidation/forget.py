@@ -55,7 +55,7 @@ from memory_remains.consolidation.store import (
     read_recall_store,
     recall_store_path,
 )
-from memory_remains.index.identity import INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
+from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     parse_usage_counted_session_id_from_file_name,
@@ -737,9 +737,13 @@ def plan_memory_index(
     index_agent = getattr(getattr(store, "config", None), "agent_id", None)
     owns_catalog = isinstance(index_agent, str) and normalize_session_agent_id(index_agent) == catalog_agent
 
-    def matches_index_path(path: str, source: str) -> bool:
+    def matches_index_path(path: str, source: str, archive_owner: str | None) -> bool:
         if source != "sessions" or not session_ids:
             return references_session(path, agent_id, session_ids)
+        if archive_owner is not None:
+            # The committed source owns its archive identity. The live catalog
+            # may have changed since publication or since the preview.
+            return owns_catalog and (archive_owner in session_ids or archive_owner in excluded_session_ids)
         if path.startswith("sessions/"):
             owner, separator, name = path.removeprefix("sessions/").partition("/")
             if not separator:
@@ -772,14 +776,26 @@ def plan_memory_index(
             for path, text in db.execute("SELECT path, text FROM chunks WHERE source = 'memory'")
             if path not in changed and matches_memory(text)
         )
+        # Read ownership in the same snapshot as the rows being purged.
+        # Legacy and external indexes can still have only path metadata.
+        has_owners = _index_table_exists(db, INDEX_ARCHIVE_OWNERS_TABLE)
+        chunk_query = (
+            f"SELECT c.id, c.path, c.source, a.session_id FROM chunks c "
+            f"LEFT JOIN {INDEX_ARCHIVE_OWNERS_TABLE} a USING (source, path) ORDER BY c.rowid"
+            if has_owners else "SELECT id, path, source, NULL FROM chunks ORDER BY rowid"
+        )
         chunks = [
             (chunk_id, path, source)
-            for chunk_id, path, source in db.execute(
-                "SELECT id, path, source FROM chunks ORDER BY rowid"
-            )
-            if path in changed or matches_index_path(path, source)
+            for chunk_id, path, source, archive_owner in db.execute(chunk_query)
+            if path in changed or matches_index_path(path, source, archive_owner)
         ]
         removed_session_paths = {path for _id, path, source in chunks if source == "sessions"}
+        if has_owners and owns_catalog and session_ids:
+            # An empty projection has a published path but no chunks.
+            removed_session_paths.update(
+                path for path, owner in db.execute(f"SELECT path, session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE}")
+                if owner in session_ids or owner in excluded_session_ids
+            )
         sources = [
             (path, source)
             for path, source in db.execute("SELECT path, source FROM paths_fts")

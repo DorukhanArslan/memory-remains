@@ -30,6 +30,7 @@ MEMORY_INDEX_META_TABLE = "memory_index_meta"
 MEMORY_INDEX_META_KEY = "memory_index_meta_v1"
 # Keep the persisted table and trigger names across SDK upgrades.
 INDEX_SOURCES_TABLE = f"{LEGACY_PACKAGE_NAME}_index_sources"
+INDEX_ARCHIVE_OWNERS_TABLE = f"{LEGACY_PACKAGE_NAME}_index_archive_owners"
 INDEX_SYNC_TABLE = f"{LEGACY_PACKAGE_NAME}_index_sync"
 DEFAULT_FTS_TOKENIZER = "unicode61"
 # packages/memory-host-sdk/src/host/multimodal.ts DEFAULT_MEMORY_MULTIMODAL_MAX_FILE_BYTES.
