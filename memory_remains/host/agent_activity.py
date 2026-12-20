@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Literal
 
-from memory_remains.session_catalog import _normalize_store_key, normalize_session_agent_id
+from memory_remains.session_catalog import _canonical_session_key, normalize_session_agent_id
 
 
 @dataclass
@@ -35,10 +35,7 @@ def _scope(root: Path, agent_id: str) -> tuple[Path, str]:
 
 
 def activity_key(agent: str, session_key: str) -> str:
-    key = _normalize_store_key(session_key)
-    if not key or key.startswith("agent:") or key in {"global", "unknown"}:
-        return key
-    return f"agent:{agent}:{key}"
+    return _canonical_session_key(agent, session_key)
 
 
 def subscribe(root: Path, agent_id: str, wake: Callable[[], None]) -> Callable[[], None]:
