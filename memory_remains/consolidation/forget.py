@@ -40,7 +40,11 @@ from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, read_memory_preimages
 from memory_remains.consolidation.markers import LINEAGE_MARKER_PREFIXES, PROMOTION_MARKER_PREFIXES
-from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
+from memory_remains.consolidation.origins import (
+    MemoryEntryOrigin,
+    MemoryEntryOriginLedger,
+    normalize_ledger_agent_id,
+)
 from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
@@ -149,10 +153,6 @@ class MemorySessionTarget:
     participants: tuple[Mapping[str, Any], ...] = ()
 
 
-def _normalize_agent_id(value: str) -> str:
-    return js_trim(value).lower()
-
-
 def resolve_memory_session_targets(
     agent_id: str,
     *,
@@ -190,7 +190,8 @@ def resolve_memory_session_targets(
             return -1 if left.created_at < right.created_at else 1
         return locale_compare(left.session_id, right.session_id)
 
-    mine = [i for i in instances if _normalize_agent_id(i.agent_id) == _normalize_agent_id(agent_id)]
+    owner = normalize_ledger_agent_id(agent_id)
+    mine = [i for i in instances if normalize_ledger_agent_id(i.agent_id) == owner]
     for instance in sorted(mine, key=cmp_to_key(compare)):
         identities = list(instance.participants)
         source = instance.hook_external_content_source
@@ -735,11 +736,20 @@ def plan_memory_index(
         return IndexPlan()
     catalog_agent = normalize_session_agent_id(agent_id)
     index_agent = getattr(getattr(store, "config", None), "agent_id", None)
-    owns_catalog = isinstance(index_agent, str) and normalize_session_agent_id(index_agent) == catalog_agent
+    owns_catalog = (
+        isinstance(index_agent, str) and normalize_ledger_agent_id(index_agent) == normalize_ledger_agent_id(agent_id)
+    )
+    # Distinct owners can share a catalog path. Even a literal match for
+    # sessions/team-ops/ may belong to a store configured for team.ops.
+    catalog_collision = (
+        isinstance(index_agent, str) and not owns_catalog and normalize_session_agent_id(index_agent) == catalog_agent
+    )
 
     def matches_index_path(path: str, source: str, archive_owner: str | None) -> bool:
         if source != "sessions" or not session_ids:
             return references_session(path, agent_id, session_ids)
+        if catalog_collision:
+            return False
         if archive_owner is not None:
             # The committed source owns its archive identity. The live catalog
             # may have changed since publication or since the preview.

@@ -23,7 +23,11 @@ from memory_remains.tools.deadline import MemorySearchDeadlineControl
 from memory_remains.config import DEFAULT_MEMORY_WATCH_DEBOUNCE_MS, MemoryConfig
 from memory_remains.project_name import LEGACY_PACKAGE_NAME
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
-from memory_remains.consolidation.origins import IndexRevisionFence, MemoryIndexRevisionConflictError
+from memory_remains.consolidation.origins import (
+    IndexRevisionFence,
+    MemoryIndexRevisionConflictError,
+    normalize_ledger_agent_id,
+)
 from memory_remains.embeddings.base import EmbeddingProvider
 from memory_remains.embeddings.input_format import embedding_input_format_version, embedding_input_prefixes
 from memory_remains.index.chunking import MemoryChunk, attach_memory_headings, chunk_markdown
@@ -544,10 +548,10 @@ class SQLiteMemoryStore:
         """Look up just the candidate sessions, once per database and discovery."""
         if not session_ids:
             return set()
-        agent = normalize_session_agent_id(self.config.agent_id)
+        agent = normalize_ledger_agent_id(self.config.agent_id)
         paths = [self.path]
         fence = self.revision_fence
-        if (fence is not None and normalize_session_agent_id(fence.agent_id) == agent
+        if (fence is not None and normalize_ledger_agent_id(fence.agent_id) == agent
                 and not fence.same_database(self.path)):
             paths.append(fence.database_path)
         forgotten = set()
@@ -576,9 +580,7 @@ class SQLiteMemoryStore:
                     f"SELECT session_id, agent_id FROM memory_session_tombstones WHERE session_id IN ({marks})",
                     batch,
                 ):
-                    # The ledger stores the caller's spelling. Catalog paths
-                    # use the normalized agent, including on a subsequent open.
-                    if normalize_session_agent_id(owner) == agent:
+                    if normalize_ledger_agent_id(owner) == agent:
                         yield session_id
 
     @staticmethod

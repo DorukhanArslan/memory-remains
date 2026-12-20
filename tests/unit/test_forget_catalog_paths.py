@@ -290,3 +290,41 @@ def test_legacy_semantic_index_with_archive_still_allows_keyword_reads(tmp_path)
     with Memory.from_workspace(root, session_catalog=catalog) as reader:
         assert [hit.path for hit in reader.store.search("juniper829")] == ["MEMORY.md"]
         assert [hit.path for hit in reader.store.search("elm398")] == [f"sessions/{ARCHIVE}"]
+
+
+@pytest.mark.parametrize(
+    ("index_agent", "forget_agent"), [("team.ops", "team-ops"), ("team-ops", "team.ops")]
+)
+def test_forget_preserves_live_and_archive_rows_for_colliding_catalog_agents(
+    tmp_path, index_agent, forget_agent
+):
+    root = tmp_path / "workspace"
+    config = MemoryConfig(root, agent_id=index_agent, flags=FeatureFlags(vector_search=False))
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite", agent_id=index_agent)
+    # Both agents map to the same catalog directory but own distinct origins.
+    key = "agent:team-ops:dm:target"
+    catalog.upsert_session(key, {"sessionId": "target", "chatType": "direct", "updatedAt": NOW})
+    catalog.append_message(
+        "target", {"role": "user", "content": "Live willow942."}, session_key=key, event_id="live"
+    )
+    (tmp_path / ARCHIVE).write_text(
+        '{"type":"message","message":{"role":"user","content":"Archived elm398."}}\n'
+    )
+    catalog.record_archive(ARCHIVE, "target", session_key=key)
+
+    with Memory.from_workspace(root, config=config, session_catalog=catalog) as memory:
+        expected = {"willow942": 1, "elm398": 1}
+        assert _indexed_words(memory.store, expected) == expected
+        ledger = MemoryEntryOriginLedger(lambda _: memory.store.path)
+        report = forget_memory_entries(
+            config=config,
+            agent_id=forget_agent,
+            session_ids=["target"],
+            store=memory.store,
+            origins=ledger,
+        )
+        assert [t.session_id for t in ledger.list_session_tombstones(forget_agent)] == ["target"]
+        assert _indexed_words(memory.store, expected) == expected
+        assert report.artifacts["indexChunks"] == report.artifacts["indexSources"] == 0
+        memory.store.reindex(memory.workspace, force=True)
+        assert _indexed_words(memory.store, expected) == expected
