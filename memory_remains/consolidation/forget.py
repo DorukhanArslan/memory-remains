@@ -76,11 +76,16 @@ PROMOTION_MARKER = re.compile(rf"^[{_S}]*<!--[{_S}]*(?:{_PREFIXES})([^\n]*?)[{_S
 _LINEAGE_PREFIXES = "|".join(re.escape(prefix) for prefix in LINEAGE_MARKER_PREFIXES)
 LINEAGE_MARKER = re.compile(rf"^[{_S}]*<!--[{_S}]*(?:{_LINEAGE_PREFIXES})[^\n]*?-->[{_S}]*\Z")
 _CONTINUATION_LINE = re.compile(rf"^[{_S}]+[^{_S}]")
-_HEADING = re.compile(r"^(#{1,6})" + f"[{_S}]")
+_HEADING = re.compile(r"^ {0,3}(#{1,6})" + rf"(?:[{_S}]|\Z)")
 _ROW_INDENT = re.compile(rf"^([{_S}]*)[-*+][{_S}]")
 # An empty label still separates sections, but cannot identify a session to forget.
 _SESSION_ID_LABEL_RE = re.compile(rf"(?<![{JS_IU_WORD_CLASS}]){js_iu_keyword_pattern('Session ID')}:")
 _SESSION_ID_ROW_RE = re.compile(rf"{_SESSION_ID_LABEL_RE.pattern}[{_S}]*([^;{_S}]+)")
+_SESSION_REFERENCE = rf"[^{_S}\]#;:/]+"
+_SESSION_PATH_RE = re.compile(rf"(?:\[([^/{_S}\]]+)/)?\bsessions/([^{_S}\]#);:]+)", re.ASCII)
+# Skip URL authorities and paths, including protocol-relative links. Leave adjacent
+# Markdown citations and relative sessions/<agent>/<id> destinations visible.
+_URL_PATH_RE = re.compile(rf"(?<![\w/])//(?:\[[0-9a-fA-F:.]+\])?[^{_S}\[\]<>]+")
 _THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})\r?")
 _TOP_LEVEL_LIST_ITEM = re.compile(r"^(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
 _CORPUS_SNIPPET_RE = re.compile(rf"^\[[^\]]+#L[0-9]+\][{_S}]*({_NOT_LINE_END}+)\Z")
@@ -278,6 +283,15 @@ def summarize_participant_matches(
 # --- text helpers --------------------------------------------------------------------------
 
 
+def _session_reference_id(reference: str) -> str:
+    # SQLite citations use the ID, while JSONL ingestion writes the transcript file name.
+    return parse_usage_counted_session_id_from_file_name(reference) or reference
+
+
+def _without_url_paths(value: str) -> str:
+    return _URL_PATH_RE.sub(" ", value) if "//" in value else value
+
+
 def references_session(value: str, agent_id: str, session_ids: Iterable[str]) -> bool:
     """``referencesSession``: does ``value`` name one of the sessions of ``agent_id``?
 
@@ -287,14 +301,60 @@ def references_session(value: str, agent_id: str, session_ids: Iterable[str]) ->
     wanted = set(session_ids)
     agent = re.escape(agent_id)
     references = re.compile(
-        rf"(?:^|[{_S}\[/:])(?:sessions/{agent}/|{agent}:(?!sessions/))([^{_S}\]#;:/]+)"
+        rf"(?:^|[{_S}\[/:])(?:sessions/{agent}/|{agent}:(?!sessions/))({_SESSION_REFERENCE})"
     )
-    for match in references.finditer(value):
-        reference = match.group(1)
-        decoded = parse_usage_counted_session_id_from_file_name(reference)
-        if (decoded if decoded is not None else reference) in wanted:
+    for match in references.finditer(_without_url_paths(value)):
+        if _session_reference_id(match.group(1)) in wanted:
             return True
     return any(match.group(1) in wanted for match in _SESSION_ID_ROW_RE.finditer(value))
+
+
+def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -> bool:
+    """A shared quotation or a link to a target cannot establish exclusive ownership."""
+    if any(match.group(1) not in session_ids for match in _SESSION_ID_ROW_RE.finditer(line)):
+        return True
+    if f"{agent_id}:" in line:
+        # Match standalone agent:id scopes. A session key (agent:main:dm:alice) or
+        # ingestion path (main:sessions/main/id) must not yield a partial scope.
+        scope = rf"(?:^|[{_S}\[]){re.escape(agent_id)}:({_SESSION_REFERENCE})(?=[{_S}\]#;]|\Z)"
+        if any(_session_reference_id(m.group(1)) not in session_ids for m in re.finditer(scope, line)):
+            return True
+    if "sessions/" in line:
+        for match in _SESSION_PATH_RE.finditer(_without_url_paths(line)):
+            owner, source = match.groups()
+            agent, separator, reference = source.partition("/")
+            if not owner and not separator and ".jsonl" not in source:
+                # An ordinary URL such as /sessions/new has no session namespace.
+                continue
+            if (
+                (owner is not None and owner != agent_id)
+                or agent != agent_id
+                or _session_reference_id(reference) not in session_ids
+            ):
+                return True
+    return False
+
+
+def _protected_markdown_lines(content: str) -> set[int]:
+    """Keep examples and opaque import receipts out of the SDK's deletion ranges."""
+    protected: set[int] = set()
+    receipt = "<!-- openclaw:session-import:"
+    if not any(marker in content for marker in ("~~~", "```", "    ", "\t", receipt)):
+        return protected
+
+    from markdown_it import MarkdownIt
+
+    # Align CommonMark source offsets with split("\n") even in files with a stray CR.
+    markdown = content.replace("\r\n", "\n").replace("\r", " ")
+    for token in MarkdownIt("commonmark").disable("inline").parse(markdown):
+        if token.map and (token.type in ("fence", "code_block") or receipt in token.content):
+            protected.update(range(*token.map))
+    return protected
+
+
+def _retain_lines(lines: list[str], indices: list[int]) -> str:
+    # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
+    return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
 
 
 @dataclass
@@ -314,41 +374,59 @@ def scrub_memory_content(
 ) -> _Scrubbed:
     """``scrubMemoryContent``: remove the promoted entries, corpus quotes and session sections."""
     lines = content.split("\n")
+    protected = _protected_markdown_lines(content)
+    protected.update(
+        index for index, line in enumerate(lines) if _cites_unselected_session(line, agent_id, session_ids)
+    )
+    retained: list[int] = []
     snippets = list(corpus_snippets)
     removed_entries = 0
     removed_lines = 0
     index = 0
     while index < len(lines):
         line = lines[index]
-        marker = PROMOTION_MARKER.match(line)
+        if index in protected:
+            retained.append(index)
+            index += 1
+            continue
+        marker_index = index
+        if LINEAGE_MARKER.match(line) and index + 1 < len(lines) and index + 1 not in protected:
+            marker_index += 1
+        marker = PROMOTION_MARKER.match(lines[marker_index])
         marker_key = js_trim(marker.group(1)) if marker else None
         if marker_key and marker_key in entry_keys:
-            start = index - 1 if index > 0 and LINEAGE_MARKER.match(lines[index - 1]) else index
-            end = index + 1
-            if end < len(lines) and not PROMOTION_MARKER.match(lines[end]):
+            marker_indent = len(lines[marker_index]) - len(lines[marker_index].lstrip())
+            end = marker_index + 1
+            while end < len(lines) and end not in protected:
+                body = lines[end]
+                if PROMOTION_MARKER.match(body) or LINEAGE_MARKER.match(body) or _HEADING.match(body):
+                    break
+                if len(body) - len(body.lstrip()) < marker_indent:
+                    break
+                if end > marker_index + 1 and not _CONTINUATION_LINE.match(body):
+                    break
                 end += 1
-                while end < len(lines) and _CONTINUATION_LINE.match(lines[end]):
-                    end += 1
-            del lines[start:end]
             removed_entries += 1
-            index = start
+            index = end
             continue
         if any(snippet in line for snippet in snippets):
-            del lines[index]
             removed_lines += 1
-            continue
-        if not references_session(line, agent_id, session_ids):
             index += 1
             continue
-        heading = _HEADING.match(line)
+        # Indented headings end deletion ranges, but can belong to a list item.
+        # Only a top-level heading can start a whole section deletion.
+        heading = _HEADING.match(line) if line.startswith("#") else None
+        if not (heading or _SESSION_ID_LABEL_RE.search(line)) or not references_session(
+            line, agent_id, session_ids
+        ):
+            retained.append(index)
+            index += 1
+            continue
         row_indent_match = _ROW_INDENT.match(line)
         row_indent = len(row_indent_match.group(1)) if row_indent_match else None
-        if not heading and not _SESSION_ID_LABEL_RE.search(line):
-            index += 1
-            continue
         plain_block = heading is None and row_indent is None
         end = index + 1
-        while end < len(lines):
+        while end < len(lines) and end not in protected:
             next_line = lines[end]
             next_heading = _HEADING.match(next_line)
             first_non_space = re.search(rf"[^{_S}]", next_line)
@@ -357,6 +435,8 @@ def scrub_memory_content(
                 (row_indent is not None and indent_of_next <= row_indent)
                 or (next_heading and (not heading or len(next_heading.group(1)) <= len(heading.group(1))))
                 or _SESSION_ID_LABEL_RE.search(next_line)
+                or LINEAGE_MARKER.match(next_line)
+                or PROMOTION_MARKER.match(next_line)
             ):
                 break
             # Only unheaded prose ends at an independent Markdown block.
@@ -364,14 +444,12 @@ def scrub_memory_content(
                 first_non_space is None
                 or _THEMATIC_BREAK.fullmatch(next_line)
                 or _TOP_LEVEL_LIST_ITEM.match(next_line)
-                or LINEAGE_MARKER.match(next_line)
-                or PROMOTION_MARKER.match(next_line)
             ):
                 break
             end += 1
-        del lines[index:end]
+        index = end
         removed_entries += 1
-    return _Scrubbed("\n".join(lines), removed_entries, removed_lines)
+    return _Scrubbed(_retain_lines(lines, retained), removed_entries, removed_lines)
 
 
 def collect_transcript_writes(
@@ -771,10 +849,12 @@ def _forget_workspace_memory(
         absolute = corpus_dir / name
         content = _read_text(absolute)
         lines = content.split("\n")
-        retained: list[str] = []
-        for line in lines:
-            if not references_session(line, agent_id, session_ids):
-                retained.append(line)
+        retained: list[int] = []
+        for index, line in enumerate(lines):
+            if not references_session(line, agent_id, session_ids) or _cites_unselected_session(
+                line, agent_id, session_ids
+            ):
+                retained.append(index)
                 continue
             snippet_match = _CORPUS_SNIPPET_RE.match(js_trim_end(line))
             snippet = js_trim(snippet_match.group(1)) if snippet_match else None
@@ -784,7 +864,7 @@ def _forget_workspace_memory(
                 corpus_snippets.add(snippet)
         if len(retained) != len(lines):
             removed_corpus_lines += len(lines) - len(retained)
-            rewritten = "\n".join(retained)
+            rewritten = _retain_lines(lines, retained)
             corpus_rewrites.append(
                 _Rewrite(
                     absolute,

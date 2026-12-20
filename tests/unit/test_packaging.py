@@ -58,6 +58,7 @@ def test_core_dependencies_are_exactly_what_memory_remains_imports():
         "bracex": "bracex",
         "httpx": "httpx",
         "icu4py": "icu4py",
+        "markdown-it-py": "markdown_it",
         "quickjs-ng": "quickjs",
         "wcmatch": "wcmatch",
         "zstandard": "zstandard",
