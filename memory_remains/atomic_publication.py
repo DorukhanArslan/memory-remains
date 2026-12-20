@@ -118,24 +118,32 @@ def _io(operation: str, path: Path | None, function, *args, destination: Path | 
         raise
 
 
-def hash_memory_content(content: str) -> str:
-    return hashlib.sha256(js_utf8_encode(content)).hexdigest()
+def _content_bytes(content: str | bytes) -> bytes:
+    return content if isinstance(content, bytes) else js_utf8_encode(content)
 
 
-def _read_content(path: Path) -> str:
+def hash_memory_content(content: str | bytes) -> str:
+    return hashlib.sha256(_content_bytes(content)).hexdigest()
+
+
+def _read_bytes(path: Path) -> bytes:
     try:
         descriptor = _io("open", path, os.open, path, os.O_RDONLY)
     except OSError as error:
         if _code(error) == "ENOENT":
-            return ""
+            return b""
         raise
     try:
         parts = []
         while part := _io("read", None, os.read, descriptor, 1 << 16):
             parts.append(part)
-        return b"".join(parts).decode("utf-8", errors="replace")
+        return b"".join(parts)
     finally:
         _io("close", None, os.close, descriptor)
+
+
+def _read_content(path: Path) -> str:
+    return _read_bytes(path).decode("utf-8", errors="replace")
 
 
 def _identity(info, path: Path, *, pathname: bool = False) -> tuple[int, int]:
@@ -486,12 +494,16 @@ def publish_bootstrap_file(path: Path, content: str) -> bool:
 
 
 def commit_memory_content(
-    path: Path, *, content: str | None, expected_content: str | None = None,
+    path: Path, *, content: str | bytes | None, expected_content: str | bytes | None = None,
     expected_hash: str | None = None, conflict_message: str | None = None,
     temp_prefix: str = ".fs-safe-replace", before_publish: Callable[[], None] | None = None,
     allow_in_place_fallback: bool = False,
 ) -> None:
-    """Publish one checked replacement; only promotion opts into in-place repair."""
+    """Publish one checked replacement. Byte inputs preserve the exact file representation.
+
+    Text callers retain the host's UTF-8 replacement semantics. Only promotion opts into
+    in-place repair.
+    """
     path = Path(path)
     if not temp_prefix or temp_prefix in {".", ".."} or any(char in temp_prefix for char in "/\\\x00"):
         raise ValueError("Atomic replace temp prefix must be a safe path segment")
@@ -502,8 +514,11 @@ def commit_memory_content(
                 allow_in_place_fallback)
 
 
-def _write_existing_in_place(path: Path, expected: str, content: str, conflict_message: str) -> bool:
-    if _read_content(path) != expected:
+def _write_existing_in_place(
+    path: Path, expected: str | bytes, content: str | bytes, conflict_message: str
+) -> bool:
+    read_current = _read_bytes if isinstance(expected, bytes) else _read_content
+    if read_current(path) != expected:
         raise MemoryWriteConflictError(conflict_message)
     try:
         descriptor = _io("open", path, os.open, path, os.O_RDWR)
@@ -511,14 +526,14 @@ def _write_existing_in_place(path: Path, expected: str, content: str, conflict_m
         return False
     try:
         try:
-            replacement = js_utf8_encode(content)
+            replacement = _content_bytes(content)
             _write_all(descriptor, replacement)
             _io("ftruncate", None, os.ftruncate, descriptor, len(replacement))
             _io("fsync", None, os.fsync, descriptor)
             return True
         except BaseException:
             try:
-                original = memoryview(js_utf8_encode(expected))
+                original = memoryview(_content_bytes(expected))
                 offset = 0
                 while offset < len(original):
                     written = _io("write", None, os.pwrite, descriptor, original[offset:], offset)
@@ -540,8 +555,13 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
             allow_in_place_fallback):
     if conflict_message is None:
         conflict_message = "MEMORY.md changed before the dreaming write could commit"
+    # A lossy decode would make distinct malformed inputs compare equal.
+    raw = isinstance(expected_content, bytes) or isinstance(content, bytes)
+    if raw and isinstance(expected_content, str):
+        expected_content = _content_bytes(expected_content)
+    read_current = _read_bytes if raw else _read_content
     if content is None:
-        if _read_content(path) != expected_content:
+        if read_current(path) != expected_content:
             raise MemoryWriteConflictError(conflict_message)
         _io("unlink", path, os.unlink, path)
         return
@@ -569,7 +589,7 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
         exists = True
         try:
             identity = _identity(_io("fstat", None, os.fstat, descriptor), temporary)
-            _write_all(descriptor, js_utf8_encode(content))
+            _write_all(descriptor, _content_bytes(content))
             _io("fchmod", None, os.fchmod, descriptor, mode)
             try:
                 _io("fsync", None, os.fsync, descriptor)
@@ -591,7 +611,7 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
         _assert_current(descriptor, temporary, identity)
         if before_publish is not None:
             before_publish()
-        if expected_hash and hash_memory_content(_read_content(path)) != expected_hash:
+        if expected_hash and hash_memory_content(read_current(path)) != expected_hash:
             raise MemoryWriteConflictError(conflict_message)
         _assert_current(descriptor, temporary, identity)
         publication = "uncertain"
@@ -600,7 +620,7 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
         except OSError as error:
             if _code(error) in {"EACCES", "EPERM", "EEXIST", "EROFS"} and expected_hash and hash_memory_content(content) != expected_hash:
                 try:
-                    if hash_memory_content(_read_content(path)) == expected_hash:
+                    if hash_memory_content(read_current(path)) == expected_hash:
                         publication = "unchanged-after-rejection"
                 except OSError:
                     pass

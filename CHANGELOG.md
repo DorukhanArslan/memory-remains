@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Forget preserves malformed UTF-8 bytes in surviving notes and session corpus rows. It also detects edits that would look identical after decoding with replacement characters.
 - Forget keeps shared quotations attributed to another session by a heading, a `Session ID:` label or a parent list item. A bracketed citation such as `[other:target]` also protects the other agent's copy when both agents use the same session ID.
 - Forget now preserves neighboring items in nested numbered lists, in both Markdown notes and stored backups. This covers lists numbered with `1.` or `1)`.
 - Forget preserves lines that cite an unselected session, including references like `main:other`, even if they quote the selected session verbatim. This applies to notes, stored backups and the session corpus. A heading indented by up to three spaces ends a plain session block. Markdown code examples also stay intact.
