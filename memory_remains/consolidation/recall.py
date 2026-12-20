@@ -20,6 +20,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack
 from pathlib import Path, PurePosixPath
+from string import punctuation
 from typing import Any
 
 from memory_remains.bootstrap._js import js_i_pattern, js_trim
@@ -64,14 +65,12 @@ _RAW_CONVERSATION_SUMMARY_RE = re.compile(js_i_pattern(r"^(?:[-*+]\s*)?Conversat
 _DECEMBER_CONVERSATION_SUMMARY_RE = re.compile(js_i_pattern(
     r"^(?:[-*+]\s*)?Conversation Summary:\s*(?:$|(?:[-*+]\s*)?(?:user|assistant|(?:\*\*)?Session (?:Key|ID)(?:\*\*)?):\s)"
 ))
-_TRANSCRIPT_PREFIX_RE = re.compile(
-    r"(?:>+|(?:#{1,6}|[0-9]+[.)]|[-*+]|\[[ xX]\])(?=\s))\s*"
-)
-# A role can be emphasized up to the colon, through it, or with the whole
-# turn. Keep the original compact bullet spelling (e.g. "-User: ...").
+# Project Markdown punctuation only around a leading role label. Retain
+# the colon boundary and leave inline code such as `User:` alone.
+_ROLE_MARKS = re.escape(punctuation.replace(":", "").replace("`", ""))
+_TRANSCRIPT_PREFIX_RE = re.compile(rf"(?:[0-9]+\\?[.)]|\[[ xX]\]|[\s{_ROLE_MARKS}])")
 _RAW_TRANSCRIPT_TURN_RE = re.compile(
-    r"(?:[-*+]\s*)?(?P<mark>\*{1,3}|_{1,3}|~~)?(?ai:user|assistant)"
-    r"(?:(?P=mark):|:(?P=mark)?)\s"
+    rf"(?ai:user|assistant)[\s{_ROLE_MARKS}]*:[{_ROLE_MARKS}]*\s"
 )
 _MEMORY_FLUSH_PROMPT_RE = re.compile(
     js_i_pattern(
@@ -625,8 +624,7 @@ def contains_transcript_turn(raw: str) -> bool:
     # break inside a single Markdown line. Inspect those boundaries before
     # flattening the claim. Keep breaks after a role label as whitespace.
     lines = raw.replace("\ufeff", "\n").strip().splitlines(keepends=True)
-    for raw_line in lines:
-        line = raw_line.lstrip()
+    for line in lines:
         # Consume nested block quotes, headings and list markers only at the
         # start. An inline mention in an ordinary sentence stays eligible.
         position = 0

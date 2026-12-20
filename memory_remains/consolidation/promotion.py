@@ -1772,12 +1772,23 @@ def _rehydrate_promotion_candidate(
         start_line, end_line = relocated
         if line_range_overlaps_dreaming_fence(lines, start_line, end_line):
             continue
+        selected = lines[max(0, start_line - 1) : end_line]
+        raw_snippet = "\n".join(selected)
+        # A containment match can expand a stale claim onto an additional
+        # logical line, even when it has no recognizable speaker label.
+        # Daily claims may omit the leading Markdown list marker.
+        if any(len(line.splitlines()) > 1 for line in selected):
+            observed = normalize_snippet(raw_snippet)
+            expected = normalize_snippet(candidate.snippet)
+            body = re.sub(r"^(?:[-*+]|[0-9]+\.) ", "", observed)
+            if body not in expected:
+                return None
         # The apply gate checks the selected source before normalizing it
         # for persistence or passing the candidate to a consolidation model.
         return replace(
             candidate,
             start_line=start_line,
             end_line=end_line,
-            snippet="\n".join(lines[max(0, start_line - 1) : end_line]),
+            snippet=raw_snippet,
         )
     return None
