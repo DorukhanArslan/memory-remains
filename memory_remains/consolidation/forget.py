@@ -2,7 +2,9 @@
 
 Session tombstones prevent stale writers from restoring removed evidence.
 
-Forget records the tombstone before purging. Retry completes an interrupted purge. A session forget clears cached embeddings because cache rows have no source lineage. Hosts supply session and archive identities."""
+Forget records the tombstone before purging. Retry completes an interrupted purge.
+Only a completed purge with no remaining work can keep unattributed cache rows.
+Hosts supply session and archive identities."""
 
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ from memory_remains.consolidation.origins import (
     MemoryEntryOrigin,
     MemoryEntryOriginLedger,
     normalize_ledger_agent_id,
+    read_owned_session_tombstones,
 )
 from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
@@ -59,7 +62,13 @@ from memory_remains.consolidation.store import (
     read_recall_store,
     recall_store_path,
 )
-from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
+from memory_remains.index.identity import (
+    INDEX_ARCHIVE_OWNERS_TABLE,
+    INDEX_FORGET_PURGES_TABLE,
+    INDEX_FORGET_REWRITES_TABLE,
+    INDEX_SOURCES_TABLE,
+    INDEX_SYNC_TABLE,
+)
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     parse_usage_counted_session_id_from_file_name,
@@ -361,7 +370,10 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
 @dataclass
 class _MarkdownBoundaries:
     opaque: set[int] = field(default_factory=set)
+    indented_code: dict[int, int] = field(default_factory=dict)
+    needs_blank_after: set[int] = field(default_factory=set)
     item_ends: dict[int, int] = field(default_factory=dict)
+    outer_item_ends: dict[int, int] = field(default_factory=dict)
     setext_levels: dict[int, int] = field(default_factory=dict)
 
 
@@ -382,13 +394,24 @@ def _markdown_boundaries(content: str) -> _MarkdownBoundaries:
     for token in MarkdownIt("commonmark").disable("inline").parse(markdown):
         if not token.map:
             continue
+        start, end = token.map
         if token.type in ("fence", "code_block") or receipt in token.content:
-            blocks.opaque.update(range(*token.map))
+            blocks.opaque.update(range(start, end))
+            if token.type == "code_block":
+                blocks.indented_code[start] = end
+        elif token.type == "paragraph_open":
+            blocks.needs_blank_after.add(end - 1)
+        elif token.type == "html_block":
+            # A selected section can lie inside a blank-terminated HTML block.
+            # Cutting it short must not let the HTML consume the following code.
+            blocks.needs_blank_after.update(range(start, end - 1))
         elif token.type == "list_item_open":
-            start, end = token.map
+            # For "- 1. ..." the outer item opens first and can absorb later
+            # code. Only the innermost item bounds deletion at this line.
+            blocks.outer_item_ends.setdefault(start, end)
             blocks.item_ends[start] = end
         elif token.type == "heading_open" and token.markup in ("-", "="):
-            blocks.setext_levels[token.map[0]] = 1 if token.markup == "=" else 2
+            blocks.setext_levels[start] = 1 if token.markup == "=" else 2
     return blocks
 
 
@@ -401,6 +424,61 @@ def _list_item_column(line: str) -> int | None:
 def _retain_lines(lines: list[str], indices: list[int]) -> str:
     # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
     return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
+
+
+def _retain_markdown(lines: list[str], retained: list[int], blocks: _MarkdownBoundaries) -> str:
+    """Keep indented code inert when a deletion joins previously separate blocks."""
+    if not blocks.indented_code or len(retained) == len(lines):
+        return _retain_lines(lines, retained)
+
+    rows: list[str] = []
+    candidates: dict[int, tuple[int, int, str]] = {}
+    for offset, index in enumerate(retained):
+        if index in blocks.indented_code:
+            # Locate the deletion immediately before this code and its blank lines.
+            gap = offset
+            while (
+                gap
+                and retained[gap - 1] == retained[gap] - 1
+                and not lines[retained[gap - 1]].strip(" \t\r")
+            ):
+                gap -= 1
+            if gap and retained[gap - 1] < retained[gap] - 1:
+                last = retained[gap] - 1
+                while last > retained[gap - 1] + 1 and not lines[last].strip(" \t\r"):
+                    last -= 1
+                blanks = [line + "\n" for line in lines[last + 1 : retained[gap]]]
+                ending = "\r\n" if lines[last].endswith("\r") else "\n"
+                before = len(rows) - (offset - gap)
+                separator = "<!-- -->" + ending + "".join(blanks)
+                # Keep the original separator or the removed heading's line ending.
+                if gap == offset and retained[gap - 1] in blocks.needs_blank_after:
+                    rows.extend(blanks or [ending])
+                    separator = "<!-- -->" + (ending if blanks else "")
+                if blocks.item_ends:
+                    length = blocks.indented_code[index] - index
+                    candidates[len(rows)] = (length, before, separator)
+        rows.append(lines[index] + ("\n" if index + 1 < len(lines) else ""))
+
+    text = "".join(rows)
+    if not candidates:
+        return text
+    # A list can absorb code even across a blank line. Close it at the deleted
+    # section only if the surviving code would actually lose its protection.
+    after = _markdown_boundaries(text)
+    row = list_end = 0
+    while row < len(rows):
+        if row in candidates and row < list_end:
+            length, before, separator = candidates[row]
+            if any(i not in after.opaque for i in range(row, row + length)):
+                rows[before] = separator + rows[before]
+                # A marker inside the restored example cannot open another list.
+                list_end = 0
+                row += length
+                continue
+        list_end = max(list_end, after.outer_item_ends.get(row, 0))
+        row += 1
+    return "".join(rows)
 
 
 def _session_block_end(
@@ -604,7 +682,7 @@ def scrub_memory_content(
             continue
         index = _session_block_end(lines, index, blocks, deletion_barriers=protected)
         removed_entries += 1
-    return _Scrubbed(_retain_lines(lines, retained), removed_entries, removed_lines)
+    return _Scrubbed(_retain_markdown(lines, retained, blocks), removed_entries, removed_lines)
 
 
 def collect_transcript_writes(
@@ -693,6 +771,81 @@ def _index_table_exists(db: Any, table: str) -> bool:
     ).fetchone() is not None
 
 
+def _purge_receipts(
+    ledger: MemoryEntryOriginLedger, agent_id: str, session_ids: set[str], workspace: Path
+) -> list[bytes]:
+    """Bind each index cleanup to its exact durable marker without copying IDs into a split index."""
+    path = ledger.database_path(agent_id).resolve()
+    scope = (str(workspace.resolve()), str(path))
+    return [
+        hashlib.sha256(
+            json.dumps([*scope, marker.agent_id, marker.session_id, marker.created_at]).encode()
+        ).digest()
+        for marker in read_owned_session_tombstones(path, agent_id, list(session_ids))
+    ]
+
+
+def _read_purges(db: Any, receipts: Sequence[bytes]) -> tuple[int, dict[str, str | None], set[str]]:
+    """Recover paths even when the only source citation disappeared before a crash."""
+    expected: dict[str, str | None] = {}
+    removed: set[str] = set()
+    if not receipts or not _index_table_exists(db, INDEX_FORGET_PURGES_TABLE):
+        return 0, expected, removed
+    pending = set()
+    completed = 0
+    for start in range(0, len(receipts), 500):
+        batch = receipts[start : start + 500]
+        marks = ",".join("?" * len(batch))
+        for (group,) in db.execute(
+            f"SELECT pending FROM {INDEX_FORGET_PURGES_TABLE} WHERE receipt IN ({marks})", batch
+        ):
+            if group is None:
+                completed += 1
+            else:
+                pending.add(group)
+    for group in pending:
+        (paths,) = db.execute(f"SELECT paths FROM {INDEX_FORGET_REWRITES_TABLE} WHERE id=?", (group,)).fetchone()
+        rewrites, deletions = json.loads(paths)
+        for path in rewrites:
+            # Older receipts recorded only paths. Conflicting groups also
+            # lack a single known clean version and require a conservative purge.
+            digest = rewrites[path] if isinstance(rewrites, dict) else None
+            if expected.setdefault(path, digest) != digest:
+                expected[path] = None
+        for path in deletions:
+            expected[path] = None
+        removed.update(deletions)
+    return completed, expected, removed
+
+
+def _record_purges(
+    db: Any, receipts: Sequence[bytes], pending_rewrites: tuple[dict[str, str], set[str]] | None,
+) -> None:
+    # One temporary set of source fingerprints per operation, shared by all selected sessions.
+    # The final purge replaces these references with completed receipts atomically.
+    db.execute(
+        f"CREATE TABLE IF NOT EXISTS {INDEX_FORGET_REWRITES_TABLE} (id INTEGER PRIMARY KEY, paths TEXT NOT NULL)"
+    )
+    db.execute(
+        f"CREATE TABLE IF NOT EXISTS {INDEX_FORGET_PURGES_TABLE} "
+        f"(receipt BLOB PRIMARY KEY, pending INTEGER REFERENCES {INDEX_FORGET_REWRITES_TABLE}(id)) WITHOUT ROWID"
+    )
+    group = None
+    if pending_rewrites:
+        hashes, removed = pending_rewrites
+        paths = json.dumps([hashes, sorted(removed)], sort_keys=True)
+        group = db.execute(f"INSERT INTO {INDEX_FORGET_REWRITES_TABLE} (paths) VALUES (?)", (paths,)).lastrowid
+    db.executemany(
+        f"INSERT INTO {INDEX_FORGET_PURGES_TABLE} (receipt, pending) VALUES (?, ?) "
+        "ON CONFLICT(receipt) DO UPDATE SET pending=excluded.pending",
+        ((key, group) for key in receipts),
+    )
+    db.execute(
+        f"DELETE FROM {INDEX_FORGET_REWRITES_TABLE} WHERE NOT EXISTS "
+        f"(SELECT 1 FROM {INDEX_FORGET_PURGES_TABLE} WHERE pending={INDEX_FORGET_REWRITES_TABLE}.id)"
+    )
+
+
 @contextmanager
 def _index_snapshot(store: Any, db: Any | None) -> Iterator[Any]:
     # SQLite does not implicitly start a transaction for successive SELECTs.
@@ -725,6 +878,8 @@ def plan_memory_index(
     excluded_session_ids: set[str],
     matches_memory: Callable[[str], bool],
     archive_sessions: Mapping[str, str] | None = None,
+    prior_receipts: Sequence[bytes] = (),
+    force_purge: bool = False,
     db: Any | None = None,
 ) -> IndexPlan:
     """``planMemoryIndex``: indexed sources and cache rows selected for a purge.
@@ -780,7 +935,21 @@ def plan_memory_index(
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
         # metadata so we never buffer a whole note or decode session transcripts.
+        completed, pending, removed = _read_purges(db, prior_receipts)
         changed = set(changed_paths)
+        removed.update(removed_paths)
+        # A reader may have already published the cleaned files on reopen.
+        # Check each source separately. A matching hash only overrides the
+        # pending path, never a new change or a direct match for the target.
+        clean: set[tuple[str, str]] = set()
+        if pending and _index_table_exists(db, INDEX_SOURCES_TABLE):
+            lookup = (
+                f"SELECT source FROM {INDEX_SOURCES_TABLE} "
+                "WHERE source IN ('memory', 'sessions') AND path=? AND hash=?"
+            )
+            for path, digest in pending.items():
+                if digest:
+                    clean.update((source, path) for (source,) in db.execute(lookup, (path, digest)))
         changed.update(
             path
             for path, text in db.execute("SELECT path, text FROM chunks WHERE source = 'memory'")
@@ -797,7 +966,11 @@ def plan_memory_index(
         chunks = [
             (chunk_id, path, source)
             for chunk_id, path, source, archive_owner in db.execute(chunk_query)
-            if path in changed or matches_index_path(path, source, archive_owner)
+            if (
+                path in changed
+                or (path in pending and (source, path) not in clean)
+                or matches_index_path(path, source, archive_owner)
+            )
         ]
         removed_session_paths = {path for _id, path, source in chunks if source == "sessions"}
         if has_owners and owns_catalog and session_ids:
@@ -809,7 +982,7 @@ def plan_memory_index(
         sources = [
             (path, source)
             for path, source in db.execute("SELECT path, source FROM paths_fts")
-            if path in removed_paths or (source == "sessions" and path in removed_session_paths)
+            if path in removed or (source == "sessions" and path in removed_session_paths)
         ]
         fts_rows = 0
         for batch in _chunk_id_batches(chunks):
@@ -817,9 +990,14 @@ def plan_memory_index(
                 f"SELECT COUNT(*) FROM chunks_fts WHERE id IN ({','.join('?' * len(batch))})", batch
             ).fetchone()[0]
         cache_rows = 0
-        if session_ids and _index_table_exists(db, "memory_embedding_cache"):
+        # A marker survives an interrupted purge. Only this index's own committed
+        # receipts can distinguish a completed repeat from a cache-only retry.
+        purge_cache = bool(session_ids) and (
+            force_purge or completed != len(session_ids) or bool(chunks or sources or changed_paths or removed_paths)
+        )
+        if purge_cache and _index_table_exists(db, "memory_embedding_cache"):
             cache_rows = db.execute("SELECT COUNT(*) FROM memory_embedding_cache").fetchone()[0]
-    return IndexPlan(chunks, sources, fts_rows, cache_rows, bool(session_ids))
+    return IndexPlan(chunks, sources, fts_rows, cache_rows, purge_cache)
 
 
 def purge_memory_index(
@@ -827,10 +1005,12 @@ def purge_memory_index(
     plan: IndexPlan,
     *,
     replan: Callable[[Any], IndexPlan] | None = None,
+    receipts: Sequence[bytes] = (),
+    pending_rewrites: tuple[dict[str, str], set[str]] | None = None,
 ) -> bool:
     """Purge index rows and unattributed cache vectors in one transaction.
 
-    A selected session forget clears the live cache even when its planned count
+    A pending session forget clears the live cache even when its planned count
     is zero: an in-flight provider may have populated it after the plan. Advancing
     the private index generation prevents an older refresh from restoring those
     vectors or publishing chunks prepared before this purge. The forget flow
@@ -869,6 +1049,8 @@ def purge_memory_index(
                     f"UPDATE {INDEX_SYNC_TABLE} SET revision = revision + 1, "
                     "needs_rebuild = 1 WHERE id = 1"
                 )
+            if receipts:
+                _record_purges(db, receipts, pending_rewrites)
     if replan is not None:
         requested_plan.chunks = plan.chunks
         requested_plan.sources = plan.sources
@@ -1002,7 +1184,8 @@ def forget_memory_entries(
     (``ValueError`` otherwise). ``store`` is the package's index: its chunks and path rows of the
     rewritten files are purged (and, with a ``revision_fence``, the revision moves so a rebuild prepared
     before the forget fails at publication); the caller reindexes afterwards to bring the rewritten files
-    back. ``dry_run`` plans and reports without touching anything.
+    back. A completed request preserves the rebuilt index on repeat. A marker alone
+    cannot certify cleanup of an index. ``dry_run`` plans and reports without touching anything.
     """
     if not session_ids and not hook_sources and not participants:
         raise ValueError("memory forget requires a session, hook source, or participant selector")
@@ -1265,16 +1448,25 @@ def _forget_workspace_memory(
         if catalog is not None and catalog.agent_id == normalize_session_agent_id(agent_id) and session_ids
         else None
     )
+    ingestion_changed = removed_seen_scopes > 0 or len(retained_file_states) != len(ingestion_state.files)
+    pending_cleanup = bool(
+        changed_paths or entry_keys or removed_phase_signal_keys or removed_short_term_keys
+        or ingestion_changed or rewritten_backups
+    )
+    removed_paths = {rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove}
+    receipts = _purge_receipts(ledger, agent_id, session_ids, workspace) if store is not None and session_ids else []
 
-    def current_index_plan(db: Any | None = None) -> IndexPlan:
+    def current_index_plan(db: Any | None = None, *, after_rewrite: bool = False) -> IndexPlan:
         return plan_memory_index(
             store,
             agent_id=agent_id,
-            changed_paths=changed_paths,
-            removed_paths={rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove},
+            changed_paths=set() if after_rewrite and receipts else changed_paths,
+            removed_paths=removed_paths,
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
             archive_sessions=archive_sessions,
+            prior_receipts=receipts,
+            force_purge=pending_cleanup,
             matches_memory=lambda content: scrub(content, indexed=True).content != content,
             db=db,
         )
@@ -1321,8 +1513,9 @@ def _forget_workspace_memory(
     if dry_run or not session_ids:
         return report
 
+    fence_existing = pending_cleanup or index_plan.purge_cache
     # Release the preview rows before rebuilding the plan under the writer lock.
-    index_plan = IndexPlan()
+    del index_plan
 
     def lineage_is_current(current: list[MemoryEntryOrigin]) -> bool:
         if _selected_lineage_identity(current, session_ids, entry_keys) == lineage_identity:
@@ -1336,7 +1529,7 @@ def _forget_workspace_memory(
 
     if not context.tombstoned:
         marked = ledger.record_session_tombstones_if_lineage_current(
-            agent_id, list(session_ids), is_current=lineage_is_current
+            agent_id, list(session_ids), is_current=lineage_is_current, fence_existing=fence_existing
         )
         if not marked:
             return None
@@ -1344,16 +1537,40 @@ def _forget_workspace_memory(
     # The marker has committed: a purge failure leaves it durable for the retry.
     if not lineage_is_current(ledger.list(agent_id)):
         return None
-    purged = purge_memory_index(store, index_plan, replan=current_index_plan)
+    # Only a marker present in both snapshots can authorize a no-op. Preserve
+    # any work observed before a concurrent publication changed the rows.
+    committed_receipts = _purge_receipts(ledger, agent_id, session_ids, workspace) if store is not None else []
+    pending_cleanup = fence_existing or set(receipts) != set(committed_receipts)
+    receipts = committed_receipts
+
+    def purge_index(*, after_rewrite: bool = False) -> IndexPlan:
+        plan = IndexPlan()
+        pending = None
+        if changed_paths and receipts and not after_rewrite:
+            # Match the indexer's replacement decoding, including truncated UTF-8.
+            hashes = {
+                rewrite.relative_path: hash_memory_content(_indexed_text(rewrite.content))
+                for rewrite in [*memory_rewrites, *corpus_rewrites]
+                if not rewrite.remove
+            }
+            pending = (hashes, removed_paths)
+        purge_memory_index(
+            store, plan, replan=lambda db: current_index_plan(db, after_rewrite=after_rewrite),
+            receipts=receipts, pending_rewrites=pending,
+        )
+        if plan.chunks or plan.sources:
+            fence = getattr(store, "revision_fence", None)
+            if fence is not None:
+                # The chunk and source deletes bump the revision upstream (table triggers).
+                fence.bump()
+        return plan
+
+    committed = purge_index()
     report.artifacts.update(
-        indexChunks=len(index_plan.chunks), indexSources=len(index_plan.sources),
-        ftsRows=index_plan.fts_rows, embeddingCacheRows=index_plan.embedding_cache_rows,
+        indexChunks=len(committed.chunks), indexSources=len(committed.sources),
+        ftsRows=committed.fts_rows, embeddingCacheRows=committed.embedding_cache_rows,
     )
-    if purged and (index_plan.chunks or index_plan.sources):
-        fence = getattr(store, "revision_fence", None)
-        if fence is not None:
-            # The chunk and source deletes bump the revision upstream (table triggers).
-            fence.bump()
+    del committed
     if removed_phase_signal_keys:
         # Phase signals derive from recall rows: remove them first so a later failure leaves the
         # authoritative recall evidence for a retry.
@@ -1366,7 +1583,7 @@ def _forget_workspace_memory(
             recall_path,
             {**recall_store, "entries": dict(retained_short_term)},
         )
-    if removed_seen_scopes > 0 or len(retained_file_states) != len(ingestion_state.files):
+    if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
     if rewritten_backups > 0:
         write_json_atomic(preimage_path(workspace), {"version": 1, "entries": next_backups})
@@ -1377,5 +1594,14 @@ def _forget_workspace_memory(
             content=None if rewrite.remove else rewrite.content,
             label=rewrite.absolute_path.name,
         )
+    if changed_paths and store is not None:
+        # A publisher can start after the first purge and still read the old
+        # files. Fence those in-flight batches, but keep a publication that
+        # already matches the clean source fingerprints in the pending group.
+        late = purge_index(after_rewrite=True)
+        report.artifacts["indexChunks"] += len(late.chunks)
+        report.artifacts["indexSources"] += len(late.sources)
+        report.artifacts["ftsRows"] += late.fts_rows
+        report.artifacts["embeddingCacheRows"] += late.embedding_cache_rows
     ledger.delete(agent_id, list(entry_keys))
     return report
