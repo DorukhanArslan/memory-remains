@@ -36,7 +36,13 @@ def test_receipt_write_failure_then_process_restart(tmp_path):
     assert failed["sent"] == [ALERT]
     assert not failed["receipts"]
     assert failed["sameProcessRunningAtMs"] == NOW
-    assert failed["sameReceipt"]
+    for case, status, delivery in (("retry", "ok", "delivered"), ("reopen", "error", "unknown")):
+        local = observed[case]
+        assert local["sent"] == [ALERT]
+        assert local["sameProcessRunningAtMs"] is None
+        assert local["eligibleOneIntervalLater"]
+        [receipt] = local["receipts"]
+        assert (receipt["status"], receipt["deliveryStatus"]) == (status, delivery)
     assert not failed["eligibleOneIntervalLater"]
     [repair] = observed["restartReceipts"]
     assert repair["deliveryStatus"] == "unknown"

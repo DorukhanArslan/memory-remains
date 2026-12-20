@@ -180,8 +180,8 @@ def activity(root):
     }
 
 
-def failed_completion(root):
-    """Inject exactly one failed save after a successful synthetic delivery in a real child."""
+def failed_completion(root, mode):
+    """Fail once or keep storage unavailable until the original worker stops."""
     clock = NOW - MINUTE
     store = FileAutomationStore(root)
     original_save = store._save
@@ -189,7 +189,7 @@ def failed_completion(root):
     sent = []
 
     def save(data):
-        if sent and not failed.is_set() and data.get("runHistory"):
+        if sent and data.get("runHistory") and (mode != "retry" or not failed.is_set()):
             failed.set()
             raise OSError("Synthetic receipt write failed")
         original_save(data)
@@ -201,18 +201,20 @@ def failed_completion(root):
         with patch.object(store, "_save", save), worker:
             require(failed.wait(LIMIT), "Did not reach completion persistence")
     pending = saved(root)
-    require(pending.running_at_ms == NOW, "Interrupted receipt is missing")
-    clock = NOW + 1000
-    # A fresh handle in the same process cannot establish that the owner died.
-    with HostKit.open(root, now_ms=lambda: clock) as kit:
-        with kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT, send=sent.append):
-            observed = saved(root)
+    if mode != "retry":
+        require(pending.running_at_ms == NOW, "Interrupted receipt is missing")
+    observed = pending
+    if mode == "reopen":
+        clock = NOW + 1000
+        with HostKit.open(root, now_ms=lambda: clock) as kit:
+            with kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT, send=sent.append):
+                observed = saved(root)
+        [row] = store.list_session_job_runs("main", SESSION.session_key, job.id)
+        require(row["runId"] == pending.runtime_state["runningReceiptId"], "Wrong receipt")
     return {
         "sent": sent,
         "receipts": receipt_rows(root, job),
         "sameProcessRunningAtMs": observed.running_at_ms,
-        "sameReceipt": pending.runtime_state.get("runningReceiptId")
-        == observed.runtime_state.get("runningReceiptId"),
         "eligibleOneIntervalLater": is_job_due(observed, NOW + MINUTE),
     }
 
@@ -221,7 +223,9 @@ def recovery(root):
     with ProcessPoolExecutor(
         max_workers=1, mp_context=multiprocessing.get_context("spawn")
     ) as pool:
-        failed = pool.submit(failed_completion, root).result(timeout=60)
+        retry = pool.submit(failed_completion, root / "retry", "retry").result(timeout=60)
+        reopen = pool.submit(failed_completion, root / "reopen", "reopen").result(timeout=60)
+        failed = pool.submit(failed_completion, root, "restart").result(timeout=60)
     prior = saved(root)
     clock = NOW + 1000
     sent = []
@@ -256,6 +260,8 @@ def recovery(root):
         with kit.heartbeat_scheduler(SESSION, reply=lambda _: ALERT, send=notify):
             require(delivered.wait(LIMIT), "Next recurring slot did not run")
     return {
+        "retry": retry,
+        "reopen": reopen,
         "failedCompletion": failed,
         "repaired": status,
         "restartReceipts": history,
@@ -294,6 +300,14 @@ def check(data):
         and idle["sent"] == [ALERT],
         "Retry timing or count changed",
     )
+    for case, status, delivery in (("retry", "ok", "delivered"), ("reopen", "error", "unknown")):
+        observed = restart[case]
+        require(observed["sent"] == [ALERT], "Duplicate send after settlement failure")
+        require(observed["sameProcessRunningAtMs"] is None, "Stranded local claim")
+        require(observed["eligibleOneIntervalLater"], "Next interval is blocked")
+        [receipt] = observed["receipts"]
+        require((receipt["status"], receipt["deliveryStatus"]) == (status, delivery),
+                "Invalid local recovery outcome")
     require(restart["failedCompletion"]["sent"] == [ALERT], "Fault did not follow one send")
     require(
         not restart["replayedAtRestart"] and not restart["staleCompletionAccepted"],
