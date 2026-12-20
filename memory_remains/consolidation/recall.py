@@ -620,7 +620,9 @@ def is_contaminated_dreaming_snippet(
     ``Candidate:``/``Reflections:`` narrative lines with confidence, evidence,
     status and recall fields.
     """
-    snippet = normalize_snippet(raw)
+    # Keep the existing filter for role markers hidden behind Python-only
+    # whitespace such as NEXT LINE. This projection never becomes claim text.
+    snippet = " ".join(normalize_snippet(raw).split())
     if not snippet:
         return False
     if contains_promotion_marker(snippet):

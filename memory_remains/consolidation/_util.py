@@ -6,20 +6,22 @@ import difflib
 import hashlib
 import math
 import os
+import re
 import secrets
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
-from memory_remains.bootstrap._js import js_json_stringify
+from memory_remains.bootstrap._js import JS_SPACE, js_json_stringify, js_trim
 
 DAY_MS = 24 * 60 * 60 * 1000
+_SNIPPET_WHITESPACE = re.compile(JS_SPACE + "+")
 
 
 def normalize_snippet(raw: str) -> str:
-    """Collapse whitespace runs and trim (upstream ``normalizeSnippet``)."""
-    return " ".join(raw.strip().split())
+    """Collapse ECMAScript whitespace, including U+FEFF and preserving U+0085."""
+    return _SNIPPET_WHITESPACE.sub(" ", js_trim(raw))
 
 
 def hash_query(value: str) -> str:

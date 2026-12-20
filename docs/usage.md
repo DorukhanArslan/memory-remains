@@ -64,3 +64,9 @@ Reports with evidence appear under the user's `memory/dreaming/` directory. Pass
 The same option works with `Memory.from_workspace()`, `HostKit.open()` and `HostSessionRunner.open()`. Use `close()` on the memory handle or kit at shutdown (`runner.kit.close()` for a runner). Exiting a `with` block also finishes pending work immediately. The queue lives in the process. A forced exit can drop a pending batch. Stored notes remain available for the next cycle.
 
 Dreaming uses saved evidence without calling a chat model. Your app still decides which messages to save and supplies a model if it calls `record_session_summary()`. To control the schedule yourself, leave automatic dreaming off and use [`memory_remains.consolidation`](../memory_remains/consolidation/__init__.py). The existing `HostKit` option `dreaming_enabled=True` only records tool recalls.
+
+### Claim text and upgrades
+
+Dreaming uses OpenClaw’s whitespace rules for new claim identifiers and promoted text. A byte order mark (U+FEFF) acts as whitespace. NEXT LINE (U+0085) remains part of the claim. A leading byte order mark cannot hide a user or assistant turn from the daily note filter. The SDK also keeps its existing filter for turns preceded by control characters such as NEXT LINE.
+
+Opening a workspace leaves existing claim keys and their session origins in place. An older identifier can coexist with a new one if the earlier SDK normalized that text differently. Preserve the original keys when handling session deletion or interpreting historical promotion markers. [Recall and promotion tests](../tests/parity/test_recall_whitespace.py)
