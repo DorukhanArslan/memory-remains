@@ -16,6 +16,8 @@ QUOTE = "User: Remove this selected private fact."
 BY_LABEL = f"- Session ID: survivor; {QUOTE}\r\n"
 BY_PATH = f"- [main/sessions/main/survivor#L2] {QUOTE}\r\n"
 CROSS_REFERENCE = "[main/sessions/main/survivor#L2] User: See [main/sessions/main/target#L1].\n"
+SHIPMENT = "User: Keep the orchid shipment private."
+SECRET = "User: My secret value is aubergine."
 
 
 @pytest.mark.parametrize(
@@ -61,6 +63,93 @@ def test_mention_inside_a_shared_quote_cannot_override_its_owner(tmp_path: Path)
         retained_note=retained,
         original_corpus=f"[main/sessions/main/target#L1] {quote}\n" + shared_row,
         retained_corpus=shared_row,
+    )
+
+
+@pytest.mark.parametrize(
+    ("retained", "removed", "quote"),
+    [
+        pytest.param(
+            "## From main:survivor\n- [main:target]\n",
+            f"  {SECRET}\n",
+            SECRET,
+            id="selected-parent",
+        ),
+        pytest.param(
+            "## From main:survivor\n- [main:target]\n",
+            f"  - {SHIPMENT}\n",
+            SHIPMENT,
+            id="selected-parent-nested-bullet",
+        ),
+        pytest.param(
+            "## From main:survivor\n1. [main:target]\n",
+            f"   {SHIPMENT}\n",
+            SHIPMENT,
+            id="selected-numbered-parent",
+        ),
+        pytest.param(
+            "## From [other:target]\n- [main/sessions/main/target#L1]\n",
+            f"  {SHIPMENT}\n",
+            SHIPMENT,
+            id="selected-path-under-foreign-heading",
+        ),
+        pytest.param(
+            "- Session ID: survivor\n  - Keep this note.\n",
+            f" - Candidate: {SHIPMENT}\n",
+            SHIPMENT,
+            id="independent-bullet",
+        ),
+        pytest.param(
+            "## From main:survivor\nKeep this note.\n\nCandidates\n---\n",
+            f"- Candidate: {SHIPMENT}\n",
+            SHIPMENT,
+            id="setext-heading",
+        ),
+        pytest.param("", f"- Meeting [10:30am] {SHIPMENT}\n", SHIPMENT, id="clock-am"),
+        pytest.param("", f"- Meeting [10:30Z] {SHIPMENT}\n", SHIPMENT, id="clock-utc"),
+        pytest.param(
+            f"- **[other:target]** {SHIPMENT}\n",
+            f"- Candidate: {SHIPMENT}\n",
+            SHIPMENT,
+            id="strong-foreign-citation",
+        ),
+        pytest.param(
+            f">[other:target] {SHIPMENT}\n",
+            f"- Candidate: {SHIPMENT}\n",
+            SHIPMENT,
+            id="blockquote-foreign-citation",
+        ),
+    ],
+)
+def test_forget_respects_markdown_quotation_ownership(
+    tmp_path: Path, retained: str, removed: str, quote: str
+) -> None:
+    _check_selected_quotes(tmp_path, retained, removed, quote)
+
+
+def test_overlapping_corpus_quotes_preserve_the_other_sessions_copy(tmp_path: Path) -> None:
+    prefix = "User: Keep the orchid shipment"
+    longer = prefix + " private as discussed in [main:target] earlier."
+    _check_selected_quotes(
+        tmp_path,
+        f"## From main:survivor\n{longer}\n# Candidates\n",
+        f"- [main:target] {longer}\n",
+        prefix,
+        longer,
+    )
+
+
+def _check_selected_quotes(tmp_path: Path, retained: str, removed: str, *quotes: str) -> None:
+    survivor = "[main/sessions/main/survivor#L1] User: Keep the unrelated memory.\n"
+    selected = "".join(
+        f"[main/sessions/main/target#L{i}] {quote}\n" for i, quote in enumerate(quotes, 1)
+    )
+    _check_forget_files(
+        tmp_path,
+        original_note=retained + removed,
+        retained_note=retained,
+        original_corpus=selected + survivor,
+        retained_corpus=survivor,
     )
 
 
@@ -130,7 +219,7 @@ def _check_forget_files(
             now_ms=2000,
         )
         assert not report.refusals
-        assert note.read_bytes() == wanted_note.encode(), phase
+        assert (note.read_bytes() if note.is_file() else b"") == wanted_note.encode(), phase
         assert corpus.read_bytes() == wanted_corpus.encode(), phase
         [backup] = read_memory_preimages(root)
         assert backup["content"] == wanted_note, phase
@@ -143,10 +232,11 @@ def _check_forget_files(
         "memoryFiles",
         "memoryLines",
         "sessionCorpusFiles",
-        "sessionCorpusLines",
         "backups",
     ):
         assert [plan[key] for plan in plans] == [1, 1, 0], key
+    removed_rows = len(original_corpus.splitlines()) - len(retained_corpus.splitlines())
+    assert [plan["sessionCorpusLines"] for plan in plans] == [removed_rows, removed_rows, 0]
 
 
 @pytest.mark.parametrize(
@@ -204,6 +294,69 @@ def test_quote_ownership_stops_at_the_next_entry(retained: str) -> None:
 def test_numbered_foreign_scope_does_not_protect_a_more_indented_sibling() -> None:
     retained = f"1. [other:target]\n   {QUOTE}\n"
     assert _scrub(retained + f"  2. {QUOTE}\n") == retained
+
+
+def test_nested_owners_restore_protection_at_each_sibling() -> None:
+    outer = "## From main:survivor\n- [main:target]\n"
+    inner = f"  - [other:target]\n    - {QUOTE}\n"
+    sibling = f"- {QUOTE}\n"
+    source = outer + f"  - {QUOTE}\n" + inner + f"  - {QUOTE}\n" + sibling
+    assert _scrub(source) == outer + inner + sibling
+
+
+def test_selected_parent_quote_and_child_are_both_removed() -> None:
+    heading = "## From main:survivor\n"
+    sibling = f"- {QUOTE}\n"
+    selected = f"- [main:target] {QUOTE}\n  {QUOTE}\n"
+    assert _scrub(heading + selected + sibling) == heading + sibling
+
+
+def test_selected_list_parent_owns_a_second_paragraph_but_not_the_next_item() -> None:
+    parent = "## From main:survivor\n- [main:target]\n\n"
+    sibling = f"- {QUOTE}\n"
+    assert _scrub(parent + f"  {QUOTE}\n" + sibling) == parent + sibling
+
+
+def test_nested_owner_uses_tab_columns_for_its_child() -> None:
+    parent = "## From main:survivor\n- Parent.\n  - [main:target]\n"
+    sibling = f"- {QUOTE}\n"
+    assert _scrub(parent + f"\t\t{QUOTE}\n" + sibling) == parent + sibling
+
+
+def test_horizontal_rule_after_session_body_is_still_a_boundary() -> None:
+    retained = f"Session ID: survivor\n{QUOTE}\n---\n"
+    assert _scrub(retained + f"- Candidate: {QUOTE}\n") == retained
+
+
+@pytest.mark.parametrize("underline", ["===", "---"])
+def test_setext_owner_keeps_its_quote_until_the_next_heading(underline: str) -> None:
+    retained = f"From main:survivor\n{underline}\n{QUOTE}\n\nCandidates\n---\n"
+    assert _scrub(retained + QUOTE) == retained
+
+
+def test_session_key_in_a_list_item_cannot_override_its_heading() -> None:
+    retained = f"## From main:survivor\n- Session key agent:main:target:alice\n  {QUOTE}\n"
+    assert _scrub(retained) == retained
+
+
+def test_session_label_in_a_quote_is_not_a_new_owner(tmp_path: Path) -> None:
+    quote = "User: See Session ID: target; for details."
+    _check_selected_quotes(
+        tmp_path, f"## From main:survivor\n{quote}\n", f"- [main:target] {quote}\n", quote
+    )
+
+
+def test_overlapping_quotes_still_allow_an_external_target() -> None:
+    quote = "User: Keep [main:target] in this note."
+    retained = f"## From main:survivor\n{quote}\n"
+    result = scrub_memory_content(
+        content=retained + f"- [main:target] {quote}\n",
+        agent_id="main",
+        session_ids={"target"},
+        corpus_snippets={"User: Keep [main:target]", "[main:target] in this note."},
+        entry_keys=set(),
+    )
+    assert result.content == retained
 
 
 @pytest.mark.parametrize(
