@@ -75,8 +75,19 @@ def test_directory_sync_failure_keeps_actual_committed_success(tmp_path, monkeyp
     assert path.read_text() == 'new\n'
 
 
-def test_rejected_permission_rename_with_unchanged_preimage_is_not_misreported_as_dispatched(tmp_path, monkeypatch):
+def test_text_publication_keeps_host_encoding_for_lone_surrogates(tmp_path):
     path = _file(tmp_path)
+    commit_memory_content(path, content='new \udcff\n', expected_hash=hash_memory_content('original\n'))
+    assert path.read_bytes() == b'new \xef\xbf\xbd\n'
+
+
+@pytest.mark.parametrize('original', ['original\n', b'original \xff\n'], ids=['text', 'bytes'])
+def test_rejected_permission_rename_with_unchanged_preimage_is_not_misreported_as_dispatched(
+    tmp_path, monkeypatch, original
+):
+    path = tmp_path / 'MEMORY.md'
+    raw = original if isinstance(original, bytes) else original.encode()
+    path.write_bytes(raw)
     failure = LiteralIOError('EACCES', 'literal rename refusal')
 
     def refused(_source, _destination):
@@ -84,9 +95,9 @@ def test_rejected_permission_rename_with_unchanged_preimage_is_not_misreported_a
 
     monkeypatch.setattr(os, 'replace', refused)
     with pytest.raises(LiteralIOError) as caught:
-        commit_memory_content(path, content='new\n', expected_hash=hash_memory_content('original\n'))
+        commit_memory_content(path, content='new\n', expected_content=original, expected_hash=hash_memory_content(original))
     assert caught.value is failure
-    assert path.read_text() == 'original\n'
+    assert path.read_bytes() == raw
     assert list(tmp_path.iterdir()) == [path]
 
 
