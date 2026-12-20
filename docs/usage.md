@@ -64,3 +64,5 @@ Reports with evidence appear under the user's `memory/dreaming/` directory. Pass
 The same option works with `Memory.from_workspace()`, `HostKit.open()` and `HostSessionRunner.open()`. Use `close()` on the memory handle or kit at shutdown (`runner.kit.close()` for a runner). Exiting a `with` block also finishes pending work immediately. The queue lives in the process. A forced exit can drop a pending batch. Stored notes remain available for the next cycle.
 
 Dreaming uses saved evidence without calling a chat model. Your app still decides which messages to save and supplies a model if it calls `record_session_summary()`. To control the schedule yourself, leave automatic dreaming off and use [`memory_remains.consolidation`](../memory_remains/consolidation/__init__.py). The existing `HostKit` option `dreaming_enabled=True` only records tool recalls.
+
+If your host imports an OpenClaw configuration, see [Dreaming settings for a scheduled host](dreaming_plugin_settings.md) for plugin selection and opt-out behavior.
