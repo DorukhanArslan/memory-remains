@@ -457,6 +457,15 @@ def record_short_term_recalls(
             entry["conceptTags"] = concept_tags or list(prior.get("conceptTags") or [])
             entry["provenance"] = provenance
             entry["claimHash"] = claim_hash
+            # A repeated daily claim may point at another file. A digest
+            # belongs only to the physical range retained by this entry.
+            daily_hash = prior.get("dailySourceHash") if prior.get("snippet") == snippet else None
+            if signal_type == "daily" and (
+                entry["path"], entry["startLine"], entry["endLine"]
+            ) == (normalized_path, range_start, range_end):
+                daily_hash = result.get("dailySourceHash")
+            if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
+                entry["dailySourceHash"] = daily_hash
             if project_key:
                 entry["projectKey"] = project_key
             if prior.get("promotedAt"):

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from memory_remains.atomic_publication import hash_memory_content
 from memory_remains.bootstrap._js import (
     JS_SPACE_CLASS,
     js_i_pattern,
@@ -394,6 +395,13 @@ def build_daily_ingestion_results(
             "source": "memory",
             "provenance": {**provenance, "sessionKind": "unknown"},
         }
+        # A daily claim identifies the capped text. Keep its key unchanged
+        # and bind a longer logical continuation to this exact source span.
+        selected = lines[chunk.start_line - 1 : chunk.end_line]
+        if any(len(line.splitlines()) > 1 for line in selected):
+            span = "\n".join(selected)
+            if utf16_len(span) > DAILY_INGESTION_MAX_SNIPPET_CHARS:
+                row["dailySourceHash"] = hash_memory_content(span)
         if chunk.identity_snippet:
             row["identitySnippet"] = chunk.identity_snippet
         results.append(row)
