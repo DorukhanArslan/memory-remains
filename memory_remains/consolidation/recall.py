@@ -277,7 +277,6 @@ def record_short_term_recalls(
     store_path = recall_store_path(config.workspace_dir)
     now_iso = iso_ms(now_ms)
     today_bucket = format_memory_dreaming_day(now_ms, timezone)
-    changed = 0
     source_sessions: dict[str, set[str]] = {}
     if origins is not None:
         for result in relevant:
@@ -301,172 +300,12 @@ def record_short_term_recalls(
             ]
             if not relevant:
                 return 0
-        origin_rows: list[MemoryEntryOrigin] = []
-        for result in relevant:
-            normalized_path = normalize_memory_path(str(result.get("path") or ""))
-            if not is_workspace_contained_path(config.workspace_dir, normalized_path):
-                continue
-            raw_snippet = normalize_snippet(str(result.get("snippet") or ""))
-            snippet = truncate_short_term_snippet(raw_snippet)
-            start_line = to_int(result.get("startLine"), 1)
-            end_line = to_int(result.get("endLine"), start_line)
-            if not raw_snippet or (
-                signal_type == "grounded"
-                and not (
-                    isinstance(result.get("startLine"), int | float)
-                    and isinstance(result.get("endLine"), int | float)
-                )
-            ):
-                continue
-            if is_contaminated_dreaming_snippet(
-                raw_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
-                and is_short_term_session_corpus_path(normalized_path),
-            ):
-                continue
-            identity_snippet = (
-                normalize_snippet(str(result["identitySnippet"]))
-                if signal_type == "daily" and result.get("identitySnippet") is not None
-                else raw_snippet
-            )
-            claim_hash = build_claim_hash(identity_snippet)
-            non_daily_entry = None
-            if signal_type == "daily":
-                for entry in entries.values():
-                    if (
-                        not str(entry.get("key", "")).startswith("memory:claim:")
-                        and max(0, to_int(entry.get("recallCount"), 0))
-                        + max(0, to_int(entry.get("groundedCount"), 0))
-                        > 0
-                        and entry.get("claimHash") == claim_hash
-                    ):
-                        non_daily_entry = entry
-                        break
-            range_start = max(1, start_line)
-            range_end = max(1, end_line)
-            claim_key = (
-                build_daily_claim_entry_key(claim_hash)
-                if signal_type == "daily"
-                else build_entry_key(
-                    path=normalized_path,
-                    start_line=range_start,
-                    end_line=range_end,
-                    source="memory",
-                    claim_hash=claim_hash,
-                )
-            )
-            daily_claim_entry = (
-                None if signal_type == "daily" else entries.get(build_daily_claim_entry_key(claim_hash))
-            )
-            if non_daily_entry is not None:
-                key = non_daily_entry["key"]
-            elif daily_claim_entry is not None:
-                key = daily_claim_entry["key"]
-            elif signal_type != "recall" or claim_key in entries:
-                key = claim_key
-            else:
-                key = build_entry_key(
-                    path=normalized_path, start_line=start_line, end_line=end_line, source="memory"
-                )
-            existing = entries.get(key)
-            score = clamp_score(float(result.get("score") or 0))
-            effective_query = (
-                normalize_snippet(str(result.get("query") or query)) or query
-                if signal_type == "grounded"
-                else query
-            )
-            query_hash = hash_query(effective_query.lower().strip())
-            day = (
-                normalize_iso_day(
-                    result["dayBucket"]
-                    if signal_type == "grounded" and result.get("dayBucket") is not None
-                    else day_bucket
-                )
-                or today_bucket
-            )
-            signal_count = (
-                max(1, int(float(result.get("signalCount") or 1))) if signal_type == "grounded" else 1
-            )
-            recall_days_base = list((existing or {}).get("recallDays") or [])
-            query_hashes_base = list((existing or {}).get("queryHashes") or [])
-            dedupe_signal = (
-                dedupe_by_query_per_day
-                and query_hash in query_hashes_base
-                and day in recall_days_base
-            )
-            added = 0 if dedupe_signal else signal_count
-            prior = existing or {}
-            recall_count = max(0, to_int(prior.get("recallCount"), 0) + (added if signal_type == "recall" else 0))
-            daily_count = max(0, to_int(prior.get("dailyCount"), 0) + (added if signal_type == "daily" else 0))
-            grounded_count = max(0, to_int(prior.get("groundedCount"), 0) + (added if signal_type == "grounded" else 0))
-            total_score = max(0.0, float(prior.get("totalScore") or 0) + score * added)
-            max_score = max(float(prior.get("maxScore") or 0), 0.0 if dedupe_signal else score)
-            query_hashes = merge_recent_distinct(query_hashes_base, query_hash, MAX_QUERY_HASHES)
-            user_query_hashes = (
-                merge_recent_distinct(list(prior.get("userQueryHashes") or []), query_hash, MAX_QUERY_HASHES)
-                if signal_type == "recall"
-                else prior.get("userQueryHashes")
-            )
-            recall_days = merge_recent_distinct(recall_days_base, day, MAX_RECALL_DAYS)
-            concept_tags = derive_concept_tags(normalized_path, snippet)
-            # Workspace-file hits without explicit provenance keep the index's agent default.
-            source_provenance = result.get("provenance") or {
-                "originClass": "agent",
-                "sessionKind": "unknown",
-                "observedAt": now_ms,
-            }
-            provenance = merge_recall_provenance(prior.get("provenance"), source_provenance)
-            project_key = merge_project_key_lists(prior.get("projectKey"), result.get("projectKey"))
-            unchanged_repeat = (
-                (dedupe_by_query_per_day or signal_type == "daily")
-                and query_hash in query_hashes_base
-                and prior.get("snippet") == snippet
-            )
-            last_recalled_at = (
-                prior.get("lastRecalledAt") or now_iso if unchanged_repeat else now_iso
-            )
-            preserve_first_daily_source = existing is not None and (
-                signal_type == "daily" or daily_claim_entry is not None
-            )
-            entry = {
-                "key": key,
-                "path": prior["path"] if preserve_first_daily_source else normalized_path,
-                "startLine": prior["startLine"] if preserve_first_daily_source else range_start,
-                "endLine": prior["endLine"] if preserve_first_daily_source else range_end,
-                "source": "memory",
-                "snippet": snippet or prior.get("snippet") or "",
-                "recallCount": recall_count,
-                "dailyCount": daily_count,
-                "groundedCount": grounded_count,
-                "totalScore": total_score,
-                "maxScore": max_score,
-                "firstRecalledAt": prior.get("firstRecalledAt") or now_iso,
-                "lastRecalledAt": last_recalled_at,
-                "queryHashes": query_hashes,
-            }
-            if user_query_hashes is not None:
-                entry["userQueryHashes"] = user_query_hashes
-            entry["recallDays"] = recall_days
-            entry["conceptTags"] = concept_tags or list(prior.get("conceptTags") or [])
-            entry["provenance"] = provenance
-            entry["claimHash"] = claim_hash
-            if project_key:
-                entry["projectKey"] = project_key
-            if prior.get("promotedAt"):
-                entry["promotedAt"] = prior["promotedAt"]
-            entries[key] = entry
-            changed += 1
-            session_origin = _session_origin(result) if origins is not None else None
-            if session_origin is not None:
-                origin_rows.append(
-                    MemoryEntryOrigin(
-                        entry_key=key,
-                        agent_id=session_origin["agentId"],
-                        session_id=session_origin["sessionId"],
-                        session_key=session_origin.get("sessionKey"),
-                        origin_class=source_provenance["originClass"],
-                        observed_at=source_provenance["observedAt"],
-                    )
-                )
+        changed, origin_rows = _merge_short_term_recalls(
+            config=config, query=query, entries=entries, relevant=relevant, now_ms=now_ms,
+            now_iso=now_iso, today_bucket=today_bucket, signal_type=signal_type,
+            dedupe_by_query_per_day=dedupe_by_query_per_day, day_bucket=day_bucket,
+            track_origins=origins is not None,
+        )
         if origins is not None:
             # Reserve lineage before publishing the entries.
             for agent in source_sessions:
@@ -488,6 +327,191 @@ def record_short_term_recalls(
             if skipped_hits:
                 on_event(_skipped_event(now_iso, query, len(relevant), skipped_hits))
     return changed
+
+
+def _merge_short_term_recalls(
+    *,
+    config: MemoryConfig,
+    query: str,
+    entries: dict[str, Any],
+    relevant: list[dict[str, Any]],
+    now_ms: int,
+    now_iso: str,
+    today_bucket: str,
+    signal_type: str,
+    dedupe_by_query_per_day: bool,
+    day_bucket: str | None,
+    track_origins: bool,
+) -> tuple[int, list[MemoryEntryOrigin]]:
+    """Stage admitted rows in memory so callers can check ownership before publication."""
+    changed = 0
+    origin_rows: list[MemoryEntryOrigin] = []
+    for result in relevant:
+        normalized_path = normalize_memory_path(str(result.get("path") or ""))
+        if not is_workspace_contained_path(config.workspace_dir, normalized_path):
+            continue
+        raw_snippet = normalize_snippet(str(result.get("snippet") or ""))
+        snippet = truncate_short_term_snippet(raw_snippet)
+        start_line = to_int(result.get("startLine"), 1)
+        end_line = to_int(result.get("endLine"), start_line)
+        if not raw_snippet or (
+            signal_type == "grounded"
+            and not (
+                isinstance(result.get("startLine"), int | float)
+                and isinstance(result.get("endLine"), int | float)
+            )
+        ):
+            continue
+        if is_contaminated_dreaming_snippet(
+            raw_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
+            and is_short_term_session_corpus_path(normalized_path),
+        ):
+            continue
+        identity_snippet = (
+            normalize_snippet(str(result["identitySnippet"]))
+            if signal_type == "daily" and result.get("identitySnippet") is not None
+            else raw_snippet
+        )
+        claim_hash = build_claim_hash(identity_snippet)
+        non_daily_entry = None
+        if signal_type == "daily":
+            for entry in entries.values():
+                if (
+                    not str(entry.get("key", "")).startswith("memory:claim:")
+                    and max(0, to_int(entry.get("recallCount"), 0))
+                    + max(0, to_int(entry.get("groundedCount"), 0))
+                    > 0
+                    and entry.get("claimHash") == claim_hash
+                ):
+                    non_daily_entry = entry
+                    break
+        range_start = max(1, start_line)
+        range_end = max(1, end_line)
+        claim_key = (
+            build_daily_claim_entry_key(claim_hash)
+            if signal_type == "daily"
+            else build_entry_key(
+                path=normalized_path,
+                start_line=range_start,
+                end_line=range_end,
+                source="memory",
+                claim_hash=claim_hash,
+            )
+        )
+        daily_claim_entry = (
+            None if signal_type == "daily" else entries.get(build_daily_claim_entry_key(claim_hash))
+        )
+        if non_daily_entry is not None:
+            key = non_daily_entry["key"]
+        elif daily_claim_entry is not None:
+            key = daily_claim_entry["key"]
+        elif signal_type != "recall" or claim_key in entries:
+            key = claim_key
+        else:
+            key = build_entry_key(
+                path=normalized_path, start_line=start_line, end_line=end_line, source="memory"
+            )
+        existing = entries.get(key)
+        score = clamp_score(float(result.get("score") or 0))
+        effective_query = (
+            normalize_snippet(str(result.get("query") or query)) or query
+            if signal_type == "grounded"
+            else query
+        )
+        query_hash = hash_query(effective_query.lower().strip())
+        day = (
+            normalize_iso_day(
+                result["dayBucket"]
+                if signal_type == "grounded" and result.get("dayBucket") is not None
+                else day_bucket
+            )
+            or today_bucket
+        )
+        signal_count = (
+            max(1, int(float(result.get("signalCount") or 1))) if signal_type == "grounded" else 1
+        )
+        recall_days_base = list((existing or {}).get("recallDays") or [])
+        query_hashes_base = list((existing or {}).get("queryHashes") or [])
+        dedupe_signal = (
+            dedupe_by_query_per_day
+            and query_hash in query_hashes_base
+            and day in recall_days_base
+        )
+        added = 0 if dedupe_signal else signal_count
+        prior = existing or {}
+        recall_count = max(0, to_int(prior.get("recallCount"), 0) + (added if signal_type == "recall" else 0))
+        daily_count = max(0, to_int(prior.get("dailyCount"), 0) + (added if signal_type == "daily" else 0))
+        grounded_count = max(0, to_int(prior.get("groundedCount"), 0) + (added if signal_type == "grounded" else 0))
+        total_score = max(0.0, float(prior.get("totalScore") or 0) + score * added)
+        max_score = max(float(prior.get("maxScore") or 0), 0.0 if dedupe_signal else score)
+        query_hashes = merge_recent_distinct(query_hashes_base, query_hash, MAX_QUERY_HASHES)
+        user_query_hashes = (
+            merge_recent_distinct(list(prior.get("userQueryHashes") or []), query_hash, MAX_QUERY_HASHES)
+            if signal_type == "recall"
+            else prior.get("userQueryHashes")
+        )
+        recall_days = merge_recent_distinct(recall_days_base, day, MAX_RECALL_DAYS)
+        concept_tags = derive_concept_tags(normalized_path, snippet)
+        # Workspace-file hits without explicit provenance keep the index's agent default.
+        source_provenance = result.get("provenance") or {
+            "originClass": "agent",
+            "sessionKind": "unknown",
+            "observedAt": now_ms,
+        }
+        provenance = merge_recall_provenance(prior.get("provenance"), source_provenance)
+        project_key = merge_project_key_lists(prior.get("projectKey"), result.get("projectKey"))
+        unchanged_repeat = (
+            (dedupe_by_query_per_day or signal_type == "daily")
+            and query_hash in query_hashes_base
+            and prior.get("snippet") == snippet
+        )
+        last_recalled_at = (
+            prior.get("lastRecalledAt") or now_iso if unchanged_repeat else now_iso
+        )
+        preserve_first_daily_source = existing is not None and (
+            signal_type == "daily" or daily_claim_entry is not None
+        )
+        entry = {
+            "key": key,
+            "path": prior["path"] if preserve_first_daily_source else normalized_path,
+            "startLine": prior["startLine"] if preserve_first_daily_source else range_start,
+            "endLine": prior["endLine"] if preserve_first_daily_source else range_end,
+            "source": "memory",
+            "snippet": snippet or prior.get("snippet") or "",
+            "recallCount": recall_count,
+            "dailyCount": daily_count,
+            "groundedCount": grounded_count,
+            "totalScore": total_score,
+            "maxScore": max_score,
+            "firstRecalledAt": prior.get("firstRecalledAt") or now_iso,
+            "lastRecalledAt": last_recalled_at,
+            "queryHashes": query_hashes,
+        }
+        if user_query_hashes is not None:
+            entry["userQueryHashes"] = user_query_hashes
+        entry["recallDays"] = recall_days
+        entry["conceptTags"] = concept_tags or list(prior.get("conceptTags") or [])
+        entry["provenance"] = provenance
+        entry["claimHash"] = claim_hash
+        if project_key:
+            entry["projectKey"] = project_key
+        if prior.get("promotedAt"):
+            entry["promotedAt"] = prior["promotedAt"]
+        entries[key] = entry
+        changed += 1
+        session_origin = _session_origin(result) if track_origins else None
+        if session_origin is not None:
+            origin_rows.append(
+                MemoryEntryOrigin(
+                    entry_key=key,
+                    agent_id=session_origin["agentId"],
+                    session_id=session_origin["sessionId"],
+                    session_key=session_origin.get("sessionKey"),
+                    origin_class=source_provenance["originClass"],
+                    observed_at=source_provenance["observedAt"],
+                )
+            )
+    return changed, origin_rows
 
 
 def _hit_score(result: Mapping[str, Any]) -> float:

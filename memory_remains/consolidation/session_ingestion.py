@@ -372,6 +372,12 @@ def build_session_file_entry(
     return SessionFileEntry(entry, mtime_ms, info.st_size)
 
 
+def _empty_scan(status: ScanStatus, file_state: SessionIngestionFileState | None = None) -> SessionIngestionScan:
+    return SessionIngestionScan(
+        status, [], file_state, scanned_end_index=file_state.last_content_line if file_state else 0
+    )
+
+
 def scan_session_ingestion_source(
     *,
     source: SessionIngestionSource,
@@ -385,16 +391,9 @@ def scan_session_ingestion_source(
     build_entry: Callable[[SessionIngestionSource], SessionFileEntry | None] | None = None,
 ) -> SessionIngestionScan:
     """``scanSessionIngestionSource``."""
-    from memory_remains.consolidation.promotion import format_memory_dreaming_day
-
-    def empty(status: ScanStatus, file_state: SessionIngestionFileState | None = None) -> SessionIngestionScan:
-        return SessionIngestionScan(
-            status, [], file_state, scanned_end_index=file_state.last_content_line if file_state else 0
-        )
-
     fingerprint = _stat_fingerprint(source.absolute_path)
     if fingerprint is None:
-        return empty("absent")
+        return _empty_scan("absent")
     if (
         not verify_content
         and previous is not None
@@ -403,18 +402,38 @@ def scan_session_ingestion_source(
         and len(previous.content_hash) > 0
         and previous.last_content_line >= previous.line_count
     ):
-        return empty("unchanged", previous)
+        return _empty_scan("unchanged", previous)
     built = (build_entry or build_session_file_entry)(source)
     if built is None:
         # Transient failures collapse to None; the stat above owns absence, so keep the checkpoint.
-        return empty("unavailable", previous)
+        return _empty_scan("unavailable", previous)
+    return _scan_session_entry(
+        source=source, built=built, previous=previous, seen_messages=seen_messages, timezone=timezone,
+        max_candidates=max_candidates, accept_provenance=accept_provenance, classify_day=classify_day,
+    )
+
+
+def _scan_session_entry(
+    *,
+    source: SessionIngestionSource,
+    built: SessionFileEntry,
+    previous: SessionIngestionFileState | None,
+    seen_messages: Mapping[str, Sequence[str]],
+    timezone: str | None,
+    max_candidates: int | None,
+    accept_provenance: Callable[[Mapping[str, Any]], bool] | None,
+    classify_day: Callable[[str], DayDisposition],
+) -> SessionIngestionScan:
+    """Scan one verified snapshot, including host-owned transcripts without a file."""
+    from memory_remains.consolidation.promotion import format_memory_dreaming_day
+
     entry = built.entry
     file_mtime = math.floor(max(0, built.mtime_ms))
     file_size = math.floor(max(0, built.size))
     lines = entry.content.split("\n") if entry.content else []
     terminal = SessionIngestionFileState(file_mtime, file_size, js_trim(entry.hash), len(lines), len(lines))
     if entry.generated_by_dreaming_narrative or entry.generated_by_cron_run:
-        return empty("excluded", terminal)
+        return _empty_scan("excluded", terminal)
     if (
         previous is not None
         and previous.mtime_ms == file_mtime
@@ -423,7 +442,7 @@ def scan_session_ingestion_source(
         and previous.line_count == len(lines)
         and previous.last_content_line >= len(lines)
     ):
-        return empty("unchanged", previous)
+        return _empty_scan("unchanged", previous)
     previous_matches = (
         previous is not None
         and len(previous.content_hash) > 0
@@ -628,6 +647,12 @@ def append_session_corpus_lines(
     absolute = Path(workspace_dir) / SESSION_CORPUS_RELATIVE_DIR / f"{day}.txt"
     content = "".join(f"{entry.rendered}\n" for entry in lines)
     existing_lines = append_session_corpus_text(absolute, content, workspace_dir=workspace_dir)
+    return _session_corpus_results(relative, existing_lines, lines)
+
+
+def _session_corpus_results(
+    relative: str, existing_lines: int, lines: Sequence[SessionIngestionCandidate]
+) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     for index, entry in enumerate(lines):
         row: dict[str, Any] = {
@@ -659,6 +684,13 @@ class SessionIngestionCollection:
     batches: list[SessionIngestionBatch]
     next_state: SessionIngestionState
     changed: bool
+
+
+def _session_file_cap(source_count: int) -> int:
+    return min(
+        SESSION_INGESTION_MAX_MESSAGES_PER_FILE,
+        max(SESSION_INGESTION_MIN_MESSAGES_PER_FILE, -(-SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP // max(1, source_count))),
+    )
 
 
 def collect_session_ingestion_batches(
@@ -737,10 +769,7 @@ def collect_session_ingestion_batches(
     sorted_sources = sorted(sources, key=cmp_to_key(compare))
     total_cap = SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP
     remaining = total_cap
-    per_file_cap = min(
-        SESSION_INGESTION_MAX_MESSAGES_PER_FILE,
-        max(SESSION_INGESTION_MIN_MESSAGES_PER_FILE, -(-total_cap // max(1, len(sorted_sources)))),
-    )
+    per_file_cap = _session_file_cap(len(sorted_sources))
     for source in sorted_sources:
         if remaining <= 0:
             break
