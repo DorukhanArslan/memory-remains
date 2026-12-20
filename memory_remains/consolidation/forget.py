@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from functools import cmp_to_key
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -38,9 +39,10 @@ from memory_remains.bootstrap._js import (
     utf16_len,
 )
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
+from memory_remains.consolidation._preimage_json import read_preimage_document
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
-from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, read_memory_preimages
+from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path
 from memory_remains.consolidation.markers import LINEAGE_MARKER_PREFIXES, PROMOTION_MARKER_PREFIXES
 from memory_remains.consolidation.origins import (
     MemoryEntryOrigin,
@@ -264,9 +266,11 @@ class MemoryForgetReport:
     curated_writes: list[dict[str, Any]]
     artifacts: dict[str, int]
     refusals: list[str]
+    byte_ranges: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
-    def to_json(self) -> dict[str, Any]:
-        return {
+    def to_json(self, *, include_byte_ranges: bool = False) -> dict[str, Any]:
+        """Keep the upstream format unless the caller requests workspace edit locations."""
+        report: dict[str, Any] = {
             "agentId": self.agent_id,
             "dryRun": self.dry_run,
             "sessionIds": self.session_ids,
@@ -279,6 +283,63 @@ class MemoryForgetReport:
             "artifacts": self.artifacts,
             "refusals": self.refusals,
         }
+        if include_byte_ranges:
+            report["byteRanges"] = self.byte_ranges
+        return report
+
+
+@dataclass
+class _RangeRecorder:
+    """Project gaps between retained rows onto the bytes of the original document."""
+
+    ranges: list[dict[str, Any]]
+    relative_path: str
+    backup_index: int | None = None
+    line_edits: list[tuple[int, int, str]] = field(default_factory=list)
+
+    def record(
+        self,
+        lines: list[str],
+        retained: list[int],
+        replacements: dict[int, str],
+        *,
+        remove_file: bool = False,
+    ) -> None:
+        def size(index: int) -> int:
+            line = lines[index]
+            # Files round-trip malformed bytes. Decoded backups use the same
+            # UTF-8 projection as their content hash, including lone surrogates.
+            if line.isascii():
+                length = len(line)
+            elif self.backup_index is None:
+                length = len(line.encode("utf-8", errors="surrogateescape"))
+            else:
+                length = len(js_utf8_encode(line))
+            return length + int(index + 1 < len(lines))
+
+        # A whitespace-only corpus remainder is unlinked in its entirety.
+        previous = -1
+        offset = 0
+        for index in chain(() if remove_file else retained, (len(lines),)):
+            if index > previous + 1:
+                start = offset
+                offset += sum(size(i) for i in range(previous + 1, index))
+                if offset > start:
+                    edit = {
+                        "relativePath": self.relative_path,
+                        "startByte": start,
+                        "endByte": offset,
+                        "replacementBytes": len(replacements.get(index, "")),
+                    }
+                    if self.backup_index is not None:
+                        edit["backupIndex"] = self.backup_index
+                        self.line_edits.append((previous + 1, index, replacements.get(index, "")))
+                    if remove_file:
+                        edit["removeFile"] = True
+                    self.ranges.append(edit)
+            if index < len(lines):
+                offset += size(index)
+            previous = index
 
 
 def _utf16_key(value: str) -> bytes:
@@ -426,13 +487,15 @@ def _retain_lines(lines: list[str], indices: list[int]) -> str:
     return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
 
 
-def _retain_markdown(lines: list[str], retained: list[int], blocks: _MarkdownBoundaries) -> str:
+def _retain_markdown(
+    lines: list[str], retained: list[int], blocks: _MarkdownBoundaries, replacements: dict[int, str]
+) -> str:
     """Keep indented code inert when a deletion joins previously separate blocks."""
     if not blocks.indented_code or len(retained) == len(lines):
         return _retain_lines(lines, retained)
 
     rows: list[str] = []
-    candidates: dict[int, tuple[int, int, str]] = {}
+    candidates: dict[int, tuple[int, int, str, int]] = {}
     for offset, index in enumerate(retained):
         if index in blocks.indented_code:
             # Locate the deletion immediately before this code and its blank lines.
@@ -453,11 +516,15 @@ def _retain_markdown(lines: list[str], retained: list[int], blocks: _MarkdownBou
                 separator = "<!-- -->" + ending + "".join(blanks)
                 # Keep the original separator or the removed heading's line ending.
                 if gap == offset and retained[gap - 1] in blocks.needs_blank_after:
-                    rows.extend(blanks or [ending])
+                    restored = blanks or [ending]
+                    rows.extend(restored)
+                    # All separators are ASCII. Attribute them to the deletion
+                    # immediately before the first retained line after the gap.
+                    replacements[retained[gap]] = "".join(restored)
                     separator = "<!-- -->" + (ending if blanks else "")
                 if blocks.item_ends:
                     length = blocks.indented_code[index] - index
-                    candidates[len(rows)] = (length, before, separator)
+                    candidates[len(rows)] = (length, before, separator, retained[gap])
         rows.append(lines[index] + ("\n" if index + 1 < len(lines) else ""))
 
     text = "".join(rows)
@@ -469,9 +536,10 @@ def _retain_markdown(lines: list[str], retained: list[int], blocks: _MarkdownBou
     row = list_end = 0
     while row < len(rows):
         if row in candidates and row < list_end:
-            length, before, separator = candidates[row]
+            length, before, separator, following = candidates[row]
             if any(i not in after.opaque for i in range(row, row + length)):
                 rows[before] = separator + rows[before]
+                replacements[following] = separator + replacements.get(following, "")
                 # A marker inside the restored example cannot open another list.
                 list_end = 0
                 row += length
@@ -593,6 +661,7 @@ def scrub_memory_content(
     session_ids: set[str],
     corpus_snippets: set[str],
     agent_id: str,
+    _ranges: _RangeRecorder | None = None,
 ) -> _Scrubbed:
     """``scrubMemoryContent``: remove the promoted entries, corpus quotes and session sections."""
     lines = content.split("\n")
@@ -682,7 +751,11 @@ def scrub_memory_content(
             continue
         index = _session_block_end(lines, index, blocks, deletion_barriers=protected)
         removed_entries += 1
-    return _Scrubbed(_retain_markdown(lines, retained, blocks), removed_entries, removed_lines)
+    replacements: dict[int, str] = {}
+    rewritten = _retain_markdown(lines, retained, blocks, replacements)
+    if _ranges is not None and rewritten != content:
+        _ranges.record(lines, retained, replacements)
+    return _Scrubbed(rewritten, removed_entries, removed_lines)
 
 
 def collect_transcript_writes(
@@ -1186,6 +1259,10 @@ def forget_memory_entries(
     before the forget fails at publication); the caller reindexes afterwards to bring the rewritten files
     back. A completed request preserves the rebuilt index on repeat. A marker alone
     cannot certify cleanup of an index. ``dry_run`` plans and reports without touching anything.
+
+    ``report.byte_ranges`` describes edits to notes, corpus files and decoded backup
+    contents. Offsets are zero-based, half-open byte intervals in each original.
+    Applying a request builds a new plan from the then-current workspace.
     """
     if not session_ids and not hook_sources and not participants:
         raise ValueError("memory forget requires a session, hook source, or participant selector")
@@ -1257,6 +1334,7 @@ def _forget_workspace_memory(
     refusals: list[str] = []
     corpus_dir = workspace / SESSION_CORPUS_RELATIVE_DIR
 
+    byte_ranges: list[dict[str, Any]] = []
     corpus_rewrites: list[_Rewrite] = []
     corpus_snippets: set[str] = set()
     indexed_snippets: set[str] = set()
@@ -1291,23 +1369,23 @@ def _forget_workspace_memory(
         if len(retained) != len(lines):
             removed_corpus_lines += len(lines) - len(retained)
             rewritten = _retain_lines(lines, retained)
-            corpus_rewrites.append(
-                _Rewrite(
-                    absolute,
-                    absolute.relative_to(workspace).as_posix(),
-                    rewritten,
-                    not js_trim(rewritten),
-                    content,
-                )
+            relative = absolute.relative_to(workspace).as_posix()
+            remove = not js_trim(rewritten)
+            _RangeRecorder(byte_ranges, relative).record(
+                lines, retained, {}, remove_file=remove
             )
+            corpus_rewrites.append(_Rewrite(absolute, relative, rewritten, remove, content))
 
-    def scrub(content: str, *, indexed: bool = False) -> _Scrubbed:
+    def scrub(
+        content: str, *, indexed: bool = False, ranges: _RangeRecorder | None = None
+    ) -> _Scrubbed:
         return scrub_memory_content(
             content=content,
             entry_keys=entry_keys,
             session_ids=session_ids,
             corpus_snippets=indexed_snippets if indexed else corpus_snippets,
             agent_id=agent_id,
+            _ranges=ranges,
         )
 
     memory_rewrites: list[_Rewrite] = []
@@ -1330,16 +1408,15 @@ def _forget_workspace_memory(
             key = js_trim(marker.group(1)) if marker else None
             if key and key not in all_origin_keys:
                 untargetable.add(key)
-        scrubbed = scrub(content)
+        relative = absolute.relative_to(workspace).as_posix()
+        scrubbed = scrub(content, ranges=_RangeRecorder(byte_ranges, relative))
         if _CONSOLIDATION_HISTORY_RE.search(scrubbed.content):
             refusals.append(
-                f"Cannot trace historical consolidation highlights in {absolute.relative_to(workspace).as_posix()}; "
+                f"Cannot trace historical consolidation highlights in {relative}; "
                 "review them manually."
             )
         if scrubbed.content != content:
-            memory_rewrites.append(
-                _Rewrite(absolute, absolute.relative_to(workspace).as_posix(), scrubbed.content, False, content)
-            )
+            memory_rewrites.append(_Rewrite(absolute, relative, scrubbed.content, False, content))
             removed_memory_entries += scrubbed.removed_entries
             removed_memory_lines += scrubbed.removed_lines
 
@@ -1349,7 +1426,6 @@ def _forget_workspace_memory(
     short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
     phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
     ingestion_state = read_session_ingestion_state(workspace)
-    backups = read_memory_preimages(workspace)
     provenance_records = artifact_provenance.list(workspace) if artifact_provenance is not None else []
     session_keys = {target.session_key for target in targets}
     curated_writes: dict[str, dict[str, Any]] = {}
@@ -1394,14 +1470,30 @@ def _forget_workspace_memory(
         if not references_session(key, agent_id, session_ids)
     }
     rewritten_backups = 0
-    next_backups: list[dict[str, Any]] = []
-    for backup in backups:
-        scrubbed = scrub(str(backup.get("content", "")))
-        if scrubbed.content == backup.get("content"):
-            next_backups.append(backup)
+    backup_document = read_preimage_document(preimage_path(workspace))
+    backups = backup_document.entries if backup_document else []
+    backup_edits: dict[int, list[tuple[int, int, str]]] = {}
+    next_backups = list(backups)
+    backup_path = preimage_path(workspace).relative_to(workspace).as_posix()
+    # read_memory_preimages exposes only object rows. Keep its public indices
+    # stable while replacing selected strings in their original array slots.
+    backup_index = -1
+    for slot, backup in enumerate(backups):
+        if not isinstance(backup, dict):
+            continue
+        backup_index += 1
+        content = backup.get("content")
+        if not isinstance(content, str):
+            continue
+        recorder = _RangeRecorder(byte_ranges, backup_path, backup_index)
+        scrubbed = scrub(content, ranges=recorder)
+        if scrubbed.content == content:
             continue
         rewritten_backups += 1
-        next_backups.append({**backup, "content": scrubbed.content, "contentHash": hash_memory_content(scrubbed.content)})
+        next_backups[slot] = {
+            **backup, "content": scrubbed.content, "contentHash": hash_memory_content(scrubbed.content)
+        }
+        backup_edits[slot] = recorder.line_edits
 
     excluded_session_ids: set[str] = set()
     for entry in corpus_entries(agent_id) if corpus_entries is not None else ():
@@ -1509,6 +1601,7 @@ def _forget_workspace_memory(
             "originRows": sum(1 for o in all_origins if o.entry_key in entry_keys),
         },
         refusals=refusals,
+        byte_ranges=byte_ranges,
     )
     if dry_run or not session_ids:
         return report
@@ -1585,8 +1678,12 @@ def _forget_workspace_memory(
         )
     if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
-    if rewritten_backups > 0:
-        write_json_atomic(preimage_path(workspace), {"version": 1, "entries": next_backups})
+    if backup_edits and backup_document is not None:
+        write_json_atomic(
+            preimage_path(workspace),
+            backup_document.scrubbed(next_backups, backup_edits),
+            expected_hash=backup_document.digest,
+        )
     for rewrite in [*memory_rewrites, *corpus_rewrites]:
         commit_memory_content(
             rewrite.absolute_path,
