@@ -1050,6 +1050,11 @@ def _commit_promotion(
         f"evaluated {len(evaluations)} candidate(s); "
         f"rehydrated {len(plan.rehydrated)}; "
     )
+    # Marking a promotion rewrites the filtered store. Retire any paired phase
+    # signals first, while their original recall rows can still identify them.
+    from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
+
+    resume_corpus_cleanup(workspace_dir)
     # Revalidate against the store as it is under the locks.
     latest_entries = _readable_store_entries(
         read_recall_store(recall_path, now_ms, for_publication=True),
