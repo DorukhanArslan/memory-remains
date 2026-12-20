@@ -1,18 +1,21 @@
 """Provider dispatch policy from the original memory manager.
 
 The provider owns embedding calculation. This module supplies the conservative
-8,000-byte request budget, bounded retry profiles and recursive batch splitting;
-the index owner remains responsible for accepting successful results.
+8,000-byte request budget, bounded retry profiles and ordered batch splitting.
+The index owner remains responsible for accepting successful results.
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from email.utils import parsedate_to_datetime
 import math
 from random import SystemRandom
 import re
 import threading
 import time
-from typing import Literal, TypeVar
+from typing import Literal, NamedTuple, TypeVar
+
+import httpx
 
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_utf8_encode
 from memory_remains.cancellation import CancellationSignal
@@ -30,13 +33,39 @@ _TRANSPORT = re.compile(
     r"socket terminated|network error|read ECONN|timed out|connection (?:reset|refused|aborted|timed out)|"
     r"EHOSTUNREACH|ENETUNREACH|ECONNABORTED|EAI_AGAIN", re.I | re.ASCII,
 )
+_WATCHDOG = re.compile(r"^memory embeddings batch timed out\b", re.I | re.ASCII)
 _SPLIT = re.compile(
     r"request_headers_too_large|request header fields too large|other side closed|ECONNRESET|EPIPE|UND_ERR_SOCKET|"
     r"socket hang up|socket terminated|read ECONN|connection (?:reset|aborted)|"
-    r"\bembeddings (?:api input limit exceeded:\s*max\s+[0-9]+\s*,\s*got\s+[0-9]+|max input length is\s+[0-9]+)\b|"
-    r"\bbatch size is invalid,?\s+it should not be larger than\s+[0-9]+\b|"
-    r"\binput array max\s+[0-9]+(?=\s*(?:[\"'}]|$))".replace(r"\s", JS_SPACE), re.I | re.ASCII,
+    r"too many tokens overall,?\s*split into more batches".replace(r"\s", JS_SPACE),
+    re.I | re.ASCII,
 )
+# A per-input token limit cannot be fixed by sending fewer inputs. Match only
+# explicit batch item counts, including both forms of Zhipu's error.
+_ITEM_LIMIT = re.compile(
+    r"\bembeddings api input limit exceeded:\s*max\s+(\d+)\s*,\s*got\s+\d+\b|"
+    r"\bembeddings max input length is\s+(\d+(?:\.\d+)?)\b|"
+    r"\bbatch size is invalid,?\s+it should not be larger than\s+(\d+(?:\.\d+)?)\b|"
+    r"\binput array max\s+(\d+)(?=\s*(?:[\"'}]|$))|"
+    r"input\s*\u6570\u7ec4\u6700\u5927\u4e0d\u5f97\u8d85\u8fc7\s*(\d+)\s*\u6761".replace(r"\s", JS_SPACE),
+    re.I | re.ASCII,
+)
+
+
+def _positive_cap(value: object) -> int | None:
+    if type(value) in (int, float) and 0 < value <= _MAX_SAFE_INTEGER and int(value) == value:
+        return int(value)
+    return None
+
+
+def _item_limit(message: str) -> int | None:
+    limit = None
+    for match in _ITEM_LIMIT.finditer(message):
+        value = _positive_cap(float(next(part for part in match.groups() if part is not None)))
+        if value is None or (limit is not None and limit != value):
+            return None
+        limit = value
+    return limit
 
 
 def build_memory_embedding_batches(items: Sequence[T], text: Callable[[T], str],
@@ -57,30 +86,81 @@ def build_memory_embedding_batches(items: Sequence[T], text: Callable[[T], str],
 
 
 def is_splittable_memory_embedding_batch_error(message: str) -> bool:
-    return _SPLIT.search(message) is not None
+    return bool(_WATCHDOG.match(message) or _SPLIT.search(message) or _ITEM_LIMIT.search(message))
+
+
+def _retry_after_ms(value: str) -> int | None:
+    value = value.strip()
+    if not value:
+        return None
+    if re.fullmatch(r"[0-9]+", value):
+        seconds = float(value)
+        return int(seconds) * 1000 if seconds <= _MAX_SAFE_INTEGER // 1000 else None
+    try:
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is not None:
+            return max(0, math.ceil((date.timestamp() - time.time()) * 1000))
+    except (ValueError, OverflowError, OSError):
+        pass
+    return None
+
+
+class _Failure(NamedTuple):
+    message: str
+    status: int | None
+    hint: int | None
+    terminal: bool
+
+
+def _failure(error: Exception) -> _Failure:
+    """Use provider diagnostics privately, preserving the original public exception."""
+    if getattr(error, "code", None) == "INVALID_EMBEDDING_RESPONSE":
+        return _Failure("", None, None, True)
+    response = getattr(error, "response", None)
+    status = next((
+        int(value) for value in (getattr(error, "status", None), getattr(error, "statusCode", None),
+                                 getattr(response, "status_code", None))
+        if type(value) in (int, float) and 0 <= value <= _MAX_SAFE_INTEGER and int(value) == value
+    ), None)
+    codes = [getattr(error, attr, None) for attr in ("errorCode", "code", "errorType")]
+    hint = getattr(error, "retryAfterMs", None)
+    message = getattr(error, "embeddingErrorMessage", None)
+    if not isinstance(message, str):
+        message = format_error_message(error)
+    body = getattr(error, "errorBody", None)
+    if isinstance(response, httpx.Response):
+        if hint is None:
+            hint = _retry_after_ms(response.headers.get("Retry-After", ""))
+        # Keep diagnostics bounded. The HTTP exception already owns the response.
+        try:
+            content = response.content
+        except httpx.ResponseNotRead:
+            content = b""
+        if 0 < len(content) <= 8192:
+            body = content.decode("utf-8", errors="replace")
+            try:
+                payload = response.json()
+            except (ValueError, RecursionError):
+                payload = None
+            if isinstance(payload, dict):
+                detail = payload.get("error", payload)
+                if isinstance(detail, dict):
+                    codes.extend((detail.get("code"), detail.get("type")))
+                    if isinstance(detail.get("message"), str):
+                        message = detail["message"]
+    if isinstance(body, str) and body:
+        message += "\n" + body
+    hint = (int(hint) if type(hint) in (int, float)
+            and 0 <= hint <= _MAX_SAFE_INTEGER and int(hint) == hint else None)
+    permanent = any(isinstance(code, str) and js_trim(code).lower() in {
+        "quota_exceeded", "insufficient_quota",
+    } for code in codes)
+    return _Failure(message, status, hint, (permanent and hint is None) or status in (401, 402, 403))
 
 
 def _retry_budget(profile: Profile, error: Exception) -> tuple[int, int, int, int | None] | None:
-    hint = getattr(error, "retryAfterMs", None)
-    hint = (int(hint) if isinstance(hint, (int, float)) and not isinstance(hint, bool)
-            and 0 <= hint <= _MAX_SAFE_INTEGER and int(hint) == hint else None)
-    def integer(value: object) -> bool:
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            return False
-        try:
-            return math.isfinite(value) and int(value) == value
-        except OverflowError:
-            return False
-
-    # HTTPStatusError exposes the provider's explicit status on its response.
-    # It takes precedence over retry-like words in a permanent 4xx body.
-    response_status = getattr(getattr(error, "response", None), "status_code", None)
-    status = next((value for value in (getattr(error, "status", None), getattr(error, "statusCode", None), response_status)
-                   if integer(value)), None)
-    permanent = any(isinstance(value := getattr(error, name, None), str)
-                    and js_trim(value).lower() in {"quota_exceeded", "insufficient_quota"}
-                    for name in ("errorCode", "code", "errorType"))
-    if permanent and hint is None:
+    message, status, hint, terminal = _failure(error)
+    if terminal or _WATCHDOG.match(message):
         return None
     short = (3, 500, 8_000, None)
     rate = (5, 5_000, 60_000, hint) if profile == "index" else (3, 500, 8_000, hint)
@@ -88,7 +168,6 @@ def _retry_budget(profile: Profile, error: Exception) -> tuple[int, int, int, in
         return rate
     if status is not None:
         return short if 500 <= status <= 599 else None
-    message = format_error_message(error)
     if _TRANSPORT.search(message):
         return short
     if is_splittable_memory_embedding_batch_error(message):
@@ -152,16 +231,45 @@ def run_memory_embedding_retry_loop(run: Callable[[], R], *, profile: Profile,
     raise AssertionError("The embedding retry loop exhausted without an outcome")
 
 
-def run_memory_embedding_batch_retry_with_split(items: list[T], run: Callable[[list[T]], list[R]], *,
-                                                on_success: Callable[[list[T], list[R]], None]) -> list[R]:
-    try:
-        result = run_memory_embedding_retry_loop(lambda: run(items), profile="index")
-    except Exception as error:
-        if len(items) <= 1 or not is_splittable_memory_embedding_batch_error(format_error_message(error)):
-            raise
-        split_at = math.ceil(len(items) / 2)
-        left = run_memory_embedding_batch_retry_with_split(items[:split_at], run, on_success=on_success)
-        right = run_memory_embedding_batch_retry_with_split(items[split_at:], run, on_success=on_success)
-        return left + right
-    on_success(items, result)
-    return result
+def run_memory_embedding_batch_retry_with_split(
+    items: list[T],
+    run: Callable[[list[T]], list[R]],
+    *,
+    on_success: Callable[[list[T], list[R]], None],
+    max_inputs_per_request: int | None = None,
+    signal: CancellationSignal | None = None,
+) -> list[R]:
+    """Dispatch in input order and admit each independently validated slice once."""
+    cap = _positive_cap(max_inputs_per_request)
+    pending = [items]
+    output = []
+    while pending:
+        if signal is not None:
+            signal.throw_if_aborted()
+        batch = pending.pop()
+        if cap is not None and len(batch) > cap:
+            size = cap
+        else:
+            try:
+                result = run_memory_embedding_retry_loop(
+                    lambda: run(batch), profile="index", signal=signal,
+                )
+            except Exception as error:
+                if signal is not None:
+                    signal.throw_if_aborted()
+                failure = _failure(error)
+                if (len(batch) <= 1 or failure.terminal or failure.status == 429
+                        or not is_splittable_memory_embedding_batch_error(failure.message)):
+                    raise
+                size = _item_limit(failure.message)
+                if size is None or size >= len(batch):
+                    size = math.ceil(len(batch) / 2)
+            else:
+                if signal is not None:
+                    signal.throw_if_aborted()
+                on_success(batch, result)
+                output.extend(result)
+                continue
+        # Use a stack to avoid recursion even if a provider keeps lowering its limit.
+        pending.extend(batch[i:i + size] for i in reversed(range(0, len(batch), size)))
+    return output
