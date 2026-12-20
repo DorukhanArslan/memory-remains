@@ -69,6 +69,27 @@ def test_heading_shared_by_two_session_scopes_stays_intact(tmp_path: Path) -> No
     _check_forget(tmp_path, original, original)
 
 
+def test_selected_heading_removes_nested_setext_subsection(tmp_path: Path) -> None:
+    selected = "# Session ID: target\nPrivate parent.\n\nDetails\n-------\nPrivate child.\n"
+    retained = "Keep the introduction.\n\n"
+    _check_forget(tmp_path, retained + selected, retained)
+
+
+@pytest.mark.parametrize(("level", "underline"), [("#", "==="), ("##", "---"), ("###", "---")])
+def test_setext_peer_or_ancestor_ends_selected_section(
+    tmp_path: Path, level: str, underline: str
+) -> None:
+    selected = f"{level} Session ID: target\nRemove this.\n\n"
+    retained = f"Other section\n{underline}\nKeep this.\n"
+    _check_forget(tmp_path, selected + retained, retained)
+
+
+def test_unselected_citation_protects_a_nested_setext_subsection(tmp_path: Path) -> None:
+    selected = "# Session ID: target\nRemove this.\n\n"
+    retained = "From main:survivor\n------------------\nKeep this.\n"
+    _check_forget(tmp_path, selected + retained, retained)
+
+
 def test_indented_heading_inside_a_list_cannot_claim_sibling_entries(tmp_path: Path) -> None:
     original = "- Parent\n  ## From main:target\n  Details.\n- Keep this sibling.\n"
     _check_forget(tmp_path, original, original)
@@ -92,7 +113,9 @@ def test_ordered_sibling_can_be_indented_further_than_the_selected_item(tmp_path
 
 
 @pytest.mark.parametrize("indent", ["      ", "\t\t"], ids=["spaces", "tabs"])
-def test_ordered_session_removes_its_child_but_not_the_next_item(tmp_path: Path, indent: str) -> None:
+def test_ordered_session_removes_its_child_but_not_the_next_item(
+    tmp_path: Path, indent: str
+) -> None:
     prefix = "- Parent.\n  1. Keep first.\n"
     selected = f"  10. Session ID: target\n{indent}1. Remove nested detail.\n"
     suffix = "    11. Keep next item.\n- Keep outer.\n"

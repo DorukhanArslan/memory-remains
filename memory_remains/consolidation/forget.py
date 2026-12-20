@@ -357,7 +357,7 @@ def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -
 class _MarkdownBoundaries:
     opaque: set[int] = field(default_factory=set)
     item_ends: dict[int, int] = field(default_factory=dict)
-    setext_headings: set[int] = field(default_factory=set)
+    setext_levels: dict[int, int] = field(default_factory=dict)
 
 
 def _markdown_boundaries(content: str) -> _MarkdownBoundaries:
@@ -383,7 +383,7 @@ def _markdown_boundaries(content: str) -> _MarkdownBoundaries:
             start, end = token.map
             blocks.item_ends[start] = end
         elif token.type == "heading_open" and token.markup in ("-", "="):
-            blocks.setext_headings.add(token.map[0])
+            blocks.setext_levels[token.map[0]] = 1 if token.markup == "=" else 2
     return blocks
 
 
@@ -411,14 +411,14 @@ def _session_block_end(
     # Only a selected heading owns subsections. Reassess quotation ownership
     # at every new heading, including a nested one.
     attributing = deletion_barriers is None
-    section = None if attributing else heading
+    section_level = len(heading[1]) if heading and not attributing else None
     row_indent_match = _ROW_INDENT.match(line)
     row_indent = len(row_indent_match.group(1).expandtabs(4)) if row_indent_match else None
     # CommonMark can parse a session label, its body and a horizontal rule
     # as one multiline Setext heading. Keep the plain label's boundaries.
     setext_owner = (
         attributing
-        and index in blocks.setext_headings
+        and index in blocks.setext_levels
         and not _SESSION_ID_LABEL_RE.match(line.lstrip())
     )
     plain_block = heading is None and row_indent is None and not setext_owner
@@ -438,6 +438,9 @@ def _session_block_end(
             continue
         next_line = lines[end]
         next_heading = _HEADING.match(next_line)
+        next_level = len(next_heading[1]) if next_heading else blocks.setext_levels.get(end)
+        if next_level is not None and (section_level is None or next_level <= section_level):
+            break
         first_non_space = re.search(rf"[^{_S}]", next_line)
         if attributing and index in blocks.item_ends and first_non_space is None:
             # An item can own more than one paragraph inside its source range.
@@ -454,13 +457,7 @@ def _session_block_end(
             if attributing
             else _SESSION_ID_LABEL_RE.search(next_line)
         )
-        if (
-            end in blocks.setext_headings
-            or (next_heading and (not section or len(next_heading[1]) <= len(section[1])))
-            or label
-            or LINEAGE_MARKER.match(next_line)
-            or PROMOTION_MARKER.match(next_line)
-        ):
+        if label or LINEAGE_MARKER.match(next_line) or PROMOTION_MARKER.match(next_line):
             break
         # Only unheaded prose ends at an independent Markdown block.
         if plain_block:
@@ -542,7 +539,7 @@ def scrub_memory_content(
                 and index not in blocks.opaque
                 and (
                     _HEADING.match(line)
-                    or index in blocks.setext_headings
+                    or index in blocks.setext_levels
                     or _SESSION_ID_ROW_RE.match(line.lstrip())
                     or _LIST_ITEM.match(line)
                 )
