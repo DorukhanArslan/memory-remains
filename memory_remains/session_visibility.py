@@ -84,13 +84,15 @@ class ActiveMemoryRecallSources:
     agent_id: str
     live: frozenset[str] = frozenset()
     archives: frozenset[str] = frozenset()
+    archive_owners: frozenset[tuple[str, str]] = frozenset()
 
     def excludes(self, path: str) -> bool:
         normalized = path.replace("\\", "/")
-        # Older SQLite indexes omitted the extension on live references.
-        if re.fullmatch(r"sessions/[^/]+/[^/.]+", normalized):
-            normalized += ".jsonl"
         identity = extract_transcript_identity_from_sessions_memory_hit(normalized)
+        # Older SQLite indexes omitted the extension on live references.
+        # A dot may be part of the ID itself. Match the entire recorded ID.
+        if identity is None and re.fullmatch(r"sessions/[^/]+/[^/]+", normalized):
+            identity = extract_transcript_identity_from_sessions_memory_hit(normalized + ".jsonl")
         if identity is None:
             return False
         if is_active_memory_recall_session(identity["stem"]):
@@ -737,4 +739,9 @@ def filter_memory_search_hits_by_session_visibility(
             permitted = any(allowed(key, False) for key in keys)
         if permitted:
             result.append(hit)
+    if context.scoped_access and context._recall_sources and result:
+        # A scoped-access callback can update the owner without changing
+        # the session ID. A valid grant cannot expose a helper prompt.
+        latest = context._recall_sources()
+        return [hit for hit in result if hit.get("source") != "sessions" or not latest.excludes(hit["path"])]
     return result
