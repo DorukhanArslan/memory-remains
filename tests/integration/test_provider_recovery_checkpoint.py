@@ -20,7 +20,7 @@ LINE = "Remember to check the orchard at sunrise.\n"
 
 @pytest.mark.parametrize("mode", [
     "clean", "provider", "assistant-error", "repeated", "same-cycle", "disabled", "no-executor",
-    "current-success", "current-exhaustion", "current-heartbeat", "current-usage",
+    "current-success", "current-exhaustion", "current-heartbeat", "current-usage", "current-turn", "during-turn",
     "during-success", "during-heartbeat", "during-cycle",
     "replaced-before", "replaced-during", "cancel-before", "cancel-after", "lost-ack", "summary-failure",
 ])
@@ -73,6 +73,8 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
                     current = record_memory_flush_failure(current, error="Synthetic failure").entry
             elif mode.endswith("-heartbeat"):
                 current["sdkHostLifecycle"]["kind"] = "heartbeat"
+            elif mode.endswith("-turn"):
+                current["sdkHostLifecycle"]["lastTurnId"] = "other-turn"
             elif mode.endswith("-cycle"):
                 current["compactionCount"] = cycle + 1
             else:
@@ -146,7 +148,7 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
         assert events[0] == "model" and outcome.transcript_committed
         skipped = mode in {
             "clean", "same-cycle", "disabled", "no-executor", "replaced-before",
-            "current-success", "current-exhaustion", "current-heartbeat",
+            "current-success", "current-exhaustion", "current-heartbeat", "current-turn",
         }
         assert events.count("checkpoint") == (0 if skipped else 1)
         if skipped:
@@ -154,6 +156,11 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
         else:
             assert events[:2] == ["model", "checkpoint"]
         saved = MemorySessionCatalog(db).get_session_entry(key)
+        if mode.endswith("-turn"):
+            assert saved["sdkHostLifecycle"]["lastTurnId"] == "other-turn"
+            assert outcome.failures and "summary" not in events
+            assert not targets or not targets[0].read_bytes()
+            return
         if mode.endswith("-heartbeat"):
             assert saved["sdkHostLifecycle"]["kind"] == "heartbeat"
         if mode.startswith("during-"):
