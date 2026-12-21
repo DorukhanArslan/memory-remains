@@ -295,10 +295,15 @@ def read_canonical_recall_store(
     return canonical
 
 
-def read_canonical_phase_signal_store(path: Path, now_ms: int) -> dict[str, Any]:
+def read_canonical_phase_signal_store(
+    path: Path, now_ms: int, *, for_publication: bool = False,
+) -> dict[str, Any]:
     """Read canonical phase metadata without the legacy reader's age eviction."""
     from memory_remains.consolidation.store_normalization import normalize_short_term_phase_signal_store
 
+    if for_publication:
+        from memory_remains.consolidation._phase_signals import PhaseSignalDocument
+        return normalize_short_term_phase_signal_store(PhaseSignalDocument.read(path).data, now_ms)
     return normalize_short_term_phase_signal_store(_canonical_store_payload(path), now_ms)
 
 
@@ -386,6 +391,7 @@ def _phase_signal_is_expired(entry: dict[str, Any], now_ms: int) -> bool:
             entry.get("updatedAt"),
             entry.get("lastLightAt"),
             entry.get("lastRemAt"),
+            entry.get("lastRemConsideredAt"),
         )
         if isinstance(value, str)
     ]

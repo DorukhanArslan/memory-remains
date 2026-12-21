@@ -158,15 +158,20 @@ def phase_signal_key(map_key: str, value: Any) -> str:
     return _nonblank(_record(value).get("key")) or map_key
 
 
-def phase_signal_rows(entries: dict):
+def phase_signal_items(entries: dict):
     """Use the same property order, key and counts for ranking and persisted updates."""
     for map_key, value in _entries(entries):
         if isinstance(value, dict):
-            yield phase_signal_key(map_key, value), {
+            yield map_key, phase_signal_key(map_key, value), {
                 **value,
                 "lightHits": _finite_count(value.get("lightHits", _UNDEFINED)),
                 "remHits": _finite_count(value.get("remHits", _UNDEFINED)),
             }
+
+
+def phase_signal_rows(entries: dict):
+    for _, key, value in phase_signal_items(entries):
+        yield key, value
 
 
 def normalize_short_term_phase_signal_store(raw: Any, now_ms: int) -> dict[str, Any]:

@@ -26,22 +26,20 @@ from typing import Any
 
 from memory_remains.bootstrap._js import js_i_pattern, js_trim
 from memory_remains.config import MemoryConfig
+from memory_remains.consolidation._phase_signals import record_phase_signals
 from memory_remains.consolidation._util import (
     clamp_score,
     hash_query,
     iso_ms,
     normalize_snippet,
     to_int,
-    write_json_atomic,
 )
 from memory_remains.consolidation.concepts import derive_concept_tags
 from memory_remains.consolidation.host_events import build_recall_recorded_event, build_recall_skipped_event
 from memory_remains.consolidation.markers import contains_promotion_marker
 from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
 from memory_remains.consolidation.store import (
-    normalize_phase_signal_entry,
     phase_signal_store_path,
-    read_phase_signal_store,
     read_recall_store,
     memory_workspace_lock,
     recall_store_path,
@@ -625,26 +623,7 @@ def record_short_term_phase_signals(
         raise ValueError(f"unsupported dreaming phase: {phase}")
     path = phase_signal_store_path(config.workspace_dir)
     with memory_workspace_lock(config.workspace_dir):
-        store = read_phase_signal_store(path, now_ms, for_update=True)
-        now_iso = iso_ms(now_ms)
-        changed = 0
-        for key in keys:
-            if not key:
-                continue
-            entry = normalize_phase_signal_entry(key, store["entries"].get(key))
-            if phase == "light":
-                entry["lightHits"] += 1
-                entry["lastLightAt"] = now_iso
-            else:
-                entry["remHits"] += 1
-                entry["lastRemAt"] = now_iso
-            entry["updatedAt"] = now_iso
-            store["entries"][key] = entry
-            changed += 1
-        if changed:
-            store["updatedAt"] = now_iso
-            write_json_atomic(path, store)
-        return changed
+        return record_phase_signals(path, keys, phase, now_ms, iso_ms(now_ms))
 
 
 def undecorate_search_results(results: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
