@@ -1,0 +1,255 @@
+"""Live transcript admission and the ordering of Forget against corpus publication."""
+
+from dataclasses import replace
+import json
+from pathlib import Path
+
+import pytest
+
+from memory_remains import MemoryConfig
+from memory_remains.consolidation import session_ingestion as ingestion
+from memory_remains.consolidation.origins import MemoryEntryOriginLedger
+from memory_remains.consolidation.store import read_recall_store, recall_store_path
+
+NOW = 1_797_076_800_000
+PRIVATE = "The private blueglen meeting moved to a different location."
+RETAINED = "The public hazelwood meeting is still on the schedule."
+
+
+@pytest.fixture(params=["file", "sqlite"])
+def mode(request):
+    return request.param
+
+
+def _source(root, mode, *, agent="main", session="target", text=PRIVATE):
+    file = root / "agents" / agent / "sessions" / f"{session}.jsonl"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    message = {"role": "user", "timestamp": NOW - 1_000, "content": text}
+    file.write_text(json.dumps({"type": "message", "message": message}) + "\n", encoding="utf-8")
+    return ingestion.SessionCorpusEntry(
+        agent, session, str(file), session_key=f"agent:{agent}:direct:room", transcript_source=mode,
+    )
+
+
+def _ingest(root, entries, ledger, *, agent="main", events=None, metadata=None, redact=None):
+    return ingestion.ingest_session_transcript_signals(
+        config=MemoryConfig(root), agent_ids=[agent], now_ms=NOW, timezone="UTC", lookback_days=7,
+        corpus_entries=entries if callable(entries) else lambda _: entries, origins=ledger,
+        admission_policy=ingestion.SessionAdmissionPolicy(channels=("private",)),
+        load_session_metadata=metadata, redact_text=redact, on_event=events.append if events is not None else None,
+    )
+
+
+def _body(root):
+    folder = root / "memory/.dreams/session-corpus"
+    return "".join(path.read_text(encoding="utf-8") for path in folder.glob("*.txt"))
+
+
+def _records(root):
+    return list(read_recall_store(recall_store_path(root), NOW)["entries"].values())
+
+
+@pytest.mark.parametrize("conflict", [
+    "agent", "other-forgotten", "key", "directory", "alias", "other-ledger",
+    "missing-key-owner", "empty-key-tail", "punctuation", "other-store",
+])
+def test_contradictory_host_rows_never_reach_the_reader(tmp_path, mode, conflict, monkeypatch):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    ledger = MemoryEntryOriginLedger(lambda agent: tmp_path / f"{agent}.sqlite")
+    entry = _source(tmp_path, mode)
+    owner = "main"
+    if conflict in {"agent", "other-forgotten"}:
+        entry = _source(tmp_path, mode, agent="other")
+        if conflict == "other-forgotten":
+            ledger.record_session_tombstones("other", ["target"])
+    elif conflict == "key":
+        entry = replace(entry, session_key=" AGENT:other:direct:room ")
+    elif conflict in {"directory", "alias"}:
+        other = _source(tmp_path, mode, agent="other")
+        if conflict == "alias":
+            link = tmp_path / "export.jsonl"
+            link.symlink_to(other.session_file)
+            entry = replace(entry, session_file=str(link))
+        else:
+            entry = replace(entry, session_file=other.session_file)
+    elif conflict == "other-ledger":
+        entry = replace(entry, agent_id=" MAIN ")
+        ledger.record_session_tombstones(" MAIN ", ["target"])
+    elif conflict == "other-store":
+        store = tmp_path / "agents/other/sessions/sessions.json"
+        entry = replace(entry, store_path=str(store))
+    elif conflict == "missing-key-owner":
+        entry = replace(entry, session_key="agent::direct:room")
+    elif conflict == "empty-key-tail":
+        entry = replace(entry, session_key="agent:main:")
+    else:
+        owner = "team-a"
+        entry = _source(tmp_path, mode, agent="team.a")
+    metadata, builds, events = [], [], []
+    build = ingestion.build_session_file_entry
+
+    def observe(source, **kwargs):
+        builds.append(source)
+        return build(source, **kwargs)
+
+    monkeypatch.setattr(ingestion, "build_session_file_entry", observe)
+    result = _ingest(root, [entry], ledger, agent=owner, events=events, metadata=lambda *args: metadata.append(args))
+    assert not builds and not metadata
+    assert not result.batches and not result.changed
+    assert not _body(root) and not _records(root) and not ledger.list(entry.agent_id)
+    assert not events and not result.next_state.files and not result.next_state.seen_messages
+
+
+@pytest.mark.parametrize("key", [None, "direct:room", " AGENT:Main:direct:room ", "agent: MAIN :main"])
+def test_authorized_host_exports_keep_opaque_names_and_local_keys(tmp_path, mode, key):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    source = _source(tmp_path, mode, agent=" MAIN ", session="Target", text=RETAINED)
+    exported = tmp_path / "host-export.jsonl"
+    Path(source.session_file).rename(exported)
+    source = replace(source, session_file=str(exported), session_key=key)
+    ledger.record_session_tombstones("main", ["target"])
+    result = _ingest(tmp_path, [source], ledger)
+    assert len(result.batches) == 1 and RETAINED in _body(tmp_path)
+    assert len(_records(tmp_path)) == 1
+    assert [row.session_id for row in ledger.list(" MAIN ")] == ["Target"]
+    assert not _ingest(tmp_path, [source], ledger).batches
+    assert _body(tmp_path).count(RETAINED) == 1
+
+
+@pytest.mark.parametrize("stage", ["before", "enumerate", "metadata", "redaction", "publication"])
+def test_marker_before_publication_omits_only_its_source(tmp_path, mode, stage, monkeypatch):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    target = _source(tmp_path, mode)
+    control = _source(tmp_path, mode, session="control", text=RETAINED)
+    events, reads = [], []
+    build = ingestion.build_session_file_entry
+
+    def mark():
+        ledger.record_session_tombstones(" MAIN ", ["target"])
+
+    def observe(source, **kwargs):
+        reads.append(source.session_origin["sessionId"])
+        return build(source, **kwargs)
+
+    def entries(agent):
+        assert agent == "main"
+        if stage == "enumerate":
+            mark()
+        return [target, control]
+
+    def metadata(origin, _):
+        if origin["sessionId"] == "target" and stage == "metadata":
+            mark()
+        return {"channel": "allowed"}
+
+    def redact(text):
+        if PRIVATE in text and stage == "redaction":
+            mark()
+        return text
+
+    if stage == "before":
+        mark()
+    if stage == "publication":
+        guard = ledger.guard_session_publication
+        other = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+
+        def mark_before_guard(agents):
+            other.record_session_tombstones("main", ["target"])
+            return guard(agents)
+
+        monkeypatch.setattr(ledger, "guard_session_publication", mark_before_guard)
+    monkeypatch.setattr(ingestion, "build_session_file_entry", observe)
+    result = _ingest(tmp_path, entries, ledger, events=events, metadata=metadata, redact=redact)
+    assert ledger.list_session_tombstones("main")
+    assert _body(tmp_path).count(RETAINED) == 1 and PRIVATE not in _body(tmp_path)
+    if stage in {"before", "enumerate", "metadata"}:
+        assert reads == ["control"]
+    assert [row.session_id for row in ledger.list("main")] == ["control"]
+    rows = _records(tmp_path)
+    assert len(rows) == 1 and RETAINED in rows[0]["snippet"] and rows[0]["startLine"] == 1
+    assert [row["startLine"] for event in events for row in event["results"]] == [1]
+    assert len(result.batches) == 1 and len(result.batches[0].results) == 1
+    source = ingestion.session_ingestion_source_from_corpus(target)
+    assert result.next_state.files[source.state_key].excluded_reason == "forgotten"
+    assert source.scope not in result.next_state.seen_messages
+    assert not _ingest(tmp_path, [target, control], ledger).batches
+    assert _body(tmp_path).count(RETAINED) == 1 and PRIVATE not in _body(tmp_path)
+
+
+def test_shared_roster_omits_a_misrouted_copy_but_keeps_its_own_session(tmp_path, mode):
+    main = _source(tmp_path, mode, text=RETAINED)
+    other = _source(tmp_path, mode, agent="other")
+    ledger = MemoryEntryOriginLedger(lambda agent: tmp_path / f"{agent}.sqlite")
+    ledger.record_session_tombstones("other", ["target"])
+    result = ingestion.ingest_session_transcript_signals(
+        config=MemoryConfig(tmp_path), agent_ids=["main", "other"], now_ms=NOW, timezone="UTC",
+        lookback_days=7, corpus_entries=lambda agent: [other, main] if agent == "main" else [other],
+        origins=ledger,
+    )
+    assert _body(tmp_path).count(RETAINED) == 1 and PRIVATE not in _body(tmp_path)
+    assert len(result.batches) == 1 and len(result.batches[0].results) == 1
+    assert [row.session_id for row in ledger.list("main")] == ["target"]
+    assert not ledger.list("other")
+
+
+@pytest.mark.parametrize("stage", ["metadata", "fingerprint"])
+def test_live_export_cannot_switch_to_another_owner_before_the_read(tmp_path, mode, stage, monkeypatch):
+    first = _source(tmp_path, mode, text=RETAINED)
+    other = _source(tmp_path, mode, agent="other")
+    alias = tmp_path / "current.jsonl"
+    alias.symlink_to(first.session_file)
+    source = replace(first, session_file=str(alias))
+    fingerprint = ingestion._stat_fingerprint
+    callbacks = []
+
+    def switch():
+        replacement = tmp_path / "next.jsonl"
+        replacement.symlink_to(other.session_file)
+        replacement.replace(alias)
+
+    def metadata(*_):
+        if stage == "metadata":
+            switch()
+        return {}
+
+    def stat(path):
+        value = fingerprint(path)
+        if stage == "fingerprint":
+            switch()
+        return value
+
+    monkeypatch.setattr(ingestion, "_stat_fingerprint", stat)
+    result = _ingest(tmp_path, [source], None, metadata=metadata, redact=lambda text: callbacks.append(text) or text)
+    assert alias.resolve() == Path(other.session_file)
+    assert not result.batches and not callbacks
+    assert not _body(tmp_path) and not _records(tmp_path)
+
+
+def test_inconsistent_roster_cannot_erase_a_previous_checkpoint(tmp_path, mode):
+    first = _source(tmp_path, mode, text=RETAINED)
+    other = _source(tmp_path, mode, agent="other")
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    initial = _ingest(tmp_path, [first], ledger)
+    assert initial.batches
+    mistaken = _ingest(tmp_path, [other], ledger)
+    assert not mistaken.changed and not mistaken.batches
+    assert mistaken.next_state == initial.next_state
+    assert not _ingest(tmp_path, [first], ledger).changed
+    assert _body(tmp_path).count(RETAINED) == 1
+    # A genuine, complete empty listing can still retire the known checkpoint.
+    assert not _ingest(tmp_path, [], ledger).next_state.files
+
+
+def test_metadata_callback_cannot_reassign_the_source_of_a_late_deletion(tmp_path, mode):
+    source = _source(tmp_path, mode)
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+
+    def lookup(origin, _):
+        ledger.record_session_tombstones("main", ["target"])
+        origin.update(agentId="other", sessionId="replacement")
+        return {"channel": "general"}
+
+    result = _ingest(tmp_path, [source], ledger, metadata=lookup)
+    assert not result.batches and not _body(tmp_path) and not _records(tmp_path)
+    assert not ledger.list("main") and not ledger.list("other")

@@ -8,6 +8,7 @@ import math
 import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -21,7 +22,7 @@ from memory_remains.consolidation.daily_ingestion import (
     is_day_within_lookback,
     normalize_memory_day,
 )
-from memory_remains.consolidation.origins import MemoryEntryOriginLedger
+from memory_remains.consolidation.origins import MemoryEntryOriginLedger, normalize_ledger_agent_id
 from memory_remains.consolidation.recall import contains_transcript_turn, record_short_term_recalls
 from memory_remains.consolidation.session_backfill import _contains_nested_turn
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
@@ -299,7 +300,7 @@ def session_exclusion_reason(
         return "forgotten"
     if policy is None or load_session_metadata is None:
         return None
-    metadata = load_session_metadata(source.session_origin, source.build_options.get("storePath"))
+    metadata = load_session_metadata(dict(source.session_origin), source.build_options.get("storePath"))
     if not metadata:
         return None
     hook_source = metadata.get("hookExternalContentSource")
@@ -371,8 +372,14 @@ def build_session_file_entry(
 ) -> SessionFileEntry | None:
     """``buildSessionEntry`` of a JSONL transcript file (``None`` when it cannot be read)."""
     try:
-        info = os.stat(source.absolute_path)
-        text = Path(source.absolute_path).read_bytes().decode("utf-8", errors="replace")
+        with Path(source.absolute_path).open("rb") as handle:
+            info = os.fstat(handle.fileno())
+            # A host alias can move after discovery or the checkpoint stat.
+            if not source.foreign and not _matches_live_path(
+                source.absolute_path, normalize_ledger_agent_id(source.agent_id), opened=info,
+            ):
+                return None
+            text = handle.read().decode("utf-8", errors="replace")
     except OSError:
         return None
     seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
@@ -717,6 +724,62 @@ def _session_file_cap(source_count: int) -> int:
     )
 
 
+def _matches_live_owner(
+    entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
+) -> bool:
+    """A host export may have an opaque name, but explicit owners must agree."""
+    owner = normalize_ledger_agent_id(agent_id)
+    if not owner or normalize_ledger_agent_id(entry.agent_id) != owner:
+        return False
+    if origins is not None and agent_id != entry.agent_id:
+        # Forget treats casing and whitespace as aliases inside one selected ledger only.
+        if origins.database_path(agent_id).resolve() != origins.database_path(entry.agent_id).resolve():
+            return False
+    key = js_trim(entry.session_key or "")
+    if key[:6].lower() == "agent:":
+        keyed, _, tail = key[6:].partition(":")
+        if normalize_ledger_agent_id(keyed) != owner or not js_trim(tail) or tail.startswith(":"):
+            return False
+    for path in (entry.session_file, entry.store_path):
+        if path and not _matches_live_path(path, owner):
+            return False
+    return True
+
+
+def _matches_live_path(path: str, owner: str, *, opened: os.stat_result | None = None) -> bool:
+    # Check both a host alias and the directory containing its destination.
+    try:
+        resolved = Path(path).resolve()
+        for name in (path, str(resolved)):
+            agent = extract_agent_id_from_session_path(name)
+            if agent is not None and normalize_ledger_agent_id(agent) != owner:
+                return False
+        return opened is None or os.path.samestat(opened, resolved.stat())
+    except (OSError, RuntimeError):
+        return False
+
+
+def _mark_forgotten_sources(
+    sources: Sequence[SessionIngestionSource],
+    origins: MemoryEntryOriginLedger | None,
+    files: dict[str, SessionIngestionFileState],
+) -> set[str]:
+    """Check exact session IDs again after host callbacks, once per owner."""
+    if origins is None:
+        return set()
+    forgotten = {
+        agent: {row.session_id for row in origins.list_session_tombstones(agent)}
+        for agent in {source.agent_id for source in sources}
+    }
+    blocked = set()
+    for source in sources:
+        if source.session_origin and source.session_origin["sessionId"] in forgotten[source.agent_id]:
+            blocked.add(source.state_key)
+            updated = math.floor(source.build_options.get("updatedAtMs") or 0)
+            files[source.state_key] = SessionIngestionFileState(updated, 0, "", 0, 0, "forgotten")
+    return blocked
+
+
 def collect_session_ingestion_batches(
     *,
     workspace_dir: str | Path,
@@ -752,7 +815,11 @@ def collect_session_ingestion_batches(
             if origins is not None
             else set()
         )
+        consistent = True
         for entry in corpus_entries(agent_id):
+            if not _matches_live_owner(entry, agent_id, origins):
+                consistent = False
+                continue
             known_state_keys.add(session_ingestion_state_key_from_corpus(entry))
             source = session_ingestion_source_from_corpus(entry)
             if source is None:
@@ -778,6 +845,8 @@ def collect_session_ingestion_batches(
             sources.append(source)
         # A complete enumeration proves which owned checkpoints are stale; foreign backfill
         # checkpoints belong to a separate lifecycle.
+        if not consistent:
+            continue
         for state_key in list(next_files):
             if state_key.startswith(f"{agent_id}:") and state_key not in known_state_keys:
                 del next_files[state_key]
@@ -790,13 +859,18 @@ def collect_session_ingestion_batches(
             return locale_compare(left.agent_id, right.agent_id)
         return locale_compare(left.session_path, right.session_path)
 
-    sorted_sources = sorted(sources, key=cmp_to_key(compare))
+    # A provider or metadata callback can record a deletion during enumeration.
+    blocked = _mark_forgotten_sources(sources, origins, next_files)
+    sorted_sources = sorted((s for s in sources if s.state_key not in blocked), key=cmp_to_key(compare))
+    contributors = []
     total_cap = SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP
     remaining = total_cap
     per_file_cap = _session_file_cap(len(sorted_sources))
     for source in sorted_sources:
         if remaining <= 0:
             break
+        if not _matches_live_path(source.absolute_path, normalize_ledger_agent_id(source.agent_id)):
+            continue
         file_cap = max(1, min(per_file_cap, remaining))
         scan = scan_session_ingestion_source(
             source=source,
@@ -819,20 +893,34 @@ def collect_session_ingestion_batches(
         for candidate in scan.candidates:
             batch_by_day.setdefault(candidate.day, []).append(candidate)
         if scan.candidates:
+            contributors.append(source)
             next_seen[source.scope] = merge_tracked_message_hashes(
                 next_seen.get(source.scope, []), [candidate.hash for candidate in scan.candidates]
             )
             remaining -= len(scan.candidates)
-    trimmed_seen = trim_tracked_session_scopes(next_seen)
     batches: list[SessionIngestionBatch] = []
-    for day in sorted(batch_by_day):
-        day_lines = batch_by_day[day]
-        if not day_lines:
-            continue
-        results = append_session_corpus_lines(workspace_dir=workspace_dir, day=day, lines=day_lines)
-        if results:
-            batches.append(SessionIngestionBatch(day, results))
-    next_state = SessionIngestionState(next_files, trimmed_seen)
+    # The recorder rechecks tombstones after this step. Protect the earlier
+    # corpus append too, without holding ledger locks across host callbacks.
+    guard = (
+        origins.guard_session_publication(s.agent_id for s in contributors)
+        if origins is not None and contributors else nullcontext()
+    )
+    with guard:
+        blocked = _mark_forgotten_sources(contributors, origins, next_files)
+        for source in contributors:
+            if source.state_key in blocked:
+                if source.scope in state.seen_messages:
+                    next_seen[source.scope] = state.seen_messages[source.scope]
+                else:
+                    next_seen.pop(source.scope, None)
+        for day in sorted(batch_by_day):
+            day_lines = [line for line in batch_by_day[day] if line.state_key not in blocked]
+            if not day_lines:
+                continue
+            results = append_session_corpus_lines(workspace_dir=workspace_dir, day=day, lines=day_lines)
+            if results:
+                batches.append(SessionIngestionBatch(day, results))
+    next_state = SessionIngestionState(next_files, trim_tracked_session_scopes(next_seen))
     return SessionIngestionCollection(
         batches, next_state, json.dumps(next_state.to_json()) != json.dumps(state.to_json())
     )
