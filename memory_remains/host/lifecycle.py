@@ -165,6 +165,7 @@ class _RunCapture:
     payloads: tuple[Mapping[str, Any], ...] = ()
     memory_publication: Literal["none", "committed", "uncertain"] = "none"
     maintenance_phase: str | None = None
+    recovering_overflow: bool = False
 
 
 @dataclass
@@ -837,7 +838,8 @@ class HostSessionRunner:
         if capture.accepted:
             try:
                 self._persist(capture.state, needs_index=True, turn_id=turn_id,
-                    pending_memory_publication=_pending_publication(capture.receipts, turn_id, self.kit))
+                    pending_memory_publication=_pending_publication(capture.receipts, turn_id, self.kit),
+                    require_current_turn=capture.recovering_overflow)
             except Exception as error:
                 failures.append(_failure("cancel-finalization", error, committed=True))
         return HostTurnOutcome(turn_id, capture.state, tuple(capture.messages), tuple(capture.appends),
@@ -933,6 +935,7 @@ class HostSessionRunner:
                  expected_pending_turn_id: str | None = None,
                  acknowledgment: Mapping[str, Any] | None = None,
                  active_writer: bool = False,
+                 require_current_turn: bool = False,
                  runtime_admission: Mapping[str, Any] | None = None,
                  index_scope: Literal["all", "memory", "transcript"] = "all") -> None:
         _, current = _durable_session(self.catalog, state, self.kit._session_visibility)
@@ -955,7 +958,7 @@ class HostSessionRunner:
         if runtime_admission is not None:
             if auxiliary != runtime_admission:
                 raise RuntimeError("The host lifecycle state changed before runtime admission")
-        elif active_writer or history or self.interrupted_publication == "openclaw":
+        elif require_current_turn or active_writer or history or self.interrupted_publication == "openclaw":
             if auxiliary.get("lastTurnId") != turn_id:
                 raise RuntimeError("A newer turn owns this session")
         if expected_pending_turn_id is not None:
@@ -1277,7 +1280,8 @@ class HostSessionRunner:
                                                    flush_outcome.wrote))
         return state
 
-    async def _settle_memory(self, state, turn_id, receipts, failures, *, index_scope="transcript"):
+    async def _settle_memory(self, state, turn_id, receipts, failures, *, index_scope="transcript",
+                             require_current_turn=False):
         """Persist actual effects and publication without fabricating a user admission."""
         for receipt in receipts:
             actual = receipt.get("result")
@@ -1298,12 +1302,13 @@ class HostSessionRunner:
         try:
             self._persist(state, needs_index=True, turn_id=turn_id,
                 pending_memory_publication=_pending_publication(receipts, turn_id, self.kit),
-                index_scope=index_scope)
+                index_scope=index_scope, require_current_turn=require_current_turn)
             if index_errors:
                 index_status = "failed"
             else:
                 published = await self._blocking(self._refresh_index, True)
-                self._persist(state, needs_index=not published, turn_id=turn_id)
+                self._persist(state, needs_index=not published, turn_id=turn_id,
+                    require_current_turn=require_current_turn)
                 index_status = self._publication_index_status(published)
         except Exception as error:
             index_status = "failed"
@@ -1484,6 +1489,7 @@ class HostSessionRunner:
                         # message is already in the snapshot and in the catalog.
                         if turn is None or not accepted:
                             raise RuntimeError("Overflow recovery requires an admitted turn")
+                        capture.recovering_overflow = True
                         if _memory_publication(turn._receipts, None) == "uncertain":
                             raise RuntimeError("Reconcile the foreground write before compacting")
                         # A long-running model may return after another writer
@@ -1520,7 +1526,8 @@ class HostSessionRunner:
                             # Commit the private write and its cycle before summarization.
                             self._persist(state, needs_index=True, turn_id=turn_id,
                                 pending_memory_publication=_pending_publication(receipts, turn_id, self.kit),
-                                index_scope="transcript" if recovery else "memory", expected_pending_turn_id=turn_id)
+                                index_scope="transcript" if recovery else "memory", expected_pending_turn_id=turn_id,
+                                require_current_turn=recovery)
                             current = self.catalog.get_session_entry(state.session_key)
                             auxiliary = current[_STATE]
                             self._intent_turn_id = None
@@ -1682,7 +1689,8 @@ class HostSessionRunner:
             if turn is not None:
                 await turn._close_and_join()
             if accepted:
-                index_status = await self._settle_memory(state, turn_id, receipts, failures)
+                index_status = await self._settle_memory(state, turn_id, receipts, failures,
+                    require_current_turn=capture.recovering_overflow)
             elif any(failure.phase == "index-repair" for failure in failures):
                 index_status = "failed"
         return HostTurnOutcome(turn_id, state, tuple(messages), tuple(deepcopy(appends)), tuple(receipts),
