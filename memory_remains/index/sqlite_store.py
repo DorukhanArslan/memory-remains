@@ -567,6 +567,18 @@ class SQLiteMemoryStore:
             "UNION ALL SELECT 1 FROM chunks WHERE source='sessions' LIMIT 1"
         ).fetchone():
             helpers = self._recall_source_reader()
+            if helpers.archive_owners:
+                current = dict(helpers.archive_owners)
+                # The catalog can already name an ordinary replacement while
+                # the published index still contains bytes from the old owner.
+                changed = set()
+                for path, owner in db.execute(
+                    f"SELECT path,session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE} WHERE source='sessions'"
+                ):
+                    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+                    if current.get(name, owner) != owner:
+                        changed.add(name)
+                helpers = dataclasses.replace(helpers, archives=helpers.archives | changed)
         result.recall_sources = helpers
         db.create_function("memory_recall_prompt", 1, lru_cache(maxsize=256)(helpers.excludes), deterministic=True)
         result.and_sql += " AND (c.source <> 'sessions' OR memory_recall_prompt(c.path) = 0)"

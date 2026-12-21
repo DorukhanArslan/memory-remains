@@ -52,3 +52,5 @@ Supply the same session catalog whenever you open the workspace, including with 
 When opening a low-level `SQLiteMemoryStore` directly, call `store.bind_session_catalog(workspace)` before searching an existing index. The workspace supplies the catalog or the standalone session directory. Without that metadata the store can recognize only recall IDs in paths.
 
 Search excludes old prompt rows before applying keyword, path and vector limits. A successful refresh of the affected session sources removes those rows from the index. A failed refresh leaves the prior publication intact with the same search filter. No transcript or archive is deleted.
+
+A session with a matching recall alias stays excluded even if an ordinary alias points to the same transcript. Updating a session record cannot transfer an existing recall transcript to another plugin. When an archive changes owners, search withholds the previous publication until a refresh if the index recorded its original owner. Keep archive names unique across generations. An older index without owner records cannot identify a former recall run once the catalog has also lost that evidence.

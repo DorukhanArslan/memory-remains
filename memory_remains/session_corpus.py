@@ -330,6 +330,8 @@ class MemoryRemainsSessionCorpus:
             window.session_id, window.session_key,
             window.entry.get("pluginOwnerId") if window.provenance_known else None,
         )}
+        helpers.update(js_trim(row["sessionId"]) for key, row in snapshot.entries.items()
+                       if isinstance(row.get("sessionId"), str) and is_active_memory_recall_session(session_key=key))
         admitted = []
         for entry in entries:
             session_id = entry["sessionId"]

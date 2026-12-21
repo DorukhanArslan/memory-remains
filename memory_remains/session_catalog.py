@@ -242,12 +242,18 @@ def _bound_window_provenance(
     return int(known), int(acp_owned or js_truthy(entry.get("acp"))), plugin, hook
 
 
+def _has_captured_recall_owner(row: sqlite3.Row | None) -> bool:
+    """The existing transcript keeps its exclusion when only its metadata changes."""
+    return bool(row and row["transcript_updated_at"] is not None and row["provenance_known"]
+                and row["plugin_owner_id"] == "active-memory")
+
+
 def _resolve_window_provenance(
     db: sqlite3.Connection, agent: str, session_id: str,
     bound: tuple[int, int, str | None, str | None], previous_session_id: object,
 ) -> tuple[int, int, str | None, str | None]:
     existing = db.execute(
-        "SELECT provenance_known,acp_owned,plugin_owner_id,hook_external_content_source "
+        "SELECT provenance_known,acp_owned,plugin_owner_id,hook_external_content_source,transcript_updated_at "
         "FROM memory_session_windows WHERE agent=? AND session_id=?", (agent, session_id),
     ).fetchone()
     if existing is None:
@@ -262,7 +268,7 @@ def _resolve_window_provenance(
     if existing["provenance_known"]:
         return (
             1, int(bool(existing["acp_owned"]) or bool(bound[1])),
-            bound[2] if bound[2] is not None else existing["plugin_owner_id"],
+            existing["plugin_owner_id"] if bound[2] is None or _has_captured_recall_owner(existing) else bound[2],
             bound[3] if bound[3] is not None else existing["hook_external_content_source"],
         )
     return bound
@@ -939,8 +945,11 @@ class MemorySessionCatalog:
         updated_at = data.get("updatedAt") if _finite(data.get("updatedAt")) else 0
         provenance = _bound_window_provenance(data, provenance_known, acp_owned)
         with closing(self._connect()) as db, db:
-            observed = db.execute("SELECT transcript_updated_at FROM memory_session_windows "
+            db.execute("BEGIN IMMEDIATE")
+            observed = db.execute("SELECT transcript_updated_at,provenance_known,plugin_owner_id FROM memory_session_windows "
                                   "WHERE agent=? AND session_id=?", (self.agent_id, session_id)).fetchone()
+            if _has_captured_recall_owner(observed):
+                provenance = (1, provenance[1], "active-memory", provenance[3])
             observed_at = observed[0] if observed is not None and observed[0] is not None else updated_at
             db.execute("INSERT INTO memory_session_windows(agent,session_id,session_key,entry_json,provenance_known,acp_owned,updated_at,revision,mutation_at,created_at,plugin_owner_id,hook_external_content_source,transcript_observed_at) VALUES(?,?,?,?,?,?,?,0,?,?,?,?,?) "
                        "ON CONFLICT(agent,session_id) DO UPDATE SET session_key=excluded.session_key, "
@@ -1490,19 +1499,30 @@ class MemorySessionCatalog:
         """Read retained and active ownership together, without opening transcript events."""
         with closing(self._connect()) as db:
             db.execute("BEGIN")
-            live = frozenset(
+            live = {
                 identity for identity, key, plugin in db.execute(
                     "SELECT session_id,session_key,CASE WHEN provenance_known THEN plugin_owner_id END "
                     "FROM memory_session_windows WHERE agent=?", (self.agent_id,),
                 ) if is_active_memory_recall_session(identity, key, plugin)
-            )
-            archived = frozenset(
-                name for name, identity, key in db.execute(
-                    "SELECT archive_name,session_id,session_key FROM memory_session_archives WHERE agent=?",
-                    (self.agent_id,),
-                ) if is_active_memory_recall_session(identity, key)
-            )
-        return ActiveMemoryRecallSources(self.agent_id, live, archived)
+            }
+            # A second active key can alias an older ordinary window.
+            for key, raw in db.execute(
+                "SELECT session_key,entry_json FROM memory_session_nodes "
+                "WHERE agent=? AND session_key LIKE '%:active-memory:%'", (self.agent_id,),
+            ):
+                identity = json.loads(raw).get("sessionId")
+                if isinstance(identity, str) and is_active_memory_recall_session(session_key=key):
+                    live.add(js_trim(identity))
+            archived = set()
+            owners = set()
+            for name, identity, key in db.execute(
+                "SELECT archive_name,session_id,session_key FROM memory_session_archives WHERE agent=?",
+                (self.agent_id,),
+            ):
+                owners.add((name, identity))
+                if is_active_memory_recall_session(identity, key):
+                    archived.add(name)
+        return ActiveMemoryRecallSources(self.agent_id, frozenset(live), frozenset(archived), frozenset(owners))
 
     def is_session_tombstoned(self, session_id: str) -> bool:
         connection = self._connect() if self._memory_uri else sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)

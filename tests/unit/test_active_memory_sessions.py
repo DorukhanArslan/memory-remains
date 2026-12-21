@@ -1,6 +1,7 @@
 """Active Memory prompts are neither conversation sources nor search candidates."""
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import sqlite3
 
@@ -15,7 +16,7 @@ from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.session_catalog import MemorySessionCatalog
 from memory_remains.session_corpus import MemoryRemainsSessionCorpus, is_memory_session_indexable
 from memory_remains.session_visibility import (
-    SessionVisibilityContext, filter_memory_search_hits_by_session_visibility,
+    SessionVisibilityContext, SessionVisibilityPolicy, filter_memory_search_hits_by_session_visibility,
 )
 from memory_remains.workspace import MemoryWorkspace
 
@@ -165,7 +166,7 @@ def test_standalone_file_store_excludes_helpers_without_editing_files(tmp_path, 
     assert PROMPT in (corpus.sessions_dir / name).read_text(encoding="utf-8")
 
 
-def _legacy(store, rows):
+def _legacy(store, rows, *, archive_owner=None):
     """Publish real sources and chunks as an older SDK could, bypassing fresh admission."""
     vector = store.embeddings is not None
     model = store._index_provider()["model"] if vector else "fts-only"
@@ -176,7 +177,8 @@ def _legacy(store, rows):
             "Cobalt cobalt cobalt " + PROMPT if prompt else FACT,
             ([1, 0] if prompt else [0.8, 0.6]) if vector else [], "hash", model, 1,
         ) for line in range(1, count + 1))
-        prepared.append(PreparedSource(path, source, "hash", 1, count, chunks))
+        prepared.append(PreparedSource(path, source, "hash", 1, count, chunks,
+                                       archive_session_id=archive_owner if ARCHIVE in path else None))
     meta = store._build_index_meta(2 if vector else None, provider=store._index_provider(),
                                    provider_key=store._provider_key())
     store.publish_prepared_index(PreparedIndexRevision(
@@ -382,3 +384,91 @@ def test_visibility_rejects_untrusted_results_and_preserves_recall_requester(tmp
         rows, context=context, agent_id="main", requester_session_key=RECALL_KEY,
         conversation_recall={"anchorSessionKey": anchor, "scope": "same-agent-private", "corpus": "sessions"},
     ) == rows[:1]
+
+
+@pytest.mark.parametrize("mode", [
+    "later-key", "earlier-key", "retained-key", "retained-ordinary", "plugin-update", "plugin-retain",
+    "key-legacy", "plugin-legacy", "ordinary-legacy",
+])
+def test_conflicting_owners_and_extensionless_dotted_ids(tmp_path, mode):
+    catalog, workspace, store = _setup(tmp_path)
+    peer = "agent:main:worker"
+    identity = "opaque.worker"
+    session = {"sessionId": identity}
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    _session(catalog, RECALL_KEY if mode in {"earlier-key", "retained-ordinary", "key-legacy"} else peer,
+             identity, FACT if mode == "ordinary-legacy" else PROMPT,
+             plugin="active-memory" if mode.startswith("plugin") else None)
+    if mode == "later-key":
+        catalog.upsert_session(RECALL_KEY, session)
+    elif mode == "earlier-key":
+        catalog.upsert_session(peer, session)
+    elif mode == "plugin-update":
+        catalog.upsert_session(peer, {**session, "pluginOwnerId": "other-plugin"})
+    elif mode in {"retained-key", "retained-ordinary", "plugin-retain"}:
+        catalog.retain_transcript(RECALL_KEY if mode == "retained-key" else peer, session, provenance_known=True)
+    path = "sessions/main/" + identity + ("" if mode.endswith("-legacy") else ".jsonl")
+    control = ("sessions", "sessions/main/ordinary.jsonl")
+    _legacy(store, [("sessions", path, 1, mode != "ordinary-legacy"), (*control, 1, False)])
+    reopened = MemorySessionCatalog(catalog.path, store_path=catalog.store_path)
+    with Memory.from_workspace(workspace.root, config=store.config, session_catalog=reopened,
+                               initialize=False, reindex=False) as memory:
+        for fresh in (False, True):
+            if fresh:
+                memory.store.reindex(memory.workspace)
+            observed = _paths(memory.store.search("cobalt"))
+            if mode == "ordinary-legacy":
+                assert observed == {control, ("sessions", path + (".jsonl" if fresh else ""))}
+            else:
+                assert observed == {control}
+            hits = memory.search("cobalt", corpus="sessions", agent_session_key=ORDINARY)["results"]
+            assert control[1] in {row["path"] for row in hits}
+            assert all(PROMPT not in row["snippet"] for row in hits)
+
+
+@pytest.mark.parametrize("change", ["none", "key", "retained", "plugin"])
+def test_scoped_grant_cannot_override_helper_ownership_changed_by_the_callback(tmp_path, change):
+    catalog, workspace, store = _setup(tmp_path)
+    writer = MemorySessionCatalog(catalog.path, store_path=catalog.store_path)
+    peer = "agent:main:direct:worker"
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    _session(catalog, peer, "opaque", FACT if change == "none" else PROMPT)
+    store.reindex(workspace)
+    calls = []
+
+    def grant(_, key):
+        if key != peer:
+            return None
+        calls.append(key)
+        if change == "plugin":
+            writer.upsert_session(peer, {"sessionId": "opaque", "pluginOwnerId": "active-memory"})
+        elif change == "key":
+            writer.upsert_session(RECALL_KEY, {"sessionId": "opaque"})
+        elif change == "retained":
+            writer.retain_transcript(RECALL_KEY, {"sessionId": "opaque"}, provenance_known=True)
+        return "opaque"
+
+    context = SessionVisibilityContext.from_catalog(catalog, SessionVisibilityPolicy(visibility="self"))
+    with Memory.from_workspace(workspace.root, config=store.config, session_catalog=catalog, initialize=False,
+                               session_visibility=replace(context, scoped_access=grant), reindex=False) as memory:
+        for _ in range(2):
+            hits = memory.search("cobalt", corpus="sessions", agent_session_key=ORDINARY)["results"]
+            assert calls
+            assert any(hit["path"].endswith("/opaque.jsonl") for hit in hits) == (change == "none")
+            assert any(hit["path"].endswith("/ordinary.jsonl") for hit in hits)
+
+
+def test_changed_archive_binding_hides_the_previous_generation_until_reindexed(tmp_path):
+    catalog, workspace, store = _setup(tmp_path)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    archive = _archive(catalog, "shared", "former", RECALL_KEY)
+    path = "sessions/main/" + archive.name
+    _legacy(store, [("sessions", path, 1, True)], archive_owner="former")
+    archive.write_text(json.dumps(_event(FACT)) + "\n", encoding="utf-8")
+    catalog.record_archive(archive.name, "new", session_key=ORDINARY, path=archive)
+    assert not store.search("cobalt")
+    assert not store.search_path_candidates(path, limit=1)
+    store.reindex(workspace)
+    rows = store.search("cobalt")
+    assert any(row.path == path for row in rows)
+    assert all(PROMPT not in row.snippet for row in rows)
