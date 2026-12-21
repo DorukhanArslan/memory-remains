@@ -39,6 +39,8 @@ When supplying trusted catalog rows, keep `childOwnerSessionKeys` current. The S
 
 An empty list grants no child access for search, status or send. For transcript history alone, the SDK follows [OpenClaw's protocol v4 compatibility rule](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/src/agents/tools/sessions-access.ts#L367-L381) and checks older relationship fields when the list is empty. To revoke history access too, remove obsolete relationships when publishing an empty list. The SDK checks the transcript ID and any required child relationship again before returning history.
 
+When using a catalog-backed visibility context, the SDK rechecks returned child keys against the current catalog entry. Removing an owner list makes the older relationship fields relevant again. An absent, expired or unrelated parent cannot reuse the prior list's authority. A row with a different key or agent cannot prove ownership of the requested child. An independent host lookup without a bound catalog remains responsible for returning current ownership data.
+
 ## Search and maintenance
 
 When search finds archived transcripts, the SDK resolves their identities before checking current conversation visibility and child ownership. If a private destination becomes shared during archive lookup, private recall withholds session hits. With the `configured` corpus, authorized workspace notes can still appear.

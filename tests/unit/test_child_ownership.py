@@ -213,3 +213,136 @@ def test_search_callback_revocation_respects_independent_access(tmp_path, mode, 
         context=replace(context, scoped_access=revoke, policy=SessionVisibilityPolicy(visibility=mode)),
     )
     assert bool(result) is visible
+
+
+@pytest.mark.parametrize("corpus", ["sessions", "all"])
+@pytest.mark.parametrize("stage", ["spawned", "grant"])
+@pytest.mark.parametrize("replacement,visible", [
+    ({}, False),
+    ({"parentSessionKey": OTHER}, False),
+    ({"spawnedBy": OTHER}, False),
+    ({"childOwnerSessionKeys": [OTHER]}, False),
+    ({"childOwnerSessionKeys": []}, False),
+    ({"parentSessionKey": PARENT}, True),
+    ({"spawnedBy": PARENT}, True),
+    ({"childOwnerSessionKeys": [OTHER, PARENT]}, True),
+    ({"parentSessionKey": PARENT, "status": "done", "endedAt": 1}, False),
+], ids=["removed", "new-parent", "new-spawner", "new-owner", "empty", "parent", "spawner", "owners", "expired"])
+def test_ownership_transition_during_search_applies_to_the_first_live_and_archive_hit(
+    tmp_path, corpus, stage, replacement, visible,
+):
+    catalog, _ = _setup(tmp_path, _row(None, [PARENT]))
+    # Use a time far enough after endedAt for the fallback relationship to expire.
+    reader = MemorySessionCatalog(catalog.path, store_path=catalog.store_path, clock_ms=lambda: 3_600_000)
+    writer = MemorySessionCatalog(catalog.path, store_path=catalog.store_path, clock_ms=lambda: 3_600_000)
+    context = SessionVisibilityContext.from_catalog(reader, TREE)
+    archive = catalog.store_path.parent / "former.jsonl.reset.2026-08-09T00-00-00.000Z"
+    archive.write_text(json.dumps(_message("Cobalt archived history")) + "\n", encoding="utf-8")
+    catalog.record_archive(archive.name, "former", session_key=CHILD)
+    changed = False
+
+    def change_owner():
+        nonlocal changed
+        if not changed:
+            writer.upsert_session(CHILD, {"sessionId": "child", "status": "running", **replacement})
+            changed = True
+
+    def lookup(requester):
+        previous = context.load_spawned_keys(requester)
+        change_owner()
+        return previous
+
+    def grant(requester, target):
+        if target == CHILD:
+            change_owner()
+        return None
+
+    visibility = (replace(context, load_spawned_keys=lookup) if stage == "spawned"
+                  else replace(context, scoped_access=grant))
+    config = MemoryConfig(tmp_path / "workspace", flags=FeatureFlags(
+        vector_search=False, temporal_decay=False, mmr=False,
+    ))
+    config.workspace_dir.mkdir()
+    expected = {"parent.jsonl"}
+    if visible:
+        expected.update({"child.jsonl", archive.name})
+    with Memory.from_workspace(config.workspace_dir, config=config, initialize=False, reindex=True,
+                               session_catalog=reader, session_visibility=visibility) as memory:
+        for _ in range(2):
+            hits = memory.search("cobalt", corpus=corpus, agent_session_key=PARENT, min_score=0)["results"]
+            assert changed
+            assert {hit["path"].split("/")[-1] for hit in hits} == expected
+
+
+@pytest.mark.parametrize("action", ["search", "send", "status"])
+@pytest.mark.parametrize("replacement", [{"parentSessionKey": OTHER}, {"spawnedBy": OTHER},
+                                         {"childOwnerSessionKeys": [OTHER]}, {}])
+def test_prepared_action_cannot_reuse_a_stale_spawned_key(tmp_path, action, replacement):
+    catalog, context = _setup(tmp_path, _row("spawnedBy", None))
+    writer = MemorySessionCatalog(catalog.path, store_path=catalog.store_path)
+
+    def lookup(requester):
+        previous = context.load_spawned_keys(requester)
+        writer.upsert_session(CHILD, {"sessionId": "child", "status": "running", **replacement})
+        return previous
+
+    result = resolve_session_tool_access(
+        replace(context, load_spawned_keys=lookup),
+        requester_session_key=PARENT, target_session_key=CHILD, action=action,
+    )
+    assert result["reasonCode"] == "tree_visibility_restricted"
+
+
+def test_search_preserves_an_independent_spawned_lookup_without_a_bound_catalog():
+    context = SessionVisibilityContext(
+        policy=TREE,
+        load_catalog=lambda: {CHILD: {"sessionId": "child"}},
+        load_spawned_keys=lambda requester: SessionOwnershipLookup((CHILD,)),
+    )
+    row = {"source": "sessions", "path": "sessions/main/child.jsonl"}
+    assert filter_memory_search_hits_by_session_visibility(
+        [row], context=context, requester_session_key=PARENT, agent_id="main",
+    ) == [row]
+
+
+@pytest.mark.parametrize("action", ["history", "search", "send", "status"])
+@pytest.mark.parametrize("override", [{"key": OTHER}, {"agentId": "peer"}, {}])
+@pytest.mark.parametrize("reader", ["catalog", "host", "host-independent-owner"])
+def test_contradictory_description_cannot_supply_child_authority(tmp_path, action, override, reader):
+    row = {**_row("spawnedBy", [PARENT]), **override}
+    if reader == "catalog":
+        _, context = _setup(tmp_path, row)
+    else:
+        keys = (CHILD,) if reader == "host-independent-owner" else ()
+        context = SessionVisibilityContext(
+            policy=TREE, load_catalog=lambda: {CHILD: row},
+            load_spawned_keys=lambda requester: SessionOwnershipLookup(keys),
+        )
+    result = resolve_session_tool_access(
+        context, requester_session_key=PARENT, target_session_key=CHILD, agent_id="main", action=action,
+    )
+    if not override:
+        assert result == {"allowed": True, "expectedSessionId": "child"}
+    elif reader == "host-independent-owner":
+        assert result == {"allowed": True}
+    else:
+        assert not result["allowed"]
+
+
+@pytest.mark.parametrize("change", [{"key": OTHER}, {"agentId": "peer"}, {"childOwnerSessionKeys": [OTHER]}, {}])
+def test_custom_grant_refresh_cannot_convert_a_list_decision_into_unverified_authority(change):
+    current = {CHILD: _row(None, [PARENT])}
+
+    def unrelated_grant(requester, target):
+        current[CHILD] = {"sessionId": "child", **change}
+        return None
+
+    context = SessionVisibilityContext(
+        policy=TREE, load_catalog=lambda: dict(current),
+        load_spawned_keys=lambda requester: SessionOwnershipLookup(()),
+        scoped_access=unrelated_grant,
+    )
+    row = {"source": "sessions", "path": "sessions/main/child.jsonl"}
+    assert not filter_memory_search_hits_by_session_visibility(
+        [row], context=context, requester_session_key=PARENT, agent_id="main",
+    )
