@@ -215,74 +215,74 @@ def _has_concrete_response_model(ref: Mapping[str, Any]) -> bool:
     return len(response) > 0 and response != _normalize_claude_model_id(ref.get("modelId"))
 
 
-def _replay_model_bound_identity(ref: Mapping[str, Any]) -> str | None:
+# OpenClaw's CLAUDE_UNBOUND_THINKING at ba32dcf0. Dated releases inherit the
+# generation rule, but a new minor version (for example 5-1) is prefix-bound.
+_UNBOUND_THINKING = re.compile(
+    r"(?:^|-)claude-(?:3|(?:opus|sonnet|haiku)-4|"
+    r"(?:(?:opus|sonnet|fable|mythos)-5|mythos-preview)(?!-\d(?!\d)))(?=\Z|[^a-z0-9])",
+    re.ASCII,
+)
+_BARE_OPUS_ALIASES = frozenset({"opus", "opus-5", "opus-5-5"})
+
+
+def _replay_model_identity(ref: Mapping[str, Any]) -> str:
     if _normalize_api(ref.get("api")) != "anthropic-messages":
-        return None
+        return ""
     model_ref = (
         {"id": ref.get("responseModelId")}
         if _has_concrete_response_model(ref)
         else {"id": ref.get("modelId"), "params": ref.get("modelParams")}
     )
-    for label, resolver in (
-        ("fable", resolve_claude_fable5_model_identity),
-        ("mythos", resolve_claude_mythos5_model_identity),
-        ("opus", resolve_claude_opus5_model_identity),
-        ("sonnet", resolve_claude_sonnet5_model_identity),
-    ):
-        identity = resolver(model_ref)
-        if identity:
-            return f"{label}:{identity}"
-    return None
+    return resolve_claude_model_identity(model_ref)
 
 
-def _reads_prior_claude_thinking(identity: str | None) -> bool:
-    return identity is not None and bool(
-        re.match(r"fable:claude-fable-5-1(?=\Z|[^a-z0-9])", identity)
+def _same_replay_route(source: Mapping[str, Any], target: Mapping[str, Any]) -> bool:
+    return (
+        _lower_or_empty(source.get("provider")) == _lower_or_empty(target.get("provider"))
+        and _normalize_api(source.get("api")) == _normalize_api(target.get("api"))
+        and _normalize_claude_model_id(source.get("modelId"))
+        == _normalize_claude_model_id(target.get("modelId"))
     )
-
-
-def _is_claude_replay_source(ref: Mapping[str, Any]) -> bool:
-    model_id = (
-        ref.get("responseModelId") if _has_concrete_response_model(ref) else ref.get("modelId")
-    )
-    return bool(re.search(r"(?:^|[-/])claude-", _normalize_claude_model_id(model_id)))
 
 
 def resolve_model_bound_thinking_replay_mode(
     source: Mapping[str, Any], target: Mapping[str, Any]
 ) -> str:
-    """``resolveModelBoundThinkingReplayMode``: ``default``, ``preserve`` or ``drop``.
+    """Decide whether a signed thinking block can follow a model switch.
 
-    ``source`` and ``target`` carry ``provider``, ``api``, ``modelId`` and optionally
-    ``responseModelId`` / ``modelParams``.
+    Both references carry provider, api and modelId. A concrete responseModelId
+    overrides deployment metadata in modelParams.
     """
 
-    source_api = _normalize_api(source.get("api"))
-    target_api = _normalize_api(target.get("api"))
-    source_identity = _replay_model_bound_identity(source)
-    target_identity = _replay_model_bound_identity(target)
-    same_route = (
-        _lower_or_empty(source.get("provider")) == _lower_or_empty(target.get("provider"))
-        and source_api == target_api
-        and _normalize_claude_model_id(source.get("modelId"))
-        == _normalize_claude_model_id(target.get("modelId"))
-    )
-    if not source_identity and not target_identity:
-        return "default"
-    if (
-        source_api == target_api
-        and _reads_prior_claude_thinking(target_identity)
-        and _is_claude_replay_source(source)
-    ):
-        return "preserve"
-    if (
-        not source_identity
-        and not _has_concrete_response_model(source)
-        and target_identity
-        and same_route
-    ):
-        return "preserve"
-    return "preserve" if source_api == target_api and source_identity == target_identity else "drop"
+    source_id = _replay_model_identity(source)
+    target_id = _replay_model_identity(target)
+    if target_id in _BARE_OPUS_ALIASES and _same_replay_route(source, target):
+        # The SDK accepts either bare spelling of Opus 5 in the response.
+        # Compare exact identities here, even for normally unbound generations.
+        reported = (
+            resolve_claude_opus5_model_identity({"id": source_id})
+            if source_id in _BARE_OPUS_ALIASES
+            else source_id
+        )
+        if reported == resolve_claude_opus5_model_identity({"id": target_id}):
+            return "preserve"
+    if source_id.startswith("claude-"):
+        if target_id.startswith("claude-") and (
+            source_id == target_id or _UNBOUND_THINKING.search(source_id)
+        ):
+            return "preserve"
+        return "drop"
+    if target_id.startswith("claude-"):
+        # An echoed deployment alias can rely on the target's canonical model
+        # only on its original route. A concrete fallback owns its own identity.
+        if not _has_concrete_response_model(source) and _same_replay_route(source, target):
+            return "preserve"
+        return "drop"
+    # Keep the SDK's existing protection for bare Opus aliases. Falling through
+    # to default on a switch could turn previously omitted thinking into text.
+    if source_id in _BARE_OPUS_ALIASES or target_id in _BARE_OPUS_ALIASES:
+        return "preserve" if source_id == target_id else "drop"
+    return "default"
 
 
 def _replay_mode_for(message: Mapping[str, Any], model: TransportModel) -> str:

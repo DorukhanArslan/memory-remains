@@ -170,10 +170,7 @@ def test_transcript_transforms_drop_failed_turns_and_other_models_thinking():
     ]
     out = tt.transform_messages(messages, MODEL)
     assert out[1]["content"] == [{"type": "text", "text": tt.FAILED_ASSISTANT_REPLAY_TEXT}]
-    assert out[2]["content"] == [
-        {"type": "text", "text": "hidden"},
-        {"type": "text", "text": "a"},
-    ]
+    assert out[2]["content"] == [{"type": "text", "text": "a"}]
 
 
 @pytest.mark.parametrize(
@@ -183,8 +180,8 @@ def test_transcript_transforms_drop_failed_turns_and_other_models_thinking():
         ("claude-fable-5-1", "claude-fable-5-1", "preserve"),
         ("claude-sonnet-5", "claude-fable-5-1", "preserve"),
         ("claude-fable-5", "claude-fable-5-1", "preserve"),
-        ("claude-opus-5", "claude-sonnet-5", "drop"),
-        ("claude-sonnet-4", "claude-fable-5", "drop"),
+        ("claude-opus-5", "claude-sonnet-5", "preserve"),
+        ("claude-sonnet-4", "claude-fable-5", "preserve"),
     ],
 )
 def test_model_bound_thinking_replay_mode(source, target, mode):
