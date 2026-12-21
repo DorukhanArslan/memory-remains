@@ -53,6 +53,18 @@ def normalize_workspace_key(workspace_dir: str | Path) -> str:
     return normalized.lower() if sys.platform == "win32" else normalized
 
 
+def _provenance_relative_path(relative_path: str) -> str | None:
+    """Keep the SDK's existing write quarantine and Forget reporting scope."""
+    artifact = normalize_memory_artifact_relative_path(relative_path)
+    if artifact is None and relative_path.endswith("\n"):
+        # Python's old $ anchor also tracked a single terminal LF. Preserve
+        # that distinct ledger key, including the LF, across writes and reads.
+        normalized = relative_path.replace("\\", "/")
+        if _USER_FILE_RE.fullmatch(normalized[:-1]):
+            return normalized
+    return artifact
+
+
 def normalize_memory_artifact_relative_path(relative_path: str) -> str | None:
     """Return the canonical artifact name for an exact path accepted by OpenClaw."""
     normalized = relative_path.replace("\\", "/")
@@ -65,18 +77,6 @@ def normalize_memory_artifact_relative_path(relative_path: str) -> str | None:
     if normalized.startswith(("memory/dreaming/", "memory/.dreams/")):
         return None
     return normalized
-
-
-def _provenance_relative_path(relative_path: str) -> str | None:
-    """Keep the SDK's existing write quarantine and Forget reporting scope."""
-    artifact = normalize_memory_artifact_relative_path(relative_path)
-    if artifact is None and relative_path.endswith("\n"):
-        # Python's old $ anchor also tracked a single terminal LF. Preserve
-        # that distinct ledger key, including the LF, across writes and reads.
-        normalized = relative_path.replace("\\", "/")
-        if _USER_FILE_RE.fullmatch(normalized[:-1]):
-            return normalized
-    return artifact
 
 
 class MemoryArtifactProvenanceStore:
