@@ -188,6 +188,22 @@ class MemorySearchTool:
         return serialize_search_tool_result(payload)
 
 
+def _configured_search_definition(
+    config: MemoryConfig,
+    source_policy: Mapping[str, Any] | None,
+    *,
+    extra_paths: Sequence[str | Path] = (),
+) -> dict[str, Any]:
+    # A host may index sessions for a separate recall path while keeping
+    # ordinary searches limited to memory files.
+    sessions = (
+        config.session_search
+        if source_policy is None
+        else "sessions" in source_policy.get("searchSources", ())
+    )
+    return memory_search_tool_definition(index_sessions=sessions, extra_paths=extra_paths)
+
+
 def create_memory_search_tool(
     config: MemoryConfig | None,
     store: SQLiteMemoryStore,
@@ -229,8 +245,8 @@ def create_memory_search_tool(
         execution_context = replace(
             execution_context, conversation_recall_corpus=conversation_recall.get("corpus"),
         )
-    definition = memory_search_tool_definition(
-        index_sessions=current.session_search, extra_paths=extra_paths)
+    definition = _configured_search_definition(
+        current, execution_context.source_policy, extra_paths=extra_paths)
     definition["label"] = "Memory Search"
     return MemorySearchTool(
         definition, current, store, get_config, execution_context, agent_session_key,

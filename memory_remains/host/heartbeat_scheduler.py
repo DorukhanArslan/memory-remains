@@ -17,7 +17,11 @@ from memory_remains.automation import (
 )
 from memory_remains.automation_reply import AutomationReply, resolve_automation_reply
 from memory_remains.heartbeat import DEFAULT_HEARTBEAT_EVERY, resolve_heartbeat_interval_ms
-from memory_remains.heartbeat_policy import validate_active_hours, within_active_hours
+from memory_remains.heartbeat_policy import (
+    heartbeat_execution,
+    validate_active_hours,
+    within_active_hours,
+)
 from memory_remains.host.agent_activity import activity_key, admit, busy, subscribe
 from memory_remains.host.heartbeat_run import HeartbeatRun, ScheduledHeartbeatWake, _require_sync
 from memory_remains.host.session import SessionState
@@ -198,7 +202,13 @@ class HeartbeatScheduler:
 
     def _check(self) -> float:
         delay = _RESCAN_SECONDS
-        for job in sorted(self._jobs.tasks(), key=lambda job: job.next_run_at_ms or 0):
+        tasks = self._jobs.tasks()
+        if not self._closed and any(
+            job.running_at_ms is not None and "heartbeatWorker" in job.runtime_state
+            for job in tasks
+        ):
+            tasks = self._jobs.recover_running(self._kit._clock())
+        for job in sorted(tasks, key=lambda job: job.next_run_at_ms or 0):
             if self._closed:
                 break
             at = admission_time_ms(job)
@@ -239,15 +249,18 @@ class HeartbeatScheduler:
                 return self._outside_hours(job, now)
             if blocker == "agent" or external_busy:
                 return self._jobs.defer(job, now, self._kit._timezone)
-            claim = self._claim(job, now)
-            if claim == "agent-busy":
-                return self._jobs.defer(job, now, self._kit._timezone)
-            if isinstance(claim, str):
-                return _BUSY_RECHECK_SECONDS
-            self._execute(claim, now)
-            return 0.0
+            with heartbeat_execution() as owner:
+                claim = self._claim(job, now, owner=owner)
+                if claim == "agent-busy":
+                    return self._jobs.defer(job, now, self._kit._timezone)
+                if isinstance(claim, str):
+                    return _BUSY_RECHECK_SECONDS
+                self._execute(claim, now)
+                return 0.0
 
-    def _claim(self, job: AutomationJob, now: int) -> AutomationJob | str:
+    def _claim(
+        self, job: AutomationJob, now: int, *, owner: dict | None = None
+    ) -> AutomationJob | str:
         from memory_remains.host.lifecycle import _writer_process
 
         return self._store.claim_session_job(
@@ -256,7 +269,7 @@ class HeartbeatScheduler:
             job.id,
             now,
             expected=job,
-            worker=_writer_process(),
+            worker=owner or _writer_process(),
         )
 
     def _outside_hours(self, job: AutomationJob, now: int) -> float:
@@ -315,10 +328,20 @@ class HeartbeatScheduler:
             reply = AutomationReply("ok", "Automation scratch is explicitly empty", None, "empty")
         else:
             reply = resolve_automation_reply(text, error=error, terminal_silent=not text)
-        self._store.complete_session_job(
-            claim,
-            reply,
-            ended_at_ms=self._kit._clock(),
-            delivered=delivered,
-            delivery_error=error if delivered is False else None,
-        )
+        ended = self._kit._clock()
+
+        def settle() -> None:
+            self._store.complete_session_job(
+                claim,
+                reply,
+                ended_at_ms=ended,
+                delivered=delivered,
+                delivery_error=error if delivered is False else None,
+            )
+
+        try:
+            settle()
+        except OSError:
+            # The receipt ID fences a retry even if the first replace succeeded
+            # and only its acknowledgement was lost. Never repeat the callbacks.
+            settle()
