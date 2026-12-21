@@ -94,6 +94,8 @@ preview = forget_memory_entries(
 edits = preview.byte_ranges
 ```
 
+To include transcript evidence, pass a trusted `corpus_entries(agent_id)` callback. For a selected session, `preview.curated_writes` lists observed writes to memory files. A reported path alone does not authorize deleting the file. The callback can supply registered reset or deleted JSONL archives ending in `.zst` as file-backed `SessionCorpusEntry` rows with `artifact_kind="archive-artifact"`. Forget reads complete UTF-8 archives in place. Unreadable archives supply no observations, so an empty list cannot establish that the session made no writes.
+
 Each edit gives a workspace-relative `relativePath` and a zero-based interval `[startByte, endByte)` in the original document. Adjacent selected rows form one interval. For notes and session corpus files, count the original bytes, including line endings and invalid UTF-8. For a backup, `backupIndex` is the zero-based position returned by `read_memory_preimages()`. Measure the decoded `content` as UTF-8, replacing any lone surrogate with U+FFFD.
 
 The backup reader lists only JSON objects. An object without a text `content` field still occupies a position. Forget changes only the selected text and its content hash, preserving unrelated bytes including escapes, numbers and spacing. Backup rotation retains unrecognized rows alongside the eight most recent recognized snapshots.
