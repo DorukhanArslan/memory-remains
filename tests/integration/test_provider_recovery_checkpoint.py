@@ -160,6 +160,17 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
             assert saved["sdkHostLifecycle"]["lastTurnId"] == "other-turn"
             assert outcome.failures and "summary" not in events
             assert not targets or not targets[0].read_bytes()
+            if mode == "during-turn":
+                pending = saved["sdkHostLifecycle"]["pendingMemoryPublication"]
+                assert pending["turnId"] == "provider-overflow"
+                await runner.acknowledge_memory_publication(expected_turn_id=pending["turnId"])
+                lifecycle = catalog.get_session_entry(key)["sdkHostLifecycle"]
+                assert lifecycle["lastTurnId"] == "other-turn"
+                assert lifecycle["needsIndex"] == saved["sdkHostLifecycle"]["needsIndex"]
+                assert "pendingMemoryPublication" not in lifecycle
+                assert "activeMemoryPublicationProcess" not in lifecycle
+                assert lifecycle["lastMemoryPublicationAcknowledgment"]["turnId"] == pending["turnId"]
+                assert not targets[0].read_bytes()
             return
         if mode.endswith("-heartbeat"):
             assert saved["sdkHostLifecycle"]["kind"] == "heartbeat"

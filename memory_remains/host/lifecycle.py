@@ -1039,9 +1039,22 @@ class HostSessionRunner:
             if historical is None:
                 if _stored_pending_publication(entry) != pending:
                     raise RuntimeError("The pending memory publication changed during acknowledgment")
-                self._persist(state, needs_index=False, turn_id=expected_turn_id,
-                    pending_memory_publication=None, expected_pending_turn_id=expected_turn_id,
-                    acknowledgment=acknowledgment)
+                lifecycle = entry[_STATE]
+                _assert_writer_stopped(lifecycle)
+                if lifecycle.get("lastTurnId", expected_turn_id) != expected_turn_id:
+                    # A later owner may have admitted work while the old
+                    # checkpoint was waiting for confirmation. Release only
+                    # the inspected publication and preserve its successor.
+                    updated = deepcopy(lifecycle)
+                    updated.pop("pendingMemoryPublication")
+                    updated.pop("activeMemoryPublicationProcess", None)
+                    updated["lastMemoryPublicationAcknowledgment"] = acknowledgment
+                    self.catalog.upsert_session(state.session_key, {**entry, _STATE: updated},
+                                                _expected_host_entry=entry)
+                else:
+                    self._persist(state, needs_index=False, turn_id=expected_turn_id,
+                        pending_memory_publication=None, expected_pending_turn_id=expected_turn_id,
+                        acknowledgment=acknowledgment, require_current_turn="lastTurnId" in lifecycle)
             else:
                 if historical not in _stored_interrupted_publications(entry):
                     raise RuntimeError("The interrupted memory publication changed during acknowledgment")
