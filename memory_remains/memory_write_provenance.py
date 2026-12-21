@@ -14,7 +14,7 @@ from typing import Literal
 from memory_remains.atomic_publication import MemoryAtomicPublicationError
 from memory_remains.consolidation.artifact_provenance import (
     MemoryArtifactProvenanceStore,
-    normalize_memory_artifact_relative_path,
+    _provenance_relative_path,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -90,7 +90,7 @@ class MemoryWriteProvenanceObserver:
         relative = os.path.relpath(target, root)
         if not relative or relative == "." or os.path.isabs(relative) or relative == ".." or relative.startswith(f"..{os.sep}"):
             return None
-        return normalize_memory_artifact_relative_path(relative.replace(os.sep, "/"))
+        return _provenance_relative_path(relative.replace(os.sep, "/"))
 
     def classifies(self, absolute_path: str | os.PathLike[str]) -> bool:
         """True when the path is a memory file whose writes carry a trust record."""
