@@ -86,6 +86,14 @@ Pass trusted project IDs in `active_project_keys` when you open the kit. A tagge
 
 On an owner's direct turn, the kit also reads trusted, indexed project facts from `MEMORY.md` and includes source lines in the request. If the index is unavailable or the read takes more than one second, the kit omits this section. For another sender, use `sender_is_owner=False` with the runner or `allow_project_recall=False` with `kit.before_turn()`.
 
+## Checkpoint before overflow recovery
+
+When an admitted request is rejected by the provider for context overflow, `ProviderTurnExecutor` can request one recovery checkpoint before compaction. Supply `execute_flush` on the runner to enable this path. It can run below the normal threshold. A prediction from the local budget check still uses the ordinary token and size thresholds. The callback can see `turn.flush_request.reason == "recovery"`. Token and size triggers keep their existing reasons. The runner rechecks session ownership, the compaction cycle and the recorded flush at recovery and before dispatch. Check the current daily note before retrying a write whose acknowledgement was lost.
+
+If you own the model loop, call `kit.prepare_flush(state, context_window_tokens=model_limit, recovery_context_token_budget=budget, ...)` once per turn after the provider rejects the request and recovery has selected compaction. Both budgets are positive token counts. The smaller limit governs the plan. Omit the recovery budget for ordinary maintenance. Pass the current session, an authority check and the visible transcript and byte count from one readable snapshot. Defer maintenance when the store is unavailable. An empty sequence means a readable empty transcript. Set `timezone` to the host zone for missing or invalid user preferences and supply `flush_timezone` for a user override.
+
+Persist the returned state, including any preparation failure. Complete each request and persist its updated session before summarizing. Cancellation or an uncertain write requires reconciliation before proceeding. After three ordinary failures the stored cycle suppresses further attempts. Inspect `failure.exhausted` to distinguish this case from a successful write. Private, heartbeat, CLI, read-only and disabled runs stay excluded. The SDK's file writer grants no permission for provider-owned tools.
+
 ## Reminders and scheduled jobs
 
 **Message triggers.** Pass an authenticated `IntentAudience` from `memory_remains.standing_intents` to `HostSessionRunner.run_turn()`. People who share an agent can use `intent` to list and cancel all its reminders. Only the creator's messages trigger a new reminder by default. The runner adds each eligible reminder to the current request once.

@@ -748,6 +748,7 @@ class HostKit:
         *,
         transcript: Sequence[Mapping[str, Any]] = (),
         context_window_tokens: int | None = None,
+        recovery_context_token_budget: int | None = None,
         transcript_bytes: int | None = None,
         transcript_events: Sequence[Mapping[str, Any]] | None = None,
         prompt_for_estimate: str = "",
@@ -767,17 +768,26 @@ class HostKit:
         maintenance per session; this kit neither owns a turn queue nor guesses byte sizes.
         ``prompt_for_estimate`` is empty for maintenance, or the next input for a preflight
         projection. ``memory_flush_writable`` and ``is_cli`` describe the host runtime.
+        For an admitted overflow recovery, supply its positive ``recovery_context_token_budget``
+        once before compaction. This caps the model window and admits a checkpoint below
+        pressure thresholds while retaining the runtime and compaction-cycle guards.
         """
         window = (
             context_window_tokens
             if context_window_tokens is not None
             else DEFAULT_CONTEXT_WINDOW_TOKENS
         )
+        if recovery_context_token_budget is not None:
+            if type(recovery_context_token_budget) is not int or recovery_context_token_budget <= 0:
+                raise ValueError("recovery_context_token_budget must be a positive integer")
+            window = min(window, recovery_context_token_budget)
         recorded = session
         entry = dict(recorded.entry)
         if self._private_session(recorded):
             entry["incognito"] = True
         heartbeat = recorded.kind == "heartbeat" if is_heartbeat is None else is_heartbeat
+        if recovery_context_token_budget is not None and recorded.kind == "heartbeat":
+            heartbeat = True
         skip = resolve_memory_flush_runtime_skip(
             entry=entry, session_key=recorded.session_key,
             memory_flush_writable=memory_flush_writable, is_heartbeat=heartbeat, is_cli=is_cli,
@@ -798,6 +808,13 @@ class HostKit:
         decision = accounting.decision
         entry = accounting.entry if accounting.entry is not None else entry
         recorded = replace(recorded, entry=entry)
+        # Recovery is its own trigger. Ordinary accounting only tests the cycle
+        # guard when either token or byte pressure has crossed the threshold.
+        if recovery_context_token_budget is not None and decision.reason in {"under_threshold", "missing_tokens"}:
+            if has_already_flushed_for_current_compaction(entry):
+                decision = replace(decision, reason="already_flushed", already_flushed=True)
+            else:
+                decision = replace(decision, should_flush=True, reason="recovery")
         if not decision.should_flush:
             return TurnRecord(session=recorded, flush_plan=plan, flush_decision=decision)
         # Re-resolve the date at preparation. Admission and the write may straddle midnight.
@@ -857,7 +874,7 @@ class HostKit:
     ) -> FlushRequest | None:
         """A flush run now, outside the token gate: a memory-remains extension (decision Q6).
 
-        Upstream has no forced flush; this serves a host action such as the Lab's ``/flush``.
+        This serves a host action such as the Lab's ``/flush``. Use :meth:`prepare_flush` for overflow recovery.
         It leaves the token snapshot alone and keeps the guards a forced run must not skip:
         incognito and heartbeat sessions never flush, and a compaction cycle that already flushed (or failed
         three times) returns ``None`` (``has_already_flushed_for_current_compaction``). Otherwise
