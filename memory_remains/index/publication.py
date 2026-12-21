@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+from itertools import islice
 import json
 import re
 import sqlite3
@@ -188,6 +189,31 @@ def ensure_publication_schema(db: sqlite3.Connection) -> None:
         db.execute(f"INSERT OR IGNORE INTO {CHUNK_RECALL_TABLE} VALUES (?, NULL, NULL, NULL)", (chunk_id,))
 
 
+def _check_chunk_owners(db: sqlite3.Connection, prepared: PreparedIndexRevision) -> None:
+    # The chunk upsert keeps the original source and path. Check both the incoming
+    # revision and the published rows before any replacement can erase that evidence.
+    owners: dict[str, tuple[str, str]] = {}
+    for entry in prepared.sources:
+        owner = (entry.source, entry.path)
+        for chunk in entry.chunks:
+            if (chunk.source, chunk.path) != owner:
+                raise ValueError("Prepared chunk does not belong to its source")
+            if not isinstance(chunk.id, str):
+                raise ValueError("Prepared chunk ID must be text")
+            if owners.setdefault(chunk.id, owner) != owner:
+                raise ValueError("Prepared chunk ID belongs to multiple sources")
+
+    ids = iter(owners)
+    limit = min(500, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+    while batch := tuple(islice(ids, limit)):
+        placeholders = ",".join("?" for _ in batch)
+        for key, source, path in db.execute(
+            f"SELECT id, source, path FROM chunks WHERE id IN ({placeholders})", batch,
+        ):
+            if owners[key] != (source, path):
+                raise ValueError("Prepared chunk ID belongs to a different published source")
+
+
 def missing_metadata_sources(db: sqlite3.Connection) -> set[tuple[str, str]]:
     return set(db.execute(
         "SELECT DISTINCT c.source, c.path FROM chunks c "
@@ -235,6 +261,7 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
     keys = [(entry.source, entry.path) for entry in prepared.sources]
     if len(set(keys)) != len(keys):
         raise ValueError("Duplicate prepared memory source")
+    _check_chunk_owners(db, prepared)
     retained = {(entry.source, entry.path): {chunk.id for chunk in entry.chunks if chunk.retained}
                 for entry in prepared.sources}
     if prepared.replace_all and any(retained.values()):
@@ -276,8 +303,6 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
         # Empty sources are still eligible file/path search inputs upstream.
         db.execute("INSERT INTO paths_fts(path, source) VALUES (?, ?)", (entry.path, entry.source))
         for chunk in entry.chunks:
-            if (chunk.path, chunk.source) != (entry.path, entry.source):
-                raise ValueError("Prepared chunk does not belong to its source")
             if not chunk.retained:
                 # Equal fragments on one long source line share the native
                 # canonical ID. Its chunk writer updates the existing row and
