@@ -83,3 +83,61 @@ def test_base_must_be_exact_parent(monkeypatch):
         with pytest.raises(IdentityError):
             pr_gate.base_identity(ref)
     assert pr_gate.base_identity("a" * 40)["commit"] == "a" * 40
+
+
+@pytest.fixture
+def proposal(tmp_path, monkeypatch):
+    import subprocess
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.name", "Integration fixture")
+    git("config", "user.email", "test@example.invalid")
+    tree = git("write-tree")
+
+    def commit(title, *parents):
+        return git("commit-tree", tree, "-m", title, *(arg for p in parents for arg in ("-p", p)))
+
+    base = commit("initial")
+    head = commit("topic", base)
+    parent = commit("concurrent main update", base)
+    merge = commit("proposed merge", parent, head)
+    git("update-ref", "HEAD", merge)
+    monkeypatch.setattr(pr_gate, "ROOT", tmp_path)
+    return base, parent, head, merge, commit, git
+
+
+def test_event_base_can_lag_but_only_the_actual_parent_is_replayed(proposal):
+    base, parent, head, _, _, _ = proposal
+    assert pr_gate.event_parent(base, head) == parent
+    assert pr_gate.event_parent(parent, head) == parent
+    # A direct --pr-base argument without a validated event head stays strict.
+    with pytest.raises(IdentityError):
+        pr_gate.base_identity(base)
+
+
+def test_unrelated_reversed_and_malformed_event_refs_are_rejected(proposal):
+    base, parent, head, merge, commit, _ = proposal
+    for event_base, event_head in (
+        (head, parent), (commit("other"), head), (commit("advanced", parent), head),
+        (base, merge), (merge, head), (base, "HEAD"), ("", head), (parent[:8], head),
+    ):
+        with pytest.raises(IdentityError):
+            pr_gate.event_parent(event_base, event_head)
+
+
+def test_only_two_parent_merges_are_eligible(proposal):
+    base, parent, head, _, commit, git = proposal
+    for value in (parent, commit("multi", parent, head, commit("other"))):
+        git("update-ref", "HEAD", value)
+        with pytest.raises(IdentityError):
+            pr_gate.event_parent(base, head)
+
+
+def test_event_base_must_be_a_commit_object(proposal):
+    base, _, head, _, _, git = proposal
+    git("tag", "-a", "old-base", "-m", "points to a valid ancestor", base)
+    with pytest.raises(IdentityError):
+        pr_gate.event_parent(git("rev-parse", "refs/tags/old-base"), head)

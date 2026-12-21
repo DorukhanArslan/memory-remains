@@ -55,6 +55,9 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument(
                 "--pr-base", help="also run the pinned probes against the CI merge's first parent"
             )
+            sub.add_argument(
+                "--pr-head", help="check the event head and allow an ancestor as the event base"
+            )
         if command in ("full", "monitor"):
             sub.add_argument("--stable", type=Path)
             sub.add_argument("--main", type=Path)

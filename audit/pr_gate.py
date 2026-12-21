@@ -16,6 +16,23 @@ from . import guards, model
 from .sources import ROOT, IdentityError, digest, git
 
 
+def event_parent(base: str, head: str) -> str:
+    """Pin a CI replay to the checked-out merge, even if main advanced after the event."""
+    if not all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (base, head)):
+        raise IdentityError("The PR event must identify both commits")
+    parents = git(ROOT, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+    if len(parents) != 2 or parents[1] != head:
+        raise IdentityError("The checked-out proposal must merge the exact PR head")
+    parent = parents[0]
+    try:
+        if git(ROOT, "cat-file", "-t", base) != "commit":
+            raise IdentityError("The event base must be a commit object")
+        git(ROOT, "merge-base", "--is-ancestor", base, parent)
+    except subprocess.CalledProcessError as exc:
+        raise IdentityError("The event base is outside the verified first parent's history") from exc
+    return parent
+
+
 def base_identity(commit: str) -> dict:
     if not re.fullmatch(r"[a-f0-9]{40}", commit) or git(ROOT, "rev-parse", "HEAD^1") != commit:
         raise IdentityError("The CI base must equal the first parent of the measured merge")

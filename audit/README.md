@@ -101,7 +101,7 @@ The report publishes each numerator, denominator, unit, evidence file and exclus
 
 ### Compare a pull request with its actual base
 
-The workflow tests GitHub’s proposed merge and replays the **same pinned inputs** against a clean export of its first parent. The recorded event SHA must equal that parent. To reproduce the pair from a local merge checkout with both parents available, choose a new output directory and run the following commands.
+The workflow tests GitHub’s proposed merge and replays the **same pinned inputs** against a clean export of its first parent. GitHub may regenerate the merge after the base advances. With both event arguments, the checkout must have exactly two parents. The second must be the event head and the first must contain the event base in its history. The replay always uses the first parent. An unrelated base, an older checkout, an unavailable history or a different head stops the run. Without `--pr-head`, `--pr-base` must equal the first parent. To reproduce the pair from a local merge checkout with both parents available, choose a new output directory and run the following commands.
 
 ~~~sh
 base=$(git rev-parse HEAD^1)
