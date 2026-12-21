@@ -59,3 +59,13 @@ A write can be interrupted after some files have changed. Keep the workspace and
 Rollback checks all targets before changing any. The SDK checks retained promotion markers in live Markdown, the surviving diary and consolidation backups before releasing lineage. Shared JSON numbers that cannot round-trip without precision loss stop the operation before publication. If someone edited the owned text, added a dependent citation or phase signal, promoted a claim or changed the affected cursor, preserve the files and reconcile the conflict before retrying. Keep custom indexes consistent with the host's source policy. Default workspace discovery excludes the root dream diary and the internal text and JSON stores. Indexed promotion markers prevent removal of their lineage.
 
 This API leaves legacy cleanup, automatic draining, cross-agent imports, arbitrary archives and model-generated REM previews outside its scope.
+
+## Supply live transcripts to a scheduled sweep
+
+For live ingestion, pass a trusted `corpus_entries(agent_id)` provider through `DreamingIngestion`. Enumerate the caller's authorized active sessions. Return only interactive sessions eligible for this workspace. The host remains responsible for private sessions, deleted files, sender identity and a stable export while the sweep runs.
+
+Live ingestion reads a materialized JSONL file, including when `transcript_source="sqlite"` selects a SQLite session's logical scope. A database path alone cannot supply the transcript. Publish a current file with a changed modification time or size when the source changes. [Historical backfill](#connect-the-host-catalog) has a separate provider for authenticated snapshots.
+
+A local key or an opaque export filename is allowed. If the entry names another agent, an explicit `agent:<id>:` prefix conflicts, or a canonical `agents/<id>/sessions` directory identifies another owner, the SDK skips the entry. A conflicting listing cannot prove that a previously known checkpoint is obsolete. The SDK treats differences in owner capitalization or surrounding whitespace as aliases only within the same selected origins database. Session IDs remain case-sensitive.
+
+Pass the workspace's `MemoryEntryOriginLedger` to honor Forget. Live ingestion rechecks deletion markers after the host callbacks and under the ledger's publication lock before appending to the session corpus. It omits affected messages and keeps valid neighbors. These checks apply to new ingestion. They do not rewrite old imports.
