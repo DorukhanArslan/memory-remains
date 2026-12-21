@@ -193,6 +193,19 @@ def normalized(name: str) -> str:
     return re.sub("[^a-z0-9]", "", name.lower())
 
 
+# Historical reviews retain their original anchors. A replacement only locates
+# code for a new inspection. Never inherit a verdict from the removed function.
+SUCCESSORS = {
+    ("LIFE-004", "memory_remains/consolidation/policy.py#_memory_core_plugin_config:107"): (
+        "memory_remains/consolidation/policy.py#_dreaming_settings",  # PR 146
+    ),
+    ("SEARCH-005", "memory_remains/index/keyword_search.py#_literal_matcher:84"): (
+        "memory_remains/index/keyword_search.py#_fold_literal",  # PR 149
+        "memory_remains/index/keyword_search.py#prepare_query_matchers",
+    ),
+}
+
+
 def mappings(
     up: dict, py: dict, findings: dict, contracts: dict, stale: set, links: list | None = None
 ) -> tuple[list, dict]:
@@ -206,12 +219,19 @@ def mappings(
         review = key in findings
         references = item if review else item.get("symbols", {})
         endpoints = {}
+        moved = {}
         for side in sides:
             ids = set()
             for ref in references.get(side, []):
                 symbol = find[side](ref)
                 if symbol:
                     ids.add(symbol)
+                    continue
+                targets = SUCCESSORS.get((key, ref)) if side == "python" and key in stale else None
+                # Require the exact file and every replacement in a split.
+                if targets and all(t in py["symbols"] for t in targets):
+                    moved[ref] = list(targets)
+                    ids.update(targets)
                 else:
                     unresolved.setdefault(key, []).append(ref)
             endpoints[side] = sorted(ids)
@@ -230,6 +250,7 @@ def mappings(
                 stale=key in stale,
                 candidates=[],
                 responsibility=item["title"],
+                **({"successors": moved} if moved else {}),
             )
         )
     for link in read(HERE / "links.json") if links is None else links:
