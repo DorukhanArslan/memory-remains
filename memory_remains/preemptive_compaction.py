@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
+import io
 import json
 import math
 import os
@@ -12,13 +13,16 @@ from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
+from memory_remains._file_lock import exclusive_file_lock
 from memory_remains._tool_result_budget import (
     estimate_string_chars,
     estimate_string_chars_with_minimum_raw_weight,
     slice_tool_result_text_tail_to_budget,
     slice_tool_result_text_to_budget,
 )
-from memory_remains.bootstrap._js import js_json_stringify, js_trim, slice_utf16_safe, utf16_len
+from memory_remains.bootstrap._js import (
+    js_json_stringify, js_trim, reject_json_constant, slice_utf16_safe, utf16_len,
+)
 from memory_remains.compaction_replay import (
     ReplayIdentity,
     ReplayModel,
@@ -1441,18 +1445,23 @@ def _first_tool_content(message: dict[str, Any]) -> str | None:
     return None
 
 
-def _read_jsonl_entries(path: Path) -> list[dict[str, Any]]:
+def _read_jsonl_entries(source: bytes) -> tuple[list[dict[str, Any]], bytes]:
     entries: list[dict[str, Any]] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        if not raw.strip():
-            continue
-        try:
-            value = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict):
+    newline = b"\n"
+    # Only physical line endings delimit JSONL. Unicode separators can occur
+    # unescaped inside a JSON string and must survive a branch rewrite.
+    with io.TextIOWrapper(io.BytesIO(source), encoding="utf-8-sig", newline="") as stream:
+        for line in stream:
+            raw = line.rstrip("\r\n")
+            if len(raw) != len(line):
+                newline = line[len(raw):].encode("ascii")
+            if not raw.strip(" \t"):
+                continue
+            value = json.loads(raw, parse_constant=reject_json_constant)
+            if not isinstance(value, dict):
+                raise ValueError("Expected a session record")
             entries.append(value)
-    return entries
+    return entries, newline
 
 
 def _active_branch(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1476,12 +1485,31 @@ def _active_branch(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return branch
 
 
-def _append_jsonl_entries(path: Path, entries: list[dict[str, Any]]) -> None:
+def _append_jsonl_entries(
+    path: Path, entries: list[dict[str, Any]], *, source: bytes, source_stat: os.stat_result,
+    newline: bytes,
+) -> None:
     if not entries:
         return
-    with path.open("a", encoding="utf-8") as handle:
-        for entry in entries:
-            handle.write(f"{json.dumps(entry, separators=(',', ':'))}\n")
+    # Serialize the whole replacement before appending any part of the branch.
+    payload = bytearray() if source.endswith((b"\r", b"\n")) else bytearray(newline)
+    for entry in entries:
+        payload.extend(json.dumps(entry, separators=(",", ":"), allow_nan=False).encode("ascii"))
+        payload.extend(newline)
+
+    # Open the existing transcript without recreating a removed session. Two
+    # concurrent recovery attempts must not publish plans from the same leaf.
+    fd = os.open(path, os.O_RDWR | os.O_APPEND | getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "r+b") as handle, exclusive_file_lock(handle):
+        # A replacement session may share every byte of the old transcript.
+        if (
+            not os.path.samestat(source_stat, os.fstat(fd))
+            or handle.read() != source
+            or not os.path.samestat(source_stat, path.stat())
+        ):
+            raise OSError("Session transcript changed during compaction")
+        handle.write(payload)
+        handle.flush()
 
 
 def _branch_tool_texts(branch: list[dict[str, Any]]) -> tuple[tuple[str, ...], tuple[str | None, ...]]:
@@ -1510,11 +1538,17 @@ def truncate_oversized_tool_results_in_session_file(
     ``projection_state`` (a :class:`~memory_remains.tool_result_projection.ToolResultPromptProjectionState`)
     enables the recovery projection: frozen replacements replay into the plan and are rewritten
     into the transcript, and the state is reconciled against the rewritten branch.
+    Unreadable records or a stale input file prevent publication of the replacement.
     """
 
     path = Path(session_file)
     try:
-        entries = _read_jsonl_entries(path)
+        with path.open("rb") as handle:
+            source_stat = os.fstat(handle.fileno())
+            source = handle.read()
+        entries, newline = _read_jsonl_entries(source)
+    except (ValueError, RecursionError):
+        return SessionToolResultTruncationResult(False, 0, "invalid session JSONL")
     except OSError as exc:
         return SessionToolResultTruncationResult(False, 0, str(exc))
     branch = _active_branch(entries)
@@ -1607,7 +1641,12 @@ def truncate_oversized_tool_results_in_session_file(
         rewritten_ids[old_id] = new_id
         current_parent_id = new_id
         appended.append(next_entry)
-    _append_jsonl_entries(path, appended)
+    try:
+        _append_jsonl_entries(
+            path, appended, source=source, source_stat=source_stat, newline=newline,
+        )
+    except (OSError, ValueError, RecursionError) as exc:
+        return SessionToolResultTruncationResult(False, 0, str(exc))
 
     after_branch = _active_branch([*entries, *appended])
     if projection_state is not None:
