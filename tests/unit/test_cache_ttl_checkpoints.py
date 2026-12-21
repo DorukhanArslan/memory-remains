@@ -43,7 +43,7 @@ _BASE = _snapshot(
 _NEXT = _snapshot(
     [{"key": "a", "mode": "hard", "placeholder": "pruned"}],
     ["y"],
-    [{"key": "b", "sourceHash": "h2", "texts": ["保留 🍵"]}],
+    [{"key": "b", "sourceHash": "h2", "texts": ["\u4fdd\u7559 🍵"]}],
 )
 _UPDATE = _patch(_NEXT, _snapshot(ambiguous=["x"]))
 _REMOVE = _patch(_snapshot(), _NEXT)
