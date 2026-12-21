@@ -288,3 +288,23 @@ def test_identical_tool_objects_reused_by_two_frames_are_selected_by_occurrence(
     assert [m["role"] for m in iterate_session_context_messages([*tail, RESET])] == [
         "user", "assistant", "toolResult",
     ]
+
+
+@pytest.mark.parametrize("mode", ["ordinary", "in-place", "copy"])
+def test_hydration_of_an_earlier_row_never_validates_a_mixed_marker(mode):
+    ordinary = _result("a", provider="other")
+    entries = [START, ordinary, _result("b"), _marker("a", "b"), RESET]
+    read = []
+
+    def hydrate(entry):
+        read.append(entry["id"])
+        if entry["id"] == "a":
+            if mode == "in-place":
+                entry["message"].update(_result("a")["message"])
+            elif mode == "copy":
+                return _result("a")
+        return entry
+
+    messages = list(iterate_session_context_messages(entries, hydrate))
+    assert _texts(messages) == (["Result a."] if mode == "ordinary" else [])
+    assert read == ["start", "a"]
