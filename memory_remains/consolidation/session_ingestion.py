@@ -663,7 +663,7 @@ def append_session_corpus_lines(
     """``appendSessionCorpusLines``: add the day's rendered lines, return their search-result rows."""
     lines = [
         line for line in lines
-        if not _contains_nested_turn(line.snippet) and not _contains_nested_turn(line.rendered)
+        if not _contains_nested_turn(line.snippet) and not _contains_nested_turn(line.rendered, rendered=True)
     ]
     if not lines:
         return []

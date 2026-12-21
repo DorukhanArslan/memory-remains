@@ -128,3 +128,20 @@ def test_direct_diary_and_corpus_routes_keep_excluded_text_out_of_publication(tm
         rem_preview=lambda *_: pytest.fail("Rejected text reached the preview callback"),
     )
     assert entries == []
+
+
+@pytest.mark.parametrize("label", LABELS)
+def test_rendered_candidate_cannot_conceal_a_nested_turn_behind_its_source(tmp_path, label):
+    row = ingestion.SessionIngestionCandidate(
+        day=DAY, snippet=f"User: {PREFIX}", rendered=f"[main/sessions/main/source#L12] User: {label} {PRIVATE}",
+        provenance={}, content_index=0, hash="example", line_number=12, scope="first", state_key="first",
+    )
+    rows = ingestion.append_session_corpus_lines(workspace_dir=tmp_path, day=DAY, lines=[row])
+    preview = []
+    entries = build_session_backfill_diary_entries(
+        ledger=_ledger(tmp_path), agent_id="main",
+        days=[(DAY, [SessionBackfillCandidate(DAY, row.snippet, row.rendered, {})])],
+        rem_preview=lambda path, content, format_item: preview.append(content),
+    )
+    assert (rows, entries, preview) == ([], [], [])
+    assert not _corpus(tmp_path).exists()

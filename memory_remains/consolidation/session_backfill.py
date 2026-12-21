@@ -40,6 +40,7 @@ SESSION_BACKFILL_QUERY_PREFIX = "__dreaming_session_backfill__"
 TOP_CANDIDATE_LIMIT = 5
 SESSION_INGESTION_SCORE = 0.58
 
+_SOURCE_PREFIX_RE = re.compile(r"^\[[^\]\r\n]*#L[0-9]+\][ \t]+")
 _ROLE_PREFIX_RE = re.compile(r"^(?:assistant|user):[" + JS_SPACE_CLASS + r"]*", re.IGNORECASE | re.ASCII)
 _WHITESPACE_RUN_RE = re.compile(f"[{JS_SPACE_CLASS}]+")
 _LONE_SURROGATE_RE = re.compile("[\ud800-\udfff]")
@@ -58,8 +59,10 @@ class SessionBackfillCandidate:
     session_origin: Mapping[str, Any] | None = None
 
 
-def _contains_nested_turn(text: str) -> bool:
-    """Ignore the one speaker label added by the session renderer."""
+def _contains_nested_turn(text: str, *, rendered: bool = False) -> bool:
+    """Ignore the source citation and one speaker label added by the session renderer."""
+    if rendered:
+        text = _SOURCE_PREFIX_RE.sub("", text, count=1)
     return contains_transcript_turn(_ROLE_PREFIX_RE.sub("", text, count=1))
 
 
@@ -130,7 +133,7 @@ def _plan_diary_entries(
     for day, candidates in days:
         candidates = [
             candidate for candidate in candidates
-            if not _contains_nested_turn(candidate.snippet) and not _contains_nested_turn(candidate.rendered)
+            if not _contains_nested_turn(candidate.snippet) and not _contains_nested_turn(candidate.rendered, rendered=True)
         ]
         if not candidates:
             continue
