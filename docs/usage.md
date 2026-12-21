@@ -32,6 +32,10 @@ Pass the same host templates each time you call `initialize_agent_workspace`. Wh
 
 Earlier versions could remove a customized checklist as soon as a profile or memory appeared. The SDK cannot reconstruct a file that was already removed. Restore it from a trusted copy if necessary. Serialize workspace setup with editors and other writers. The SDK rechecks the file after recording completion and moves it to a private staging directory before cleanup. If another version appears, recovery never overwrites it. If the moved file cannot be put back, the conflict reports a path under `.bootstrap-cleanup-*`. Compare both versions and restore the desired checklist before retrying setup. Serialize edits through already-open file handles as well.
 
+The SDK coordinates setup writers and legacy imports for the same physical workspace. A waiting initializer checks the recorded milestones again before publishing. If a callback attempts recursive setup, wait for the outer operation to return and try again. Read-only setup queries do not take the writer lock.
+
+Legacy import first checks every source. It then moves each file to its reserved `.doctor-importing` name with exclusive rename and archives the claimed file as `.migrated.<sha256>.<uuid>`. A new file at the original name survives. A failed rollback reports both paths. Preserve both versions and reconcile the outstanding claim before retrying. Migration requires a filesystem supporting exclusive rename and the SDK currently uses native Linux and macOS primitives for that operation.
+
 ## Diagnose missing bootstrap instructions
 
 `load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
