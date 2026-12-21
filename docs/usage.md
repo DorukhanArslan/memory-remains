@@ -20,6 +20,12 @@ The curator updates the index after each of these writes. If the result has an `
 
 With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can also call `memory.curator(layout=EXTENDED_WORKSPACE_LAYOUT).set_proactive_preferences(text)`. This replaces `PROACTIVE_PREFERENCES.md` without adding it to search.
 
+## Refresh notes during an edit
+
+When a refresh reads a local file, it checks that the path still identifies the same file and that the read covered one version. If the file disappears during discovery, the refresh drops its old search rows. A replacement during the read or a different note detected during preparation raises `MemoryIndexSourceChangedError`. The last published index remains available. Wait for the editor to finish and run `memory.store.reindex(memory.workspace)` again.
+
+File reads retry temporary `EAGAIN`, `EWOULDBLOCK` and `EDEADLK` errors twice, after 25 and 50 milliseconds. If an editor saves the same decoded text during preparation, the index uses the modification time and byte count from the final check. The original bytes stay on disk. A later edit needs another refresh.
+
 ## Diagnose missing bootstrap instructions
 
 `load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
