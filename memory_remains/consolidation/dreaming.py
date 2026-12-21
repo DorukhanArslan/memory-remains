@@ -38,7 +38,7 @@ from memory_remains.bootstrap._js import js_to_well_formed
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation._util import DAY_MS, iso_ms, parse_day_ms, parse_ms, to_int
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
-from memory_remains.consolidation.artifacts import read_dreams_file, resolve_dreams_path
+from memory_remains.consolidation.artifacts import read_dreams_file_bytes, resolve_dreams_path
 from memory_remains.consolidation.daily_ingestion import (
     DailyIngestionCollection,
     daily_ingestion_lookback_days,
@@ -401,8 +401,9 @@ def run_dreaming_sweep(
     )
 
 
-def _read_dreams(workspace_dir: Path) -> str:
-    return read_dreams_file(resolve_dreams_path(workspace_dir))
+def _read_dreams(workspace_dir: Path) -> bytes:
+    # Compare bytes only. Malformed UTF-8 in optional history must not block promotion.
+    return read_dreams_file_bytes(resolve_dreams_path(workspace_dir))
 
 
 def _append_dreams_section(

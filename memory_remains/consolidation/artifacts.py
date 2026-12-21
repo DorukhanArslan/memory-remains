@@ -105,15 +105,20 @@ def resolve_dreams_path(workspace: str | Path) -> Path:
     return root / DREAMS_FILENAMES[0]
 
 
-def read_dreams_file(path: Path) -> str:
-    """``readDreamsFile``: a missing file, a symlink or a non-file reads as empty."""
+def read_dreams_file_bytes(path: Path) -> bytes:
+    """A missing file, a symlink or a non-file reads as empty."""
     try:
         mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
-        return ""
+        return b""
     if not stat.S_ISREG(mode):
-        return ""
-    return path.read_bytes().decode("utf-8", errors="replace")
+        return b""
+    return path.read_bytes()
+
+
+def read_dreams_file(path: Path) -> str:
+    """Decode strictly so an update never publishes a lossy copy of existing notes."""
+    return read_dreams_file_bytes(path).decode("utf-8")
 
 
 def diary_context_entries(content: str) -> list[str]:
@@ -149,7 +154,7 @@ def read_recent_dream_diary_entries(workspace: str | Path, limit: int = 3) -> li
         return []
     try:
         content = read_dreams_file(resolve_dreams_path(workspace))
-    except PermissionError:
+    except (PermissionError, UnicodeDecodeError):
         return []
     return diary_context_entries(content)[-limit:][::-1]
 

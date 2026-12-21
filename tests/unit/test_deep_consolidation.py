@@ -319,3 +319,15 @@ def test_real_consolidation_preimage_keeps_original_line_endings_and_hash(tmp_pa
     assert preimage["content"] == before
     assert preimage["contentHash"] == hash_memory_content(before)
     assert (config.workspace_dir / "MEMORY.md").read_bytes() == result.promotion.consolidation.content.encode("utf-8")
+
+
+def test_invalid_optional_history_does_not_block_memory_promotion(tmp_path, caplog):
+    config, store = _workspace(tmp_path)
+    diary = config.workspace_dir / "DREAMS.md"
+    raw = b"# Diary\n\nPreserve my notes \xff\n"
+    diary.write_bytes(raw)
+    result = _deep(config, store, consolidation=_consolidation(_added))
+    assert result.promotion is not None and result.promotion.consolidation is not None
+    assert result.files_changed == ("MEMORY.md",)
+    assert diary.read_bytes() == raw
+    assert "DREAMS.md summary failed" in caplog.text
