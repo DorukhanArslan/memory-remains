@@ -41,6 +41,7 @@ from memory_remains.index.embedding_cache import (
     ensure_embedding_cache_schema,
     is_valid_memory_embedding,
     load_memory_embedding_cache,
+    reject_retired_memory_index,
     upsert_memory_embedding_cache,
     validate_memory_embedding_batch,
 )
@@ -508,7 +509,18 @@ class SQLiteMemoryStore:
                 self._flush_lock.notify_all()
 
     def _init_schema(self) -> None:
-        with self.connect() as db:
+        path = self.path.resolve()
+        if path.with_name(path.name + "-wal").exists() and path.exists():
+            # Closing the last writable connection could checkpoint a retired
+            # index even on refusal. Read any outstanding frames first.
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as reader:
+                reader.execute("BEGIN")
+                reject_retired_memory_index(reader)
+        with closing(self.connect()) as db, db:
+            # The cache checks the host layout before the first schema write.
+            # Keep that decision and all initialization under one writer lock.
+            db.execute("BEGIN IMMEDIATE")
+            ensure_embedding_cache_schema(db)
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS chunks (
@@ -535,7 +547,6 @@ class SQLiteMemoryStore:
                 f"CREATE TABLE IF NOT EXISTS {MEMORY_INDEX_META_TABLE} "
                 "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
             )
-            ensure_embedding_cache_schema(db)
             # Source state is private to this Python schema. An empty source
             # still gets a row so later deletion/reopen decisions are sound.
             db.execute(
