@@ -48,6 +48,13 @@ def _legacy_store(root, order, identity):
     return SQLiteMemoryStore(config, None)
 
 
+def _extend_chunks(store, declaration, journal="DELETE"):
+    with closing(store.connect()) as db, db:
+        db.execute(f"PRAGMA journal_mode={journal}").fetchone()
+        db.execute(f"ALTER TABLE chunks ADD COLUMN operator_note {declaration}")
+        db.execute("UPDATE chunks SET operator_note='preserve me'")
+
+
 @pytest.mark.parametrize("identity", ["primary", "rowless", "explicit"])
 @pytest.mark.parametrize("order", _LAYOUTS)
 def test_reordered_chunks_keep_published_fields_on_reopen(tmp_path, order, identity):
@@ -82,6 +89,10 @@ def test_generated_columns_remain_compatible(tmp_path, kind):
     store.reindex(MemoryWorkspace(tmp_path))
     with closing(store.connect()) as db:
         assert db.execute("SELECT label FROM chunks").fetchall() == [("memory/MEMORY.md",)]
+    (tmp_path / "MEMORY.md").write_text("")
+    store.reindex(MemoryWorkspace(tmp_path))
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT label FROM chunks").fetchall() == []
 
 
 @pytest.mark.parametrize("selected", [True, False])
@@ -92,9 +103,7 @@ def test_named_writes_preserve_existing_extra_column_refusal(tmp_path, selected,
     note = tmp_path / "MEMORY.md"
     note.write_text("Cedar")
     store.reindex(workspace)
-    with closing(store.connect()) as db, db:
-        db.execute(f"ALTER TABLE chunks ADD COLUMN operator_note {declaration}")
-        db.execute("UPDATE chunks SET operator_note='preserve me'")
+    _extend_chunks(store, declaration)
     before = store.read_published_index()
     note.write_text("Maple")
     with pytest.raises(sqlite3.OperationalError):
@@ -127,3 +136,89 @@ def test_same_owner_upsert_preserves_identity_and_replaces_payload(tmp_path, ord
             ("stable", chunk.path, 3, 7, "sessions", "Birch", json.dumps([0.0, 1.0]))
         ]
         assert db.execute("SELECT id, text FROM chunks_fts").fetchall() == [("stable", "Birch")]
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+@pytest.mark.parametrize("declaration", ["TEXT", "TEXT NOT NULL DEFAULT 'empty'"])
+@pytest.mark.parametrize("refresh", ["ordinary", "forced", "selected"])
+@pytest.mark.parametrize("action", ["remove", "empty"])
+def test_refresh_cannot_discard_extra_fields_without_an_insert(
+    tmp_path, journal, declaration, refresh, action,
+):
+    store = _legacy_store(tmp_path, "ordinary", "primary")
+    workspace = MemoryWorkspace(tmp_path)
+    note = tmp_path / "MEMORY.md"
+    note.write_text("Cedar")
+    store.reindex(workspace)
+    _extend_chunks(store, declaration, journal)
+    before = store.read_published_index()
+    original = store.path.read_bytes()
+    if action == "remove":
+        note.unlink()
+    else:
+        note.write_text("")
+
+    with pytest.raises(sqlite3.OperationalError, match="chunks"):
+        if refresh == "selected":
+            store.reindex_sources(workspace, sources={"memory"}, paths={"MEMORY.md"})
+        else:
+            store.reindex(workspace, force=refresh == "forced")
+
+    assert store.path.read_bytes() == original
+    assert store.read_published_index() == before
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT text, operator_note FROM chunks").fetchall() == [
+            ("Cedar", "preserve me")
+        ]
+
+
+def test_extra_fields_do_not_block_reads_or_unrelated_empty_paths(tmp_path):
+    store = _legacy_store(tmp_path, "ordinary", "primary")
+    workspace = MemoryWorkspace(tmp_path)
+    (tmp_path / "MEMORY.md").write_text("Cedar")
+    store.reindex(workspace)
+    _extend_chunks(store, "TEXT")
+    before = store.read_published_index()
+    store = SQLiteMemoryStore(store.config, None)
+    assert [h.path for h in store.search("Cedar")] == ["MEMORY.md"]
+    store.reindex(workspace)
+    assert store.read_published_index() == before
+    other = tmp_path / "USER.md"
+    for create in (True, False):
+        if create:
+            other.write_text("")
+        else:
+            other.unlink()
+        store.reindex_sources(workspace, sources={"memory"}, paths={"USER.md"})
+        with closing(store.connect()) as db:
+            assert db.execute("SELECT text, operator_note FROM chunks").fetchall() == [
+                ("Cedar", "preserve me")
+            ]
+
+
+@pytest.mark.parametrize("remove_sibling", [False, True])
+def test_retained_chunks_allow_metadata_only_without_discarding_a_sibling(tmp_path, remove_sibling):
+    store = _legacy_store(tmp_path, "ordinary", "primary")
+    one = PreparedChunk(
+        id="one", path="MEMORY.md", source="memory", start_line=1, end_line=1, text="Cedar",
+        embedding=(), hash="first", model="fts-only", updated_at=1,
+    )
+    two = replace(one, id="two", start_line=2, end_line=2, text="Oak", hash="second")
+    source = PreparedSource(one.path, "memory", "snapshot", 1, 10, (one, two))
+    store.publish_prepared_index(PreparedIndexRevision((source,), "{}"), store.index_revision())
+    _extend_chunks(store, "TEXT")
+    before = store.read_published_index()
+    keep = (one,) if remove_sibling else (one, two)
+    retained = replace(source, mtime=2, chunks=tuple(replace(c, retained=True) for c in keep))
+    revision = PreparedIndexRevision((retained,), "{}", replace_all=False)
+    if remove_sibling:
+        with pytest.raises(sqlite3.OperationalError, match="chunks"):
+            store.publish_prepared_index(revision, store.index_revision())
+        assert store.read_published_index() == before
+    else:
+        store.publish_prepared_index(revision, store.index_revision())
+        assert store.read_published_index()["sources"][0]["mtime"] == 2
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT id, operator_note FROM chunks ORDER BY id").fetchall() == [
+            ("one", "preserve me"), ("two", "preserve me")
+        ]
