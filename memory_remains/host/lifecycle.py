@@ -1176,7 +1176,8 @@ class HostSessionRunner:
 
     async def _run_flush(self, state, *, result, messages, continuation, trust,
                               turn_id, execute_flush, context_window_tokens, capture,
-                              receipts, failures, usage_applied: bool = False, prompt_for_estimate="", runtime_admission=None):
+                              receipts, failures, usage_applied: bool = False, prompt_for_estimate="", runtime_admission=None,
+                              recovery_context_token_budget: int | None = None):
         """Run the real maintenance path; managed background owners reuse this custody."""
         def assert_flush_current() -> None:
             self._assert_maintenance_current()
@@ -1187,6 +1188,8 @@ class HostSessionRunner:
                 transcript_events=continuation["visibleEvents"],
                 untrusted_turn=lambda: trust.resolve_origin_class() == "untrusted",
                 assert_current=assert_flush_current)
+            if recovery_context_token_budget is not None:
+                options["recovery_context_token_budget"] = recovery_context_token_budget
             record = (await self._blocking(lambda: self.kit.prepare_flush(state, prompt_for_estimate=prompt_for_estimate, **options)) if usage_applied else
                       self.kit.after_turn(state, usage=result.usage, **options))
         except (asyncio.CancelledError, Exception):
@@ -1464,7 +1467,9 @@ class HostSessionRunner:
                     try:
                         state = await self._run_flush(state, result=None, messages=snapshot["context"]["messages"],
                             continuation=snapshot, trust=trust, turn_id=turn_id, execute_flush=execute_flush,
-                            context_window_tokens=execute.context_window_tokens, capture=capture,
+                            context_window_tokens=(context_window_tokens if context_window_tokens is not None
+                                                   else execute.context_window_tokens),
+                            recovery_context_token_budget=execute.context_window_tokens, capture=capture,
                             receipts=receipts, failures=failures, usage_applied=True,
                             prompt_for_estimate=user["content"], runtime_admission=auxiliary)
                     finally:
