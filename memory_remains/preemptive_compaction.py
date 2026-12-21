@@ -1073,18 +1073,21 @@ def _clear_tool_result_text(
     return spread_message(message, {"content": new_content})
 
 
-def _get_trailing_tool_result_entry_ids(branch: list[dict[str, Any]]) -> set[str]:
-    ids: set[str] = set()
+def _pending_tool_batch(
+    branch: list[dict[str, Any]], *, include_orphans: bool
+) -> list[dict[str, Any]]:
+    # Only an assistant consumes prior results. User steering and runtime context
+    # may appear between results of the same pending batch.
+    pending: list[dict[str, Any]] = []
     for entry in reversed(branch):
         message = entry.get("message")
-        # Only an assistant response consumes tool results. Runtime context and queued
-        # steering must not make the pending batch eligible for elision.
-        if entry.get("type") == "message" and isinstance(message, dict):
-            if message.get("role") == "assistant":
-                break
-            if message.get("role") == "toolResult" and isinstance(entry.get("id"), str):
-                ids.add(entry["id"])
-    return ids
+        if entry.get("type") != "message" or not isinstance(message, dict):
+            continue
+        if message.get("role") == "assistant":
+            return pending[::-1]
+        if message.get("role") == "toolResult":
+            pending.append(entry)
+    return pending[::-1] if include_orphans else []
 
 
 def _build_oversized_tool_result_replacements(
@@ -1294,10 +1297,20 @@ def build_tool_result_replacement_plan(
     aggregate_budget_chars: int,
     min_keep_chars: int = MIN_KEEP_CHARS,
     protect_trailing_tool_results: bool = False,
+    preserve_sent_tool_results: bool = False,
 ) -> ToolResultReplacementPlan:
-    protected_entry_ids = (
-        _get_trailing_tool_result_entry_ids(branch) if protect_trailing_tool_results else None
-    )
+    protected_entry_ids = None
+    if protect_trailing_tool_results or preserve_sent_tool_results:
+        trailing = _pending_tool_batch(branch, include_orphans=not preserve_sent_tool_results)
+        if preserve_sent_tool_results:
+            # Predicted pressure authorizes only the pending batch. Previously
+            # sent results count toward context pressure, but consume none of
+            # the pending batch's aggregate reduction budget.
+            branch = trailing
+        if protect_trailing_tool_results:
+            protected_entry_ids = {
+                entry["id"] for entry in trailing if isinstance(entry.get("id"), str)
+            }
     # Measurements belong to this synchronous plan; replacement producers supply the next one.
     measured_branch: list[tuple[dict[str, Any], int | float]] = [
         (
@@ -1385,6 +1398,7 @@ def estimate_tool_result_reduction_potential(
     context_window_tokens: int,
     max_chars_override: int | None = None,
     aggregate_max_chars_override: int | None = None,
+    preserve_sent_tool_results: bool = False,
 ) -> ToolResultReductionPotential:
     max_chars = max(1, max_chars_override or calculate_max_tool_result_chars(context_window_tokens))
     aggregate_budget_chars = _recovery_aggregate_tool_result_chars(
@@ -1411,6 +1425,7 @@ def estimate_tool_result_reduction_potential(
         max_chars=max_chars,
         aggregate_budget_chars=aggregate_budget_chars,
         min_keep_chars=RECOVERY_MIN_KEEP_CHARS,
+        preserve_sent_tool_results=preserve_sent_tool_results,
     )
     return ToolResultReductionPotential(
         max_chars=max_chars,
@@ -1531,9 +1546,13 @@ def truncate_oversized_tool_results_in_session_file(
     max_chars_override: int | None = None,
     aggregate_max_chars_override: int | None = None,
     protect_trailing_tool_results: bool = False,
+    preserve_sent_tool_results: bool = False,
     projection_state: Any = None,
 ) -> SessionToolResultTruncationResult:
     """The session-file variant of ``truncateOversizedToolResultsInSessionManager``.
+
+    With ``preserve_sent_tool_results``, only new reductions after the last assistant
+    can be written. An existing projection alone cannot authorize a history edit.
 
     ``projection_state`` (a :class:`~memory_remains.tool_result_projection.ToolResultPromptProjectionState`)
     enables the recovery projection: frozen replacements replay into the plan and are rewritten
@@ -1575,6 +1594,7 @@ def truncate_oversized_tool_results_in_session_file(
         aggregate_budget_chars=aggregate_budget_chars,
         min_keep_chars=RECOVERY_MIN_KEEP_CHARS,
         protect_trailing_tool_results=protect_trailing_tool_results,
+        preserve_sent_tool_results=preserve_sent_tool_results,
     )
     # buildRecoveryToolResultReplacementPlan: a replacement exists only where the final message
     # differs from the stored one (identity, then JSON equality).
@@ -1583,6 +1603,8 @@ def truncate_oversized_tool_results_in_session_file(
         message = entry.get("message")
         entry_id = entry.get("id")
         if entry.get("type") != "message" or not message or not isinstance(entry_id, str):
+            continue
+        if preserve_sent_tool_results and entry_id not in plan.replacement_messages_by_entry_id:
             continue
         final_message = plan.replacement_messages_by_entry_id.get(
             entry_id, projected_entry.get("message")
@@ -1764,11 +1786,14 @@ def _resolve_compaction_pressure_decision(
     effective_reserve = resolve_effective_compaction_reserve_tokens(context_budget, reserve_tokens)
     prompt_budget_before_reserve = max(1, context_budget - effective_reserve)
     overflow_tokens = max(0, estimated_prompt_tokens - prompt_budget_before_reserve)
-    potential = estimate_tool_result_reduction_potential(
-        messages=messages,
-        context_window_tokens=context_token_budget,
-        max_chars_override=tool_result_max_chars,
-    )
+    reducible = 0
+    if overflow_tokens > 0:
+        reducible = estimate_tool_result_reduction_potential(
+            messages=messages,
+            context_window_tokens=context_token_budget,
+            max_chars_override=tool_result_max_chars,
+            preserve_sent_tool_results=True,
+        ).max_reducible_chars
     try:
         overflow_chars: int | float = float(overflow_tokens) * ESTIMATED_CHARS_PER_TOKEN
     except OverflowError:
@@ -1778,7 +1803,6 @@ def _resolve_compaction_pressure_decision(
         overflow_chars + truncation_buffer_chars,
         _js_ceil(overflow_chars * 1.5),
     )
-    reducible = potential.max_reducible_chars
 
     route = "fits"
     if overflow_tokens > 0:
