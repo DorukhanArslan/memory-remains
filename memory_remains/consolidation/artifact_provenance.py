@@ -249,8 +249,10 @@ class MemoryArtifactProvenanceStore:
                 db.execute("ROLLBACK")
                 raise
 
-    def read(self, *, workspace_dir: str | Path, relative_path: str) -> MemoryArtifactProvenance | None:
-        """``readMemoryArtifactProvenance``: the record of one file, ``None`` when absent or unreadable."""
+    def read(
+        self, *, workspace_dir: str | Path, relative_path: str, require_valid: bool = False,
+    ) -> MemoryArtifactProvenance | None:
+        """Read one record. Turn recall must distinguish missing from damaged records."""
         address = self._address(workspace_dir, relative_path)
         if address is None:
             return None
@@ -260,6 +262,8 @@ class MemoryArtifactProvenanceStore:
                 "SELECT value FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
             ).fetchone()
         stored = self._normalize(row[0] if row else None, workspace_key, relative)
+        if require_valid and row is not None and stored is None:
+            raise ValueError("Invalid memory artifact provenance.")
         return self._public(stored) if stored else None
 
     def list(self, workspace_dir: str | Path) -> list[tuple[str, MemoryArtifactProvenance]]:

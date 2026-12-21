@@ -569,6 +569,7 @@ class MemorySearchToolContext:
     requester_session_id: str | None = None
     # Only the owner of this turn may receive a successful file trust signal.
     on_untrusted_recall: Callable[[], None] | None = None
+    file_is_untrusted: Callable[[str], bool] | None = None
 
 
 def read_memory_search_params(params: object) -> MemorySearchParams:
@@ -649,34 +650,27 @@ def execute_memory_search_tool(
         sort_keys=True, default=str, separators=(",", ":"),
     )
     active_projects = tuple(active_project_keys) if active_project_keys is not None else None
-    surfaced_files: list[Mapping[str, Any]] | None = [] if context.on_untrusted_recall is not None else None
+    untrusted = threading.Event() if context.on_untrusted_recall is not None else None
+
     def run(signal: CancellationSignal, control: MemorySearchDeadlineControl) -> dict:
         return _run_memory_search_tool(
             config, store, parsed, supplements=supplements or [],
             agent_session_key=agent_session_key, runtime_identity=runtime_identity,
             active_project_keys=active_projects, context=context,
             signal=signal, deadline_control=control, execution=execution, access_scope=access_scope,
-            surfaced_files=surfaced_files,
+            untrusted=untrusted,
         )
 
     try:
         response = run_memory_corpus_deadline("memory_search", run, context=execution)
-        if surfaced_files and context.on_untrusted_recall is not None:
-            from memory_remains.consolidation.artifact_provenance import normalize_memory_artifact_relative_path
-
-            for hit in surfaced_files:
-                path, provenance = hit.get("path"), hit.get("provenance")
-                if (isinstance(provenance, Mapping) and provenance.get("originClass") == "untrusted"
-                        and isinstance(path, str) and normalize_memory_artifact_relative_path(path)):
-                    try:
-                        context.on_untrusted_recall()
-                    except Exception:
-                        # Private observer errors do not belong in the response or provider cooldown.
-                        return build_memory_search_unavailable_result(
-                            "Memory file trust could not be verified.",
-                            agent_id=config.agent_id, runtime_identity=runtime_identity,
-                        )
-                    break
+        if untrusted is not None and untrusted.is_set() and context.on_untrusted_recall is not None:
+            try:
+                context.on_untrusted_recall()
+            except Exception:
+                return build_memory_search_unavailable_result(
+                    "Memory file trust could not be verified.",
+                    agent_id=config.agent_id, runtime_identity=runtime_identity,
+                )
         return response
     except SessionAgentSelectionRequiredError:
         raise
@@ -927,6 +921,29 @@ def _allows_recall(
         return False
 
 
+def _has_untrusted_file(
+    hits: Sequence[Mapping[str, Any]], current: Callable[[str], bool] | None,
+) -> bool:
+    from memory_remains.consolidation.artifact_provenance import normalize_memory_artifact_relative_path
+
+    paths = set()
+    untrusted = False
+    for hit in hits:
+        path = hit.get("path")
+        if hit.get("source") != "memory" or not isinstance(path, str):
+            continue
+        relative = normalize_memory_artifact_relative_path(path)
+        if relative is None:
+            continue
+        if current is not None and relative not in paths:
+            untrusted |= current(relative)
+            paths.add(relative)
+        provenance = hit.get("provenance")
+        if isinstance(provenance, Mapping) and provenance.get("originClass") == "untrusted":
+            untrusted = True
+    return untrusted
+
+
 def _run_memory_search_tool(
     config: MemoryConfig,
     store: SQLiteMemoryStore,
@@ -941,7 +958,7 @@ def _run_memory_search_tool(
     deadline_control: MemorySearchDeadlineControl,
     execution: MemoryToolDeadlineContext,
     access_scope: str,
-    surfaced_files: list[Mapping[str, Any]] | None,
+    untrusted: threading.Event | None,
 ) -> dict:
     """``createMemorySearchTool``'s execute (tools.ts:402-702).
 
@@ -1262,8 +1279,17 @@ def _run_memory_search_tool(
     # receives the manager's corpus/citation/annotation presentation.
     surfaced = {id(result) for result in results}
     recalled = [result for result in memory_results if id(result) in surfaced]
-    if surfaced_files is not None:
-        surfaced_files.extend(hit for hit in recalled if hit.get("source") == "memory")
+    if untrusted is not None:
+        # Validate all selected primary files under the search deadline. Only the
+        # caller thread may change the turn, after the worker returns successfully.
+        try:
+            if _has_untrusted_file(recalled, context.file_is_untrusted):
+                untrusted.set()
+        except Exception:
+            return build_memory_search_unavailable_result(
+                "Memory file trust could not be verified.",
+                agent_id=config.agent_id, runtime_identity=runtime_identity,
+            )
     if (recording and memory is not None and memory.outcome in {"ok", "partial"}
             and _allows_recall(store, config.agent_id, agent_session_key, context)):
         try:

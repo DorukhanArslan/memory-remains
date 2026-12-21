@@ -102,9 +102,15 @@ class MemoryWriteProvenanceObserver:
         if not canonical_path.is_relative_to(root):
             return
         relative = canonical_path.relative_to(root).as_posix()
-        record = self._store.read(workspace_dir=self._workspace_dir, relative_path=relative)
-        if record is not None and record.origin_class == "untrusted":
+        if self.file_is_untrusted(relative):
             self.on_untrusted_recall()
+
+    def file_is_untrusted(self, relative: str) -> bool:
+        """Check the current ledger even when the published index predates a repair."""
+        record = self._store.read(
+            workspace_dir=self._workspace_dir, relative_path=relative, require_valid=True,
+        )
+        return record is not None and record.origin_class == "untrusted"
 
     def classifies(self, absolute_path: str | os.PathLike[str]) -> bool:
         """True when the path is a memory file whose writes carry a trust record."""
