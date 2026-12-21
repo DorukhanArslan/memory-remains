@@ -5,7 +5,8 @@ Existing workspaces keep their state directory. The SDK checks for an
 unfinished state migration before each operation. Use
 migrate_legacy_workspace_state to import an existing OpenClaw workspace.
 
-The host supplies templates and owns workspace attestations and Git setup. The SDK removes BOOTSTRAP.md when setup is complete.
+The host supplies templates and owns workspace attestations and Git setup.
+Configured workspaces can retire an unchanged BOOTSTRAP.md template.
 """
 
 from __future__ import annotations
@@ -347,7 +348,7 @@ def bootstrap_status(
     """Port of ``resolveWorkspaceBootstrapStatus`` (``src/agents/workspace.ts``)."""
     root_path = _root_path(root)
     setup_completed = read_workspace_setup_state(root_path).setup_completed
-    return "pending" if not setup_completed and (root_path / layout.bootstrap_file).exists() else "complete"
+    return "pending" if not setup_completed and _path_may_exist(root_path / layout.bootstrap_file) else "complete"
 
 
 def _write_file_if_missing(path: Path, content: str) -> bool:
@@ -431,6 +432,26 @@ def workspace_profile_looks_configured(
     )
 
 
+def _bootstrap_template_identity(path: Path, template: bytes) -> tuple[int, int, int, int] | None:
+    """Only a stable, singly linked regular file can be an unchanged template."""
+    def identity(info: os.stat_result) -> tuple[int, int, int, int] | None:
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != len(template):
+            return None
+        return info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns
+
+    try:
+        original = identity(path.lstat())
+        if original is None:
+            return None
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags), "rb") as handle:
+            if identity(os.fstat(handle.fileno())) != original or handle.read(len(template) + 1) != template:
+                return None
+        return original if identity(path.lstat()) == original else None
+    except OSError:
+        return None
+
+
 @dataclass(frozen=True)
 class _ReconcileResult:
     repaired: bool
@@ -448,7 +469,7 @@ def _reconcile_completion_state(
     bootstrap_exists: bool,
     now_iso: str,
 ) -> _ReconcileResult:
-    """Port of ``reconcileWorkspaceBootstrapCompletionState`` (workspace.ts:413-460)."""
+    """Reconcile an outstanding first run against the host's resolved template."""
     if state.setup_completed:
         return _ReconcileResult(False, bootstrap_exists, state)
     if state.bootstrap_seeded_at and not bootstrap_exists:
@@ -459,6 +480,11 @@ def _reconcile_completion_state(
         root, layout=layout, templates=templates
     ):
         return _ReconcileResult(False, bootstrap_exists, state)
+    path = root / layout.bootstrap_file
+    template = js_utf8_encode(templates[layout.bootstrap_file])
+    original = _bootstrap_template_identity(path, template)
+    if original is None:
+        return _ReconcileResult(False, True, state)
     repaired = replace(
         state,
         bootstrap_seeded_at=(
@@ -467,8 +493,18 @@ def _reconcile_completion_state(
         setup_completed_at=now_iso,
     )
     _write_state(root, repaired)
+    # State publication runs before best-effort cleanup. A concurrent edit or
+    # replacement still owns first-run instructions, even with identical text.
+    if _bootstrap_template_identity(path, template) != original:
+        if not _path_may_exist(path):
+            return _ReconcileResult(True, False, repaired)
+        current = read_workspace_setup_state(root)
+        if current == repaired:
+            _write_state(root, state)
+            current = state
+        return _ReconcileResult(True, True, current)
     try:
-        os.unlink(root / layout.bootstrap_file)
+        os.unlink(path)
     except FileNotFoundError:
         pass
     except OSError:
@@ -524,8 +560,9 @@ def initialize_agent_workspace(
     BOOTSTRAP.md would be written, setup is then marked complete instead, so
     optional files a user removes later are not recreated.
 
-    When setup evidence appears while BOOTSTRAP.md exists, the state is marked
-    complete and BOOTSTRAP.md is deleted, exactly like upstream's reconcile.
+    When setup evidence appears, only an unchanged BOOTSTRAP.md matching the
+    resolved template is eligible for cleanup. A customized or unreadable file
+    keeps the first run pending until the host or user finishes it.
     Layout ``extra_dirs`` (extended layout: ``user/``, ``workspace/``) are created.
 
     Raises :class:`WorkspaceStateMigrationRequiredError`, before touching anything, while
@@ -600,7 +637,7 @@ def initialize_agent_workspace(
     state = read_workspace_setup_state(root_path)
     dirty = False
     bootstrap_path = root_path / layout.bootstrap_file
-    bootstrap_exists = os.path.exists(bootstrap_path)
+    bootstrap_exists = _path_may_exist(bootstrap_path)
     bootstrap_seeded = False
     bootstrap_removed = False
     if not state.bootstrap_seeded_at and bootstrap_exists:

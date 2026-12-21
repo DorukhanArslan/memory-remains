@@ -26,6 +26,12 @@ When a refresh reads a local file, it checks that the path still identifies the 
 
 File reads retry temporary `EAGAIN`, `EWOULDBLOCK` and `EDEADLK` errors twice, after 25 and 50 milliseconds. If an editor saves the same decoded text during preparation, the index uses the modification time and byte count from the final check. The original bytes stay on disk. A later edit needs another refresh.
 
+## Preserve first-run instructions
+
+Pass the same host templates each time you call `initialize_agent_workspace`. When a profile, note or skill indicates that setup is complete, the SDK can remove a `BOOTSTRAP.md` that still matches the resolved template byte for byte. An omitted template defaults to empty. A customized, unreadable or linked checklist keeps setup pending and continues to use its share of the prompt budget. After completing the instructions, remove the checklist and run initialization again.
+
+Earlier versions could remove a customized checklist as soon as a profile or memory appeared. The SDK cannot reconstruct a file that was already removed. Restore it from a trusted copy if necessary. Serialize workspace setup with editors and other writers. The SDK rechecks the file after recording completion, but a filesystem cannot atomically compare content and unlink a path.
+
 ## Diagnose missing bootstrap instructions
 
 `load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
