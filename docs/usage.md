@@ -30,6 +30,8 @@ File reads retry temporary `EAGAIN`, `EWOULDBLOCK` and `EDEADLK` errors twice, a
 
 `load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
 
+If the file itself is a symbolic link, the SDK refuses to read its target and keeps `missing=False`. When selected for Project Context, the `[UNREADABLE: symlink path component not allowed]` diagnostic counts toward the prompt budget. [OpenClaw at the reference revision](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/src/agents/workspace-file-read.ts#L285-L297) marks this entry missing and renders a `[MISSING]` placeholder.
+
 A transient filesystem error (`EAGAIN`, `EWOULDBLOCK` or `EINTR`) allows up to three attempts, 50 ms apart. Each retry checks the path again and reads from the beginning with a fresh descriptor. Permission denials, links at the final path, hard links and oversized files stop the read immediately.
 
 The loader checks the workspace directory’s device and inode before listing files and again before returning context. If the directory changes during a load, the entire selection receives unreadable diagnostics. Start a new load after selecting the intended workspace. Replacing a regular file within the same directory remains supported.
