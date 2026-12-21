@@ -208,3 +208,51 @@ def test_forget_archived_key_removes_only_owned_facts_through_reindex_and_retry(
     assert origins.list_session_tombstones("main") == markers
     assert origins.index_revision("main") == revision
     assert_visible(set(tokens) - removed)
+
+
+@pytest.mark.parametrize("created_at", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("kind", ["archive-key", "archive-id", "live-key"])
+@pytest.mark.parametrize("dry_run", [True, False], ids=["preview", "apply"])
+def test_bounded_forget_refuses_unknown_creation_time_before_any_write(
+    tmp_path, created_at, kind, dry_run
+):
+    workspace = MemoryWorkspace(tmp_path)
+    note = tmp_path / "MEMORY.md"
+    original = "<!-- memory-remains-memory-promotion:marker -->\n- Aquamarine fact.\n"
+    note.write_text(original, encoding="utf-8")
+    origins = MemoryEntryOriginLedger(lambda _: tmp_path / "origins.sqlite")
+    evidence = MemoryEntryOrigin("marker", "main", OLD, KEY, "owner", 1)
+    origins.record("main", [evidence])
+    cfg = MemoryConfig(
+        tmp_path, store_path=tmp_path / "index.sqlite", flags=FeatureFlags(vector_search=False)
+    )
+    store = SQLiteMemoryStore(cfg, None, revision_fence=origins.revision_fence("main"))
+    assert store.reindex(workspace) == 1
+    before = origins.index_revision("main")
+    live = kind == "live-key"
+    with pytest.raises(ValueError, match="creation time"):
+        forget_memory_entries(
+            config=cfg,
+            origins=origins,
+            store=store,
+            agent_id="main",
+            since=5000,
+            dry_run=dry_run,
+            session_ids=[OLD if kind == "archive-id" else KEY],
+            instances=[SessionInstance("main", OLD, KEY, created_at)] if live else [],
+            archives=[] if live else [SessionArchive(OLD, KEY, created_at)],
+        )
+    assert origins.index_revision("main") == before
+    assert origins.list_session_tombstones("main") == []
+    assert origins.list("main") == [evidence]
+    assert note.read_text(encoding="utf-8") == original
+    assert any("Aquamarine" in hit.snippet for hit in store.search("Aquamarine", min_score=0))
+
+
+def test_unrelated_dates_do_not_block_a_valid_key_or_negative_epoch():
+    owned = SessionArchive(OLD, KEY, -50)
+    unrelated = SessionArchive("other", "agent:main:other", float("inf"))
+    foreign = SessionArchive("foreign", PEER_KEY, float("nan"))
+    archives = [owned, unrelated, foreign]
+    assert _targets(KEY, archives=archives, since=-50) == [(OLD, KEY, "archived")]
+    assert _targets(KEY, archives=archives, since=-49) == []

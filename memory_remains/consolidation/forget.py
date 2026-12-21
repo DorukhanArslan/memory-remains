@@ -226,6 +226,15 @@ def resolve_memory_session_targets(
     resolved_selectors: set[str] = set()
     targets: dict[str, MemorySessionTarget] = {}
 
+    def matches_date(created_at: float) -> bool:
+        if since_ms is None:
+            return True
+        # Both comparison directions are false for NaN. Refuse the request
+        # before building a deletion plan if a selected date is unknowable.
+        if not math.isfinite(created_at):
+            raise ValueError("Invalid memory session creation time")
+        return created_at >= since_ms
+
     def compare(left: SessionInstance, right: SessionInstance) -> int:
         if left.created_at != right.created_at:
             return -1 if left.created_at < right.created_at else 1
@@ -244,7 +253,7 @@ def resolve_memory_session_targets(
         ):
             continue
         resolved_selectors.update((instance.session_id, instance.session_key))
-        if since_ms is None or instance.created_at >= since_ms:
+        if matches_date(instance.created_at):
             targets[instance.session_id] = MemorySessionTarget(
                 agent_id=instance.agent_id,
                 session_id=instance.session_id,
@@ -261,7 +270,7 @@ def resolve_memory_session_targets(
     selected = (a for a in archives if _selected_archive(a, owner, selectors))
     for archive in sorted(selected, key=lambda a: (a.created_at, a.session_id)):
         resolved_selectors.update((archive.session_id, archive.session_key))
-        if archive.session_id in targets or (since_ms is not None and archive.created_at < since_ms):
+        if not matches_date(archive.created_at) or archive.session_id in targets:
             continue
         targets[archive.session_id] = MemorySessionTarget(
             agent_id=agent_id,
