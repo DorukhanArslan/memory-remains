@@ -1,6 +1,6 @@
 """Store event-conditioned reminders and claim the ones that fit the next user prompt."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -143,12 +143,16 @@ class StandingIntentStore:
         if not isinstance(audience, IntentAudience):
             raise TypeError("Standing intents require an authenticated audience")
         if not create and not self.path.exists():
-            yield None
+            yield None, None
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute("BEGIN IMMEDIATE")
+            # A competing writer can hold the lock across expiry or cooldown. Sample
+            # the host clock once for both lifecycle transitions and the fire claim.
+            if callable(now):
+                now = now()
             if create:
                 db.execute("""CREATE TABLE IF NOT EXISTS intents (
                     id TEXT PRIMARY KEY, agent TEXT NOT NULL, creator TEXT NOT NULL,
@@ -169,7 +173,7 @@ class StandingIntentStore:
                 AND last_fired + cooldown * 1000 <= ? AND fires < max_fires""",
                 (self.agent, now),
             )
-            yield db
+            yield db, now
 
     def create(self, params: Mapping, audience: IntentAudience, session_id: str, now: int):
         scope = params.get("scope", "channel")
@@ -218,7 +222,7 @@ class StandingIntentStore:
             "cooldownSeconds": cooldown,
             "sourceSessionId": session_id,
         }
-        with self._transaction(audience, now, create=True) as db:
+        with self._transaction(audience, now, create=True) as (db, _):
             row = db.execute(
                 """INSERT INTO intents (id,agent,creator,channel,sender,created,expires,status,
                                 cooldown,max_fires,details) VALUES (?,?,?,?,?,?,?,'armed',?,?,?)""",
@@ -244,7 +248,7 @@ class StandingIntentStore:
     def list(self, audience, now, status=None):
         if status is not None and status not in _STATUSES:
             raise ValueError("Invalid standing intent status")
-        with self._transaction(audience, now) as db:
+        with self._transaction(audience, now) as (db, _):
             if db is None:
                 return []
             return [
@@ -258,7 +262,7 @@ class StandingIntentStore:
 
     def cancel(self, ident, audience, now):
         ident = _required(ident, "id", 200)
-        with self._transaction(audience, now) as db:
+        with self._transaction(audience, now) as (db, _):
             if db is None:
                 return None
             row = db.execute(
@@ -268,7 +272,7 @@ class StandingIntentStore:
             ).fetchone()
             return _public(row) if row is not None else None
 
-    def match(self, prompt, audience, now):
+    def match(self, prompt, audience, now: int | Callable[[], int]):
         normalized = normalize_nfc(lowercase(prompt))
         terms = set(_terms(normalized))
         if not terms:
@@ -290,7 +294,7 @@ class StandingIntentStore:
         if _unspaced(normalized):
             lanes.append(("", args))
         selected = []
-        with self._transaction(audience, now) as db:
+        with self._transaction(audience, now) as (db, now):
             if db is None:
                 return []
             remaining = 256
