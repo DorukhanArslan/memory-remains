@@ -2,6 +2,10 @@
 
 Choose a private identity before the first turn. Give each person a separate workspace and catalog. Workspace notes are shared by conversations that can access that workspace.
 
+## Add personal instructions
+
+A host that intentionally shares a workspace can bind a private turn to a [verified personal USER.md](personal_profiles.md). Keep identity resolution, session authorization and the catalog in the trusted host.
+
 ## Store a private conversation in memory
 
 Use a fresh session ID and an incognito key. Pass the key on every transcript operation so the catalog can distinguish private and durable conversations even if two IDs collide.
