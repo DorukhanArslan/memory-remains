@@ -5,12 +5,20 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import json
+import math
 from pathlib import Path
+import re
 import sqlite3
 from uuid import uuid4
 
 from memory_remains._icu import is_letter_or_number, lowercase, normalize_nfc, script_name
+from memory_remains._js_date import date_parse_profile, js_date_parse
 from memory_remains.bootstrap._js import js_trim, utf16_len
+from memory_remains.runtime_identity import (
+    MEMORY_REMAINS_RUNTIME_IDENTITY,
+    OPENCLAW_COMPAT_RUNTIME_IDENTITY,
+    RuntimeIdentity,
+)
 
 _STATUSES = ("pending", "armed", "fired", "done", "cancelled", "expired")
 _DAY = 86_400_000
@@ -77,6 +85,60 @@ def _limit(value, field, minimum):
     return value
 
 
+def _millisecond_fraction(match: re.Match[str]) -> str:
+    # V8's date scanner keeps nine significant digits and caps the scale at nine.
+    digits = match[1]
+    if len(digits) > 9:
+        digits = digits.lstrip("0")[:9].zfill(9)
+    return "." + digits[:3]
+
+
+def _openclaw_expiry(value: str) -> float:
+    """Parse calendar timestamps with the pin's day rollover and local wall-clock rules."""
+    if date_parse_profile(value) != "calendar":
+        return math.nan
+    date, _, clock = value.upper().replace(" ", "T").partition("T")
+    # Reject date-only offsets and zero fields before the JS engine can try a legacy date.
+    if not re.fullmatch(r"(?:[+-]\d{6}|\d{4})(?:-(?!00)\d{2}(?:-(?!00)\d{2})?)?Z?", date):
+        return math.nan
+    if not clock:
+        return js_date_parse(date)
+
+    # The pin truncates sub-millisecond digits, but 24:00 must be exactly midnight.
+    if clock.startswith("24:00:00.") and re.match(r"24:00:00\.\d*[1-9]", clock):
+        return math.nan
+    clock = re.sub(r"\.(\d+)", _millisecond_fraction, clock)
+    stamp = f"{date}T{clock}"
+    if re.search(r"[Z+-]", clock):
+        return js_date_parse(stamp)
+
+    # Normalize the calendar first. The OS resolves local DST gaps and overlaps.
+    wall = js_date_parse(stamp + "Z")
+    if not math.isfinite(wall):
+        return math.nan
+    seconds, ms = divmod(int(wall), 1000)
+    local = datetime.fromtimestamp(seconds, UTC).replace(tzinfo=None)
+    return int(local.timestamp()) * 1000 + ms
+
+
+def _parse_expiry(value, now, identity):
+    compat = identity == OPENCLAW_COMPAT_RUNTIME_IDENTITY
+    if compat and not isinstance(value, str):
+        raise ValueError("expiresAt must be an ISO 8601 timestamp")
+    error = "expiresAt must be a future ISO 8601 timestamp"
+    try:
+        if compat:
+            parsed = _openclaw_expiry(value)
+        else:
+            end = datetime.fromisoformat(value)
+            parsed = (end if end.tzinfo else end.replace(tzinfo=UTC)).timestamp() * 1000
+    except (TypeError, ValueError, OverflowError, OSError) as exc:
+        raise ValueError(error) from exc
+    if not math.isfinite(parsed) or int(parsed) <= now:
+        raise ValueError(error)
+    return int(parsed)
+
+
 def _public(row):
     return {
         **json.loads(row["details"]),
@@ -134,7 +196,14 @@ def render_standing_intents(intents):
 
 
 class StandingIntentStore:
-    def __init__(self, path: Path, agent_id: str):
+    def __init__(
+        self,
+        path: Path,
+        agent_id: str,
+        *,
+        runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
+    ):
+        self._identity = runtime_identity
         self.path = path
         self.agent = agent_id
 
@@ -194,13 +263,7 @@ class StandingIntentStore:
             raise ValueError("triggerKeywords must contain at most 24 entries")
         expires = now + 90 * _DAY
         if "expiresAt" in params:
-            try:
-                end = datetime.fromisoformat(params["expiresAt"])
-                expires = int((end if end.tzinfo else end.replace(tzinfo=UTC)).timestamp() * 1000)
-            except (TypeError, ValueError, OverflowError) as error:
-                raise ValueError("expiresAt must be a future ISO 8601 timestamp") from error
-            if expires <= now:
-                raise ValueError("expiresAt must be a future ISO 8601 timestamp")
+            expires = _parse_expiry(params["expiresAt"], now, self._identity)
         max_fires = _limit(params.get("maxFires", 3), "maxFires", 1)
         cooldown = _limit(params.get("cooldownSeconds", 86400), "cooldownSeconds", 0)
         channel = audience.channel_scope(scope)
