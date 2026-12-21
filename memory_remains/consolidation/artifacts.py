@@ -26,6 +26,7 @@ from memory_remains.runtime_identity import RuntimeIdentity
 CONSOLIDATION_BACKUP_LIMIT = 8
 PREIMAGE_FILE = "consolidation-preimages.json"
 DREAMS_FILENAMES = ("DREAMS.md", "dreams.md")
+FALLBACK_NARRATIVE = "A memory trace surfaced, but details were unavailable in this run."
 CONSOLIDATION_HISTORY_HEADING = "## Memory Consolidation History"
 
 T = TypeVar("T")
@@ -134,7 +135,8 @@ def diary_context_entries(content: str) -> list[str]:
             and not (len(line) > 2 and line.startswith("*") and line.endswith("*"))
         )
         body = js_trim(re.sub(JS_SPACE + "+", " ", body))
-        if body:
+        # Keep degraded entries on disk, but never use them as evidence for a new narrative.
+        if body and body != FALLBACK_NARRATIVE:
             entries.append(
                 js_trim_end(truncate_utf16_safe(body, 360)) + "..."
                 if utf16_len(body) > 360
