@@ -1001,7 +1001,7 @@ class IndexPlan:
 
 def _index_table_exists(db: Any, table: str) -> bool:
     return db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE", (table,)
     ).fetchone() is not None
 
 
