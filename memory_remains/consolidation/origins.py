@@ -91,8 +91,9 @@ def read_owned_session_tombstones(
         columns = {row[1] for row in db.execute("PRAGMA table_info(memory_session_tombstones)")}
         if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
             return
-        for start in range(0, len(session_ids), 500):
-            batch = session_ids[start:start + 500]
+        size = min(500, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+        for start in range(0, len(session_ids), size):
+            batch = session_ids[start:start + size]
             marks = ",".join("?" * len(batch))
             for row in db.execute(
                 "SELECT session_id, agent_id, reason, created_at FROM memory_session_tombstones "
@@ -148,6 +149,28 @@ def _owner_predicate(
         return "agent_id = ?", agent_id
     db.create_function("memory_ledger_owner", 1, normalize_ledger_agent_id, deterministic=True)
     return "memory_ledger_owner(agent_id) = ?", owner
+
+
+def _selection(
+    db: sqlite3.Connection,
+    column: Literal["session_id", "entry_key"],
+    selected: Sequence[str] | None,
+    params: list[object],
+) -> str:
+    """Filter both dimensions in one statement, including owner bindings in the budget."""
+    if selected is None:
+        return ""
+    if not selected:
+        return " AND 0"
+    available = db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER) - len(params)
+    if len(selected) <= min(500, available):
+        params.extend(selected)
+        return f" AND {column} IN ({','.join('?' * len(selected))})"
+    # Keep a single snapshot, stable SQL ordering and one atomic DELETE. A
+    # connection-local set also preserves embedded NULs on older SQLite builds.
+    function = f"memory_selected_{column}"
+    db.create_function(function, 1, frozenset(selected).__contains__, deterministic=True)
+    return f" AND {function}({column})"
 
 
 class MemoryEntryOriginLedger:
@@ -229,13 +252,8 @@ class MemoryEntryOriginLedger:
             f"FROM memory_entry_origins WHERE {predicate}"
         )
         params: list[object] = [owner]
-        # Binding counts are bounded the way upstream's callers bound them; chunk long lists.
-        if session_ids is not None:
-            sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
-            params.extend(session_ids)
-        if entry_keys is not None:
-            sql += f" AND entry_key IN ({','.join('?' * len(entry_keys))})"
-            params.extend(entry_keys)
+        sql += _selection(db, "session_id", session_ids, params)
+        sql += _selection(db, "entry_key", entry_keys, params)
         sql += " ORDER BY entry_key ASC, session_id ASC"
         return [_row_to_origin(row) for row in db.execute(sql, params)]
 
@@ -306,6 +324,8 @@ class MemoryEntryOriginLedger:
         """Remove selected rows. Forget alone requests the original owner's aliases."""
         if not entry_keys or (session_ids is not None and len(session_ids) == 0):
             return 0
+        entry_keys = tuple(entry_keys)
+        session_ids = None if session_ids is None else tuple(session_ids)
         reader = self._open_read(agent_id)
         if reader is None:
             return 0
@@ -313,21 +333,17 @@ class MemoryEntryOriginLedger:
             if not self._table_exists(reader, "memory_entry_origins"):
                 return 0
             if not self._read(
-                reader, agent_id, session_ids, list(entry_keys), include_owner_aliases=include_owner_aliases,
+                reader, agent_id, session_ids, entry_keys, include_owner_aliases=include_owner_aliases,
             ):
                 return 0
         with closing(self._open_write(agent_id)) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 predicate, owner = _owner_predicate(db, agent_id, aliases=include_owner_aliases)
-                sql = (
-                    f"DELETE FROM memory_entry_origins WHERE {predicate} "
-                    f"AND entry_key IN ({','.join('?' * len(entry_keys))})"
-                )
-                params: list[object] = [owner, *entry_keys]
-                if session_ids is not None:
-                    sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
-                    params.extend(session_ids)
+                sql = f"DELETE FROM memory_entry_origins WHERE {predicate}"
+                params: list[object] = [owner]
+                sql += _selection(db, "session_id", session_ids, params)
+                sql += _selection(db, "entry_key", entry_keys, params)
                 removed = db.execute(sql, params).rowcount
                 db.execute("COMMIT")
             except BaseException:
@@ -371,9 +387,7 @@ class MemoryEntryOriginLedger:
                 f"WHERE {predicate}"
             )
             params: list[object] = [owner]
-            if session_ids is not None:
-                sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
-                params.extend(session_ids)
+            sql += _selection(db, "session_id", session_ids, params)
             sql += " ORDER BY session_id ASC"
             return [MemorySessionTombstone(*row) for row in db.execute(sql, params)]
 
@@ -452,8 +466,9 @@ class MemoryEntryOriginLedger:
                     return False
                 retry_owner = normalize_ledger_agent_id(agent_id)
                 advance = fence_existing
-                for start in range(0, len(unique), TOMBSTONE_INSERT_BATCH_SIZE):
-                    batch = unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]
+                size = min(TOMBSTONE_INSERT_BATCH_SIZE, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+                for start in range(0, len(unique), size):
+                    batch = unique[start : start + size]
                     marks = ",".join("?" * len(batch))
                     owners = dict(db.execute(
                         f"SELECT session_id, agent_id FROM memory_session_tombstones WHERE session_id IN ({marks})",
