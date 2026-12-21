@@ -134,6 +134,12 @@ Persist the returned state, including any preparation failure. Complete each req
 
 With `HostKit`, pass the same audience to `before_turn()` and `dispatcher()`. Supply `user_text` and prepend `turn.prepend_context` to the current user message.
 
+**Reminder deadlines.** Prefer an extended ISO timestamp with an explicit offset in `expiresAt`, such as `2030-01-02T05:00:00Z`. The SDK rejects impossible calendar dates, accepts compact ISO dates and treats a timestamp without an offset as UTC.
+
+Hosts that select `identity=OPENCLAW_COMPAT_RUNTIME_IDENTITY` on `HostKit.open()` use OpenClaw calendar rules for new reminders. The same option on `StandingIntentStore` is named `runtime_identity`. In this mode `2030-02-30T12:00:00Z` rolls forward to March 2 at noon UTC, and `20300102T05:00:00Z` is rejected. A date alone uses UTC midnight. A date with a time but no offset uses the process time zone, including daylight saving transitions. Use four-digit years and calendar timestamps. Locale-dependent legacy formats are outside this contract.
+
+Both modes require a future deadline, default to 90 days when omitted and retain the stored instant across restarts and changes of identity.
+
 **Legacy tasks.** An external timer can call `kit.run_heartbeat_task()` for an unconverted `heartbeat-task:*` job.
 
 **Session jobs.** Reserve the due slot with `FileAutomationStore.claim_session_job()` from `memory_remains.automation`. Pass the terminal text, recorded result and turn status to `resolve_automation_reply()` in `memory_remains.automation_reply`. Check `skip_delivery` before sending. Call `store.complete_session_job()` with the claim, reply and confirmed delivery outcome.

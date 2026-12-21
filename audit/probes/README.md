@@ -39,6 +39,12 @@ raise SystemExit(int(any(row["status"] != "MATCH" for row in rows)))
 PY
 ```
 
+## Compare host identities
+
+The standard audit continues to measure SDK defaults. To repeat the comparison for a host configured with `OPENCLAW_COMPAT_RUNTIME_IDENTITY`, use the verified source above and call `run(source, openclaw_compat=True)`. The flag configures the production search diagnostic helper and standing intent store. Rows from those contracts include `runtimeIdentity`. Both runs use identical inputs, upstream code and equality checks, including the nested debug fields and exact expiry in milliseconds.
+
+For a focused comparison, pass `["search-unavailable", "intent-expiry"]` as the second argument to each call. Retain both results. The SDK intentionally gives Python recovery instructions and applies its own ISO calendar rules. See the [host settings](../../docs/host_kit.md#reminders-and-scheduled-jobs).
+
 ## Execution boundary
 
 * Each run starts one short-lived Node process. TypeScript 5.9.3 transpiles complete selected source files into CommonJS for ES2023. A lazy loader follows real named imports through relative modules, plugin SDK facades and the OpenClaw package source tree. This avoids initializing unused gateway dependencies. Side-effect-only imports, eager module initialization order, bundler transformations and runtime gateway setup are outside this boundary. Unsupported imports used during evaluation, missing files and unexpected exceptions surface as errors. Verify new import paths against the source before relying on a new release.
