@@ -18,7 +18,8 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable, Iterable, Mapping
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
+from itertools import chain
 from pathlib import Path, PurePosixPath
 from string import punctuation
 from typing import Any
@@ -274,28 +275,26 @@ def record_short_term_recalls(
         return 0
     memory_results = [r for r in results if r.get("source", "memory") == "memory"]
     relevant = [r for r in memory_results if is_short_term_memory_path(str(r.get("path") or ""))]
-    skipped_hits = [r for r in memory_results if not is_short_term_memory_path(str(r.get("path") or ""))]
-    if not relevant and (not skipped_hits or signal_type == "grounded"):
+    skipped_hits = (
+        [r for r in memory_results if not is_short_term_memory_path(str(r.get("path") or ""))]
+        if on_event is not None and signal_type != "grounded" else []
+    )
+    if not relevant and not skipped_hits:
         return 0
-    if not relevant:
-        if on_event is not None:
-            on_event(_skipped_event(iso_ms(now_ms), query, 0, skipped_hits))
-        return 0
-    store_path = recall_store_path(config.workspace_dir)
-    now_iso = iso_ms(now_ms)
-    today_bucket = format_memory_dreaming_day(now_ms, timezone)
     source_sessions: dict[str, set[str]] = {}
     if origins is not None:
-        for result in relevant:
+        for result in chain(relevant, skipped_hits):
             session_origin = _session_origin(result)
             if session_origin is not None:
                 source_sessions.setdefault(session_origin["agentId"], set()).add(session_origin["sessionId"])
-    with memory_workspace_lock(config.workspace_dir), ExitStack() as publication:
-        from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
+    # A skipped-only observation must not create or repair a recall store.
+    workspace_lock = memory_workspace_lock(config.workspace_dir) if relevant else nullcontext()
+    with workspace_lock, ExitStack() as publication:
+        if relevant:
+            from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
 
-        resume_corpus_cleanup(config.workspace_dir)
-        store = read_recall_store(store_path, now_ms, for_update=True)
-        entries = store["entries"]
+            resume_corpus_cleanup(config.workspace_dir)
+        forgotten: dict[str, set[str]] = {}
         if origins is not None and source_sessions:
             publication.enter_context(origins.guard_session_publication(source_sessions))
             # A forget can finish while transcripts are being scanned.
@@ -303,13 +302,29 @@ def record_short_term_recalls(
                 agent: {t.session_id for t in origins.list_session_tombstones(agent, sorted(ids))}
                 for agent, ids in source_sessions.items()
             }
-            relevant = [
-                result
-                for result in relevant
-                if (so := _session_origin(result)) is None or so["sessionId"] not in forgotten.get(so["agentId"], ())
-            ]
-            if not relevant:
-                return 0
+
+        def visible(hit: dict[str, Any]) -> bool:
+            origin = _session_origin(hit)
+            if origin and origin["sessionId"] in forgotten.get(origin["agentId"], ()):
+                return False
+            path = normalize_memory_path(str(hit.get("path") or ""))
+            return is_workspace_contained_path(config.workspace_dir, path)
+
+        # An observation includes the query and source path even if there is
+        # no eligible snippet. Apply both checks before creating either event.
+        relevant = [hit for hit in relevant if visible(hit)]
+        skipped_hits = [hit for hit in skipped_hits if visible(hit)]
+        if not relevant:
+            publication.close()
+            if on_event is not None and skipped_hits:
+                on_event(_skipped_event(iso_ms(now_ms), query, 0, skipped_hits))
+            return 0
+
+        store_path = recall_store_path(config.workspace_dir)
+        store = read_recall_store(store_path, now_ms, for_update=True)
+        entries = store["entries"]
+        now_iso = iso_ms(now_ms)
+        today_bucket = format_memory_dreaming_day(now_ms, timezone)
         changed, origin_rows = _merge_short_term_recalls(
             config=config, query=query, entries=entries, relevant=relevant, now_ms=now_ms,
             now_iso=now_iso, today_bucket=today_bucket, signal_type=signal_type,
@@ -318,7 +333,7 @@ def record_short_term_recalls(
         )
         if origins is not None:
             # Reserve lineage before publishing the entries.
-            for agent in source_sessions:
+            for agent in dict.fromkeys(row.agent_id for row in origin_rows):
                 origins.record(agent, [row for row in origin_rows if row.agent_id == agent])
         store["updatedAt"] = now_iso
         write_recall_store(store_path, store)
@@ -358,8 +373,6 @@ def _merge_short_term_recalls(
     origin_rows: list[MemoryEntryOrigin] = []
     for result in relevant:
         normalized_path = normalize_memory_path(str(result.get("path") or ""))
-        if not is_workspace_contained_path(config.workspace_dir, normalized_path):
-            continue
         source_snippet = str(result.get("snippet") or "")
         raw_snippet = normalize_snippet(source_snippet)
         snippet = truncate_short_term_snippet(raw_snippet)
