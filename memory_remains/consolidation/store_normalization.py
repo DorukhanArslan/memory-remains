@@ -18,6 +18,7 @@ from memory_remains.consolidation.recall import (
     MAX_QUERY_HASHES,
     MAX_RECALL_DAYS,
     is_contaminated_dreaming_snippet,
+    is_short_term_session_corpus_path,
     normalize_memory_path,
     normalize_project_key_list,
 )
@@ -25,7 +26,6 @@ from memory_remains.consolidation.store import truncate_short_term_snippet
 from memory_remains.session_entry import js_date_parse
 
 
-_CORPUS_PATH = re.compile(r"(?:^|/)memory/\.dreams/session-corpus/[0-9]{4}-[0-9]{2}-[0-9]{2}\.(?:md|txt)$")
 _ISO_DAY = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})")
 
 
@@ -125,7 +125,7 @@ def normalize_short_term_recall_store(
         project = normalize_project_key_list(entry.get("projectKey"))
         raw_snippet = entry["snippet"] if isinstance(entry.get("snippet"), str) else ""
         if raw_snippet and is_contaminated_dreaming_snippet(
-            raw_snippet, allow_transcript_turn_snippet=bool(_CORPUS_PATH.search(path))):
+            raw_snippet, allow_transcript_turn_snippet=is_short_term_session_corpus_path(path)):
             continue
         snippet = normalize_snippet(raw_snippet)
         query_hashes = _strings(entry.get("queryHashes"))[:MAX_QUERY_HASHES]

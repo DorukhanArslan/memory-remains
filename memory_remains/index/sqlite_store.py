@@ -313,6 +313,10 @@ class SQLiteMemoryStore:
         """Opt-in full rebuild fencing against actual source and chunk writes."""
         return False
 
+    def _tracks_memory_file_metadata(self) -> bool:
+        """Whether a file timestamp or size change requires fresh memory rows."""
+        return False
+
     def _allow_full_reindex(self, workspace: MemoryWorkspace, *, force: bool) -> bool:
         """Check host policy after admission under the workspace publisher guard."""
         return True
@@ -1100,6 +1104,7 @@ class SQLiteMemoryStore:
         def content_hash(key, value):
             return value.rsplit(":", 1)[-1] if key[0] == "sessions" and value.startswith("sqlite:") else value
 
+        track_metadata = self._tracks_memory_file_metadata()
         changed = {
             key for key, entry in snapshots.items()
             if rebuild or force_sources or key in metadata_missing
@@ -1107,6 +1112,8 @@ class SQLiteMemoryStore:
             or archive_owners.get(key) != entry.archive_session_id
             or previous_sources[key][1] != previous_counts.get(key, 0)
             or content_hash(key, previous_sources[key][0]) != content_hash(key, entry.hash)
+            or (track_metadata and key[0] == "memory"
+                and previous_source_metadata[key][1:] != (entry.mtime, entry.size))
         }
         previous_keys = set(previous_sources) | set(previous_counts)
         selected_previous = previous_keys if selection is None else {key for key in previous_keys if selection.includes(key)}

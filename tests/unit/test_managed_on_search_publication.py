@@ -31,6 +31,11 @@ ID = "on-search-publication"
 STATE = SessionState.new(session_key=KEY, session_id=ID)
 SEED = "My bicycle label is CEDAR-OLD-731."
 FRESH = "My tea preference is MAPLE-NEW-942 without sugar."
+PENDING_WARNING = "Memory index has pending updates. Results use the last published index."
+KEYWORD_GUIDANCE = (
+    "openclaw memory status --index --agent main. "
+    "Rebuilding uses keyword indexing only and does not call an embedding provider."
+)
 
 
 def _owner(tmp_path, *, sessions=False):
@@ -141,6 +146,77 @@ def test_cold_real_host_save_is_recalled_by_its_immediate_natural_search(tmp_pat
     asyncio.run(scenario())
 
 
+def _assert_pending(reply):
+    assert reply["stale"] is True and reply["warning"] == PENDING_WARNING
+    assert reply["action"] == f"Retry after background indexing, or run: {KEYWORD_GUIDANCE}"
+    assert "unavailable" not in reply and "disabled" not in reply
+
+
+@pytest.mark.parametrize("change", ["unchanged", "content", "mtime", "size"])
+def test_reopened_search_reports_only_actual_pending_updates(tmp_path, monkeypatch, change):
+    first = _owner(tmp_path)
+    try:
+        _warm(first)
+        root = first.kit.memory.workspace.root
+        note = root / "MEMORY.md"
+        if change == "size":
+            with note.open("ab") as stream:
+                stream.write(b"- \xef\xbf\xbd\n")
+            first.store.reindex_sources(first.kit.memory.workspace, sources={"memory"})
+        published = first.store.read_published_index()
+    finally:
+        first.close()
+    if change == "content":
+        with note.open("a", encoding="utf-8") as stream:
+            stream.write(f"- {FRESH}\n")
+    elif change == "mtime":
+        changed = note.stat().st_mtime_ns + 2_000_000_000
+        os.utime(note, ns=(changed, changed))
+    elif change == "size":
+        # These bytes decode to the same replacement character for indexing.
+        stamp = note.stat().st_mtime_ns
+        note.write_bytes(note.read_bytes().replace(b"\xef\xbf\xbd", b"\xff"))
+        os.utime(note, ns=(stamp, stamp))
+    original = note.read_bytes()
+
+    owner = ManagedHostSession.open(
+        root, catalog=first.catalog, config=first.kit.memory.config,
+        source_policy=first.kit.memory.source_policy, memory_publication="on-search",
+        identity=OPENCLAW_COMPAT_RUNTIME_IDENTITY, timezone="UTC", now_ms=lambda: NOW,
+    )
+    entered, release = _hold_publisher(owner, monkeypatch)
+    try:
+        old = _search(owner, "MAPLE-NEW-942")
+        assert old["results"] == []
+        assert owner.store.read_published_index() == published
+        if change == "unchanged":
+            assert not _memory(owner)["active"] and not entered.is_set()
+            assert not {"stale", "warning", "action"}.intersection(old)
+        else:
+            assert entered.wait(5) and owner.store.status()["dirty"] is True
+            _assert_pending(old)
+            hit = _search(owner, "CEDAR-OLD-731")
+            assert any(SEED in row["snippet"] for row in hit["results"])
+            _assert_pending(hit)
+            release.set()
+            assert _wait_settled(owner)["jobs"][-1]["state"] == "completed"
+        current = _search(owner, "MAPLE-NEW-942")
+        assert bool(current["results"]) == (change == "content")
+        assert not {"stale", "warning", "action"}.intersection(current)
+        assert owner.store.status()["dirty"] is False
+        assert len(_memory(owner)["jobs"]) == int(change != "unchanged")
+        latest = owner.store.read_published_index()
+        source = next(row for row in latest["sources"] if row["path"] == "MEMORY.md")
+        assert source["mtime"] == note.stat().st_mtime_ns / 1_000_000
+        assert source["size"] == len(original) and note.read_bytes() == original
+        if change == "mtime":
+            hit = _search(owner, "CEDAR-OLD-731")["results"][0]
+            assert hit["provenance"]["observedAt"] == int(source["mtime"])
+    finally:
+        release.set()
+        owner.close()
+
+
 def test_warm_search_uses_pinned_old_generation_then_real_background_publication(tmp_path, monkeypatch):
     owner = _owner(tmp_path)
     release = None
@@ -158,6 +234,7 @@ def test_warm_search_uses_pinned_old_generation_then_real_background_publication
         old = _search(owner, "MAPLE-NEW-942")
         assert entered.wait(5)
         assert old["results"] == []
+        _assert_pending(old)
         state = _memory(owner)
         assert state["active"] and state["jobs"][-1]["readRevision"] == before["revision"]
         assert owner.store.read_published_index() == before
@@ -191,8 +268,12 @@ def test_actual_publication_failure_is_stale_and_later_search_recovers_without_m
         assert owner.store.read_published_index() == before
 
         stale = _search(owner, "MAPLE-NEW-942")
-        assert stale["stale"] is True and "unable to open database file" in stale["warning"]
-        assert stale["results"] == [] and "action" in stale
+        assert stale["results"] == [] and stale["stale"] is True
+        assert stale["warning"] == (
+            "Memory index is stale: unable to open database file. Search results may be incomplete."
+        )
+        assert stale["action"] == f"Run: {KEYWORD_GUIDANCE}"
+        assert owner.store.status()["dirty"] is True
         _wait_settled(owner)
         journal.unlink()
 
@@ -203,6 +284,7 @@ def test_actual_publication_failure_is_stale_and_later_search_recovers_without_m
 
         recovery_read = _search(owner, "MAPLE-NEW-942")
         assert recovery_read["results"] == [] and recovery_read["stale"] is True
+        assert recovery_read["warning"] == stale["warning"] and recovery_read["action"] == stale["action"]
         recovered = _wait_settled(owner)
         assert recovered["jobs"][-1]["state"] == "completed" and not recovered["dirty"]
         assert "lastSyncError" not in owner.store.status()
@@ -334,8 +416,10 @@ def test_reader_stays_on_its_sql_generation_after_real_background_commit(tmp_pat
             assert any(FRESH in row["text"] for row in owner.store.read_published_index()["chunks"])
 
         monkeypatch.setattr(owner.store, "_on_search_snapshot", let_publisher_commit)
-        assert _search(owner, "MAPLE-NEW-942")["results"] == []
-        assert read_revisions == [before]
+        old = _search(owner, "MAPLE-NEW-942")
+        assert old["results"] == [] and read_revisions == [before]
+        _assert_pending(old)
+        assert owner.store.status()["dirty"] is False
         monkeypatch.setattr(owner.store, "_on_search_snapshot", original)
         assert any(FRESH in hit["snippet"] for hit in _search(owner, "MAPLE-NEW-942")["results"])
     finally:

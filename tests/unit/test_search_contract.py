@@ -291,3 +291,63 @@ def test_timeout_warning_uses_deadline_provenance_not_message():
     assert deadline["timedOut"] is True
     assert deadline["timeoutMs"] == 30_000
     assert deadline["warning"] == "Memory search did not finish within its time limit."
+
+
+@pytest.mark.parametrize("profile", ["sdk", "keyword", "configured"])
+def test_pending_warning_uses_manager_guidance_and_preserves_hits(tmp_path, profile):
+    config, store = indexed_store(tmp_path, agent_id="orchard")
+    status = {"provider": "none", "dirty": True, "lastSyncError": "  "}
+    options = {}
+    guidance = "SQLiteMemoryStore.reindex(workspace)."
+    if profile != "sdk":
+        options["runtime_identity"] = OPENCLAW_COMPAT_RUNTIME_IDENTITY
+        guidance = "openclaw memory status --index --agent orchard. "
+        if profile == "configured":
+            status["requestedProvider"] = "openai"
+            guidance += "Rebuilding may call the configured embedding provider and can incur provider cost."
+        else:
+            guidance += "Rebuilding uses keyword indexing only and does not call an embedding provider."
+    context = MemorySearchToolContext(status=lambda: status, clock=lambda: 100)
+    params = {"query": "cobalt", "corpus": "memory", "minScore": 0, "dirty": False}
+    pending = execute_memory_search_tool(config, store, params, context=context, **options)
+    assert pending["results"] and pending["stale"] is True
+    assert pending["warning"] == "Memory index has pending updates. Results use the last published index."
+    assert pending["action"] == f"Retry after background indexing, or run: {guidance}"
+
+    status["dirty"] = False
+    clean = execute_memory_search_tool(config, store, params, context=context, **options)
+    assert {k: v for k, v in pending.items() if k not in {"stale", "warning", "action"}} == clean
+    assert not {"stale", "warning", "action"}.intersection(clean)
+
+
+@pytest.mark.parametrize("mode", ["caller", "wiki", "failed", "paused"])
+def test_pending_warning_respects_status_authority_and_diagnostic_priority(tmp_path, mode):
+    config, store = indexed_store(tmp_path)
+    status = {"provider": "none"}
+    params = {"query": "cobalt", "minScore": 0, "dirty": True, "lastSyncError": "caller input"}
+    if mode != "caller":
+        status["dirty"] = True
+    if mode == "wiki":
+        params["corpus"] = "wiki"
+    if mode in {"paused", "failed"}:
+        status["lastSyncError"] = "  worker stopped  "
+    if mode == "paused":
+        status["custom"] = {"indexIdentity": {
+            "status": "mismatched", "owner": "configuration", "reason": "model changed",
+        }}
+    reply = execute_memory_search_tool(
+        config, store, params,
+        supplements=[StaticMemoryCorpusSupplement([{
+            "path": "guide.md", "corpus": "wiki", "snippet": "Wiki evidence", "score": 9,
+        }])],
+        context=MemorySearchToolContext(status=lambda: status, clock=lambda: 100),
+    )
+    if mode == "paused":
+        assert reply["unavailable"] and "model changed" in reply["warning"]
+    elif mode == "failed":
+        assert reply["stale"] and reply["warning"] == (
+            "Memory index is stale: worker stopped. Search results may be incomplete."
+        )
+    else:
+        assert reply["results"] and not {"stale", "warning", "action"}.intersection(reply)
+        assert reply["results"][0]["corpus"] == ("wiki" if mode == "wiki" else "memory")

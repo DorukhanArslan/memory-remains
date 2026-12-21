@@ -228,13 +228,19 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
                 "ftsAvailable": fts_available, "needsRebuild": needs_rebuild,
                 "sourceCounts": [{"source": source, "chunks": counts.get(source, 0)} for source in sources]}
 
-    def _retained_sync_error(self) -> str | None:
+    def _publication_status(self) -> dict[str, Any]:
+        """Capture pending work and retained failures together for this reader."""
         with self._condition:
+            status: dict[str, Any] = {}
+            if self._memory_publication == "on-search":
+                status["dirty"] = self._memory_dirty
             if self._last_sync_error is not None:
-                return self._last_sync_error
-            if self._memory_scope_failure is not None:
-                return self._memory_scope_failure[0]
-            return self._memory_job_error if self._memory_publication == "on-search" else None
+                status["lastSyncError"] = self._last_sync_error
+            elif self._memory_scope_failure is not None:
+                status["lastSyncError"] = self._memory_scope_failure[0]
+            elif self._memory_publication == "on-search" and self._memory_job_error is not None:
+                status["lastSyncError"] = self._memory_job_error
+            return status
 
     def _refresh_memory_dirty(self, *, acknowledge_watch: bool = False, db: sqlite3.Connection | None = None) -> None:
         """Compare actual memory sources with SQL; caller holds the workspace guard."""
@@ -516,9 +522,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
             "fts": {"enabled": self.flags.text_search, "available": state["ftsAvailable"]},
             "custom": {"indexIdentity": state["identity"],
                        "automaticRebuildNotice": self._automatic_rebuild_notice}}
-        sync_error = self._retained_sync_error()
-        if sync_error is not None:
-            result["lastSyncError"] = sync_error
+        result.update(self._publication_status())
         if self._session_publication is not None:
             result["custom"]["sessionPublication"] = self._session_publication.status()
         return result
@@ -587,6 +591,11 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
             self._local.automatic_reindex = previous
 
     def _uses_row_mutation_revision(self) -> bool:
+        return self._memory_publication == "on-search"
+
+    def _tracks_memory_file_metadata(self) -> bool:
+        # Publish the same fields compared by _refresh_memory_dirty. A changed
+        # timestamp also affects the observation time on each published chunk.
         return self._memory_publication == "on-search"
 
     def _allow_full_reindex(self, workspace: MemoryWorkspace, *, force: bool) -> bool:
