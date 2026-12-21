@@ -17,7 +17,8 @@ from memory_remains.bootstrap._js import js_trim
 from memory_remains.tools.common import MemoryToolError
 
 _INCOGNITO = re.compile(r"^agent:[^:]+:(?:dashboard|subagent|internal-session-effects):incognito-[^:]+$")
-_ACTIVE_MEMORY = re.compile(r":active-memory:[a-f0-9]{12}$", re.I)
+_ACTIVE_MEMORY = re.compile(r":active-memory:[a-f0-9]{12}\Z", re.I | re.ASCII)
+_ACTIVE_MEMORY_ID = re.compile(r"active-memory-[a-z0-9]+-[a-f0-9]{8}", re.I | re.ASCII)
 _ARCHIVE = re.compile(
     r"^(?P<stem>.+)\.jsonl\.(?P<reason>reset|deleted)\."
     r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d{3})?Z(?:\.[0-9a-f]{32})?(?:\.zst)?$"
@@ -63,6 +64,44 @@ def resolve_session_agent_id(key: str, default_agent_id: str | None = None) -> s
 
 def is_incognito_session_key(key: str) -> bool:
     return _INCOGNITO.fullmatch(_text(key).lower()) is not None
+
+
+def is_active_memory_recall_session(
+    session_id: object = None, session_key: object = None, plugin_owner_id: object = None,
+) -> bool:
+    """Identify a blocking recall run by its recorded identity, never by its text."""
+    return bool(
+        plugin_owner_id == "active-memory"
+        or _ACTIVE_MEMORY.search(_text(session_key))
+        or (isinstance(session_id, str) and _ACTIVE_MEMORY_ID.fullmatch(session_id))
+    )
+
+
+@dataclass(frozen=True)
+class ActiveMemoryRecallSources:
+    """Separate live windows and archive generations even when an ID is reused."""
+
+    agent_id: str
+    live: frozenset[str] = frozenset()
+    archives: frozenset[str] = frozenset()
+    archive_owners: frozenset[tuple[str, str]] = frozenset()
+
+    def excludes(self, path: str) -> bool:
+        normalized = path.replace("\\", "/")
+        identity = extract_transcript_identity_from_sessions_memory_hit(normalized)
+        # Older SQLite indexes omitted the extension on live references.
+        # A dot may be part of the ID itself. Match the entire recorded ID.
+        if identity is None and re.fullmatch(r"sessions/[^/]+/[^/]+", normalized):
+            identity = extract_transcript_identity_from_sessions_memory_hit(normalized + ".jsonl")
+        if identity is None:
+            return False
+        if is_active_memory_recall_session(identity["stem"]):
+            return True
+        if identity.get("ownerAgentId", self.agent_id) != self.agent_id:
+            return False
+        if identity["archived"]:
+            return normalized.rsplit("/", 1)[-1] in self.archives
+        return identity["stem"] in self.live
 
 
 def _child_key(key: str) -> bool:
@@ -118,6 +157,9 @@ class SessionVisibilityContext:
     _privacy_source: Callable[[], tuple[Callable, SessionCatalogReader]] | None = field(
         default=None, repr=False, compare=False,
     )
+    _recall_sources: Callable[[], ActiveMemoryRecallSources] | None = field(
+        default=None, repr=False, compare=False,
+    )
 
     @classmethod
     def from_catalog(
@@ -145,6 +187,7 @@ class SessionVisibilityContext:
 
         return cls(
             policy=resolved, load_catalog=entries, _privacy_source=lambda: (entries, catalog),
+            _recall_sources=getattr(catalog, "active_memory_recall_sources", None),
             load_archives=archives, load_spawned_keys=spawned,
             read_reset_cutoff=lambda agent, session, key: catalog.read_reset_cutoff(
                 session, agent_id=agent, session_key=key,
@@ -724,6 +767,18 @@ def filter_memory_search_hits_by_session_visibility(
     guard = _access_checker(context, requester_session_key, requester_agent, sandboxed) if requester_session_key else None
     entries, changed_archives = _visibility_records(context, scoped_agent, archive_names, archive_by_name)
     store = {key: value for key, value in entries.items() if not is_incognito_session_key(key)}
+
+    def recall_sources(records: Mapping[str, Mapping[str, Any]]) -> ActiveMemoryRecallSources:
+        return context._recall_sources() if context._recall_sources else ActiveMemoryRecallSources(
+            normalize_session_agent_id(scoped_agent),
+            frozenset(entry["sessionId"] for key, entry in records.items()
+                      if isinstance(entry.get("sessionId"), str)
+                      and is_active_memory_recall_session(entry["sessionId"], key, entry.get("pluginOwnerId"))),
+            frozenset(entry["archiveName"] for entry in archives
+                      if is_active_memory_recall_session(entry.get("sessionId"), entry.get("sessionKey"))),
+        )
+
+    helpers = recall_sources(store)
     trusted = bool(trusted_agent_scope and scoped_agent and not requester_session_key and not recall)
     anchor = _text(recall.get("anchorSessionKey")) if recall else ""
     recall_agent = resolve_session_agent_id(anchor, policy.default_agent_id) if anchor else None
@@ -785,7 +840,7 @@ def filter_memory_search_hits_by_session_visibility(
         if not trusted and (not requester_session_key or (guard is None and not recall)):
             continue
         identity = extract_transcript_identity_from_sessions_memory_hit(hit["path"])
-        if identity is None:
+        if identity is None or helpers.excludes(hit["path"]):
             continue
         reason_match = _ARCHIVE_REASON.search(hit["path"])
         archive_reason = reason_match[1] if reason_match else None
@@ -833,18 +888,21 @@ def filter_memory_search_hits_by_session_visibility(
             permitted = any(allowed(key, False, hit["path"], archive) for key in keys)
         if permitted:
             result.append(hit)
-    if not scoped_hits and not child_hits:
+    if not scoped_hits and not child_hits and not (context.scoped_access and result):
         return result
 
     # A host grant callback can itself rotate the session. Check all granted
     # generations together so repeated hits do not each need another snapshot.
     latest, changed = _visibility_records(context, scoped_agent, archive_names, archive_by_name)
 
+    # The grant callback can mark the same live ID as a recall prompt.
+    latest_helpers = recall_sources(latest)
+
     def still_granted(row: Mapping[str, Any]) -> bool:
         if row.get("source") != "sessions":
             return True
         name = row["path"].replace("\\", "/").rsplit("/", 1)[-1]
-        if name in changed:
+        if name in changed or latest_helpers.excludes(row["path"]):
             return False
         if child := child_hits.get(row["path"]):
             # A callback can revoke the relationship without rotating the ID.

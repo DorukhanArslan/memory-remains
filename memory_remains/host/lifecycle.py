@@ -12,6 +12,7 @@ from contextlib import ExitStack, nullcontext
 from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from functools import partial
 import json
 import inspect
 import os
@@ -164,6 +165,7 @@ class _RunCapture:
     payloads: tuple[Mapping[str, Any], ...] = ()
     memory_publication: Literal["none", "committed", "uncertain"] = "none"
     maintenance_phase: str | None = None
+    recovering_overflow: bool = False
 
 
 @dataclass
@@ -270,6 +272,7 @@ class HostTurn:
         self._runner = runner
         self.turn_id = turn_id
         self._publication_turn_id = publication_turn_id or turn_id
+        self._before_overflow_compaction: Callable[[], Awaitable[SessionState]] | None = None
         self.session = session
         self.context = context
         self.flush_request = flush
@@ -835,7 +838,8 @@ class HostSessionRunner:
         if capture.accepted:
             try:
                 self._persist(capture.state, needs_index=True, turn_id=turn_id,
-                    pending_memory_publication=_pending_publication(capture.receipts, turn_id, self.kit))
+                    pending_memory_publication=_pending_publication(capture.receipts, turn_id, self.kit),
+                    require_current_turn=capture.recovering_overflow)
             except Exception as error:
                 failures.append(_failure("cancel-finalization", error, committed=True))
         return HostTurnOutcome(turn_id, capture.state, tuple(capture.messages), tuple(capture.appends),
@@ -854,6 +858,18 @@ class HostSessionRunner:
         self._assert_identity()
         if self._cancel_requested.is_set():
             raise asyncio.CancelledError("Host maintenance was cancelled")
+
+    def _assert_recovery_state(self, state: SessionState, turn_id: str) -> None:
+        """A checkpoint may not supersede a newer owner, cycle or flush decision."""
+        current = self.catalog.get_session_entry(state.session_key)
+        if current is None or current.get("sessionId") != state.session_id:
+            raise RuntimeError("The session changed during overflow recovery")
+        lifecycle = current.get(_STATE, {})
+        if (lifecycle.get("lastTurnId") != turn_id
+                or lifecycle.get("kind", self.session.kind) != state.kind
+                or current.get("compactionCount", 0) != state.entry.get("compactionCount", 0)
+                or current.get("memoryFlush") != state.entry.get("memoryFlush")):
+            raise RuntimeError("The checkpoint authority changed during overflow recovery")
 
     def _assert_publication_owner(self, pending: Mapping[str, Any]) -> None:
         ledger = self.kit.memory.store.artifact_provenance
@@ -919,6 +935,7 @@ class HostSessionRunner:
                  expected_pending_turn_id: str | None = None,
                  acknowledgment: Mapping[str, Any] | None = None,
                  active_writer: bool = False,
+                 require_current_turn: bool = False,
                  runtime_admission: Mapping[str, Any] | None = None,
                  index_scope: Literal["all", "memory", "transcript"] = "all") -> None:
         _, current = _durable_session(self.catalog, state, self.kit._session_visibility)
@@ -941,7 +958,7 @@ class HostSessionRunner:
         if runtime_admission is not None:
             if auxiliary != runtime_admission:
                 raise RuntimeError("The host lifecycle state changed before runtime admission")
-        elif active_writer or history or self.interrupted_publication == "openclaw":
+        elif require_current_turn or active_writer or history or self.interrupted_publication == "openclaw":
             if auxiliary.get("lastTurnId") != turn_id:
                 raise RuntimeError("A newer turn owns this session")
         if expected_pending_turn_id is not None:
@@ -1022,9 +1039,22 @@ class HostSessionRunner:
             if historical is None:
                 if _stored_pending_publication(entry) != pending:
                     raise RuntimeError("The pending memory publication changed during acknowledgment")
-                self._persist(state, needs_index=False, turn_id=expected_turn_id,
-                    pending_memory_publication=None, expected_pending_turn_id=expected_turn_id,
-                    acknowledgment=acknowledgment)
+                lifecycle = entry[_STATE]
+                _assert_writer_stopped(lifecycle)
+                if lifecycle.get("lastTurnId", expected_turn_id) != expected_turn_id:
+                    # A later owner may have admitted work while the old
+                    # checkpoint was waiting for confirmation. Release only
+                    # the inspected publication and preserve its successor.
+                    updated = deepcopy(lifecycle)
+                    updated.pop("pendingMemoryPublication")
+                    updated.pop("activeMemoryPublicationProcess", None)
+                    updated["lastMemoryPublicationAcknowledgment"] = acknowledgment
+                    self.catalog.upsert_session(state.session_key, {**entry, _STATE: updated},
+                                                _expected_host_entry=entry)
+                else:
+                    self._persist(state, needs_index=False, turn_id=expected_turn_id,
+                        pending_memory_publication=None, expected_pending_turn_id=expected_turn_id,
+                        acknowledgment=acknowledgment, require_current_turn="lastTurnId" in lifecycle)
             else:
                 if historical not in _stored_interrupted_publications(entry):
                     raise RuntimeError("The interrupted memory publication changed during acknowledgment")
@@ -1176,10 +1206,13 @@ class HostSessionRunner:
 
     async def _run_flush(self, state, *, result, messages, continuation, trust,
                               turn_id, execute_flush, context_window_tokens, capture,
-                              receipts, failures, usage_applied: bool = False, prompt_for_estimate="", runtime_admission=None):
+                              receipts, failures, usage_applied: bool = False, prompt_for_estimate="", runtime_admission=None,
+                              recovery_context_token_budget: int | None = None):
         """Run the real maintenance path; managed background owners reuse this custody."""
         def assert_flush_current() -> None:
             self._assert_maintenance_current()
+            if recovery_context_token_budget is not None:
+                self._assert_recovery_state(state, turn_id)
             self._ensure_memory_intent(state, turn_id=turn_id, runtime_admission=runtime_admission)
 
         try:
@@ -1187,6 +1220,8 @@ class HostSessionRunner:
                 transcript_events=continuation["visibleEvents"],
                 untrusted_turn=lambda: trust.resolve_origin_class() == "untrusted",
                 assert_current=assert_flush_current)
+            if recovery_context_token_budget is not None:
+                options["recovery_context_token_budget"] = recovery_context_token_budget
             record = (await self._blocking(lambda: self.kit.prepare_flush(state, prompt_for_estimate=prompt_for_estimate, **options)) if usage_applied else
                       self.kit.after_turn(state, usage=result.usage, **options))
         except (asyncio.CancelledError, Exception):
@@ -1258,7 +1293,8 @@ class HostSessionRunner:
                                                    flush_outcome.wrote))
         return state
 
-    async def _settle_memory(self, state, turn_id, receipts, failures, *, index_scope="transcript"):
+    async def _settle_memory(self, state, turn_id, receipts, failures, *, index_scope="transcript",
+                             require_current_turn=False):
         """Persist actual effects and publication without fabricating a user admission."""
         for receipt in receipts:
             actual = receipt.get("result")
@@ -1279,12 +1315,13 @@ class HostSessionRunner:
         try:
             self._persist(state, needs_index=True, turn_id=turn_id,
                 pending_memory_publication=_pending_publication(receipts, turn_id, self.kit),
-                index_scope=index_scope)
+                index_scope=index_scope, require_current_turn=require_current_turn)
             if index_errors:
                 index_status = "failed"
             else:
                 published = await self._blocking(self._refresh_index, True)
-                self._persist(state, needs_index=not published, turn_id=turn_id)
+                self._persist(state, needs_index=not published, turn_id=turn_id,
+                    require_current_turn=require_current_turn)
                 index_status = self._publication_index_status(published)
         except Exception as error:
             index_status = "failed"
@@ -1453,28 +1490,57 @@ class HostSessionRunner:
                        for event in continuation["events"]):
                     raise RuntimeError("This request was already admitted; no model turn was repeated")
             from memory_remains.host.provider_overflow import ProviderTurnExecutor
+            overflow_checkpoint = None
             if isinstance(execute, ProviderTurnExecutor) and not (prompt_owner is not None and prompt_owner.skip_submission):
                 if prompt_owner is None:
                     prompt_owner = self._prepare_model_prompt(user["content"], RuntimePromptInput(), context, turn_id)
-                async def checkpoint_before_compaction(snapshot):
+                async def checkpoint_before_compaction(snapshot, *, recovery=False):
                     nonlocal state, auxiliary, flush_outcome
                     self._assert_maintenance_current()
+                    if recovery:
+                        # A provider rejection arrives after admission. Its user
+                        # message is already in the snapshot and in the catalog.
+                        if turn is None or not accepted:
+                            raise RuntimeError("Overflow recovery requires an admitted turn")
+                        capture.recovering_overflow = True
+                        if _memory_publication(turn._receipts, None) == "uncertain":
+                            raise RuntimeError("Reconcile the foreground write before compacting")
+                        # A long-running model may return after another writer
+                        # records a checkpoint or changes the session kind.
+                        state, snapshot, _ = self._load(create=False)
+                        turn.session = capture.state = state
+                        recovery_start = state
                     # A required checkpoint runs under the foreground owner, even
                     # when the host schedules ordinary post-turn work in the background.
                     try:
                         state = await self._run_flush(state, result=None, messages=snapshot["context"]["messages"],
                             continuation=snapshot, trust=trust, turn_id=turn_id, execute_flush=execute_flush,
-                            context_window_tokens=execute.context_window_tokens, capture=capture,
+                            context_window_tokens=(context_window_tokens if recovery and context_window_tokens is not None
+                                                   else execute.context_window_tokens),
+                            recovery_context_token_budget=execute.context_window_tokens if recovery else None, capture=capture,
                             receipts=receipts, failures=failures, usage_applied=True,
-                            prompt_for_estimate=user["content"], runtime_admission=auxiliary)
+                            prompt_for_estimate="" if recovery else user["content"],
+                            runtime_admission=None if recovery else auxiliary)
                     finally:
                         state = capture.state
                         flush_outcome = capture.flush
+                        if recovery:
+                            self._active_turn = turn
+                            try:
+                                self._assert_recovery_state(recovery_start, turn_id)
+                            except RuntimeError:
+                                # Final settlement must preserve the changed
+                                # cycle even when a stale dispatch was refused.
+                                state, _, _ = self._load(create=False)
+                                turn.session = capture.state = state
+                                raise
+                            turn.session = state
                         if self._intent_turn_id == turn_id:
-                            # Commit the private write and its cycle independently of the pending user.
+                            # Commit the private write and its cycle before summarization.
                             self._persist(state, needs_index=True, turn_id=turn_id,
                                 pending_memory_publication=_pending_publication(receipts, turn_id, self.kit),
-                                index_scope="memory", expected_pending_turn_id=turn_id)
+                                index_scope="transcript" if recovery else "memory", expected_pending_turn_id=turn_id,
+                                require_current_turn=recovery)
                             current = self.catalog.get_session_entry(state.session_key)
                             auxiliary = current[_STATE]
                             self._intent_turn_id = None
@@ -1485,11 +1551,15 @@ class HostSessionRunner:
                         raise RuntimeError("Reconcile the checkpoint write before compacting")
                     return state
 
+                allow_checkpoint = execute_flush is not None and not interrupted
+                if allow_checkpoint:
+                    overflow_checkpoint = partial(checkpoint_before_compaction, None, recovery=True)
+
                 preflight, checkpoints = await execute.prepare_admission(
                     self, state, turn_id, user["content"], prompt_owner.system_prompt, queued_history=queued_history,
                     offered_tools=prompt_owner.tools,
                     # An interrupted write retains custody until the new user is admitted atomically.
-                    before_compaction=checkpoint_before_compaction if execute_flush is not None and not interrupted else None,
+                    before_compaction=checkpoint_before_compaction if allow_checkpoint else None,
                 )
                 if preflight.skip_prompt_submission:
                     prior = self.catalog.read_continuation(state.session_id, session_key=state.session_key)
@@ -1583,12 +1653,14 @@ class HostSessionRunner:
                 projection_messages=projection_messages, model_prompt=prompt_owner,
                 context_window_tokens=context_window_tokens, responses=responses, dated_daily_notes=dated_daily_notes,
                 intent_audience=intent_audience)
+            turn._before_overflow_compaction = overflow_checkpoint
             self._active_turn = turn
             phase = "model"
             try:
                 result = _model_result(None if skip else await execute(turn))
                 capture.payloads = result.payloads
             finally:
+                turn._before_overflow_compaction = None
                 await turn._close_and_join()
                 appends.extend(turn._appends)
                 receipts.extend(deepcopy(turn._receipts))
@@ -1630,7 +1702,8 @@ class HostSessionRunner:
             if turn is not None:
                 await turn._close_and_join()
             if accepted:
-                index_status = await self._settle_memory(state, turn_id, receipts, failures)
+                index_status = await self._settle_memory(state, turn_id, receipts, failures,
+                    require_current_turn=capture.recovering_overflow)
             elif any(failure.phase == "index-repair" for failure in failures):
                 index_status = "failed"
         return HostTurnOutcome(turn_id, state, tuple(messages), tuple(deepcopy(appends)), tuple(receipts),

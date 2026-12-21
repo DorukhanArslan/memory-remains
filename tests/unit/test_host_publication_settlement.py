@@ -359,6 +359,33 @@ def test_acknowledgment_cannot_clear_a_changed_owner_after_real_indexing(tmp_pat
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("debt", [False, True])
+def test_acknowledgment_preserves_newer_turn_and_its_index_state(tmp_path, monkeypatch, debt):
+    async def scenario():
+        runner = _runner(tmp_path)
+        original = _fault(monkeypatch, _target(runner), stage="uncertain")
+        await runner.run_turn("Save", execute=_save, request_id="pending")
+        monkeypatch.setattr(os, "replace", original)
+        actual = runner.kit.memory.store.reindex
+
+        def index(workspace):
+            result = actual(workspace)
+            entry = runner.catalog.get_session_entry(KEY)
+            entry["sdkHostLifecycle"].update(lastTurnId="newer", needsIndex=debt, hostValue=17)
+            runner.catalog.upsert_session(KEY, entry)
+            return result
+
+        monkeypatch.setattr(runner.kit.memory.store, "reindex", index)
+        await runner.acknowledge_memory_publication(expected_turn_id="pending")
+        current = _auxiliary(runner)
+        assert current["lastTurnId"] == "newer" and current["needsIndex"] is debt
+        assert current["hostValue"] == 17
+        assert "pendingMemoryPublication" not in current
+        assert current["lastMemoryPublicationAcknowledgment"]["turnId"] == "pending"
+
+    asyncio.run(scenario())
+
+
 def test_cancelled_acknowledgment_holds_lane_until_actual_index_source_finishes(tmp_path, monkeypatch):
     async def scenario():
         runner = _runner(tmp_path)

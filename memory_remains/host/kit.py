@@ -499,8 +499,15 @@ class HostKit:
             if name == "intent":
                 return execute_intent(self._intents, args, audience, session.session_id, self._clock())
             if name == MEMORY_SEARCH_TOOL_NAME:
-                return self._memory_search(prepare_memory_search_arguments(args), session)
+                return self._memory_search(
+                    prepare_memory_search_arguments(args), session,
+                    write_provenance=write_provenance,
+                )
             if name == MEMORY_GET_TOOL_NAME:
+                if write_provenance is not None and write_provenance.on_untrusted_recall is not None:
+                    return execute_memory_get_tool(
+                        self._memory.config, args, prepare_memory_read=write_provenance.prepare_memory_read,
+                    )
                 return execute_memory_get_tool(self._memory.config, args)
             return self._curator.dispatch(name, args, write_provenance=write_provenance,
                                           dated_daily_notes=dated_daily_notes)
@@ -532,7 +539,10 @@ class HostKit:
 
         return run_tool
 
-    def _memory_search(self, args: dict[str, Any], session: SessionState) -> dict[str, Any]:
+    def _memory_search(
+        self, args: dict[str, Any], session: SessionState, *,
+        write_provenance: MemoryWriteProvenanceObserver | None = None,
+    ) -> dict[str, Any]:
         memory = self._memory
         recording, on_event = self._dreaming_enabled, self._on_event
         automatic = memory._dreaming
@@ -550,6 +560,8 @@ class HostKit:
                 session_visibility=self._session_visibility,
                 requester_session_id=session.session_id,
                 source_policy=self._source_policy,
+                on_untrusted_recall=write_provenance.on_untrusted_recall if write_provenance else None,
+                file_is_untrusted=write_provenance.file_is_untrusted if write_provenance else None,
             ),
             agent_session_key=session.session_key,
             active_project_keys=self._active_project_keys,
@@ -691,6 +703,7 @@ class HostKit:
         untrusted_turn: bool | Callable[[], bool] = False,
         assert_current: Callable[[], None] | None = None,
         transcript_events: Sequence[Mapping[str, Any]] | None = None,
+        transcript_usage_available: bool = True,
         prompt_for_estimate: str = "",
         memory_flush_writable: bool = True,
         is_cli: bool = False,
@@ -702,7 +715,8 @@ class HostKit:
         with ``promptForEstimate: ""`` (src/agents/session-maintenance/run.ts:218-232).
         Fresh totals do not read transcript usage when that estimate is empty. Stale totals
         recover provider usage and projected trailing messages from ``transcript_events``
-        (or ``transcript`` wrapped as message events). ``context_window_tokens`` defaults to
+        (or ``transcript`` wrapped as message events) unless the host reports
+        ``transcript_usage_available=False``. ``context_window_tokens`` defaults to
         :data:`DEFAULT_CONTEXT_WINDOW_TOKENS`; without ``transcript_bytes`` the transcript-size
         gate stays off. Heartbeat sessions never flush. A due flush first creates its empty
         target (``ensure_memory_flush_target_file``, agent-runner-memory.ts:1447-1451), then
@@ -726,7 +740,8 @@ class HostKit:
             transcript=transcript,
             context_window_tokens=context_window_tokens, transcript_bytes=transcript_bytes,
             redact=redact, untrusted_turn=untrusted_turn, assert_current=assert_current,
-            transcript_events=transcript_events, prompt_for_estimate=prompt_for_estimate,
+            transcript_events=transcript_events, transcript_usage_available=transcript_usage_available,
+            prompt_for_estimate=prompt_for_estimate,
             memory_flush_writable=memory_flush_writable, is_cli=is_cli,
         )
 
@@ -748,8 +763,10 @@ class HostKit:
         *,
         transcript: Sequence[Mapping[str, Any]] = (),
         context_window_tokens: int | None = None,
+        recovery_context_token_budget: int | None = None,
         transcript_bytes: int | None = None,
         transcript_events: Sequence[Mapping[str, Any]] | None = None,
+        transcript_usage_available: bool = True,
         prompt_for_estimate: str = "",
         memory_flush_writable: bool = True,
         is_cli: bool = False,
@@ -763,21 +780,33 @@ class HostKit:
         This is the native maintenance admission path. Supply active context-eligible
         chronological ``transcript_events`` and their actual serialized ``transcript_bytes``
         from one host storage snapshot. If events are omitted, visible ``transcript`` messages
-        are used for usage recovery. The host persists the returned session and serializes
+        are used for usage recovery. Set ``transcript_usage_available=False`` when
+        the host cannot supply reliable history for estimation. In that case
+        neither the events nor the visible messages contribute an estimate.
+        The host persists the returned session and serializes
         maintenance per session; this kit neither owns a turn queue nor guesses byte sizes.
         ``prompt_for_estimate`` is empty for maintenance, or the next input for a preflight
         projection. ``memory_flush_writable`` and ``is_cli`` describe the host runtime.
+        For an admitted overflow recovery, supply its positive ``recovery_context_token_budget``
+        once before compaction. This caps the model window and admits a checkpoint below
+        pressure thresholds while retaining the runtime and compaction-cycle guards.
         """
         window = (
             context_window_tokens
             if context_window_tokens is not None
             else DEFAULT_CONTEXT_WINDOW_TOKENS
         )
+        if recovery_context_token_budget is not None:
+            if type(recovery_context_token_budget) is not int or recovery_context_token_budget <= 0:
+                raise ValueError("recovery_context_token_budget must be a positive integer")
+            window = min(window, recovery_context_token_budget)
         recorded = session
         entry = dict(recorded.entry)
         if self._private_session(recorded):
             entry["incognito"] = True
         heartbeat = recorded.kind == "heartbeat" if is_heartbeat is None else is_heartbeat
+        if recovery_context_token_budget is not None and recorded.kind == "heartbeat":
+            heartbeat = True
         skip = resolve_memory_flush_runtime_skip(
             entry=entry, session_key=recorded.session_key,
             memory_flush_writable=memory_flush_writable, is_heartbeat=heartbeat, is_cli=is_cli,
@@ -786,18 +815,28 @@ class HostKit:
             return TurnRecord(session=recorded, flush_plan=None, flush_decision=skip)
         assert_current = self._flush_authority(session, assert_current)
         plan = self._flush_plan(window)
-        events = transcript_events if transcript_events is not None else tuple(
-            {"type": "message", "message": dict(message)} for message in transcript
-        )
+        events = transcript_events
+        if transcript_usage_available is not True:
+            events = ()
+        elif events is None:
+            events = tuple({"type": "message", "message": dict(message)} for message in transcript)
         accounting = resolve_memory_flush_runtime_accounting(
             entry=entry, plan=plan, context_window_tokens=window,
             transcript_events=events, transcript_byte_size=transcript_bytes,
+            transcript_usage_available=transcript_usage_available,
             prompt_for_estimate=prompt_for_estimate, session_key=recorded.session_key,
             identity=self._identity,
         )
         decision = accounting.decision
         entry = accounting.entry if accounting.entry is not None else entry
         recorded = replace(recorded, entry=entry)
+        # Recovery is its own trigger. Ordinary accounting only tests the cycle
+        # guard when either token or byte pressure has crossed the threshold.
+        if recovery_context_token_budget is not None and decision.reason in {"under_threshold", "missing_tokens"}:
+            if has_already_flushed_for_current_compaction(entry):
+                decision = replace(decision, reason="already_flushed", already_flushed=True)
+            else:
+                decision = replace(decision, should_flush=True, reason="recovery")
         if not decision.should_flush:
             return TurnRecord(session=recorded, flush_plan=plan, flush_decision=decision)
         # Re-resolve the date at preparation. Admission and the write may straddle midnight.
@@ -857,7 +896,7 @@ class HostKit:
     ) -> FlushRequest | None:
         """A flush run now, outside the token gate: a memory-remains extension (decision Q6).
 
-        Upstream has no forced flush; this serves a host action such as the Lab's ``/flush``.
+        This serves a host action such as the Lab's ``/flush``. Use :meth:`prepare_flush` for overflow recovery.
         It leaves the token snapshot alone and keeps the guards a forced run must not skip:
         incognito and heartbeat sessions never flush, and a compaction cycle that already flushed (or failed
         three times) returns ``None`` (``has_already_flushed_for_current_compaction``). Otherwise
