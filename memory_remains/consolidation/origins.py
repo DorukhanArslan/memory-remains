@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
@@ -12,7 +13,7 @@ from contextlib import ExitStack, closing, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from threading import Lock
+from threading import Lock, get_ident
 from typing import Literal, Protocol
 from weakref import finalize
 
@@ -242,6 +243,22 @@ class _OriginRoute:
         return self.path
 
 
+def _execution_owner() -> tuple[int, int | None]:
+    # Contexts propagate into asyncio tasks and can be copied to other threads.
+    # Neither should inherit a live parent operation's database choice.
+    try:
+        task = asyncio.current_task()
+    except RuntimeError:
+        task = None
+    return get_ident(), id(task) if task is not None else None
+
+
+@dataclass
+class _DispatchedOrigins:
+    owner: tuple[int, int | None]
+    routes: dict[str, _OriginRoute]
+
+
 class MemoryEntryOriginLedger:
     """The origins ledger of a set of agents; ``path_for_agent`` names each agent's database."""
 
@@ -253,13 +270,17 @@ class MemoryEntryOriginLedger:
     ) -> None:
         self._path_for_agent = path_for_agent
         self._indexed_promotion_keys = indexed_promotion_keys
-        self._routes: ContextVar[dict[str, _OriginRoute] | None] = ContextVar("origin_routes", default=None)
+        self._routes: ContextVar[_DispatchedOrigins | None] = ContextVar("origin_routes", default=None)
 
     # -- connections --------------------------------------------------------------------
 
+    def _active_routes(self) -> dict[str, _OriginRoute]:
+        current = self._routes.get()
+        return current.routes if current is not None and current.owner == _execution_owner() else {}
+
     def database_path(self, agent_id: str) -> Path:
-        active = self._routes.get()
-        if active is not None and agent_id in active:
+        active = self._active_routes()
+        if agent_id in active:
             return active[agent_id].checked_path()
         return Path(self._path_for_agent(agent_id))
 
@@ -267,7 +288,7 @@ class MemoryEntryOriginLedger:
     def _dispatch(self, agent_ids: Iterable[str]) -> Iterator[None]:
         """Select each host database once for a compound operation and its nested calls."""
         agents = tuple(dict.fromkeys(agent_ids))
-        previous = self._routes.get() or {}
+        previous = self._active_routes()
         if all(agent in previous for agent in agents):
             yield
             return
@@ -277,7 +298,7 @@ class MemoryEntryOriginLedger:
                 route = _OriginRoute(self.database_path(agent).resolve())
                 route.checked_path()
                 selected[agent] = route
-        token = self._routes.set(selected)
+        token = self._routes.set(_DispatchedOrigins(_execution_owner(), selected))
         try:
             yield
         finally:
@@ -286,13 +307,13 @@ class MemoryEntryOriginLedger:
             selected.clear()
 
     def _check_route(self, agent_id: str) -> None:
-        route = (self._routes.get() or {}).get(agent_id)
+        route = self._active_routes().get(agent_id)
         if route is not None:
             route.checked_path()
 
     def _open_write(self, agent_id: str) -> sqlite3.Connection:
         path = self.database_path(agent_id)
-        route = (self._routes.get() or {}).get(agent_id)
+        route = self._active_routes().get(agent_id)
         if route is not None and route.identity is not None:
             db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=30)
         else:
