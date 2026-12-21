@@ -135,6 +135,10 @@ Deep dreaming writes to the workspace's top-level `MEMORY.md`. Use a regular UTF
 
 If the note changes during model planning, a deep sweep can discard the rewrite and append a deterministic section to the current note. Standalone consolidation rejects a stale plan. Only the deterministic append can retry in place when the directory blocks atomic replacement. It checks the existing handle and original bytes before writing. In-place writes can still be interrupted by a crash. Coordinate other writers with the workspace lock because a separate process can change the file after the final check.
 
+A consolidation can reserve the source sessions for a replacement entry before writing the note. If publication is canceled, the SDK only undoes rows it still owns. A replaced ledger or another writer's SQLite commit can prevent the rollback, even when that writer changed an unrelated row. In that case cleanup raises an error and keeps the uncertain lineage. Check the note and ledger together before retrying.
+
+Direct callers of `reserve_memory_entry_origins()` can call the returned rollback once after a canceled write. Call `rollback.close()` after successful or uncertain publication to release the database handles and retain the rows. The built-in consolidation path handles both outcomes.
+
 ### Which files count as evidence?
 
 For a search hit to count as a short-term recall, its final filename must match a daily note or a session corpus file. Daily notes use ASCII digits in `YYYY-MM-DD.md` or `YYYY-MM-DD-label.md`. Pass the filename alone or a path under `memory/`, including nested folders. Dreaming reports under `memory/dreaming/` are excluded. A directory named `2026-12-04.md` does not qualify a file named `other.md` inside it.
