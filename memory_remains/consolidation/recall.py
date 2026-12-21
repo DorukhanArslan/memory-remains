@@ -46,6 +46,7 @@ from memory_remains.consolidation.store import (
     truncate_short_term_snippet,
     write_recall_store,
 )
+from memory_remains.current_time import resolve_date_timestamp_ms
 
 DREAMING_SIGNAL_PHASES = frozenset({"light", "rem"})
 
@@ -250,6 +251,9 @@ def record_short_term_recalls(
     Contaminated dreaming snippets are skipped. A path outside the workspace is skipped (a
     memory-remains hardening). Returns the number of entries written.
 
+    A numeric clock outside the JavaScript Date range falls back to the current time once
+    per recording. A nonnumeric clock cannot authorize an update.
+
     Host events (``on_event``, :mod:`memory_remains.consolidation.host_events`): after the recall store is
     written, a ``memory.recall.recorded`` event lists the admitted hits (never for the ``grounded``
     signal), and a ``memory.recall.skipped`` event the memory hits outside the short-term paths
@@ -292,6 +296,10 @@ def record_short_term_recalls(
     )
     if not relevant and not skipped_hits:
         return 0
+    # Resolve one clock for the store, local day, session lineage and both host events.
+    if isinstance(now_ms, bool) or not isinstance(now_ms, (int, float)):
+        raise TypeError("now_ms must be a numeric timestamp")
+    now_ms = resolve_date_timestamp_ms(now_ms)
     source_sessions: dict[str, set[str]] = {}
     if origins is not None:
         for result in chain(relevant, skipped_hits):
