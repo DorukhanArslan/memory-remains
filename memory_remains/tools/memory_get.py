@@ -28,7 +28,7 @@ from __future__ import annotations
 import copy
 import math
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -149,6 +149,7 @@ def execute_memory_get_tool(
     agent_session_key: str | None = None,
     sandboxed: bool | None = None,
     execution: MemoryToolDeadlineContext | None = None,
+    on_memory_read: Callable[[Path], None] | None = None,
 ) -> dict:
     """Run ``memory_get`` on raw tool-call params (the model's arguments).
 
@@ -170,6 +171,7 @@ def execute_memory_get_tool(
         agent_session_key=agent_session_key,
         sandboxed=sandboxed,
         execution=execution,
+        on_memory_read=on_memory_read,
     )
 
 
@@ -267,6 +269,7 @@ def memory_get(
     agent_session_key: str | None = None,
     sandboxed: bool | None = None,
     execution: MemoryToolDeadlineContext | None = None,
+    on_memory_read: Callable[[Path], None] | None = None,
 ) -> dict:
     """The tool body (``createMemoryGetTool`` + ``memory-read-tool.ts``).
 
@@ -274,21 +277,36 @@ def memory_get(
     ``code``); ``corpus=wiki`` and ``corpus=all`` add the per-corpus ``corpora``
     metadata. Wiki and combined reads share one absolute 30 s deadline; the
     built-in-only read follows the native unguarded file-reader path.
+    The trusted ``on_memory_read`` callback receives the admitted canonical file
+    only when a successful primary result is returned.
     """
     supplements = supplements or []
     requested_path = js_trim(path)
+    # The model's path and any supplement result are insufficient evidence.
+    # Capture the primary reader's admitted file, then observe it on success.
+    primary: list[Path] = []
+
     def read() -> dict:
         return _read_builtin(
             config, path=path, from_line=from_line, lines=lines, extra_paths=extra_paths,
+            capture_path=primary.append if on_memory_read is not None else None,
         )
+
+    def observed(result: dict) -> dict:
+        if primary and on_memory_read is not None and result.get("status") == "ok":
+            on_memory_read(primary[0])
+        return result
 
     if corpus not in {"all", "wiki"}:
         try:
-            return read()
+            return observed(read())
         except Exception as exc:
             return _read_failure(requested_path, exc)
 
+    selected_primary = False
+
     def guarded(signal: CancellationSignal, _control: Any) -> dict:
+        nonlocal selected_primary
         memory_box: dict[str, Any] = {}
         memory_done = threading.Event()
         if corpus == "all":
@@ -322,6 +340,7 @@ def memory_get(
         memory = memory_box["attempt"]
         memory_result, wiki_result = memory.value, wiki.value
         if memory_result is not None and memory_result.get("status") != "not_found":
+            selected_primary = True
             result = memory_result
         elif wiki_result is not None:
             result = wiki_result
@@ -331,12 +350,17 @@ def memory_get(
             result = {"status": "error", "path": requested_path, "text": ""}
         return {**result, **compose_memory_corpus_metadata([memory, wiki])}
 
-    return run_memory_corpus_deadline("memory_get", guarded, context=execution)
+    result = run_memory_corpus_deadline("memory_get", guarded, context=execution)
+    try:
+        return observed(result) if selected_primary else result
+    except Exception as exc:
+        return _read_failure(requested_path, exc)
 
 
 def _read_builtin(
     config: MemoryConfig, *, path: str, from_line: int | None, lines: int | None,
     extra_paths: Sequence[str | Path | Mapping[str, str]] = (),
+    capture_path: Callable[[Path], None] | None = None,
 ) -> dict:
     """``readAgentMemoryFile`` -> ``readMemoryFile``; a refusal or an OS error raises."""
     # memory_search session hits (`sessions/<agent>/*.jsonl` and
@@ -348,7 +372,7 @@ def _read_builtin(
             config.workspace_dir, path, extra_paths,
         )
         rel_path = admitted.rel_path
-        raw = read_memory_file_bytes(admitted)
+        raw = read_memory_file_bytes(admitted, capture_path=capture_path)
         if raw is None:
             return _not_found(rel_path)
         # Buffer.toString("utf-8"): no newline translation, invalid bytes replaced.

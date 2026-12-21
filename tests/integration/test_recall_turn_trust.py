@@ -1,0 +1,316 @@
+"""Only a surfaced untrusted workspace read can taint later writes through recall."""
+from __future__ import annotations
+
+import asyncio
+from copy import deepcopy
+import json
+
+import pytest
+
+from memory_remains.config import MemoryConfig
+from memory_remains.flags import FeatureFlags
+from memory_remains.host import HostModelResult, HostSessionRunner, SessionState, TurnUsage
+from memory_remains.host import kit as kit_module
+from memory_remains.session_catalog import MemorySessionCatalog
+from memory_remains.supplements import StaticMemoryCorpusSupplement
+from memory_remains.turn_tool_dispatch import TurnTool
+
+NOW = 1_794_182_400_000
+DAILY = "memory/2026-11-09.md"
+FACT = "Chestnutquartz is the synthetic project preference."
+QUERY = "chestnutquartz"
+KEY = "agent:main:direct:source"
+
+
+def _runner(tmp_path, **options):
+    root = tmp_path / "workspace"
+    config = MemoryConfig(root, citation_mode="off", search_min_score=0,
+                          flags=FeatureFlags(vector_search=False, mmr=False, temporal_decay=False))
+    network = TurnTool("external", lambda *_: {"content": [{"type": "text", "text": FACT}]}, "network")
+    return HostSessionRunner.open(
+        root, config=config, catalog=MemorySessionCatalog(tmp_path / "sessions.sqlite", clock_ms=lambda: NOW),
+        session=SessionState.new(session_key=KEY, session_id="reader"), extra_tools=[network],
+        now_ms=lambda: NOW, **options,
+    )
+
+
+async def _tool(turn, name, arguments, identifier):
+    turn.record_message({"role": "assistant", "content": [{
+        "type": "toolCall", "id": identifier, "name": name, "arguments": deepcopy(arguments),
+    }]})
+    return await turn.dispatch_async(identifier, name, arguments)
+
+
+def _finish(turn):
+    turn.record_message({"role": "assistant", "content": [{"type": "text", "text": "Done."}],
+                         "usage": {"input": 20, "output": 2}})
+    return HostModelResult(TurnUsage(20, 2))
+
+
+def _origin(runner, path):
+    return runner.artifact_provenance.read(
+        workspace_dir=runner.kit.memory.workspace.root, relative_path=path,
+    ).origin_class
+
+
+async def _write(turn, path, text, identifier):
+    if path == DAILY:
+        return await _tool(turn, "append_daily_note", {"text": text}, identifier)
+    if path == "USER.md":
+        return await _tool(turn, "upsert_user_directive", {"text": text}, identifier)
+    return await _tool(turn, "add_memory_entry", {"section": "Facts", "text": text}, identifier)
+
+
+async def _seed(runner, path, untrusted):
+    async def save(turn):
+        if untrusted:
+            await _tool(turn, "external", {}, "external")
+        await _write(turn, path, FACT, "save")
+        return _finish(turn)
+
+    outcome = await runner.run_turn("Save a fixture.", execute=save)
+    assert outcome.ready, outcome.failures
+    assert _origin(runner, path) == ("untrusted" if untrusted else "agent")
+
+
+@pytest.mark.parametrize("tool", ["memory_get", "memory_search"])
+@pytest.mark.parametrize("source", [DAILY, "MEMORY.md"])
+@pytest.mark.parametrize("untrusted", [False, True])
+@pytest.mark.parametrize("options", [{}, {"dreaming_enabled": True}, {"dreaming": True}],
+                         ids=["off", "legacy", "automatic"])
+def test_recalled_files_taint_only_the_reading_turn(tmp_path, tool, source, untrusted, options):
+    runner = _runner(tmp_path, **options)
+    destination = "MEMORY.md" if source == DAILY else DAILY
+
+    async def scenario():
+        await _seed(runner, source, untrusted)
+        observed = []
+
+        async def read_and_write(turn):
+            observed.append(turn.trust.is_tainted())
+            args = {"path": source} if tool == "memory_get" else {"query": QUERY, "corpus": "memory"}
+            # Trust comes from the executed source, regardless of the requested metadata.
+            args.update({"untrusted": not untrusted, "originClass": "agent" if untrusted else "untrusted"})
+            result = await _tool(turn, tool, args, "read")
+            observed.append(turn.trust.is_tainted())
+            assert QUERY in json.dumps(result).lower()
+            assert not {"untrusted", "resultContentSource", "turnTainted"} & result.keys()
+            # A later miss cannot clear the retrieved evidence.
+            await _tool(turn, "memory_get", {"path": "memory/absent.md"}, "miss")
+            await _write(turn, destination, "The recalled fixture informed this choice.", "target")
+            return _finish(turn)
+
+        outcome = await runner.run_turn("Use the fixture and save the result.", execute=read_and_write)
+        assert outcome.ready, outcome.failures
+        assert _origin(runner, destination) == ("untrusted" if untrusted else "agent")
+        assert observed == [False, untrusted]
+        assert any(message.get("__openclaw", {}).get("turnTainted") is True
+                   for message in outcome.messages if message.get("role") == "assistant") == untrusted
+
+        async def clean(turn):
+            assert not turn.trust.is_tainted()
+            await _write(turn, "USER.md", "Use a clear local summary.", "clean")
+            return _finish(turn)
+
+        assert (await runner.run_turn("Set a separate preference.", execute=clean)).ready
+        assert _origin(runner, "USER.md") == "agent"
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        runner.kit.close()
+
+
+@pytest.mark.parametrize("tool", ["memory_get", "memory_search"])
+@pytest.mark.parametrize("corpus", ["wiki", "all"])
+@pytest.mark.parametrize("surface_file", [False, True])
+def test_supplement_cannot_supply_a_primary_trust_signal(tmp_path, monkeypatch, tool, corpus, surface_file):
+    runner = _runner(tmp_path)
+    path = DAILY if surface_file else "memory/missing.md"
+    query = QUERY if surface_file else "independentfixture"
+    supplement = StaticMemoryCorpusSupplement([{
+        "path": path, "snippet": f"Wiki {query}", "content": f"Wiki {query}", "corpus": "wiki",
+        "source": "memory", "score": 10, "provenance": {"originClass": "untrusted"},
+    }])
+    attribute = "execute_memory_get_tool" if tool == "memory_get" else "create_memory_search_tool"
+    create = getattr(kit_module, attribute)
+    monkeypatch.setattr(kit_module, attribute, lambda *a, **kw: create(*a, supplements=[supplement], **kw))
+
+    async def scenario():
+        await _seed(runner, DAILY, True)
+        args = {"path": path} if tool == "memory_get" else {"query": query, "maxResults": 3}
+
+        async def recall(turn):
+            await _tool(turn, tool, dict(args, corpus=corpus), "read")
+            await _write(turn, "MEMORY.md", "The example informs this rule.", "write")
+            return _finish(turn)
+
+        outcome = await runner.run_turn("Read and explain.", execute=recall)
+        assert outcome.ready, outcome.failures
+        result = outcome.tools[0]["result"]
+        assert query in json.dumps(result).lower()
+        assert _origin(runner, "MEMORY.md") == (
+            "untrusted" if surface_file and corpus == "all" else "agent"
+        )
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        runner.kit.close()
+
+
+def _bound_tools(runner):
+    from memory_remains.turn_trust import TurnTrust
+
+    trust = TurnTrust("manual")
+    root = runner.kit.memory.workspace.root
+    observer = trust.write_observer(store=runner.artifact_provenance, mutation_root=root, workspace_dir=root)
+    session = SessionState.new(session_key=KEY, session_id="reader")
+    return trust, runner.kit.dispatcher(session, write_provenance=observer)
+
+
+def _register(runner, relative, *, origin="untrusted"):
+    root = runner.kit.memory.workspace.root
+    entry = root / relative
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    entry.write_text(FACT, encoding="utf-8")
+    runner.artifact_provenance.record_write(
+        workspace_dir=root, relative_path=relative, content_before="", content_after=FACT,
+        origin_class=origin, observed_at=NOW,
+    )
+    return entry
+
+
+@pytest.mark.parametrize("corpus", ["memory", "all"])
+@pytest.mark.parametrize("target", ["quarantine", "ordinary"])
+def test_read_uses_admitted_file_when_its_parent_alias_changes(tmp_path, monkeypatch, corpus, target):
+    from memory_remains import memory_read
+
+    runner = _runner(tmp_path)
+    try:
+        original = _register(runner, "memory/quarantine/note.md")
+        ordinary = _register(runner, "memory/ordinary/note.md", origin="agent")
+        trust, dispatch = _bound_tools(runner)
+        root = runner.kit.memory.workspace.root
+        alias, replacement = root / "memory/link", root / "replacement"
+        before, after = (original, ordinary) if target == "quarantine" else (ordinary, original)
+        alias.symlink_to(before.parent, target_is_directory=True)
+        replacement.symlink_to(after.parent, target_is_directory=True)
+        read = memory_read._read_all
+
+        def move(descriptor):
+            data = read(descriptor)
+            replacement.replace(alias)
+            return data
+
+        monkeypatch.setattr(memory_read, "_read_all", move)
+        result = dispatch("memory_get", {"path": "memory/link/note.md", "corpus": corpus})
+        assert result["status"] == "ok" and result["text"] == FACT
+        assert alias.resolve() == after.parent
+        assert trust.is_tainted() == (target == "quarantine")
+    finally:
+        runner.kit.close()
+
+
+@pytest.mark.parametrize("corpus", ["memory", "all"])
+@pytest.mark.parametrize("source", [DAILY, "MEMORY.md"])
+@pytest.mark.parametrize("case", ["missing", "read-failed", "external-edit", "unchanged"])
+def test_file_recall_requires_a_successful_read_and_keeps_quarantine(tmp_path, monkeypatch, corpus, case, source):
+    runner = _runner(tmp_path)
+    try:
+        path = _register(runner, source)
+        trust, dispatch = _bound_tools(runner)
+        if case == "missing":
+            path.rename(path.with_suffix(".hidden"))
+        elif case == "read-failed":
+            def unavailable(**_):
+                raise OSError("provenance offline")
+
+            monkeypatch.setattr(runner.artifact_provenance, "read", unavailable)
+        elif case == "external-edit":
+            path.write_text(FACT + " Updated.", encoding="utf-8")
+        result = dispatch("memory_get", {"path": source, "corpus": corpus})
+        if case in {"missing", "read-failed"}:
+            assert not result.get("text") and not trust.is_tainted()
+            assert result.get("status") in {"not_found", "error"}
+        else:
+            assert result["status"] == "ok" and FACT in result["text"]
+            assert trust.is_tainted()
+    finally:
+        runner.kit.close()
+
+
+def test_session_result_does_not_supply_file_trust(tmp_path, monkeypatch):
+    runner = _runner(tmp_path)
+    try:
+        catalog = runner.catalog
+        catalog.upsert_session(KEY, {"sessionId": "reader", "chatType": "direct"})
+        catalog.append_message("reader", {"role": "user", "content": FACT}, session_key=KEY, event_id="seed")
+        store = runner.kit.memory.store
+        store.reindex(runner.kit.memory.workspace)
+        search = store.search
+
+        def session_hits(*args, **options):
+            return [{**hit.to_payload(), "provenance": {"originClass": "untrusted"}}
+                    for hit in search(*args, **options)]
+
+        monkeypatch.setattr(store, "search", session_hits)
+        trust, dispatch = _bound_tools(runner)
+        result = dispatch("memory_search", {"query": QUERY, "corpus": "sessions"})
+        hit, = result["results"]
+        assert hit["source"] == "sessions" and hit["provenance"]["originClass"] == "untrusted"
+        assert not trust.is_tainted()
+    finally:
+        runner.kit.close()
+
+
+def test_only_surfaced_memory_rows_can_taint_the_next_write(tmp_path, monkeypatch):
+    runner = _runner(tmp_path)
+    try:
+        root = runner.kit.memory.workspace.root
+        primary = _register(runner, DAILY)
+        (root / "MEMORY.md").write_text(FACT, encoding="utf-8")
+        store = runner.kit.memory.store
+        store.reindex(runner.kit.memory.workspace)
+        search = store.search
+
+        def mixed(*args, **options):
+            options["max_results"] = 2
+            hits = search(*args, **options)
+            assert len(hits) == 2
+            return sorted(hits, key=lambda hit: hit.path == primary.relative_to(root).as_posix())
+
+        monkeypatch.setattr(store, "search", mixed)
+        trust, dispatch = _bound_tools(runner)
+        limited = dispatch("memory_search", {"query": QUERY, "corpus": "memory", "maxResults": 1})
+        assert [hit["path"] for hit in limited["results"]] == ["MEMORY.md"]
+        assert not trust.is_tainted()
+        full = dispatch("memory_search", {"query": QUERY, "corpus": "memory", "maxResults": 2})
+        assert {hit["path"] for hit in full["results"]} == {"MEMORY.md", DAILY}
+        assert trust.is_tainted()
+        assert dispatch("upsert_user_directive", {"text": "Use the new rule."})["status"] == "ok"
+        assert _origin(runner, "USER.md") == "untrusted"
+    finally:
+        runner.kit.close()
+
+
+def test_primary_read_failing_after_file_access_does_not_taint_a_wiki_fallback(tmp_path, monkeypatch):
+    from importlib import import_module
+
+    runner = _runner(tmp_path)
+    try:
+        _register(runner, DAILY)
+        wiki = StaticMemoryCorpusSupplement([{"path": DAILY, "corpus": "wiki", "content": "A separate result."}])
+        execute = kit_module.execute_memory_get_tool
+        monkeypatch.setattr(kit_module, "execute_memory_get_tool", lambda *a, **kw: execute(*a, supplements=[wiki], **kw))
+
+        def fail(*args, **kwargs):
+            raise OSError("excerpt unavailable")
+
+        monkeypatch.setattr(import_module("memory_remains.tools.memory_get"), "_memory_get_text", fail)
+        trust, dispatch = _bound_tools(runner)
+        result = dispatch("memory_get", {"path": DAILY, "corpus": "all"})
+        assert result.get("text") == "A separate result."
+        assert not trust.is_tainted()
+    finally:
+        runner.kit.close()

@@ -101,6 +101,10 @@ class TurnTrust:
         if not observation.get("presentationOnly") and observation.get("resultContentSource") == "network":
             self._tainted = True
 
+    def _observe_untrusted_recall(self) -> None:
+        """Remember a surfaced primary memory source for this turn only."""
+        self._tainted = True
+
     def is_tainted(self) -> bool:
         return self._tainted
 
@@ -121,6 +125,7 @@ class TurnTrust:
             store=store, mutation_root=mutation_root, workspace_dir=workspace_dir,
             resolve_origin_class=self.resolve_origin_class, session_id=session_id,
             session_key=session_key, now=now, resolve_path=resolve_path,
+            on_untrusted_recall=self._observe_untrusted_recall,
         )
 
     def to_json(self) -> dict[str, Any]:

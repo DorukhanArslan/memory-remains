@@ -66,6 +66,14 @@ The code belongs to the backend exception. Similar text in a provider message or
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
 
+## Trust after explicit recall
+
+`HostSessionRunner` carries file trust into later writes on the same turn. If `memory_get` reads a quarantined file, or `memory_search` returns a tracked file hit with untrusted provenance, subsequent tracked writes inherit that status. A later miss cannot clear it. The next user turn starts with its own trust state. Both tools keep their usual result format.
+
+A session hit, a wiki supplement or a result filtered out by the search limit cannot establish file provenance. Search uses the indexed provenance of the surfaced result. A direct read checks the admitted file against the host's ledger. Changing a quarantined file outside the tracked writer does not remove its quarantine.
+
+For direct `HostKit` calls, bind the same `TurnTrust.write_observer(...)` to reads and writes through `kit.dispatcher(session, write_provenance=observer)`. Create a fresh trust owner for each new user turn. This protection works with either Dreaming option and when both are off.
+
 ## Project memory
 
 Pass trusted project IDs in `active_project_keys` when you open the kit. A tagged entry in `MEMORY.md` or `USER.md` reaches the prompt only when all its keys are active. Untagged entries remain visible.
