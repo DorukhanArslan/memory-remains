@@ -2,6 +2,10 @@
 
 Choose a private identity before the first turn. Give each person a separate workspace and catalog. Workspace notes are shared by conversations that can access that workspace.
 
+## Add personal instructions
+
+A host that intentionally shares a workspace can bind a private turn to a [verified personal USER.md](personal_profiles.md). Keep identity resolution, session authorization and the catalog in the trusted host.
+
 ## Store a private conversation in memory
 
 Use a fresh session ID and an incognito key. Pass the key on every transcript operation so the catalog can distinguish private and durable conversations even if two IDs collide.
@@ -46,3 +50,11 @@ Private sessions skip automatic and forced flushes. Resetting one preserves its 
 An independent visibility reader can veto recording even when the workspace catalog permits it. The search checks privacy again when its queued recall worker starts. Serialize external permission changes with your own requests when you need a transaction across separate systems. An earlier authorized write remains committed when a later operation is denied.
 
 These safeguards describe SDK host behavior. The [pinned OpenClaw search tool](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/tools.ts#L448-L478) submits surfaced primary hits when Dreaming is enabled. That code alone does not establish how a Gateway chooses a private session's store.
+
+## Deletion and session-derived recall
+
+When a host submits a memory hit derived from a conversation to `record_short_term_recalls`, supply its `sessionOrigin` and the same `origins` ledger used for Forget. A hit without a session origin remains anonymous. For compatibility, a call without a ledger still accepts a supplied origin as an anonymous hit. Forget cannot follow that missing link.
+
+The host chooses the database. Inside that database, Forget, ingestion and recall compare agent IDs after trimming surrounding whitespace and converting to lowercase. Session IDs and punctuation stay distinct. Use the same database mapping for each spelling of an agent ID. The SDK never searches another database to find a matching owner.
+
+A deletion marker prevents a new recall entry and suppresses observer details for the forgotten source, including skipped hits. Paths outside the workspace are also omitted from recall events. These checks govern recording. A separately authorized search of a surviving shared note can still return it.
