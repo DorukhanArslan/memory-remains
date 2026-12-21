@@ -153,6 +153,7 @@ _LANGUAGE_STOP_WORDS = {
     "einen",
     "einer",
     "für",
+    "ich",
     "im",
     "in",
     "mit",
@@ -276,6 +277,22 @@ _PROTECTED_GLOSSARY = [
 
 
 
+def _visible_snippet(snippet: str) -> str:
+    """Separate visible text around complete recall annotations in a single pass."""
+    parts = []
+    start = 0
+    while (opening := snippet.find("<!--", start)) != -1:
+        closing = snippet.find("-->", opening + 4)
+        if closing == -1:
+            break
+        parts.append(snippet[start:opening])
+        start = closing + 3
+    if not parts:
+        return snippet
+    parts.append(snippet[start:])
+    return " ".join(parts)
+
+
 def derive_concept_tags(path: str, snippet: str, limit: int = MAX_CONCEPT_TAGS) -> list[str]:
     """Derive up to ``limit`` concept tags from a path basename and snippet.
 
@@ -286,7 +303,7 @@ def derive_concept_tags(path: str, snippet: str, limit: int = MAX_CONCEPT_TAGS) 
     normalized_limit = max(0, int(limit)) if math.isfinite(float(limit)) else MAX_CONCEPT_TAGS
     if normalized_limit == 0:
         return []
-    source = f"{Path(path).name} {snippet}"
+    source = f"{Path(path).name} {_visible_snippet(snippet)}"
     tags: list[str] = []
     for raw_token in _collect_glossary_matches(source):
         _push_normalized_concept_tag(tags, raw_token, normalized_limit, from_glossary=True)
