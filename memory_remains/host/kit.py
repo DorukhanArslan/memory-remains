@@ -417,8 +417,8 @@ class HostKit:
 
         ``initialize_agent_workspace`` with the kit's layout, templates and seed setting:
         upstream runs ``ensureAgentWorkspace`` on every reply
-        (src/auto-reply/reply/get-reply.ts:443-448), which is where BOOTSTRAP.md is reconciled
-        away once setup evidence appears.
+        (src/auto-reply/reply/get-reply.ts:443-448), which is where BOOTSTRAP.md is retired only
+        when setup evidence appears and the original template is unchanged.
         """
         return initialize_agent_workspace(
             self._root,
