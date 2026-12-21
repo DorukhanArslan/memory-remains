@@ -271,7 +271,7 @@ class HostTurn:
         self._runner = runner
         self.turn_id = turn_id
         self._publication_turn_id = publication_turn_id or turn_id
-        self._before_overflow_compaction: Callable[[Mapping[str, Any]], Awaitable[SessionState]] | None = None
+        self._before_overflow_compaction: Callable[[], Awaitable[SessionState]] | None = None
         self.session = session
         self.context = context
         self.flush_request = flush
@@ -857,6 +857,18 @@ class HostSessionRunner:
         if self._cancel_requested.is_set():
             raise asyncio.CancelledError("Host maintenance was cancelled")
 
+    def _assert_recovery_state(self, state: SessionState, turn_id: str) -> None:
+        """A checkpoint may not supersede a newer owner, cycle or flush decision."""
+        current = self.catalog.get_session_entry(state.session_key)
+        if current is None or current.get("sessionId") != state.session_id:
+            raise RuntimeError("The session changed during overflow recovery")
+        lifecycle = current.get(_STATE, {})
+        if (lifecycle.get("lastTurnId") != turn_id
+                or lifecycle.get("kind", self.session.kind) != state.kind
+                or current.get("compactionCount", 0) != state.entry.get("compactionCount", 0)
+                or current.get("memoryFlush") != state.entry.get("memoryFlush")):
+            raise RuntimeError("The checkpoint authority changed during overflow recovery")
+
     def _assert_publication_owner(self, pending: Mapping[str, Any]) -> None:
         ledger = self.kit.memory.store.artifact_provenance
         if (pending["workspace"] != str(self.kit.memory.workspace.root.resolve())
@@ -1183,6 +1195,8 @@ class HostSessionRunner:
         """Run the real maintenance path; managed background owners reuse this custody."""
         def assert_flush_current() -> None:
             self._assert_maintenance_current()
+            if recovery_context_token_budget is not None:
+                self._assert_recovery_state(state, turn_id)
             self._ensure_memory_intent(state, turn_id=turn_id, runtime_admission=runtime_admission)
 
         try:
@@ -1472,7 +1486,11 @@ class HostSessionRunner:
                             raise RuntimeError("Overflow recovery requires an admitted turn")
                         if _memory_publication(turn._receipts, None) == "uncertain":
                             raise RuntimeError("Reconcile the foreground write before compacting")
-                        state = capture.state = turn.session
+                        # A long-running model may return after another writer
+                        # records a checkpoint or changes the session kind.
+                        state, snapshot, _ = self._load(create=False)
+                        turn.session = capture.state = state
+                        recovery_start = state
                     # A required checkpoint runs under the foreground owner, even
                     # when the host schedules ordinary post-turn work in the background.
                     try:
@@ -1488,8 +1506,16 @@ class HostSessionRunner:
                         state = capture.state
                         flush_outcome = capture.flush
                         if recovery:
-                            turn.session = state
                             self._active_turn = turn
+                            try:
+                                self._assert_recovery_state(recovery_start, turn_id)
+                            except RuntimeError:
+                                # Final settlement must preserve the changed
+                                # cycle even when a stale dispatch was refused.
+                                state, _, _ = self._load(create=False)
+                                turn.session = capture.state = state
+                                raise
+                            turn.session = state
                         if self._intent_turn_id == turn_id:
                             # Commit the private write and its cycle before summarization.
                             self._persist(state, needs_index=True, turn_id=turn_id,
@@ -1507,7 +1533,7 @@ class HostSessionRunner:
 
                 allow_checkpoint = execute_flush is not None and not interrupted
                 if allow_checkpoint:
-                    overflow_checkpoint = partial(checkpoint_before_compaction, recovery=True)
+                    overflow_checkpoint = partial(checkpoint_before_compaction, None, recovery=True)
 
                 preflight, checkpoints = await execute.prepare_admission(
                     self, state, turn_id, user["content"], prompt_owner.system_prompt, queued_history=queued_history,
