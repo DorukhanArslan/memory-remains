@@ -228,3 +228,30 @@ def test_late_file_change_is_not_accepted(workspace, mode):
     catalog.on_recheck = change
     assert [f.content for f in users(build(workspace, catalog))] == [SHARED]
     assert catalog.released == 1
+
+
+@pytest.mark.parametrize("point", ["status", "batch", "filter"])
+def test_shared_and_personal_files_cannot_come_from_different_workspaces(workspace, point, monkeypatch):
+    from memory_remains.bootstrap import context
+
+    name = {
+        "status": "resolve_bootstrap_status",
+        "batch": "load_workspace_bootstrap_files",
+        "filter": "filter_bootstrap_files",
+    }[point]
+    callback = getattr(context, name)
+    original = workspace.with_name(workspace.name + "-original")
+
+    def rotate(*args, **kwargs):
+        value = callback(*args, **kwargs)
+        if not original.exists():
+            workspace.rename(original)
+            path = workspace / "users/alice/USER.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("other agent's private text")
+        return value
+
+    monkeypatch.setattr(context, name, rotate)
+    result = build(workspace, Catalog())
+    assert not any(f.personal_user for f in result.bootstrap_files)
+    assert "other agent" not in result.prompt_text

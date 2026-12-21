@@ -85,7 +85,8 @@ def _read_profile(
 
 
 def load_personal_user_bootstrap_file(
-    root: str | os.PathLike[str], profile: PersonalUserProfile, *, warn: Callable[[str], None] | None = None,
+    root: str | os.PathLike[str], profile: PersonalUserProfile, *,
+    expected_workspace: os.stat_result | None = None, warn: Callable[[str], None] | None = None,
 ) -> WorkspaceBootstrapFile | None:
     """Read one optional profile. Never retain a previous selection after a failure."""
     if not _valid(profile.profile_id):
@@ -93,6 +94,8 @@ def load_personal_user_bootstrap_file(
     try:
         directory = os.path.abspath(os.path.expanduser(root))
         workspace = os.stat(directory, follow_symlinks=False)
+        if expected_workspace is not None and not os.path.samestat(workspace, expected_workspace):
+            return None
         with profile.open_catalog() as catalog:
             if catalog.has_multiple_session_sharing_identities() is not True:
                 return None

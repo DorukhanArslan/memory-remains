@@ -192,12 +192,20 @@ def build_workspace_context(
         total_max_chars, DEFAULT_BOOTSTRAP_TOTAL_MAX_CHARS
     )
     effective_run_kind = run_kind or _default_run_kind(session_kind)
+    workspace_path = os.path.abspath(os.path.expanduser(root))
+    # Bind the host-selected workspace before any shared file or lifecycle
+    # lookup. A later occupant of the same path cannot supply this overlay.
+    workspace_identity = None
+    if personal_user is not None:
+        try:
+            workspace_identity = os.stat(workspace_path, follow_symlinks=False)
+        except OSError:
+            pass
     # resolveWorkspaceBootstrapStatus fails closed on upstream's retired JSON state
     # (WorkspaceStateMigrationRequiredError), like the upstream run's bootstrap routing.
     status = resolve_bootstrap_status(root, layout)
     setup_completed = is_workspace_setup_completed(root)
     loaded = load_workspace_bootstrap_files(root, layout)
-    workspace_path = os.path.abspath(os.path.expanduser(root))
     loaded = [file.with_origin({"kind": "agent-workspace", "rootPath": workspace_path}) for file in loaded]
     filter_warnings: list[str] = []
     excluded = frozenset((exclude_files,) if isinstance(exclude_files, str) else exclude_files)
@@ -240,12 +248,14 @@ def build_workspace_context(
         has_completed_bootstrap_turn=has_completed_bootstrap_turn,
     )
     if (
-        personal_user is not None and not decision.skip_injection
+        personal_user is not None and workspace_identity is not None and not decision.skip_injection
         and session_kind in ("main", "direct") and effective_run_kind == "default" and context_mode == "full"
         and is_canonical_workspace and is_interactive_user_facing and has_bootstrap_file_access
         and USER_FILENAME in layout.load_order and USER_FILENAME not in excluded
     ):
-        personal = load_personal_user_bootstrap_file(workspace_path, personal_user, warn=filter_warnings.append)
+        personal = load_personal_user_bootstrap_file(
+            workspace_path, personal_user, expected_workspace=workspace_identity, warn=filter_warnings.append,
+        )
         if personal is not None:
             visible = filter_bootstrap_files(
                 [personal], root=root, layout=layout, session_kind=session_kind, setup_completed=setup_completed,
