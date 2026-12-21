@@ -107,6 +107,6 @@ The comparison is exact for JSON values. Arrays preserve order. Object keys comp
 
 ### Embedding response diagnostics
 
-The vector reader accepts a caller-supplied context. Use the constant provider context `openai embeddings failed` in the paired reader and the offline SDK request. The earlier run used `fixture` and exposed the Python exception name. This projection compares the actual provider code and the entire message. A missing code remains visible through the exception name. No values or character ranges are removed from either message. Test valid vectors, duplicate or invalid indices and mixed positional and indexed batches. The provider's live HTTP context, including the configured model, stays outside this comparison.
+The pinned vector reader takes a caller-supplied context. Its frozen call uses `fixture`. The offline Python adapter must return the exact constant prefix `openai embeddings failed: `. The Python projection rejects any other prefix, substitutes the caller label, and retains both original values in `raw`. The complete diagnostic suffix and the machine-readable error code must match exactly. The tests check that changing a character, code or adapter label fails comparison. A live provider's model, credentials and account state are outside this comparison.
 
 The initial observation files and mismatch hashes remain unchanged. A newly equal result still requires review. Invalid type, shape or order must fail before publication even when an upstream helper accepts a size that the local index cannot store.
