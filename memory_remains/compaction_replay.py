@@ -465,6 +465,7 @@ def read_openai_responses_compaction_window(
         not isinstance(window, dict)
         or window.get("state") != "ready"
         or not isinstance(window.get("output"), str)
+        or ("outputTokens" in window and not _is_safe_index(window["outputTokens"]))
     ):
         return None
     if (
@@ -561,10 +562,12 @@ def resolve_newest_openai_responses_compaction_replay(
             item = output[-1] if output else None
             if not output or not isinstance(item, dict) or item.get("type") != "compaction":
                 return {"owner": message, "mode": "refresh-required"}
+            window = replay["compactedWindow"]
             return {
                 "owner": message,
                 "mode": "complete-window",
                 "output": output,
+                **({"outputTokens": window["outputTokens"]} if "outputTokens" in window else {}),
                 "item": item,
                 "replayIndex": (
                     _content_length(message) if retained else int(replay.get("replayIndex", 0))
@@ -882,6 +885,8 @@ def capture_openai_responses_compaction(
     capture_metadata: Mapping[str, Any] | None = None,
     compacted_output: list[Any] | None = None,
     egress_projection: EgressProjection | None = None,
+    *,
+    output_tokens: int | float = _MISSING,
 ) -> None:
     """``captureOpenAIResponsesCompaction``: write the checkpoint onto ``output["providerReplay"]``.
 
@@ -889,6 +894,7 @@ def capture_openai_responses_compaction(
     ``capture_metadata`` the fence is built from the model alone (no session or auth hash), as
     upstream does. Raises :class:`ResponsesCompactionCaptureError` for a ``compacted_output``
     that is invalid, does not survive egress, or exceeds the 16 MiB window ceiling.
+    For a complete window, ``output_tokens`` records the provider's non-negative output count.
     """
 
     metadata = (
@@ -933,6 +939,8 @@ def capture_openai_responses_compaction(
             "state": "ready",
             "output": js_json_stringify(compacted_output),
         }
+        if output_tokens is not _MISSING:
+            replay["compactedWindow"]["outputTokens"] = output_tokens
         if read_openai_responses_compaction_window(replay, model, egress_projection) is None:
             raise ResponsesCompactionCaptureError(
                 "Responses compact endpoint checkpoint is invalid or exceeds 16 MiB"
@@ -1207,7 +1215,10 @@ def _estimate_responses_content(
 
 
 def estimate_responses_input(
-    items: Sequence[Any], estimate: ReplayPressureEstimator
+    items: Sequence[Any],
+    estimate: ReplayPressureEstimator,
+    *,
+    compaction_output_tokens: int | float | None = None,
 ) -> int | float:
     """``estimateResponsesInput``: tokens of a Responses ``input`` array."""
 
@@ -1216,9 +1227,11 @@ def estimate_responses_input(
         if not isinstance(entry, dict):
             tokens += estimate.json(entry)
         elif entry.get("type") == "compaction" and isinstance(entry.get("encrypted_content"), str):
-            tokens += estimate.text(entry["encrypted_content"]) + estimate.json(
-                _without(entry, "encrypted_content")
-            )
+            # The saved count covers only the compaction item, including a legitimate zero.
+            usage = compaction_output_tokens
+            if usage is None:
+                usage = estimate.text(entry["encrypted_content"])
+            tokens += usage + estimate.json(_without(entry, "encrypted_content"))
         elif entry.get("type") == "message":
             tokens += estimate.json(_without(entry, "content")) + _estimate_responses_content(
                 entry["content"] if "content" in entry else UNDEFINED,
@@ -1717,7 +1730,9 @@ def resolve_compaction_replay_pressure(
     if checkpoint["family"] == "anthropic":
         prefix_tokens = estimate.text(checkpoint["summary"])
     elif checkpoint["mode"] == "complete-window":
-        prefix_tokens = estimate_responses_input(checkpoint["output"], estimate)
+        prefix_tokens = estimate_responses_input(
+            checkpoint["output"], estimate, compaction_output_tokens=checkpoint.get("outputTokens")
+        )
     else:
         prefix_tokens = estimate.text(checkpoint["item"]["encrypted_content"])
     measured = (
