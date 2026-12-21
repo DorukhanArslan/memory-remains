@@ -1,5 +1,7 @@
 # Workspace, bootstrap, compaction and automation
 
+> **Historical study.** The findings below describe the original SDK revision. See the [December 21 review](README.md) and [current records](host.json) for the latest assessment.
+
 [Eleven reviewed responsibilities](host.json) compare the merged SDK and the primary reference. The [four admission reviews](flush.json) add measurements on the real preflight runner. Use the named functions, line anchors and existing test paths in each record. The [probe report](../probes/findings.md) includes the paired prompt, expiry, alias and tool boundary cases. Treat the host's obligations as integration contracts. There is no blanket equivalence finding for a gateway or a running agent.
 
 ## Startup files

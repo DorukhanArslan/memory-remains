@@ -2,34 +2,38 @@
   {
     "id": "FLUSH-001",
     "domain": "flush",
-    "title": "A recovery budget independently triggers checkpoint admission",
-    "status": "PARTIAL",
+    "title": "An explicit recovery budget admits a checkpoint below the ordinary threshold",
+    "status": "STATICALLY_MATCHED",
     "severity": "P2",
-    "category": "incomplete",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:496"
     ],
     "python": [
-      "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:539",
-      "memory_remains/memory_flush.py#explain_memory_flush_trigger:627",
-      "memory_remains/host/kit.py#HostKit.request_flush:820"
+      "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:550",
+      "memory_remains/memory_flush.py#explain_memory_flush_trigger:651",
+      "memory_remains/host/kit.py#HostKit.request_flush:894",
+      "memory_remains/host/kit.py#HostKit.prepare_flush:765"
     ],
     "tests": [
       "audit/flush/observations.json",
       "tests/unit/test_flush_runtime_accounting.py",
-      "upstream:src/auto-reply/reply/agent-runner-memory.test.ts"
+      "upstream:src/auto-reply/reply/agent-runner-memory.test.ts",
+      "tests/unit/test_flush_recovery_budget.py"
     ],
     "expected": "OpenClaw starts the file flush before recovery compaction when a recovery budget is present, subject to earlier admission and cycle guards.",
-    "actual": "At one fresh token in a 128-token model with a recovery budget of 64, the native runner enters memory_flushing. The SDK automatic decision skips at the same reduced window. Both admit at 24 tokens. The SDK also exposes a separate explicit flush request.",
-    "trigger": "A host passes a reduced window into the automatic gate during provider overflow recovery and the regular token and size gates stay closed.",
-    "cause": "The native decision includes the presence of recoveryContextTokenBudget. SDK accounting accepts a window and lacks a recovery indicator. The explicit request method uses the default window and requires separate orchestration.",
-    "origin": "The pinned embedded candidate supplies this value in beforeRecoveryCompaction. The existing SDK request method describes forced flush as a host extension. This review does not date the first divergence.",
-    "reproduction": "Run audit.flush.replay and compare runtime/recovery-small with runtime/recovery-at. Inspect src/auto-reply/reply/agent-runner-embedded-candidate.ts lines 132 through 158 at the pin.",
-    "impact": "An automatic-only adapter can omit a checkpoint opportunity before recovery. The replay stops before preparation and establishes no data loss.",
-    "recommendation": "Document the recovery-specific host callback and verify how it forwards the admitted budget, session identity, once-per-turn limit and prior-cycle state before deciding on a product change.",
+    "actual": "The host passes a positive recovery_context_token_budget to prepare_flush. It takes the smaller window and permits recovery when ordinary pressure is low or unknown. The raw accounting helper remains an ordinary gate.",
+    "trigger": "A provider has admitted overflow recovery and the host requests a checkpoint before compaction.",
+    "cause": "The recovery indicator is an input to the host admission method. The original replay reduces the accounting window without forwarding this indicator.",
+    "origin": "PR #160 added the recovery budget to HostKit.prepare_flush.",
+    "reproduction": "Run test_admitted_recovery_uses_the_smaller_window and compare the decisions at 1 and 24 tokens with the pinned runtime/recovery-small and runtime/recovery-at rows.",
+    "impact": "The explicit host call restores this checkpoint opportunity. Admission alone gives no guarantee about later writes or provider execution.",
+    "recommendation": "Pass the admitted budget and current session to prepare_flush. Keep the privacy, cycle, authority and cancellation guards.",
     "complexity": "M",
-    "regression": "Exercise recovery below the normal gate, a repeated attempt in one turn, a replaced session, a prior successful flush and cancellation before the provider starts."
+    "regression": "Exercise recovery below the normal gate, a repeated attempt in one turn, a replaced session, a prior successful flush and cancellation before the provider starts.",
+    "reviewOutcome": "corrected",
+    "verification": "HostKit.prepare_flush admits both recovery-small and recovery-at with a 128-token window and a 64-token budget, matching the pinned runner. A smaller ordinary window alone still skips at one token."
   },
   {
     "id": "FLUSH-002",
@@ -44,25 +48,29 @@
       "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:496"
     ],
     "python": [
-      "memory_remains/memory_flush.py#build_memory_flush_plan_from_config:281",
+      "memory_remains/memory_flush.py#build_memory_flush_plan_from_config:282",
       "memory_remains/current_time.py#resolve_user_timezone:64",
-      "memory_remains/host/kit.py#HostKit.__init__:239",
-      "memory_remains/host/kit.py#HostKit._flush_plan:1153"
+      "memory_remains/host/kit.py#HostKit.__init__:246",
+      "memory_remains/host/kit.py#HostKit._flush_plan:1229",
+      "memory_remains/host/kit.py#HostKit.prepare_flush:765"
     ],
     "tests": [
       "audit/flush/observations.json",
-      "tests/unit/test_memory_flush_plan.py"
+      "tests/unit/test_memory_flush_plan.py",
+      "tests/unit/test_flush_recovery_budget.py"
     ],
     "expected": "An absent or invalid user timezone falls back to the host zone when selecting the file date.",
-    "actual": "At 01:00 UTC on January 1, 2025 the Honolulu host selected memory/2024-12-31.md. The raw SDK configuration helper selected memory/2025-01-01.md. Applying the SDK host timezone resolver before plan construction matched all three paths. Clock text matched on all eleven explicit-host fixtures.",
+    "actual": "The raw configuration helper selects memory/2025-01-01.md for the three Honolulu cases. HostKit given the correct host zone selects memory/2024-12-31.md in each, matching the pin.",
     "trigger": "A missing, blank or invalid configured zone with a non-UTC host on another calendar day.",
     "cause": "OpenClaw obtains the system timezone from Intl. The SDK accepts an explicit host fallback. A raw plan without that context defaults to UTC.",
-    "origin": "The SDK exposes timezone and flush_timezone in HostKit at the merged baseline. The host adaptation is visible in its constructor and plan builder.",
-    "reproduction": "Run audit.flush.replay and compare runtime/date-missing, runtime/date-blank and runtime/date-malformed with the three runtime/host controls.",
+    "origin": "HostKit resolves flush_timezone against the supplied timezone in its constructor. The raw planner still defaults to UTC without a resolved zone.",
+    "reproduction": "Compare runtime/date-missing, runtime/date-blank and runtime/date-malformed with the host controls. Repeat with HostKit timezone set to Pacific/Honolulu.",
     "impact": "Direct callers can target another daily note near midnight. Both gates admitted the same flush. A configured host can preserve the native file date.",
-    "recommendation": "Require adapters to state the host timezone and display preference in their compatibility contract. Verify the resolved date again at preparation.",
+    "recommendation": "Supply the host timezone separately from the configured user zone. Check the effective date when preparing the flush.",
     "complexity": "S",
-    "regression": "Cross UTC midnight in both directions and exercise a missing zone, invalid zone, spring gap and autumn fold with the same host settings."
+    "regression": "Cross UTC midnight in both directions and exercise a missing zone, invalid zone, spring gap and autumn fold with the same host settings.",
+    "reviewOutcome": "decision",
+    "verification": "At 01:00 UTC on January 1, 2025 the raw SDK plans differ on all three unresolved-zone inputs. With Pacific/Honolulu supplied to HostKit, the three file paths match the pinned runner."
   },
   {
     "id": "FLUSH-003",
@@ -78,33 +86,36 @@
       "src/auto-reply/reply/memory-flush.ts#shouldRunPreflightCompaction:116"
     ],
     "python": [
-      "memory_remains/memory_flush.py#resolve_effective_compaction_reserve_tokens:201",
-      "memory_remains/memory_flush.py#resolve_compaction_threshold:316",
-      "memory_remains/memory_flush.py#should_run_memory_flush:373"
+      "memory_remains/memory_flush.py#resolve_effective_compaction_reserve_tokens:202",
+      "memory_remains/memory_flush.py#resolve_compaction_threshold:317",
+      "memory_remains/memory_flush.py#should_run_memory_flush:374"
     ],
     "tests": [
       "audit/flush/observations.json",
       "tests/integration/test_flush_trigger_boundaries.py",
-      "upstream:src/auto-reply/reply/memory-flush.test.ts"
+      "upstream:src/auto-reply/reply/memory-flush.test.ts",
+      "audit/flush/replay.py"
     ],
     "expected": "At the raw native boundary, a numeric string threshold of 20 admits a fresh total of 24. A non-numeric string threshold keeps the gate closed. Non-finite floor inputs may clamp or propagate.",
     "actual": "The SDK raises TypeError on both string thresholds. Fifteen direct malformed calls differ across reserve, threshold and gate helpers. Invalid projected token overrides consistently fall back to the fresh entry.",
     "trigger": "Directly supplying a null, string or non-finite argument where the low-level API declares a numeric window, reserve or threshold.",
     "cause": "JavaScript numeric comparisons and Math.floor can coerce strings and null. Python ordered comparison and math.floor reject incompatible types and cannot floor non-finite floats.",
-    "origin": "The difference is present at the pinned helper boundary. The replay did not demonstrate that normal validated plugin configuration forwards these malformed arguments.",
+    "origin": "The raw helper signatures require numbers. The replay supplied malformed arguments directly and established no such path through validated configuration.",
     "reproduction": "Run audit.flush.replay and inspect gate/text, gate/invalid, threshold/nan and reserve/positive-inf alongside gate/projection-text.",
     "impact": "A caller bypassing validation can receive an exception instead of an admission result. Ordinary positive-window runtime cases matched.",
-    "recommendation": "Separate unsupported raw inputs from supported host inputs. Document validation and agree on fail-closed behavior before adopting any JavaScript coercion.",
+    "recommendation": "Keep malformed raw calls distinct from validated runtime behavior. Specify the supported types before changing the SDK exception boundary.",
     "complexity": "S",
-    "regression": "Keep direct malformed cases separate from end-to-end cases with validated configuration, stale versions and invalid projected counts."
+    "regression": "Keep direct malformed cases separate from end-to-end cases with validated configuration, stale versions and invalid projected counts.",
+    "reviewOutcome": "decision",
+    "verification": "The 15 direct malformed reserve, threshold and gate differences remain. All 144 ordinary rows in the same replay matched. The separate invalid-total runtime case also depends on transcript availability."
   },
   {
     "id": "FLUSH-004",
     "domain": "flush",
-    "title": "An unavailable transcript and an empty event sequence can produce different admission decisions",
-    "status": "HOST_RESPONSIBILITY",
+    "title": "Preflight distinguishes an unavailable transcript from a readable empty history",
+    "status": "STATICALLY_MATCHED",
     "severity": "P2",
-    "category": "decision",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "src/auto-reply/reply/agent-runner-memory-transcript-context.ts#estimateContextTokensFromSessionTranscript:146",
@@ -112,22 +123,27 @@
       "src/auto-reply/reply/agent-runner-memory.ts#runMemoryFlushIfNeeded:496"
     ],
     "python": [
-      "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:539"
+      "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:550",
+      "memory_remains/host/kit.py#HostKit.prepare_flush:765"
     ],
     "tests": [
       "audit/flush/observations.json",
       "tests/unit/test_flush_runtime_accounting.py",
-      "tests/integration/test_flush_trigger_boundaries.py"
+      "tests/integration/test_flush_trigger_boundaries.py",
+      "tests/unit/test_flush_snapshot_availability.py",
+      "tests/unit/test_flush_display_only_tail.py"
     ],
     "expected": "A session with no fresh count and an unavailable native transcript has unknown context. The next prompt alone does not trigger a token flush.",
-    "actual": "A configured isolated host without a transcript database raises SessionTranscriptStorageUnavailableError on the direct read. The native projection returns zero after that failure. The SDK receives an empty sequence, estimates zero context tokens and adds the next prompt. A 24-token prompt starts only the SDK decision at a window of 64.",
-    "trigger": "The adapter represents a missing storage snapshot with the empty event sequence and no valid current usage. The next input reaches the positive threshold on its own.",
-    "cause": "The native estimator catches the read error and returns an absent estimate. The SDK accounts for the host-supplied sequence as successfully read. These storage states are different.",
-    "origin": "The pinned native projection requires known context. The merged SDK delegates snapshot acquisition to the embedding host. The replay intentionally exercises that integration boundary.",
-    "reproduction": "Run audit.flush.replay with a private home. Inspect noStoreDiagnostic, no-store/at, runtime/missing-total-at and the 23-token control.",
-    "impact": "An adapter that replaces read failures with empty events may initiate maintenance early. This does not show a discrepancy for two successfully read empty transcripts.",
-    "recommendation": "Make snapshot availability explicit in the host contract. Compare a readable empty transcript with unavailable storage before attributing the difference to the token estimator.",
+    "actual": "The SDK accepts transcript_usage_available=False. Without fresh usage the prompt alone cannot trigger a flush. A readable empty sequence still adds the prompt and reaches the 64-token window threshold at 24 tokens.",
+    "trigger": "The host cannot read a usage snapshot and lacks a current count. A verified byte measurement remains an independent trigger.",
+    "cause": "The pin returns an absent context on a failed read. The SDK lets the host mark that state explicitly. The original replay supplies an empty sequence with the default availability.",
+    "origin": "PR #170 introduced explicit availability in runtime accounting and the host methods. PR #225 refined which readable transcript events count toward the context window.",
+    "reproduction": "Compare tests/unit/test_flush_snapshot_availability.py with the no-store and runtime/missing-total rows in the pinned replay. Repeat with availability true and an empty sequence.",
+    "impact": "Hosts can avoid premature admission by forwarding availability. Passing an empty snapshot without the flag continues to mean that the read succeeded.",
+    "recommendation": "Forward snapshot availability explicitly and retain fresh totals and byte measurements independently. Compare admission separately from the representation of unknown counts.",
     "complexity": "M",
-    "regression": "Cover fresh zero, absent or stale usage, unavailable storage, an empty readable store, populated transcripts and concurrent resets on both host adapters."
+    "regression": "Cover fresh zero, absent or stale usage, unavailable storage, an empty readable store, populated transcripts and concurrent resets on both host adapters.",
+    "reviewOutcome": "corrected",
+    "verification": "With availability false, SDK admission matches the pin for missing usage at 23, 24 and 25 prompt tokens and for stale, unconfirmed and malformed totals. Unknown projected totals use None in the SDK and zero in the pinned helper."
   }
 ]

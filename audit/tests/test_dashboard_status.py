@@ -21,8 +21,8 @@ def test_all_upgrade_anchors_use_the_observed_endpoint():
 
 def test_mixed_review_status_and_source_pairs():
     rows = model.review_metadata(model.reviews())
-    stale = rows["LIFE-001"]
-    current = {**rows["RISK-001"], "pythonCommit": "a" * 40}
+    stale = {**rows["RISK-001"], "pythonCommit": PYTHON}
+    current = rows["LIFE-001"]
     report = dict(
         id="example",
         timestamp="time",
@@ -49,6 +49,7 @@ def test_mixed_review_status_and_source_pairs():
     assert queue.count("STALE source review") == 1
     assert "Historical upgrade review" in queue
     details = reports.details(report)
+    assert current["verification"] in details
     assert f"{stale['severity']} / {stale['domain']}" in details
     assert f"complexity {stale['complexity']} / STALE" in details
     assert f"/blob/{PYTHON}/tests/" in details
