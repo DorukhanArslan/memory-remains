@@ -47,6 +47,7 @@ from memory_remains.memory_flush import (
     record_memory_flush_success,
 )
 from memory_remains.memory_write_provenance import MemoryWriteProvenanceObserver
+from memory_remains.session_catalog import _canonical_session_key, normalize_session_agent_id
 from memory_remains.tools.common import format_error_message, to_tool_error
 from memory_remains.workspace import append_memory_flush_file
 
@@ -239,7 +240,12 @@ class FlushRequest:
         # The native maintenance followup clears senderIsOwner, regardless of
         # the source turn's ownership. A flush cannot elevate that writer.
         self._maintenance = maintenance
-        self._session_key = session_key
+        # A short key belongs to the workspace agent, even if the detached
+        # maintenance run has its own execution identity.
+        self._session_agent = normalize_session_agent_id(memory.config.agent_id)
+        self._session_key = (
+            _canonical_session_key(self._session_agent, session_key) if session_key is not None else None
+        )
         self._run_id = run_id if run_id is not None else str(uuid.uuid4())
         self._execution_session_id, self._execution_session_key = _execution_identity(agent_id, self._run_id)
         self._compaction_count = compaction_count
@@ -406,7 +412,9 @@ class FlushRequest:
         (``flushedCompactionCount``, agent-runner-memory.ts:1517, 1665-1671); ``error`` records a
         failure strike (three mark the cycle flushed) with ``redact`` applied to its message. A
         cancelled run is not completed (upstream records nothing for it). ``ValueError`` for
-        another session, ``RuntimeError`` for a second call or an in-flight dispatch. An
+        another session ID, a conflicting entry ID or a different bound catalog key.
+        The owner can still complete after a mismatch. A second call after completion
+        or a call during dispatch raises ``RuntimeError``. An
         authority check may raise before recording either result; the request then stays closed.
         ``payloads`` are resolved model payloads: renderable ``isError`` rows prevent success.
         Canonical text/media fields have a default classifier; interactive/TTS-only errors
@@ -419,6 +427,12 @@ class FlushRequest:
                 raise ValueError(
                     f"the flush belongs to session {self._session_id!r}, not {session.session_id!r}"
                 )
+            entry_id = session.entry.get("sessionId")
+            if entry_id is not None and entry_id != self._session_id:
+                raise ValueError("the session entry belongs to a different session ID")
+            if (self._session_key is not None
+                    and _canonical_session_key(self._session_agent, session.session_key) != self._session_key):
+                raise ValueError("the flush belongs to a different session key")
             if self._active_dispatches:
                 raise RuntimeError("the flush request has an in-flight dispatch")
             self._completed = True
