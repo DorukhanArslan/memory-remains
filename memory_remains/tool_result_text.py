@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from memory_remains.bootstrap._js import (
@@ -138,11 +138,9 @@ def _stringify(value: Any, replacer: Callable[[Any, str, Any], Any] | None) -> s
             if isinstance(node, float) and not math.isfinite(node):
                 return "null"
             return _js_number_to_string(node)
-        if isinstance(node, (list, tuple)):
+        if isinstance(node, list):
             parts = [walk(node, str(i), item) or "null" for i, item in enumerate(node)]
             return "[" + ",".join(parts) + "]"
-        if not isinstance(node, Mapping):
-            raise TypeError(f"Unsupported JSON value: {type(node).__name__}")
         parts = []
         for name in _js_key_order(list(node)):
             text = walk(node, name, node[name])
