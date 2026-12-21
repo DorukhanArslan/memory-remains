@@ -20,9 +20,7 @@ def _sample(answer):
 
 
 def _compare(before, after, *, mutate=lambda value: None, registered=True):
-    safety = [
-        {"id": "keep", "status": "PASS", "required": {"text": "keep"}, "observed": {"text": "keep"}}
-    ]
+    safety = pr_gate.guards.replay()
     parent = {
         "identity": {"commit": "a" * 40},
         "observations": [_sample(before)],

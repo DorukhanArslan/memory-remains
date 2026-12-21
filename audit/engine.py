@@ -104,6 +104,13 @@ def verify_output(folder: Path) -> dict:
         if Path(name).name != name or file_hash(folder / name) != expected:
             raise ValueError(f"Stale or corrupt artifact {name}")
     report = read(folder / "report.json")
+    keys = {"pullRequest", "frozenGateExit", "pullRequestExit"}
+    replay = "base-replay.json"
+    if keys.intersection(report) or replay in envelope["files"] or (folder / replay).exists():
+        if not keys <= report.keys() or not {
+            replay, "safety.json", "inputs.json", "open.json", "product-changes.json",
+        } <= envelope["files"].keys():
+            raise ValueError("Incomplete PR evidence")
     if report["id"] != envelope["id"] or report["evidenceHash"] != digest(
         read(folder / "observations.json")
     ):
@@ -286,6 +293,7 @@ def run_audit(args) -> tuple[dict, int]:
     static = traits.compare(up, py, rows, source, ROOT)
     write(folder / "traits.json", static)
     safeguards = guards.replay()
+    guards.validate(safeguards)
     write(folder / "safety.json", safeguards)
     changes = {}
     previous = {}

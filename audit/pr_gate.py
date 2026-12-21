@@ -12,7 +12,7 @@ import sys
 import tarfile
 from tempfile import TemporaryDirectory
 
-from . import model
+from . import guards, model
 from .sources import ROOT, IdentityError, digest, git
 
 
@@ -89,10 +89,8 @@ def comparison(
             inherited.append(name)
         else:
             introduced.append(name)
-    prior = model.unique(parent["safety"])
-    current = model.unique(safety)
-    if not current or prior.keys() != current.keys():
-        raise ValueError("Incomplete safety controls")
+    prior = guards.validate(parent["safety"])
+    current = guards.validate(safety)
     for name, value in current.items():
         if value["required"] != prior[name]["required"]:
             raise ValueError("Safety control changed for " + name)
@@ -121,3 +119,31 @@ def gate_code(original: int, result: str, unresolved: dict, safety: dict, compar
         if not unresolved and not safety.get("REGRESSION") and comparison["unchangedOpen"]:
             return 0
     return original
+
+
+def verify_decision(report: dict, observed: dict, safety: list, changes: dict) -> None:
+    """Check both exit statuses from archived, reclassified PR evidence."""
+    from collections import Counter
+
+    counts = dict(Counter(row["status"] for row in safety))
+    if counts != report["safety"] or observed != report["pullRequest"]:
+        raise ValueError("PR comparison changed")
+    unresolved = report["unresolved"]
+    # comparison() has already required the full pin and unambiguous observations.
+    if counts.get("REGRESSION") or report["classification"]["counts"].get("REGRESSION"):
+        result, code = "NEW_DIFFERENCE", 1
+    elif report["stale"] or unresolved or any(not item["contracts"] for item in changes.values()):
+        result, code = "REVIEW_REQUIRED", 5 if unresolved else 0
+    elif report["classification"]["counts"].get("OPEN") or report["findings"]:
+        result, code = "OPEN_FINDINGS", 0
+    else:
+        result, code = "OBSERVATIONS_MATCH", 0
+    decision = gate_code(code, result, unresolved, counts, observed)
+    if (
+        report["result"] != result
+        or type(report["frozenGateExit"]) is not int
+        or report["frozenGateExit"] != code
+        or type(report["pullRequestExit"]) is not int
+        or report["pullRequestExit"] != decision
+    ):
+        raise ValueError("PR exit status disagrees with archived evidence")

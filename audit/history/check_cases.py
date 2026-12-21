@@ -25,8 +25,23 @@ def changes(expected: set[str], actual: list[str]) -> dict[str, list[str]]:
     }
 
 
+def catalog() -> dict[str, str]:
+    """Keep the historical release catalog separate from reviewed SDK additions."""
+    historical = json.loads(CATALOG.read_bytes())["cases"]
+    # PR #160 expanded the SDK-only foreground admission test. These variants
+    # did not run in the original release comparison.
+    test = (
+        "tests/integration/test_queued_checkpoint_recovery.py::"
+        "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission"
+    )
+    variants = (
+        "cancel-after-write", "cancel-before-write", "flush-first", "predicted",
+        "replaced", "same-cycle", "summary-failure",
+    )
+    return historical | {f"{test}[recovery-{mode}]": "sdk_only" for mode in variants}
+
+
 def main() -> int:
-    catalog = json.loads(CATALOG.read_bytes())["cases"]
     files = sorted(
         {f"tests/integration/test_{name}.py" for group in SUITES.values() for name in group}
     )
@@ -46,7 +61,7 @@ def main() -> int:
     if process.returncode or not ids:
         print(json.dumps({"status": "collection_failed", "exit": process.returncode}))
         return 2
-    diff = changes(set(catalog), ids)
+    diff = changes(set(catalog()), ids)
     print(json.dumps({"collected": len(ids), "changes": diff}))
     return int(any(diff.values()))
 

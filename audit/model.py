@@ -164,6 +164,10 @@ def lookup(inventory: dict):
             line = 0
         if file + "#" + name in symbols:
             return file + "#" + name
+        # Python declarations have stable qualified identifiers. A same-name
+        # method in another owner cannot stand in for a removed function.
+        if file.endswith(".py"):
+            return None
         exact = [
             k for k, s in by_file[file] if s["name"] == name or s["qualified"].endswith("." + name)
         ]
