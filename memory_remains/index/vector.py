@@ -66,7 +66,9 @@ _INDEXED_COSINE = """queryHex => {
 }"""
 
 
-def sqlite_vec_scorer(query: Sequence[float]) -> Callable[[str | bytes], float]:
+def sqlite_vec_scorer(
+    query: Sequence[float], *, strict_dimensions: bool = False,
+) -> Callable[[str | bytes], float]:
     """Score persisted rows with sqlite-vec 0.1.9 float32 distance precision."""
     coordinates = (float(value) if value is not None else 0.0 for value in query)
     query_bytes = struct.pack(f"<{len(query)}d", *coordinates)
@@ -80,7 +82,10 @@ def sqlite_vec_scorer(query: Sequence[float]) -> Callable[[str | bytes], float]:
         else:
             return 0.0
         if result is None:
-            # Mixed dimensions use the CPU helper's binary64 shared prefix.
+            # A declared width excludes incompatible rows from the candidate set.
+            if strict_dimensions:
+                return math.nan
+            # Undeclared mixed dimensions use the CPU helper's binary64 shared prefix.
             return cosine_similarity(query, decode_memory_embedding(raw))
         return result
 

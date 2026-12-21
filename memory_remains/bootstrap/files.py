@@ -56,7 +56,7 @@ class WorkspaceBootstrapFile:
     ``unreadable_reason`` is memory-remains metadata: set when the guarded read refused the file, in
     which case ``content`` is upstream's ``[UNREADABLE: <reason>]`` text and ``missing`` is
     false, exactly as upstream loads it. Hosts can mark a supplied personal USER.md overlay
-    with ``personal_user``; authenticated overlay discovery is not ported.
+    with ``personal_user`` or provide a verified profile through ``build_workspace_context``.
     """
 
     name: str
