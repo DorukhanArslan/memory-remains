@@ -78,7 +78,9 @@ With `memory_publication="on-search"`, a search can read the last published inde
 
 If a storage bridge raises an exception with the exact code `SQLITE_READONLY_WORKER_SCOPE_CLOSED`, `memory_search` reports a closed storage scope. Reopen the memory store or restart the host. A second search in the same process can return the cached failure for up to one minute. This diagnostic alone does not trigger a store refresh or index rebuild.
 
-The code belongs to the backend exception. Similar text in a provider message or a model-supplied `code` argument cannot select this diagnosis. Preserve the returned `warning` and `action` when presenting the failure. Hosts using `OPENCLAW_COMPAT_RUNTIME_IDENTITY` receive the Gateway recovery instructions instead.
+The code belongs to the backend exception. Similar text in a provider message or a model-supplied `code` argument cannot select this diagnosis. Preserve the returned `warning` and `action` when presenting the failure. The same instructions appear in `debug`.
+
+The default SDK identity gives Python operators recovery steps for missing SQLite support, a closed storage worker, session key migration and search timeouts for a specific agent. A host using `OPENCLAW_COMPAT_RUNTIME_IDENTITY` receives instructions for the OpenClaw runtime and Gateway. When registering a search tool directly, pass the host identity as `runtime_identity` to `create_memory_search_tool()`. Each tool renders cached failures for its own host. A search deadline allows an immediate retry.
 
 ## Close a watched index
 
