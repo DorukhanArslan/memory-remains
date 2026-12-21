@@ -82,10 +82,14 @@ def read_owned_session_tombstones(
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
         db.execute("BEGIN")
         if db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones'"
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones' COLLATE NOCASE"
         ).fetchone() is None:
             return
-        columns = {row[1] for row in db.execute("PRAGMA table_info(memory_session_tombstones)")}
+        # SQLite folds ASCII letters in identifiers, not arbitrary Unicode lookalikes.
+        columns = {
+            row[1].lower() for row in db.execute("PRAGMA table_info(memory_session_tombstones)")
+            if row[1].isascii()
+        }
         if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
             return
         for start in range(0, len(session_ids), 500):
@@ -179,10 +183,9 @@ class MemoryEntryOriginLedger:
 
     @staticmethod
     def _table_exists(db: sqlite3.Connection, name: str) -> bool:
-        return (
-            db.execute("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?", (name,)).fetchone()
-            is not None
-        )
+        return db.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ? COLLATE NOCASE", (name,)
+        ).fetchone() is not None
 
     # -- reads --------------------------------------------------------------------------
 

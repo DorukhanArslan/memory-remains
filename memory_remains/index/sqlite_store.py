@@ -659,7 +659,7 @@ class SQLiteMemoryStore:
     def _existing_forget_revision(db: sqlite3.Connection) -> int | None:
         """Read an already-owned forget marker clock without creating ledger state."""
         if db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_index_state'"
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_index_state' COLLATE NOCASE"
         ).fetchone() is None:
             return None
         row = db.execute("SELECT revision FROM memory_index_state WHERE id=1").fetchone()
