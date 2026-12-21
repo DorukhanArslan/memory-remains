@@ -39,24 +39,33 @@ _FTS_TABLES = {
 }
 
 
-def check_fts_ownership(db: sqlite3.Connection) -> None:
-    """Admit missing tables or the two SDK layouts, including the older body-only store.
+def check_fts_ownership(db: sqlite3.Connection, *, initializing: bool = False) -> None:
+    """Allow creation of missing tables only while initializing the main database.
 
     CREATE IF NOT EXISTS accepts an ordinary table or view under the same
     name. A later DELETE would then change someone else's data. Check the
     writer's actual schema too, including temporary names shadowing main.
     """
+    missing = set(_FTS_TABLES)
     for name, sql in db.execute(
         "SELECT name, sql FROM main.sqlite_schema WHERE type IN ('table','view') "
         "AND name COLLATE NOCASE IN ('chunks_fts','paths_fts') "
         "UNION ALL SELECT name, NULL FROM temp.sqlite_schema WHERE type IN ('table','view') "
         "AND name COLLATE NOCASE IN ('chunks_fts','paths_fts')"
     ):
+        missing.discard(name.lower())
         if not sql or not _FTS_TABLES[name.lower()].fullmatch(sql):
             raise RuntimeError(
                 f"Unsupported SQLite full-text index {name}. Preserve this database and "
                 "select a separate SDK index path before indexing or forgetting."
             )
+    # An unqualified SQLite name can resolve to an attached database if the
+    # SDK table disappeared. Never authorize that fallback during a write.
+    if missing and not initializing:
+        raise RuntimeError(
+            f"Unsupported SQLite full-text index. Missing main table {min(missing)}. "
+            "Reopen the SDK store before indexing or forgetting."
+        )
 
 
 @dataclass(frozen=True)
