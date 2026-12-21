@@ -777,6 +777,7 @@ class SQLiteMemoryStore:
             provider_key=provider_key,
             provider_aliases=identities[1:],
             provider_key_known=provider_key_known,
+            declared_dimensions=provider.get("dimensions") if provider is not None else None,
             configured_sources=resolve_configured_sources_for_meta(CONFIGURED_SOURCES),
             configured_scope_hash=resolve_configured_scope_hash(),
             chunk_tokens=CHUNK_TOKENS,
