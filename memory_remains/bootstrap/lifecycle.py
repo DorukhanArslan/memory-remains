@@ -18,11 +18,12 @@ import re
 import sqlite3
 import stat
 import tempfile
+import threading
 import time
 import unicodedata
 import uuid
-from collections.abc import Collection, Mapping
-from contextlib import closing
+from collections.abc import Collection, Iterator, Mapping
+from contextlib import ExitStack, closing, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -250,6 +251,46 @@ def _check_setup_root(root: Path, expected: os.stat_result) -> None:
     except OSError:
         pass
     raise WorkspaceBootstrapSeedConflictError("The workspace changed during setup")
+
+
+_setup_writers = threading.local()
+
+
+@contextmanager
+def _setup_writer(root: Path) -> Iterator[os.stat_result]:
+    """Queue cooperating setup and migration writers by physical workspace.
+
+    Use the directory itself on POSIX so locking never replaces a state file
+    or leaves a stale lock after an interruption. Reject recursive publication
+    through an alias before a thread can block on its own advisory lock.
+    """
+    expected = root.stat()
+    key = expected.st_dev, expected.st_ino
+    active = getattr(_setup_writers, "active", frozenset())
+    if key in active:
+        raise WorkspaceBootstrapSeedConflictError("Recursive workspace setup cannot publish state")
+    _setup_writers.active = active | {key}
+    try:
+        with ExitStack() as stack:
+            try:
+                import fcntl
+            except ImportError:
+                from memory_remains._file_lock import exclusive_file_lock
+
+                lock = _state_path(root).with_suffix(".lock")
+                lock.parent.mkdir(parents=True, exist_ok=True)
+                handle = stack.enter_context(lock.open("a+b"))
+                stack.enter_context(exclusive_file_lock(handle))
+            else:
+                fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                stack.callback(os.close, fd)
+                if not os.path.samestat(expected, os.fstat(fd)):
+                    raise WorkspaceBootstrapSeedConflictError("The workspace changed before setup")
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            _check_setup_root(root, expected)
+            yield expected
+    finally:
+        _setup_writers.active = active
 
 
 def _write_state(
@@ -708,86 +749,89 @@ def initialize_agent_workspace(
         skipped = {skip_optional}
     else:
         skipped = set(skip_optional)
-    # Completed setup: never recreate optional root files a user removed.
-    if state.setup_completed:
-        skipped.update(layout.optional_files)
+    # Re-read after admission. A previous writer may have finished while
+    # this caller was waiting, including through a different workspace alias.
+    with _setup_writer(root_path) as workspace:
+        state = read_workspace_setup_state(root_path)
+        # Completed setup: never recreate optional root files a user removed.
+        if state.setup_completed:
+            skipped.update(layout.optional_files)
 
-    for name in layout.seed_order:
-        if name in layout.optional_files and name in skipped:
-            continue
-        created = publish_instructions(creation[name]) if name == AGENTS_FILENAME else _write_file_if_missing(root_path / name, creation[name])
-        if created:
-            created_files.append(name)
+        for name in layout.seed_order:
+            if name in layout.optional_files and name in skipped:
+                continue
+            created = publish_instructions(creation[name]) if name == AGENTS_FILENAME else _write_file_if_missing(root_path / name, creation[name])
+            if created:
+                created_files.append(name)
 
-    created_dirs: list[str] = []
-    for dirname in layout.extra_dirs:
-        target = root_path / dirname
-        if not target.exists():
-            target.mkdir(parents=True, exist_ok=True)
-            created_dirs.append(dirname)
+        created_dirs: list[str] = []
+        for dirname in layout.extra_dirs:
+            target = root_path / dirname
+            if not target.exists():
+                target.mkdir(parents=True, exist_ok=True)
+                created_dirs.append(dirname)
 
-    workspace = root_path.stat()
-    state = read_workspace_setup_state(root_path)
-    dirty = False
-    bootstrap_path = root_path / layout.bootstrap_file
-    bootstrap_exists = _path_may_exist(bootstrap_path)
-    bootstrap_seeded = False
-    bootstrap_removed = False
-    if not state.bootstrap_seeded_at and bootstrap_exists:
-        state = replace(state, bootstrap_seeded_at=stamp)
-        dirty = True
-
-    if not state.setup_completed_at:
-        repair = _reconcile_completion_state(
-            root_path,
-            layout=layout,
-            templates=resolved,
-            state=state,
-            bootstrap_exists=bootstrap_exists,
-            workspace=workspace,
-            now_iso=stamp,
-        )
-        if repair.repaired:
-            state = repair.state
-            dirty = False
-            bootstrap_exists = repair.bootstrap_exists
-            bootstrap_removed = repair.bootstrap_removed
-
-    if not state.bootstrap_seeded_at and not state.setup_completed_at and not bootstrap_exists:
-        if workspace_profile_looks_configured(
-            root_path, layout=layout, templates=resolved, include_git_evidence=True
-        ):
-            state = replace(state, setup_completed_at=stamp)
+        _check_setup_root(root_path, workspace)
+        dirty = False
+        bootstrap_path = root_path / layout.bootstrap_file
+        bootstrap_exists = _path_may_exist(bootstrap_path)
+        bootstrap_seeded = False
+        bootstrap_removed = False
+        if not state.bootstrap_seeded_at and bootstrap_exists:
+            state = replace(state, bootstrap_seeded_at=stamp)
             dirty = True
-        elif seed_bootstrap:
-            wrote = _write_file_if_missing(bootstrap_path, resolved[layout.bootstrap_file])
-            bootstrap_exists = True if wrote else os.path.exists(bootstrap_path)
-            if wrote:
-                bootstrap_seeded = True
-                created_files.append(layout.bootstrap_file)
-            if bootstrap_exists and not state.bootstrap_seeded_at:
-                state = replace(state, bootstrap_seeded_at=stamp)
+
+        if not state.setup_completed_at:
+            repair = _reconcile_completion_state(
+                root_path,
+                layout=layout,
+                templates=resolved,
+                state=state,
+                bootstrap_exists=bootstrap_exists,
+                workspace=workspace,
+                now_iso=stamp,
+            )
+            if repair.repaired:
+                state = repair.state
+                dirty = False
+                bootstrap_exists = repair.bootstrap_exists
+                bootstrap_removed = repair.bootstrap_removed
+
+        if not state.bootstrap_seeded_at and not state.setup_completed_at and not bootstrap_exists:
+            if workspace_profile_looks_configured(
+                root_path, layout=layout, templates=resolved, include_git_evidence=True
+            ):
+                state = replace(state, setup_completed_at=stamp)
                 dirty = True
-        else:
-            # Extension (seed_bootstrap=False): no first-run ritual means nothing
-            # is pending, so setup completes here, as in the configured branch.
-            state = replace(state, setup_completed_at=stamp)
-            dirty = True
+            elif seed_bootstrap:
+                wrote = _write_file_if_missing(bootstrap_path, resolved[layout.bootstrap_file])
+                bootstrap_exists = True if wrote else os.path.exists(bootstrap_path)
+                if wrote:
+                    bootstrap_seeded = True
+                    created_files.append(layout.bootstrap_file)
+                if bootstrap_exists and not state.bootstrap_seeded_at:
+                    state = replace(state, bootstrap_seeded_at=stamp)
+                    dirty = True
+            else:
+                # Extension (seed_bootstrap=False): no first-run ritual means nothing
+                # is pending, so setup completes here, as in the configured branch.
+                state = replace(state, setup_completed_at=stamp)
+                dirty = True
 
-    _check_setup_root(root_path, workspace)
-    if dirty:
-        _write_state(root_path, state, expected_root=workspace)
+        _check_setup_root(root_path, workspace)
+        if dirty:
+            _write_state(root_path, state, expected_root=workspace)
 
-    return WorkspaceInitResult(
-        root=root_path,
-        created_files=tuple(created_files),
-        created_dirs=tuple(created_dirs),
-        bootstrap_seeded=bootstrap_seeded,
-        bootstrap_removed=bootstrap_removed,
-        state=state,
-        bootstrap_status=bootstrap_status(root_path, layout),
-        bootstrap_pending=not bool(state.setup_completed_at) and bootstrap_exists,
-    )
+        return WorkspaceInitResult(
+            root=root_path,
+            created_files=tuple(created_files),
+            created_dirs=tuple(created_dirs),
+            bootstrap_seeded=bootstrap_seeded,
+            bootstrap_removed=bootstrap_removed,
+            state=state,
+            bootstrap_status=bootstrap_status(root_path, layout),
+            bootstrap_pending=not bool(state.setup_completed_at) and bootstrap_exists,
+        )
 
 
 # --- legacy upstream setup state (doctor import) ---------------------------------------------
@@ -803,7 +847,7 @@ class LegacyWorkspaceStateMigration:
 
     ``imported`` names the one source used to initialize the SDK setup state.
     If the SDK already has state, it only archives and removes the sources.
-    ``archives`` lists the verified backups written beside each source before removal.
+    ``archives`` lists the verified private archives beside the original paths.
     """
 
     sources: tuple[str, ...]
@@ -863,14 +907,14 @@ def _read_legacy_source(path: Path) -> bytes:
     info = os.lstat(path)
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > LEGACY_WORKSPACE_SETUP_MAX_BYTES:
         raise WorkspaceStateMigrationError("legacy workspace source is not a safe regular file")
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     try:
         opened = os.fstat(fd)
         if (opened.st_dev, opened.st_ino, opened.st_size) != (info.st_dev, info.st_ino, info.st_size):
             raise WorkspaceStateMigrationError("legacy workspace source changed while reading")
         data = b""
-        while True:
-            chunk = os.read(fd, 1 << 16)
+        while len(data) <= info.st_size:
+            chunk = os.read(fd, info.st_size + 1 - len(data))
             if not chunk:
                 break
             data += chunk
@@ -879,6 +923,56 @@ def _read_legacy_source(path: Path) -> bytes:
     if len(data) != info.st_size:
         raise WorkspaceStateMigrationError("legacy workspace source ended unexpectedly")
     return data
+
+
+@contextmanager
+def _claim_legacy_source(
+    source: Path, data: bytes, expected: os.stat_result, parent: os.stat_result,
+) -> Iterator[Path]:
+    """Move only the validated file into a private archive. Never unlink its public name."""
+    from memory_remains.atomic_publication import _rename_no_replace
+
+    claim = Path(f"{source}{WORKSPACE_DOCTOR_CLAIM_SUFFIX}")
+    digest = hashlib.sha256(data).hexdigest()
+    archive = Path(f"{source}.migrated.{digest}.{uuid.uuid4()}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    directory = os.open(source.parent, flags | getattr(os, "O_DIRECTORY", 0))
+    try:
+        if not os.path.samestat(parent, os.fstat(directory)):
+            raise WorkspaceStateMigrationError("legacy workspace directory changed during migration")
+        try:
+            _rename_no_replace(directory, source.name, claim.name)
+        except FileExistsError as exc:
+            raise WorkspaceStateMigrationError(f"interrupted doctor claim left untouched: {claim}") from exc
+        held = claim
+        try:
+            if (not os.path.samestat(expected, claim.lstat())
+                    or _read_legacy_source(claim) != data or _path_may_exist(source)):
+                raise WorkspaceStateMigrationError("legacy workspace source changed during migration")
+            yield archive
+            fd = os.open(claim.name, flags | getattr(os, "O_NONBLOCK", 0), dir_fd=directory)
+            try:
+                info = os.fstat(fd)
+                if not os.path.samestat(expected, info) or info.st_nlink != 1:
+                    raise WorkspaceStateMigrationError("legacy workspace claim changed during migration")
+                os.fchmod(fd, 0o600)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            _rename_no_replace(directory, claim.name, archive.name)
+            held = archive
+            if not os.path.samestat(expected, archive.lstat()) or _read_legacy_source(archive) != data:
+                raise WorkspaceStateMigrationError("workspace setup archive differs from the claimed source")
+        except BaseException:
+            try:
+                _rename_no_replace(directory, held.name, source.name)
+            except OSError as exc:
+                raise WorkspaceStateMigrationError(
+                    f"Cannot restore the original legacy source. Check {source} and {held} before retrying"
+                ) from exc
+            raise
+    finally:
+        os.close(directory)
 
 
 def migrate_legacy_workspace_state(root: str | os.PathLike[str]) -> LegacyWorkspaceStateMigration:
@@ -895,11 +989,18 @@ def migrate_legacy_workspace_state(root: str | os.PathLike[str]) -> LegacyWorksp
     (``<source>.doctor-importing``) is left alone and refused; so is any source that fails to
     parse, before anything is removed.
     """
-    root_path = _root_path(root)
-    sources = [path for path in legacy_workspace_state_paths(root_path) if _path_may_exist(path)]
+    # Keep both state publication and the legacy source lookup on the same
+    # physical workspace even if the caller later repoints its alias.
+    root_path = Path(os.path.realpath(_root_path(root)))
+    try:
+        original = root_path.stat()
+    except FileNotFoundError:
+        return LegacyWorkspaceStateMigration((), None, (), WorkspaceSetupState())
+    paths = legacy_workspace_state_paths(root_path)
+    sources = [path for path in paths if _path_may_exist(path)]
     claims = [
         f"{path}{WORKSPACE_DOCTOR_CLAIM_SUFFIX}"
-        for path in legacy_workspace_state_paths(root_path)
+        for path in paths
         if _path_may_exist(Path(f"{path}{WORKSPACE_DOCTOR_CLAIM_SUFFIX}"))
     ]
     if claims:
@@ -908,40 +1009,40 @@ def migrate_legacy_workspace_state(root: str | os.PathLike[str]) -> LegacyWorksp
             + ", ".join(claims)
             + "; restore the original setup file before migrating"
         )
-    snapshots: list[tuple[Path, bytes, WorkspaceSetupState]] = []
-    for source in sources:
-        data = _read_legacy_source(source)
-        try:
-            raw = data.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise WorkspaceStateMigrationError("legacy workspace source is not valid UTF-8") from exc
-        snapshots.append((source, data, parse_legacy_workspace_setup(raw)))
+    if not sources:
+        state = _read_state_file(_state_path(root_path)) or WorkspaceSetupState()
+        return LegacyWorkspaceStateMigration((), None, (), state)
 
     imported: str | None = None
-    state = _read_state_file(_state_path(root_path))
-    if snapshots and state is None:
-        source, _data, parsed = snapshots[0]
-        _write_state(root_path, parsed)
-        imported = str(source)
-        state = parsed
     archives: list[str] = []
-    for source, data, _parsed in snapshots:
-        digest = hashlib.sha256(data).hexdigest()
-        archive = Path(f"{source}.migrated.{digest}.{uuid.uuid4()}")
-        fd = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        try:
-            os.write(fd, data)
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
-            raise WorkspaceStateMigrationError(
-                f"workspace setup backup differs from the claimed source: {archive}"
-            )
-        if hashlib.sha256(_read_legacy_source(source)).hexdigest() != digest:
-            raise WorkspaceStateMigrationError("legacy workspace source changed while migrating")
-        os.unlink(source)
-        archives.append(str(archive))
+    with _setup_writer(root_path) as workspace, ExitStack() as captured:
+        if (not os.path.samestat(original, workspace)
+                or legacy_workspace_state_paths(root_path) != paths
+                or sources != [path for path in paths if _path_may_exist(path)]
+                or any(_path_may_exist(Path(f"{path}{WORKSPACE_DOCTOR_CLAIM_SUFFIX}")) for path in paths)):
+            raise WorkspaceStateMigrationError("legacy workspace sources changed while waiting for setup")
+        snapshots = []
+        for source in sources:
+            parent, expected = source.parent.stat(), source.lstat()
+            data = _read_legacy_source(source)
+            try:
+                raw = data.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise WorkspaceStateMigrationError("legacy workspace source is not valid UTF-8") from exc
+            snapshots.append((source, data, expected, parent, parse_legacy_workspace_setup(raw)))
+        # Hold every source as a Doctor claim until setup has published. On
+        # failure, restore only to vacant slots, leaving new files untouched.
+        for source, data, expected, parent, _ in snapshots:
+            archive = captured.enter_context(_claim_legacy_source(source, data, expected, parent))
+            archives.append(str(archive))
+        _check_setup_root(root_path, workspace)
+        if any(_path_may_exist(path) for path in paths):
+            raise WorkspaceStateMigrationError("legacy workspace sources changed before import")
+        state = _read_state_file(_state_path(root_path))
+        if state is None:
+            state = snapshots[0][-1]
+            _write_state(root_path, state, expected_root=workspace)
+            imported = str(sources[0])
     return LegacyWorkspaceStateMigration(
         sources=tuple(str(source) for source in sources),
         imported=imported,
