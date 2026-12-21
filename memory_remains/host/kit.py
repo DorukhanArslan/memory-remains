@@ -499,8 +499,15 @@ class HostKit:
             if name == "intent":
                 return execute_intent(self._intents, args, audience, session.session_id, self._clock())
             if name == MEMORY_SEARCH_TOOL_NAME:
-                return self._memory_search(prepare_memory_search_arguments(args), session)
+                return self._memory_search(
+                    prepare_memory_search_arguments(args), session,
+                    on_untrusted_recall=write_provenance.on_untrusted_recall if write_provenance else None,
+                )
             if name == MEMORY_GET_TOOL_NAME:
+                if write_provenance is not None and write_provenance.on_untrusted_recall is not None:
+                    return execute_memory_get_tool(
+                        self._memory.config, args, on_memory_read=write_provenance.observe_memory_read,
+                    )
                 return execute_memory_get_tool(self._memory.config, args)
             return self._curator.dispatch(name, args, write_provenance=write_provenance,
                                           dated_daily_notes=dated_daily_notes)
@@ -532,7 +539,9 @@ class HostKit:
 
         return run_tool
 
-    def _memory_search(self, args: dict[str, Any], session: SessionState) -> dict[str, Any]:
+    def _memory_search(
+        self, args: dict[str, Any], session: SessionState, *, on_untrusted_recall: Callable[[], None] | None = None,
+    ) -> dict[str, Any]:
         memory = self._memory
         recording, on_event = self._dreaming_enabled, self._on_event
         automatic = memory._dreaming
@@ -550,6 +559,7 @@ class HostKit:
                 session_visibility=self._session_visibility,
                 requester_session_id=session.session_id,
                 source_policy=self._source_policy,
+                on_untrusted_recall=on_untrusted_recall,
             ),
             agent_session_key=session.session_key,
             active_project_keys=self._active_project_keys,
