@@ -67,6 +67,7 @@ from memory_remains.consolidation.store import (
     memory_workspace_lock,
     phase_signal_store_path,
     read_phase_signal_store,
+    read_recall_store,
     read_store_entries,
     recall_store_path,
 )
@@ -1530,7 +1531,13 @@ def _forget_workspace_memory(
 
     now_iso = iso_ms(now_ms)
     recall_path = recall_store_path(workspace)
-    recall_store = read_store_entries(recall_path, "recall")
+    # On an interrupted corpus rewrite a retry can update just the coordinates.
+    # Keep the original document metadata when making that in-place adjustment.
+    recall_store = (
+        read_store_entries(recall_path, "recall")
+        if corpus_plans
+        else read_recall_store(recall_path, now_ms, for_update=True)
+    )
     short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
     phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
     ingestion_state = read_session_ingestion_state(workspace)
@@ -1810,12 +1817,13 @@ def _forget_workspace_memory(
             del phase_signals["entries"][key]
         phase_signals["updatedAt"] = now_iso
         write_json_atomic(phase_signal_store_path(workspace), phase_signals)
-    if moved_claims or len(retained_short_term) != len(short_term_entries):
-        # A retry can adjust only coordinates. Keep other entries and store metadata intact.
+    if len(retained_short_term) != len(short_term_entries):
+        # Keep unrelated entries in their original slots.
         retained_keys = {key for key, _ in retained_short_term}
         for key, _ in short_term_entries:
             if key not in retained_keys:
                 del recall_store["entries"][key]
+    if removed_short_term_keys or moved_claims:
         write_json_atomic(recall_path, recall_store)
     if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
