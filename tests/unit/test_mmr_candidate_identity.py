@@ -14,8 +14,8 @@ from memory_remains.index import mmr
     ["", "\t", "!"],
     ["\u200b", "\u200b", ""],
     ["one", "one", "two"],
-    ["路由器", "路由器", "书籍"],
-    ["!Привет!", "привет", "Пока"],
+    ["\u8def\u7531\u5668", "\u8def\u7531\u5668", "\u4e66\u7c4d"],
+    ["!\u041f\u0440\u0438\u0432\u0435\u0442!", "\u043f\u0440\u0438\u0432\u0435\u0442", "\u041f\u043e\u043a\u0430"],
 ])
 @pytest.mark.parametrize("ids", [["a", "b", "c"], ["a", "a", "a"], [1, 1, "1"]])
 @pytest.mark.parametrize("weight", [0, 0.2])
