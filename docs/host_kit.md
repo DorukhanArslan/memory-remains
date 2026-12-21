@@ -62,6 +62,14 @@ If a storage bridge raises an exception with the exact code `SQLITE_READONLY_WOR
 
 The code belongs to the backend exception. Similar text in a provider message or a model-supplied `code` argument cannot select this diagnosis. Preserve the returned `warning` and `action` when presenting the failure. Hosts using `OPENCLAW_COMPAT_RUNTIME_IDENTITY` receive the Gateway recovery instructions instead.
 
+## Close a watched index
+
+For keyword-only workspaces, `ManagedSQLiteMemoryStore` can watch external note edits with `memory_publication="on-search"`. The default `"on-write"` policy starts no watcher.
+
+Call `store.close()` before opening another owner. It waits for admitted writes, including a settled rename or deletion received while another publication was running. Several changes can share a single follow-up scan. Closing cancels events still waiting for the watcher’s debounce timer. A failed write can leave the previous index in place.
+
+To confirm a specific edit, capture `versions = store.memory_watcher.capture_versions([path])` just after the edit. Before closing, call `store.wait_for_memory_watches(versions, timeout=10)` and check for a returned `status` of `"completed"`. The wait observes an existing publication. A timeout or a refused or failed job leaves the edit unconfirmed. [Shutdown tests](../tests/unit/test_managed_watch_close.py)
+
 ## Workspace context
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.

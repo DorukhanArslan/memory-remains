@@ -9,5 +9,6 @@ Start with the [working example](../README.md#quickstart). Choose a guide for yo
 | Run a check without a user message | [Heartbeat scheduler](host_kit.md#run-heartbeat-checks) |
 | Connect a LangGraph application | [LangGraph](integrations/langgraph.md) |
 | Configure search, scoring, and write tools | [Configuration](feature_flags.md) |
+| Check search modes, external notes and provider limits | [Search support matrix](optional_search.md) |
 | Run maintenance and verify an installation | [Development](release.md) |
 | Check the measured OpenClaw behavior | [Compatibility](openclaw-2026-12-4.md) |
