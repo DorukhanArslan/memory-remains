@@ -132,6 +132,7 @@ KEYWORD_FALLBACK_SEARCH_TERM_LIMIT = 6
 SEARCH_CANDIDATE_UNIVERSE = 200
 HYBRID_CANDIDATE_MULTIPLIER = 4
 VECTOR_FALLBACK_BATCH_SIZE = 256
+_EmbeddingResult = TypeVar("_EmbeddingResult")
 _RecallCandidate = TypeVar("_RecallCandidate", KeywordHit, HybridVectorResult)
 
 # Chunking recorded in the index identity (chunk_markdown defaults; upstream
@@ -147,6 +148,21 @@ EMBEDDING_CACHE_MAX_ENTRIES = 50_000
 
 class MemoryIndexSourceChangedError(RuntimeError):
     """A prepared source or index generation changed before publication."""
+
+
+@dataclasses.dataclass(frozen=True)
+class _EmbeddingOwner:
+    adapter: EmbeddingProvider | None
+    provider: dict[str, Any] | None
+    identities: list[dict[str, str]]
+
+    @property
+    def dimensions(self) -> int | None:
+        return self.provider.get("dimensions") if self.provider is not None else None
+
+
+class _EmbeddingOwnerChanged(MemoryIndexSourceChangedError):
+    """An in-flight provider no longer describes the admitted vector space."""
 
 
 class MemoryIndexRequiresFullReindexError(RuntimeError):
@@ -767,31 +783,83 @@ class SQLiteMemoryStore:
         return new_revision
 
     def _index_provider(self) -> dict[str, Any] | None:
+        return self._index_provider_for(self.embeddings)
+
+    def _index_provider_for(self, embeddings: EmbeddingProvider | None) -> dict[str, Any] | None:
         # The embedder only counts while vector search is on; otherwise the
         # index is FTS-only (provider none / model fts-only).
-        if not self.flags.vector_search or self.embeddings is None:
+        if not self.flags.vector_search or embeddings is None:
             return None
-        provider: dict[str, Any] = {"id": self.embeddings.provider_id, "model": self.embeddings.model}
-        dimensions = getattr(self.embeddings, "output_dimensions", None)
+        provider: dict[str, Any] = {"id": embeddings.provider_id, "model": embeddings.model}
+        dimensions = getattr(embeddings, "output_dimensions", None)
         if dimensions is not None:
             provider["dimensions"] = dimensions
         return provider
 
     def _provider_identities(self) -> list[dict[str, str]]:
-        cache_key_data = getattr(self.embeddings, "cache_key_data", None)
+        return self._embedding_owner(self.embeddings).identities
+
+    def _embedding_owner(self, embeddings: EmbeddingProvider | None) -> _EmbeddingOwner:
+        provider = self._index_provider_for(embeddings)
+        cache_key_data = getattr(embeddings, "cache_key_data", None)
         if callable(cache_key_data):
             cache_key_data = cache_key_data()
-        aliases = getattr(self.embeddings, "index_identity_aliases", ())
+        aliases = getattr(embeddings, "index_identity_aliases", ())
         if callable(aliases):
             aliases = aliases()
-        provider = self._index_provider()
-        return resolve_memory_index_provider_identities(
+        identities = resolve_memory_index_provider_identities(
             provider,
             cache_key_data=cache_key_data if provider is not None else None,
             aliases=aliases if provider is not None else (),
             document_prefix=(self.config.embedding_input_format.document
                              if self.config.embedding_input_format is not None else None),
-            )
+        )
+        return _EmbeddingOwner(embeddings, provider, identities)
+
+    def _embedding_owner_changed(self, owner: _EmbeddingOwner) -> bool:
+        # An equivalent replacement can take over the store, but the original
+        # adapter still performs this request. Check both against the same snapshot.
+        def changed(adapter: EmbeddingProvider | None) -> bool:
+            active = self._embedding_owner(adapter)
+            # Read the declaration again after the adapter's identity callbacks.
+            provider = self._index_provider_for(adapter)
+            width = provider.get("dimensions") if provider is not None else None
+            return (active.identities != owner.identities or provider != owner.provider
+                    or type(width) is not type(owner.dimensions))
+
+        current = self.embeddings
+        adapters = (current,) if current is owner.adapter else (current, owner.adapter)
+        # A key or alias callback can refresh weights while returning the old
+        # key. Confirm the complete identity after those callbacks, checking
+        # the adapter that will send the request last. Providers must expose
+        # stable metadata between refreshes.
+        for _ in range(2):
+            if any(changed(adapter) for adapter in adapters) or self.embeddings is not current:
+                return True
+        return False
+
+    def _dispatch_embedding(
+        self, owner: _EmbeddingOwner, send: Callable[[], _EmbeddingResult],
+        *, signal: CancellationSignal | None = None,
+    ) -> _EmbeddingResult:
+        def check() -> None:
+            _checkpoint(signal)
+            changed = self._embedding_owner_changed(owner)
+            _checkpoint(signal)
+            if changed:
+                raise _EmbeddingOwnerChanged("Memory index owner changed during embedding. Retry with the active owner.")
+
+        check()
+        try:
+            result = send()
+        except Exception:
+            # The retry loop propagates the original error on cancellation.
+            # Otherwise skip waits and splits for a retired owner.
+            if signal is None or not signal.aborted:
+                check()
+            raise
+        check()
+        return result
 
     def _provider_key(self) -> str:
         return self._provider_identities()[0]["providerKey"]
@@ -1056,9 +1124,8 @@ class SQLiteMemoryStore:
         fence = self.revision_fence
         expected_fence = fence.read() if fence is not None else None
         same_database = fence is not None and fence.same_database(self.path)
-        embedding_provider = self.embeddings
-        provider = self._index_provider()
-        identities = self._provider_identities()
+        owner = self._embedding_owner(self.embeddings)
+        embedding_provider, provider, identities = owner.adapter, owner.provider, owner.identities
         document_prefix = (embedding_input_prefixes(self.config, provider["model"]).document
                            if provider is not None else "")
         provider_key = identities[0]["providerKey"]
@@ -1149,7 +1216,7 @@ class SQLiteMemoryStore:
             meta.get("vectorDims") if provider is not None and isinstance(meta, dict)
             and any(previous_counts.get(key, 0) for key in remaining_old) else None
         )
-        declared_dimensions = provider.get("dimensions") if provider else None
+        declared_dimensions = owner.dimensions
         if active_dimensions is not None and (
             isinstance(active_dimensions, bool) or not isinstance(active_dimensions, int)
             or active_dimensions <= 0
@@ -1386,7 +1453,7 @@ class SQLiteMemoryStore:
             chunks.extend(source_chunks)
             embeddings.extend([] for _ in source_chunks)
             chunk_refs.extend(source_refs)
-            if provider is not None and source_chunks:
+            if provider is not None and embedding_provider is not None and source_chunks:
                 # Fresh cache lookup at each source boundary permits reuse of
                 # vectors admitted by an earlier source in this refresh.
                 with self.connect() as db:
@@ -1413,7 +1480,10 @@ class SQLiteMemoryStore:
                 for batch in batches:
                     run_memory_embedding_batch_retry_with_split(
                         batch,
-                        lambda items: embedding_provider.embed_documents([document_text(item) for item in items]),
+                        lambda items: self._dispatch_embedding(
+                            owner,
+                            lambda: embedding_provider.embed_documents([document_text(item) for item in items]),
+                        ),
                         max_inputs_per_request=getattr(embedding_provider, "max_inputs_per_request", None),
                         on_success=lambda items, values: accept_generated(items, values, entry),
                     )
@@ -1585,6 +1655,8 @@ class SQLiteMemoryStore:
             return []
         _checkpoint(signal)
         prepared_db = self._prepared_search_db()
+        # Hold the same owner across index admission, partial callbacks and retries.
+        query_owner = self._embedding_owner(self.embeddings) if self.flags.vector_search else None
         identity = self.index_identity(db=prepared_db)
         pending_format_upgrade = (self.flags.text_search and lexical_format_upgrade(identity))
         if identity["status"] != "valid" and not pending_format_upgrade:
@@ -1608,6 +1680,7 @@ class SQLiteMemoryStore:
                   else max(SEARCH_CANDIDATE_UNIVERSE, max_results))
         results = self._search_candidates(
             normalized,
+            query_owner=query_owner,
             max_results=window,
             min_score=min_score,
             sources=sources,
@@ -1886,6 +1959,7 @@ class SQLiteMemoryStore:
         self,
         query: str,
         *,
+        query_owner: _EmbeddingOwner | None,
         max_results: int,
         min_score: float,
         sources: set[str] | None,
@@ -1896,25 +1970,21 @@ class SQLiteMemoryStore:
     ) -> list[HybridResult]:
         candidates = min(200, max(1, max_results * HYBRID_CANDIDATE_MULTIPLIER))
         keyword: list[KeywordHit] = []
-        vector_ready = self.flags.vector_search and not pending_format_upgrade
+        if pending_format_upgrade:
+            query_owner = None
         query_embedding: list[float] = []
-        provider_identity = self._provider_identities() if vector_ready else None
-        query_provider = self.embeddings
-        query_dimensions = getattr(query_provider, "output_dimensions", None) if vector_ready else None
-
-        def provider_changed() -> bool:
-            return (self._provider_identities() != provider_identity
-                    or getattr(self.embeddings, "output_dimensions", None) != query_dimensions)
+        provider_identity = query_owner.identities if query_owner is not None else []
+        query_dimensions = query_owner.dimensions if query_owner is not None else None
 
         prepared_keyword: list[KeywordHit] | None = None
         prepared_revision: int | None = None
         prepared_helpers: ActiveMemoryRecallSources | None = None
-        if vector_ready and self.flags.text_search and on_partial_results is not None:
+        if query_owner is not None and self.flags.text_search and on_partial_results is not None:
             # Publish actual FTS work before embedding can block. Release the
             # transaction while waiting so an uncooperative provider cannot
             # retain a read lock after the caller's deadline has elapsed.
             with self._search_connection(signal) as db:
-                if provider_changed() or self.index_identity(db=db)["status"] != "valid":
+                if self._embedding_owner_changed(query_owner) or self.index_identity(db=db)["status"] != "valid":
                     on_partial_results(None)
                     return []
                 self._on_search_snapshot(db)
@@ -1934,24 +2004,35 @@ class SQLiteMemoryStore:
             _checkpoint(signal)
             if partial:
                 on_partial_results(partial)
-        if vector_ready:
+        if query_owner is not None:
+            query_provider = query_owner.adapter
+            if query_provider is None:
+                return []
             try:
                 query_prefix = embedding_input_prefixes(self.config, query_provider.model).query
                 query_embedding = run_memory_embedding_retry_loop(
-                    lambda: query_provider.embed_query(query_prefix + query), profile="query", signal=signal,
+                    lambda: self._dispatch_embedding(
+                        query_owner, lambda: query_provider.embed_query(query_prefix + query), signal=signal,
+                    ),
+                    profile="query", signal=signal,
                 )
                 _checkpoint(signal)
+            except _EmbeddingOwnerChanged:
+                if on_partial_results is not None:
+                    on_partial_results(None)
+                return []
             except BaseException:
                 if on_partial_results is not None and not (signal is not None and signal.aborted):
                     on_partial_results(None)
                 raise
-            if provider_changed() or (query_dimensions is not None and len(query_embedding) != query_dimensions):
+            if (self._embedding_owner_changed(query_owner)
+                    or (query_dimensions is not None and len(query_embedding) != query_dimensions)):
                 if on_partial_results is not None:
                     on_partial_results(None)
                 return []
         prepared_db = self._prepared_search_db()
         with (nullcontext(prepared_db) if prepared_db is not None else self._search_connection(signal)) as db:
-            if vector_ready and provider_changed():
+            if query_owner is not None and self._embedding_owner_changed(query_owner):
                 if on_partial_results is not None:
                     on_partial_results(None)
                 return []
@@ -2010,7 +2091,7 @@ class SQLiteMemoryStore:
                 vector = self.attach_recall_metadata(vector, db=db, signal=signal)
         _checkpoint(signal)
 
-        if not vector_ready:
+        if query_owner is None:
             return self._finalize_keyword_only(
                 keyword, max_results, min_score, active_project_keys=active_project_keys,
             )
