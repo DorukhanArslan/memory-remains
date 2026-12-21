@@ -39,6 +39,7 @@ from memory_remains.bootstrap._js import (
     utf16_len,
 )
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
+from memory_remains.consolidation._phase_signals import PhaseSignalDocument
 from memory_remains.consolidation._preimage_json import read_preimage_document
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
@@ -61,7 +62,6 @@ from memory_remains.consolidation.session_ingestion import (
 from memory_remains.consolidation.store import (
     memory_workspace_lock,
     phase_signal_store_path,
-    read_phase_signal_store,
     read_recall_store,
     recall_store_path,
 )
@@ -1429,7 +1429,7 @@ def _forget_workspace_memory(
     recall_path = recall_store_path(workspace)
     recall_store = read_recall_store(recall_path, now_ms, for_update=True)
     short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
-    phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
+    phase_signals = PhaseSignalDocument.read(phase_signal_store_path(workspace))
     ingestion_state = read_session_ingestion_state(workspace)
     provenance_records = (
         artifact_provenance.list(workspace, require_valid=True) if artifact_provenance is not None else []
@@ -1460,11 +1460,9 @@ def _forget_workspace_memory(
             removed_short_term_keys.add(key)
             if isinstance(value.get("key"), str):
                 removed_short_term_keys.add(value["key"])
-    removed_phase_signal_keys = [
-        key
-        for key in phase_signals["entries"]
-        if key in entry_keys or key in removed_short_term_keys
-    ]
+    # Aged and aliased rows still contribute to canonical ranking. Forget targets
+    # the logical key without applying the standalone writer's expiry policy.
+    removed_phase_signal_slots = phase_signals.matching_slots(entry_keys | removed_short_term_keys)
     # Seen-message scopes store exact IDs, including literal ".jsonl" or
     # archive-like endings. Only rendered paths use the filename grammar.
     selected_scopes = {f"{owner}:{session}" for owner in live_owners for session in session_ids}
@@ -1558,7 +1556,7 @@ def _forget_workspace_memory(
     )
     ingestion_changed = removed_seen_scopes > 0 or len(retained_file_states) != len(ingestion_state.files)
     pending_cleanup = bool(
-        changed_paths or entry_keys or removed_phase_signal_keys or removed_short_term_keys
+        changed_paths or entry_keys or removed_phase_signal_slots or removed_short_term_keys
         or ingestion_changed or rewritten_backups
     )
     removed_paths = {rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove}
@@ -1680,13 +1678,12 @@ def _forget_workspace_memory(
         ftsRows=committed.fts_rows, embeddingCacheRows=committed.embedding_cache_rows,
     )
     del committed
-    if removed_phase_signal_keys:
+    if removed_phase_signal_slots:
         # Phase signals derive from recall rows: remove them first so a later failure leaves the
         # authoritative recall evidence for a retry.
-        for key in removed_phase_signal_keys:
-            del phase_signals["entries"][key]
-        phase_signals["updatedAt"] = now_iso
-        write_json_atomic(phase_signal_store_path(workspace), phase_signals)
+        for slot in removed_phase_signal_slots:
+            del phase_signals.entries[slot]
+        phase_signals.publish(now_iso)
     if len(retained_short_term) != len(short_term_entries):
         write_json_atomic(
             recall_path,

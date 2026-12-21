@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from memory_remains.bootstrap._js import locale_sort_key
-from memory_remains.consolidation._util import iso_ms, js_to_fixed, parse_ms, write_json_atomic
+from memory_remains.consolidation._phase_signals import record_phase_signals
+from memory_remains.consolidation._util import iso_ms, js_to_fixed, parse_ms
 from memory_remains.consolidation.concepts import _normalize_concept_token
 from memory_remains.consolidation.dream_narrative import DreamNarrative
 from memory_remains.consolidation.light_phase import (
@@ -94,23 +95,10 @@ def _update_signals(workspace: Path, keys, now_ms, now_iso, *, considered):
     if not keys:
         return 0
     known = read_canonical_recall_store(recall_store_path(workspace), now_ms, for_publication=True)["entries"]
-    signal_path = phase_signal_store_path(workspace)
-    store = read_canonical_phase_signal_store(signal_path, now_ms)
-    records = store["entries"]
-    recorded = 0
-    for key in dict.fromkeys(keys):
-        if key in known:
-            record = records.setdefault(key, {"key": key, "lightHits": 0, "remHits": 0})
-            if considered:
-                record["lastRemConsideredAt"] = now_iso
-            else:
-                record["lastRemAt"] = now_iso
-                record["remHits"] = min(9999, record["remHits"] + 1)
-            recorded += 1
-    store["entries"] = {k: v for k, v in records.items() if k in known and (v["lightHits"] > 0 or v["remHits"] > 0)}
-    store["updatedAt"] = now_iso
-    write_json_atomic(signal_path, store)
-    return recorded
+    return record_phase_signals(
+        phase_signal_store_path(workspace), keys, "considered" if considered else "rem", now_ms, now_iso,
+        known_keys=known,
+    )
 
 
 def prepare_rem_phase(*, config, now_ms, timezone, limit, lookback_days, options: RemDreamingOptions,
@@ -127,7 +115,7 @@ def prepare_rem_phase(*, config, now_ms, timezone, limit, lookback_days, options
         )
         available = [e for e in filter_live_short_term_recall_entries(workspace, recent)
                      if not is_promotion_origin_blocked(e.get("provenance"))]
-        signals = read_canonical_phase_signal_store(phase_signal_store_path(workspace), now_ms)
+        signals = read_canonical_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_publication=True)
         pending = {key for key, signal in signals["entries"].items() if _is_pending(signal)}
         staged = [entry for entry in available if entry["key"] in pending]
         entries = staged or available

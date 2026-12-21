@@ -15,7 +15,8 @@ from typing import Any, Literal
 from memory_remains.atomic_publication import commit_memory_content
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end
 from memory_remains.config import MemoryConfig
-from memory_remains.consolidation._util import iso_ms, js_to_fixed, parse_ms, write_json_atomic
+from memory_remains.consolidation._phase_signals import record_phase_signals
+from memory_remains.consolidation._util import iso_ms, js_to_fixed, parse_ms
 from memory_remains.consolidation.artifacts import read_recent_dream_diary_entries
 from memory_remains.consolidation.promotion import (
     _resolve_short_term_source_path_candidates,
@@ -223,7 +224,7 @@ def prepare_light_phase(
     with memory_workspace_lock(root, now_ms=now_ms):
         store = read_canonical_recall_store(recall_store_path(root), now_ms, for_publication=True)
         signals_path = phase_signal_store_path(root)
-        signals = read_canonical_phase_signal_store(signals_path, now_ms)
+        signals = read_canonical_phase_signal_store(signals_path, now_ms, for_publication=True)
         entries = filter_recall_entries_within_lookback(
             entries=list(store["entries"].values()), now_ms=now_ms, lookback_days=lookback_days
         )
@@ -282,23 +283,9 @@ def prepare_light_phase(
         if selected:
             # Publication may invoke a host callback which updates memory under this reentrant lock.
             store = read_canonical_recall_store(recall_store_path(root), now_ms, for_publication=True)
-            signals = read_canonical_phase_signal_store(signals_path, now_ms)
-            for entry in selected:
-                key = entry["key"]
-                if key not in store["entries"]:
-                    continue
-                signal = signals["entries"].setdefault(
-                    key, {"key": key, "lightHits": 0, "remHits": 0}
-                )
-                signal["lightHits"] = min(9999, signal["lightHits"] + 1)
-                signal["lastLightAt"] = now_iso
-                recorded += 1
-            signals["entries"] = {
-                k: s
-                for k, s in signals["entries"].items()
-                if k in store["entries"] and (s["lightHits"] > 0 or s["remHits"] > 0)
-            }
-            signals["updatedAt"] = now_iso
-            write_json_atomic(signals_path, signals)
+            recorded = record_phase_signals(
+                signals_path, (entry["key"] for entry in selected), "light", now_ms, now_iso,
+                known_keys=store["entries"],
+            )
             changed.append(str(signals_path.relative_to(root)))
         return selected, changed, recorded
