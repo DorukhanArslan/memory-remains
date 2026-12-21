@@ -122,7 +122,7 @@ async function observe({contract, input: x, source, symbol}) {
       return fn(x.text, x.limit);
     case "embedding-order":
       try {
-        return {vectors: fn(x, 2, "openai embeddings failed")};
+        return {vectors: fn(x, 2, "fixture")};
       } catch (err) {
         if (err.code !== "INVALID_EMBEDDING_RESPONSE") throw err;
         return {error: err.code, message: err.message};

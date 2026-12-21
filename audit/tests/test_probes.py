@@ -46,6 +46,15 @@ class ProbeTest(unittest.TestCase):
             "message": "openai embeddings failed: duplicate index 0 at position 1",
         }
         self.assertEqual(observed, expected)
+        projected = probes.project(name, observed, "python")
+        self.assertEqual(projected["message"], "fixture: duplicate index 0 at position 1")
+        self.assertEqual(observed, expected)
+        self.assertEqual(probes.project(name, projected, "upstream"), projected)
+        with self.assertRaisesRegex(ValueError, "Unexpected SDK embedding error context"):
+            probes.project(name, projected, "python")
+        for key, value in [("message", observed["message"] + "!"), ("error", "OTHER")]:
+            mutation = probes.project(name, {**observed, key: value}, "python")
+            self.assertFalse(probes.equal(mutation, projected))
         for changed in (dict(expected, error="ValueError"), dict(expected, message="duplicate")):
             with self.subTest(changed=changed):
                 self.assertFalse(probes.equal(observed, changed))

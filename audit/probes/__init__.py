@@ -32,6 +32,13 @@ GATES = (
 
 def project(contract: str, raw: Any, side: str) -> Any:
     """Narrow only contracts whose declared representation differs across runtimes."""
+    if contract == "embedding-order" and side == "python" and "error" in raw:
+        # The reference reader takes a caller label. The SDK adapter always
+        # supplies its own. Require that exact label and retain the raw pair.
+        label = "openai embeddings failed: "
+        if not raw["message"].startswith(label):
+            raise ValueError("Unexpected SDK embedding error context")
+        return {**raw, "message": "fixture: " + raw["message"][len(label):]}
     if contract == "chunks":
         return [
             {
