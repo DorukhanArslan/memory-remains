@@ -154,3 +154,29 @@ def test_project_keys_parse_like_upstream():
     assert not extract_project_keys_from_curated_entry("- x <!-- project: -->").valid
     assert extract_project_keys_from_curated_entry("- plain").keys == ()
     assert normalize_project_annotation_key("a<b") is None
+
+
+@pytest.mark.parametrize("source", [
+    "memory/.dreams/session-corpus/2026-07-01.txt",
+    "memory/.dreams/session-corpus/2026-07-01.md.bak",
+    "memory/.dreams/session-corpus/2026-07-01.txt/2026-07-01.md",
+    r".\memory\.dreams\session-corpus\2026-07-01.txt.bak",
+    "memory/.dreams/session-corpus/２０２６-０７-０１.md",
+])
+def test_stale_corpus_candidate_still_needs_interactive_and_live_evidence(tmp_path, source):
+    from memory_remains.consolidation.llm_consolidation import is_consolidation_candidate_eligible
+
+    candidate = replace(_candidate("prior", "A stale observation."), path=source)
+    background = replace(candidate, provenance={"originClass": "agent", "sessionKind": "cron"})
+    assert not is_consolidation_candidate_eligible(background)
+    calls = []
+
+    def model(request):
+        calls.append(request)
+        return _adds(request)
+
+    outcome = run_llm_consolidation(
+        tmp_path, [candidate], model, LlmConsolidationOptions(enabled=True), now_ms=NOW_MS,
+    )
+    assert not outcome.applied and not calls
+    assert not (tmp_path / "MEMORY.md").exists()
