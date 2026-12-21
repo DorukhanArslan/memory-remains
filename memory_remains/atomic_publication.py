@@ -497,12 +497,13 @@ def commit_memory_content(
     path: Path, *, content: str | bytes | None, expected_content: str | bytes | None = None,
     expected_hash: str | None = None, conflict_message: str | None = None,
     temp_prefix: str = ".fs-safe-replace", before_publish: Callable[[], None] | None = None,
-    allow_in_place_fallback: bool = False,
+    allow_in_place_fallback: bool = False, read_preimage: Callable[[], bytes] | None = None,
 ) -> None:
     """Publish one checked replacement. Byte inputs preserve the exact file representation.
 
     Text callers retain the host's UTF-8 replacement semantics. Only promotion opts into
-    in-place repair.
+    in-place repair. A custom preimage reader applies to every content check, including
+    classification of a refused rename.
     """
     path = Path(path)
     if not temp_prefix or temp_prefix in {".", ".."} or any(char in temp_prefix for char in "/\\\x00"):
@@ -511,29 +512,55 @@ def commit_memory_content(
         lock = _LOCKS.setdefault(os.path.abspath(path), threading.RLock())
     with lock:
         _commit(path, content, expected_content, expected_hash, conflict_message, temp_prefix, before_publish,
-                allow_in_place_fallback)
+                allow_in_place_fallback, read_preimage)
 
 
 def _write_existing_in_place(
-    path: Path, expected: str | bytes, content: str | bytes, conflict_message: str
+    path: Path, expected: str | bytes, content: str | bytes, conflict_message: str,
+    previous: os.stat_result | None,
 ) -> bool:
-    read_current = _read_bytes if isinstance(expected, bytes) else _read_content
-    if read_current(path) != expected:
-        raise MemoryWriteConflictError(conflict_message)
+    if previous is None:
+        return False
+    identity = _identity(previous, path, pathname=True)
+    flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        descriptor = _io("open", path, os.open, path, os.O_RDWR)
-    except OSError:
+        descriptor = _io("open", path, os.open, path, flags)
+    except OSError as error:
+        if _code(error) in {"ELOOP", "ENOENT", "EISDIR", "ENOTDIR"}:
+            raise MemoryWriteConflictError(conflict_message) from error
         return False
     try:
+        # Compare the exact bytes through the same handle used to write. A
+        # preflight failure must never restore the preimage onto another file.
+        def verify() -> None:
+            _assert_current(descriptor, path, identity)
+
+        verify()
+        original = _content_bytes(expected)
+        offset = 0
+        while part := _io("read", None, os.read, descriptor, 1 << 16):
+            if original[offset:offset + len(part)] != part:
+                raise MemoryWriteConflictError(conflict_message)
+            offset += len(part)
+        if offset != len(original):
+            raise MemoryWriteConflictError(conflict_message)
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        replacement = _content_bytes(content)
+        verify()
+        current = _io("fstat", None, os.fstat, descriptor)
+        if (previous.st_size != current.st_size or previous.st_mtime_ns != current.st_mtime_ns
+                or previous.st_ctime_ns != current.st_ctime_ns):
+            raise MemoryWriteConflictError(conflict_message)
         try:
-            replacement = _content_bytes(content)
             _write_all(descriptor, replacement)
+            verify()
             _io("ftruncate", None, os.ftruncate, descriptor, len(replacement))
             _io("fsync", None, os.fsync, descriptor)
+            verify()
             return True
         except BaseException:
             try:
-                original = memoryview(_content_bytes(expected))
+                original = memoryview(original)
                 offset = 0
                 while offset < len(original):
                     written = _io("write", None, os.pwrite, descriptor, original[offset:], offset)
@@ -552,16 +579,21 @@ def _write_existing_in_place(
 
 
 def _commit(path, content, expected_content, expected_hash, conflict_message, temp_prefix, before_publish,
-            allow_in_place_fallback):
+            allow_in_place_fallback, read_preimage):
     if conflict_message is None:
         conflict_message = "MEMORY.md changed before the dreaming write could commit"
     # A lossy decode would make distinct malformed inputs compare equal.
-    raw = isinstance(expected_content, bytes) or isinstance(content, bytes)
+    raw = read_preimage is not None or isinstance(expected_content, bytes) or isinstance(content, bytes)
     if raw and isinstance(expected_content, str):
         expected_content = _content_bytes(expected_content)
-    read_current = _read_bytes if raw else _read_content
+
+    def read_current() -> bytes | str:
+        if read_preimage is not None:
+            return read_preimage()
+        return _read_bytes(path) if raw else _read_content(path)
+
     if content is None:
-        if read_current(path) != expected_content:
+        if read_current() != expected_content:
             raise MemoryWriteConflictError(conflict_message)
         _io("unlink", path, os.unlink, path)
         return
@@ -574,6 +606,7 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
     except OSError as error:
         if _code(error) != "ENOENT":
             raise
+        previous = None
         mode = 0o600
     else:
         if stat.S_ISLNK(previous.st_mode):
@@ -611,7 +644,7 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
         _assert_current(descriptor, temporary, identity)
         if before_publish is not None:
             before_publish()
-        if expected_hash and hash_memory_content(read_current(path)) != expected_hash:
+        if expected_hash and hash_memory_content(read_current()) != expected_hash:
             raise MemoryWriteConflictError(conflict_message)
         _assert_current(descriptor, temporary, identity)
         publication = "uncertain"
@@ -620,7 +653,7 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
         except OSError as error:
             if _code(error) in {"EACCES", "EPERM", "EEXIST", "EROFS"} and expected_hash and hash_memory_content(content) != expected_hash:
                 try:
-                    if hash_memory_content(read_current(path)) == expected_hash:
+                    if hash_memory_content(read_current()) == expected_hash:
                         publication = "unchanged-after-rejection"
                 except OSError:
                     pass
@@ -659,9 +692,12 @@ def _commit(path, content, expected_content, expected_hash, conflict_message, te
                     failure = _PublicationAggregateError([failure, close], message)
     if failure is not None:
         if (allow_in_place_fallback and expected_content is not None
-                and _code(failure) in {"EACCES", "EPERM", "EEXIST", "EROFS"}
-                and _write_existing_in_place(path, expected_content, content, conflict_message)):
-            return
+                and publication in {"unattempted", "unchanged-after-rejection"}
+                and _code(failure) in {"EACCES", "EPERM", "EEXIST", "EROFS"}):
+            if before_publish is not None:
+                before_publish()
+            if _write_existing_in_place(path, expected_content, content, conflict_message, previous):
+                return
         if publication in {"uncertain", "committed"}:
             raise MemoryAtomicPublicationError(publication, failure) from failure
         raise failure
