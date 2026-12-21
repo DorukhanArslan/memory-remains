@@ -76,6 +76,8 @@ To confirm a specific edit, capture `versions = store.memory_watcher.capture_ver
 
 If SQLite rejects a full-text query expression, the SDK can retry with normalized literal terms on the same read snapshot. The retry keeps the source filter and result limit. Literal body matches contribute zero BM25 confidence. Filename hits remain eligible even if the body query fails. The SDK logs a diagnostic without the query text. Cancellation, storage errors and corruption are handled separately from expression failures.
 
+In a filename query that combines ASCII words with Unicode substrings, repeated identical ASCII words receive one BM25 weight. If a long substring expression exceeds SQLite's depth limit, combined search can still return body matches. The next search runs normally. A direct call to `search_path_candidates` propagates any depth error left after path recovery.
+
 ## Workspace context
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
