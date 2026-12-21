@@ -198,7 +198,17 @@ def session_path_from_corpus(entry: SessionCorpusEntry) -> str:
 
 
 def session_ingestion_state_key_from_corpus(entry: SessionCorpusEntry) -> str:
-    return f"{entry.agent_id}:{session_path_from_corpus(entry)}"
+    path = session_path_from_corpus(entry)
+    # Keep the v3 key where the path identifies a canonical file or a
+    # logical SQLite session. A SQLite ID like "a.jsonl" can alias file "a".
+    sqlite = entry.transcript_source == "sqlite"
+    if (sqlite and not path.endswith(".jsonl")) or path == f"sessions/{entry.agent_id}/{entry.session_id}.jsonl":
+        return f"{entry.agent_id}:{path}"
+    # A host can supply messages.jsonl for many sessions. Never transfer a
+    # complete or partial cursor by basename, even if size and mtime match.
+    # Keep absolute host paths out of the checkpoint.
+    identity = json.dumps([entry.transcript_source, entry.session_id, path], ensure_ascii=True).encode("ascii")
+    return f"{entry.agent_id}:session-export:{hashlib.sha256(identity).hexdigest()}"
 
 
 def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIngestionSource | None:
@@ -229,7 +239,7 @@ def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIn
         absolute_path=entry.session_file,
         foreign=False,
         session_path=session_path,
-        state_key=f"{entry.agent_id}:{session_path}",
+        state_key=session_ingestion_state_key_from_corpus(entry),
         scope=f"{entry.agent_id}:{session_path}" if sqlite else build_session_scope(entry.agent_id, entry.session_id),
         session_origin=origin,
         build_options=options,
@@ -775,8 +785,7 @@ def _matches_live_source(
 
 
 def _live_session_key(source: SessionIngestionSource | SessionIngestionCandidate) -> tuple[str, str] | None:
-    # A file checkpoint uses only the canonical suffix or basename. Distinct
-    # host exports can share that spelling even when only one was forgotten.
+    # Forget follows the session across host exports and file names.
     origin = source.session_origin
     return (origin["agentId"], origin["sessionId"]) if origin else None
 

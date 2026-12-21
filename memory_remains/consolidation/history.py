@@ -148,7 +148,9 @@ def _sources(
         entry = row.entry
         # Check aliases before any transcript read, including collisions with a
         # private row. A SQLite database may hold many distinct logical sessions.
-        path = ingestion.session_ingestion_state_key_from_corpus(entry)
+        # Compare the logical paths even if separate live export cursors
+        # would disambiguate their owners.
+        path = ingestion.session_path_from_corpus(entry)
         if path in paths or entry.session_id in sessions:
             raise SessionBackfillConflict("Ambiguous session ownership in the host catalog")
         sessions.add(entry.session_id)
