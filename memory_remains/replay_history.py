@@ -22,6 +22,11 @@ from memory_remains.usage_normalization import has_nonzero_normalized_usage
 
 STREAM_ERROR_FALLBACK_TEXT = "[assistant turn failed before producing content]"
 _TRANSCRIPT_ONLY_OPENCLAW_MODELS = {"delivery-mirror", "gateway-injected"}
+_DELIVERY_MIRROR_KINDS = {
+    "channel-final", "channel-final-suppressed", "message-tool-source-reply",
+    "cron-direct-delivery-context", "subagent-completion-direct", "plugin-notice", "model-fallback",
+}
+_STOPPED_PARTIAL_MODEL_TAG = "[Response interrupted]"
 _MANAGED_DISPLAY_BLOCK_TYPES = {"attachment", "attachment_error", "audio", "image", "video"}
 _REPLAY_IDENTITIES = (*_read_identities(MEMORY_REMAINS_RUNTIME_IDENTITY), OPENCLAW_COMPAT_RUNTIME_IDENTITY)
 _RUNTIME_HEADERS = {
@@ -47,7 +52,7 @@ def normalize_assistant_replay_content(messages: list[dict[str, Any]]) -> list[d
             out.append(message)
             continue
 
-        if _is_transcript_only_openclaw_assistant(message):
+        if _is_excluded_from_model_replay(message):
             touched = True
             continue
 
@@ -154,12 +159,30 @@ def _is_meaningful_media_input(entry: Any) -> bool:
     return kind is not None and js_truthy(kind) and kind != "unknown"
 
 
-def _is_transcript_only_openclaw_assistant(message: dict[str, Any]) -> bool:
-    return (
-        message.get("role") == "assistant"
-        and message.get("provider") == "openclaw"
-        and message.get("model") in _TRANSCRIPT_ONLY_OPENCLAW_MODELS
-    )
+def _is_excluded_from_model_replay(message: dict[str, Any]) -> bool:
+    """Follow OpenClaw's assistant delivery markers even after provenance was stripped."""
+    if message.get("role") != "assistant":
+        return False
+    model = message.get("model")
+    mirror = message.get("openclawDeliveryMirror")
+    kind = mirror.get("kind") if isinstance(mirror, dict) else None
+    transcript_only = (
+        message.get("provider") == "openclaw"
+        and isinstance(model, str)
+        and model in _TRANSCRIPT_ONLY_OPENCLAW_MODELS
+    ) or (isinstance(kind, str) and kind in _DELIVERY_MIRROR_KINDS)
+    if not transcript_only:
+        return False
+
+    # A stopped stream can contain genuine output alongside the interruption tag.
+    abort = message.get("openclawAbort")
+    content = message.get("content")
+    if isinstance(abort, dict) and abort.get("aborted") is True and isinstance(content, list):
+        for block in content:
+            text = block.get("text") if isinstance(block, dict) else None
+            if isinstance(text, str) and js_trim(text) and text != _STOPPED_PARTIAL_MODEL_TAG:
+                return False
+    return True
 
 
 def _normalize_assistant_replay_text_content(
@@ -266,6 +289,9 @@ def _is_stream_error_fallback_content(content: Any) -> bool:
 def _is_bare_delivery_mirror_duplicate(out: list[dict[str, Any]], nxt: dict[str, Any]) -> bool:
     previous = out[-1] if out else None
     if not previous or previous.get("role") != "assistant":
+        return False
+    # A model-visible background result can repeat the preceding reply verbatim.
+    if nxt.get("provider") == "openclaw" and nxt.get("model") == "automation-result":
         return False
     usage = nxt.get("usage")
     if (
