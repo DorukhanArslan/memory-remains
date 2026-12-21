@@ -442,3 +442,49 @@ def test_search_checks_every_returned_file_before_applying_turn_state(tmp_path, 
         assert not trust.is_tainted()
     finally:
         runner.kit.close()
+
+
+@pytest.mark.parametrize("tool", ["memory_get", "memory_search"])
+@pytest.mark.parametrize("corpus", ["memory", "all"])
+@pytest.mark.parametrize(
+    "field,value,valid",
+    [
+        ("version", True, False),
+        ("version", 1.0, True),
+        ("fileHash", "b" * 64 + "\n", False),
+        ("observedAt", 2**53, False),
+        ("observedAt", -(2**53), False),
+        ("observedAt", 2**53 - 1, True),
+        ("observedAt", -(2**53 - 1), True),
+        ("observedAt", 1.0, True),
+        ("observedAt", -0.0, True),
+        ("observedAt", -12.0, True),
+        ("extra", float("nan"), False),
+        ("extra", float("inf"), False),
+        ("extra", float("-inf"), False),
+        ("observedAt", 1.5, False),
+        ("observedAt", False, False),
+    ],
+)
+def test_file_recall_validates_reference_metadata_numbers_and_hash(
+    tmp_path, tool, corpus, field, value, valid,
+):
+    import sqlite3
+
+    runner = _runner(tmp_path)
+    try:
+        _register(runner, DAILY, origin="agent")
+        runner.kit.memory.store.reindex(runner.kit.memory.workspace)
+        with sqlite3.connect(runner.artifact_provenance.path) as db:
+            payload = json.loads(db.execute("SELECT value FROM memory_artifact_provenance").fetchone()[0])
+            payload[field] = value
+            db.execute("UPDATE memory_artifact_provenance SET value = ?", (json.dumps(payload),))
+        trust, dispatch = _bound_tools(runner)
+        args = {"path": DAILY} if tool == "memory_get" else {"query": QUERY}
+        result = dispatch(tool, {**args, "corpus": corpus})
+        assert (FACT in json.dumps(result)) is valid
+        if not valid:
+            assert result["error"] == "Memory file trust could not be verified."
+        assert not trust.is_tainted()
+    finally:
+        runner.kit.close()
