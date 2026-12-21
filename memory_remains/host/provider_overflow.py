@@ -112,7 +112,7 @@ class _QueuedAdmissionRecovery:
         self.checkpoints.extend(additions)
 
 
-def _truncate(session, budget, max_chars, *, preserve_sent, protect_trailing=False):
+def _truncate(session, budget, max_chars, *, preserve_sent=False, protect_trailing=False):
     snapshot = session.read()
     manager = TranscriptSessionManager.from_active_branch(snapshot["visibleEvents"])
     before = {e["id"] for e in manager.get_persisted_entries() if "id" in e}
