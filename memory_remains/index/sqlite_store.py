@@ -103,6 +103,7 @@ from memory_remains.index.publication import (
     PreparedChunk,
     PreparedIndexRevision,
     PreparedSource,
+    check_fts_ownership,
     ensure_publication_schema,
     missing_metadata_sources,
     read_published_rows,
@@ -395,6 +396,11 @@ class SQLiteMemoryStore:
         self._flush_generation = 0
         self._flush_publisher: threading.Thread | None = None
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        if self.path.is_file():
+            # Even closing a writable connection could checkpoint another
+            # application's WAL. Inspect existing files read-only first.
+            with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)) as reader:
+                check_fts_ownership(reader)
         self._init_schema()
 
     def connect(self) -> sqlite3.Connection:
@@ -534,6 +540,9 @@ class SQLiteMemoryStore:
                 )
                 """
             )
+            if not db.in_transaction:
+                db.execute("BEGIN IMMEDIATE")
+            check_fts_ownership(db)
             db.execute(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(id UNINDEXED, text)"
             )

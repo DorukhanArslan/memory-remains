@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import re
 import sqlite3
 
 from memory_remains.bootstrap._js import js_utf8_encode
@@ -18,6 +19,44 @@ from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOUR
 CHUNK_DETAILS_TABLE = "memory_index_chunk_details"
 CHUNK_PROVENANCE_TABLE = "memory_index_chunk_provenance"
 CHUNK_RECALL_TABLE = "memory_index_chunk_recall_metadata"
+
+
+def _fts_name(name: str) -> str:
+    # SQLite retains the original quoting of table and column identifiers.
+    return rf"""(?:{name}|"{name}"|'{name}'|\[{name}\]|`{name}`)"""
+
+
+def _fts_definition(name: str, columns: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"CREATE\s+VIRTUAL\s+TABLE\s+{_fts_name(name)}\s+USING\s+{_fts_name('fts5')}\s*\(\s*{columns}\s*\)",
+        re.IGNORECASE | re.ASCII,
+    )
+
+
+_FTS_TABLES = {
+    "chunks_fts": _fts_definition("chunks_fts", rf"{_fts_name('id')}\s+UNINDEXED\s*,\s*{_fts_name('text')}"),
+    "paths_fts": _fts_definition("paths_fts", rf"{_fts_name('path')}\s*,\s*{_fts_name('source')}\s+UNINDEXED"),
+}
+
+
+def check_fts_ownership(db: sqlite3.Connection) -> None:
+    """Admit missing tables or the two SDK layouts, including the older body-only store.
+
+    CREATE IF NOT EXISTS accepts an ordinary table or view under the same
+    name. A later DELETE would then change someone else's data. Check the
+    writer's actual schema too, including temporary names shadowing main.
+    """
+    for name, sql in db.execute(
+        "SELECT name, sql FROM main.sqlite_schema WHERE type IN ('table','view') "
+        "AND name COLLATE NOCASE IN ('chunks_fts','paths_fts') "
+        "UNION ALL SELECT name, NULL FROM temp.sqlite_schema WHERE type IN ('table','view') "
+        "AND name COLLATE NOCASE IN ('chunks_fts','paths_fts')"
+    ):
+        if not sql or not _FTS_TABLES[name.lower()].fullmatch(sql):
+            raise RuntimeError(
+                f"Unsupported SQLite full-text index {name}. Preserve this database and "
+                "select a separate SDK index path before indexing or forgetting."
+            )
 
 
 @dataclass(frozen=True)
@@ -151,6 +190,7 @@ def missing_metadata_sources(db: sqlite3.Connection) -> set[tuple[str, str]]:
 
 def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision) -> None:
     """Write one complete/selected revision inside the caller's transaction."""
+    check_fts_ownership(db)
     keys = [(entry.source, entry.path) for entry in prepared.sources]
     if len(set(keys)) != len(keys):
         raise ValueError("Duplicate prepared memory source")
