@@ -149,6 +149,16 @@ Deep dreaming writes to the workspace's top-level `MEMORY.md`. Use a regular UTF
 
 If the note changes during model planning, a deep sweep can discard the rewrite and append a deterministic section to the current note. Standalone consolidation rejects a stale plan. Only the deterministic append can retry in place when the directory blocks atomic replacement. It checks the existing handle and original bytes before writing. In-place writes can still be interrupted by a crash. Coordinate other writers with the workspace lock because a separate process can change the file after the final check.
 
+The origins ledger asks the host for each agent's database once during an operation. A Forget request keeps that selection across planning, retries, marking and deletion. A guarded recall checks and records the same session and file. An independent later operation can use a different host selection. If an existing database disappears or is replaced, the operation can stop so you can check the original ledger and retry.
+
+A consolidation can reserve the source sessions for a replacement entry before writing the note. If publication is canceled, the SDK only undoes rows it still owns. A replaced ledger or another writer's SQLite commit can prevent the rollback, even when that writer changed an unrelated row. In that case cleanup raises an error and keeps the uncertain lineage. Check the note and ledger together before retrying.
+
+A second publisher can adopt rows the first publisher reserved. Even a duplicate `record()` or reservation with no new rows commits the existing SQLite `user_version` value to signal ownership to other connections. This leaves the version number, origin values, row IDs and index revision intact. The file's change counter can advance. A duplicate claim on an unrelated row in the same database also prevents rollback. Separate databases settle independently.
+
+Use one database filename for every writer in WAL mode. A reservation refuses a WAL database with multiple hard links, which could have conflicting SQLite journals. Symlinks resolving to the same file work. Stop all users and follow SQLite's backup procedures before replacing a database. Moving the main file while it has an active WAL can replay old pages over another database. The SDK attempts a checkpoint after small origin writes when the WAL is at most 1 MiB. It skips busy readers and larger logs. A failed checkpoint logs a warning. The origin transaction remains committed.
+
+Direct callers of `reserve_memory_entry_origins()` can call the returned rollback once after a canceled write. Call `rollback.close()` after successful or uncertain publication to release the database handles and retain the rows. The built-in consolidation path handles both outcomes.
+
 ### Which files count as evidence?
 
 For a search hit to count as a short-term recall, its final filename must match a daily note or a session corpus file. Daily notes use ASCII digits in `YYYY-MM-DD.md` or `YYYY-MM-DD-label.md`. Pass the filename alone or a path under `memory/`, including nested folders. Dreaming reports under `memory/dreaming/` are excluded. A directory named `2026-12-04.md` does not qualify a file named `other.md` inside it.
