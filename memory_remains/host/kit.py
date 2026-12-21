@@ -506,7 +506,7 @@ class HostKit:
             if name == MEMORY_GET_TOOL_NAME:
                 if write_provenance is not None and write_provenance.on_untrusted_recall is not None:
                     return execute_memory_get_tool(
-                        self._memory.config, args, on_memory_read=write_provenance.observe_memory_read,
+                        self._memory.config, args, prepare_memory_read=write_provenance.prepare_memory_read,
                     )
                 return execute_memory_get_tool(self._memory.config, args)
             return self._curator.dispatch(name, args, write_provenance=write_provenance,

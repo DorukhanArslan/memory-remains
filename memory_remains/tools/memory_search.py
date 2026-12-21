@@ -77,6 +77,7 @@ from memory_remains.tools.deadline import (
     MemoryToolDeadlineContext,
     SignalWorker,
     is_memory_search_deadline_error,
+    race_memory_corpus_signal,
     run_memory_corpus_deadline,
 )
 
@@ -1279,13 +1280,17 @@ def _run_memory_search_tool(
     # receives the manager's corpus/citation/annotation presentation.
     surfaced = {id(result) for result in results}
     recalled = [result for result in memory_results if id(result) in surfaced]
-    if untrusted is not None:
+    if untrusted is not None and any(hit.get("source") == "memory" for hit in recalled):
         # Validate all selected primary files under the search deadline. Only the
         # caller thread may change the turn, after the worker returns successfully.
         try:
-            if _has_untrusted_file(recalled, context.file_is_untrusted):
+            if race_memory_corpus_signal(
+                signal, lambda: _has_untrusted_file(recalled, context.file_is_untrusted), context=execution,
+            ):
                 untrusted.set()
         except Exception:
+            if signal.aborted:
+                raise resolve_memory_search_abort_error(signal)
             return build_memory_search_unavailable_result(
                 "Memory file trust could not be verified.",
                 agent_id=config.agent_id, runtime_identity=runtime_identity,

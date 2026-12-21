@@ -94,16 +94,15 @@ class MemoryWriteProvenanceObserver:
             return None
         return normalize_memory_artifact_relative_path(relative.replace(os.sep, "/"))
 
-    def observe_memory_read(self, canonical_path: Path) -> None:
+    def prepare_memory_read(self, canonical_path: Path) -> Callable[[], None] | None:
         """Check the file actually read, even if its parent alias has since moved."""
         if self.on_untrusted_recall is None:
-            return
+            return None
         root = Path(self._resolve_path(self._mutation_root))
         if not canonical_path.is_relative_to(root):
-            return
+            return None
         relative = canonical_path.relative_to(root).as_posix()
-        if self.file_is_untrusted(relative):
-            self.on_untrusted_recall()
+        return self.on_untrusted_recall if self.file_is_untrusted(relative) else None
 
     def file_is_untrusted(self, relative: str) -> bool:
         """Check the current ledger even when the published index predates a repair."""

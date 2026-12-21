@@ -74,6 +74,8 @@ A session hit, a wiki supplement or a result filtered out by the search limit ca
 
 A file with no record remains readable. If an existing record cannot be decoded or validated, the tool withholds the result and returns a fixed diagnostic. It leaves the damaged record unchanged. Repair the ledger and retry. The next explicit read checks the repaired record even if the index has not been refreshed. Ordinary ledger reads keep their existing behavior unless the caller requests `require_valid=True`.
 
+Combined reads and searches include the ledger lookup in their existing time budget. A late lookup cannot mark the next write. A completed primary read can still carry its classification when only a supplement times out.
+
 For direct `HostKit` calls, bind the same `TurnTrust.write_observer(...)` to reads and writes through `kit.dispatcher(session, write_provenance=observer)`. Create a fresh trust owner for each new user turn. This protection works with either Dreaming option and when both are off.
 
 ## Project memory

@@ -488,3 +488,85 @@ def test_file_recall_validates_reference_metadata_numbers_and_hash(
         assert not trust.is_tainted()
     finally:
         runner.kit.close()
+
+
+@pytest.mark.parametrize("tool", ["memory_get", "memory_search"])
+@pytest.mark.parametrize("interrupt", ["cancel", "expire", "overdue", "complete"])
+def test_combined_read_includes_record_lookup_in_absolute_budget(tmp_path, monkeypatch, tool, interrupt):
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    import threading
+
+    from memory_remains.cancellation import CancellationSignal
+    from memory_remains.tools.deadline import MemoryToolDeadlineContext
+
+    runner = _runner(tmp_path)
+    parent = CancellationSignal()
+    reason = RuntimeError("Stop combined read")
+    now = [0]
+    timers = []
+    started, release, finished = threading.Event(), threading.Event(), threading.Event()
+
+    def schedule(delay, callback):
+        item = [delay, callback, True]
+        timers.append(item)
+
+        def cancel():
+            item[2] = False
+
+        return cancel
+
+    execution = MemoryToolDeadlineContext(signal=parent, clock=lambda: now[0], schedule=schedule)
+    try:
+        _register(runner, DAILY)
+        runner.kit.memory.store.reindex(runner.kit.memory.workspace)
+        read = runner.artifact_provenance.read
+
+        def slow(**kwargs):
+            started.set()
+            try:
+                assert release.wait(5)
+                return read(**kwargs)
+            finally:
+                finished.set()
+
+        monkeypatch.setattr(runner.artifact_provenance, "read", slow)
+        if tool == "memory_get":
+            get = kit_module.execute_memory_get_tool
+            monkeypatch.setattr(kit_module, "execute_memory_get_tool",
+                                lambda *a, **kw: get(*a, execution=execution, **kw))
+            args = {"path": DAILY}
+        else:
+            create = kit_module.create_memory_search_tool
+
+            def search(*a, context, **kw):
+                return create(*a, context=replace(context, execution=execution), **kw)
+
+            monkeypatch.setattr(kit_module, "create_memory_search_tool", search)
+            args = {"query": QUERY}
+        trust, dispatch = _bound_tools(runner)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            work = pool.submit(dispatch, tool, {**args, "corpus": "all"})
+            try:
+                assert started.wait(5)
+                if interrupt == "cancel":
+                    parent.abort(reason)
+                    assert work.result(timeout=2) == kit_module.to_tool_error(reason, tool=tool)
+                else:
+                    if interrupt in ("expire", "overdue"):
+                        now[0] = 30_001
+                    if interrupt == "expire":
+                        for delay, callback, active in list(timers):
+                            if active and delay <= now[0]:
+                                callback()
+                    else:
+                        release.set()
+                    result = work.result(timeout=2)
+                    assert (FACT in json.dumps(result)) is (interrupt == "complete")
+            finally:
+                release.set()
+                assert finished.wait(5)
+        assert trust.is_tainted() is (interrupt == "complete")
+    finally:
+        release.set()
+        runner.kit.close()
