@@ -146,3 +146,29 @@ def test_two_recoveries_of_the_same_leaf_publish_one_replacement(tmp_path, monke
     rows = [json.loads(line) for line in path.read_bytes().split(b"\n") if line]
     assert rows[:3] == original
     assert len(rows) == 5 and rows[-1]["message"] == original[2]["message"]
+
+
+@pytest.mark.parametrize("replace", [True, False])
+def test_identical_content_requires_the_original_file(tmp_path, monkeypatch, replace):
+    path = tmp_path / "session.jsonl"
+    source = encoded(messages(" ")) + b"\n"
+    path.write_bytes(source)
+    plan = compaction.build_tool_result_replacement_plan
+
+    def reopen_during_planning(**kwargs):
+        result = plan(**kwargs)
+        if replace:
+            replacement = tmp_path / "new.jsonl"
+            replacement.write_bytes(source)
+            replacement.replace(path)
+        assert path.read_bytes() == source
+        return result
+
+    monkeypatch.setattr(compaction, "build_tool_result_replacement_plan", reopen_during_planning)
+    result = recover(path)
+    if replace:
+        assert not result.truncated and result.truncated_count == 0 and result.reason
+        assert path.read_bytes() == source
+    else:
+        assert result.truncated and result.truncated_count == 1
+        assert path.read_bytes().startswith(source) and len(path.read_bytes()) > len(source)
