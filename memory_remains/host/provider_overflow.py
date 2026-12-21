@@ -16,8 +16,14 @@ from memory_remains.attempt_preflight import (
     resolve_compaction_session_replay,
 )
 from memory_remains.compaction_replay import ReplayModel
+from memory_remains.context_engine_lifecycle import strip_runtime_context_custom_messages
 from memory_remains.history_replay import validate_responses_pairs
-from memory_remains.replay_repair import iter_repaired_tool_inputs, sanitize_tool_use_result_pairing_for_model
+from memory_remains.replay_repair import (
+    SYNTHETIC_MISSING_TOOL_RESULT_DETAIL_KEY,
+    iter_repaired_tool_inputs,
+    sanitize_tool_use_result_pairing_for_model,
+)
+from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY
 from memory_remains.responses_history import normalize_openai_responses_tool_call_ids
 from memory_remains.tool_call_ids import sanitize_tool_call_ids
 from memory_remains.host.lifecycle import HostModelResult, HostTurn
@@ -60,6 +66,28 @@ class ProviderSummaryRequest:
     messages: tuple[Mapping[str, Any], ...]
     previous_summary: str | None
     split_turn: bool
+
+
+def _summary_identity(runner):
+    kit = getattr(runner, "kit", None)
+    return kit._identity if kit is not None else MEMORY_REMAINS_RUNTIME_IDENTITY
+
+
+def _summary_messages(entries, identity):
+    """Build the detached summary input without changing replay or the retained cut."""
+    visible = strip_runtime_context_custom_messages(
+        [entry["message"] for entry in entries], identity=identity,
+    )
+    messages = []
+    for message in visible:
+        if message.get("role") == "toolResult" and "details" in message:
+            details = message["details"]
+            message = {key: value for key, value in message.items() if key != "details"}
+            marker = SYNTHETIC_MISSING_TOOL_RESULT_DETAIL_KEY
+            if isinstance(details, Mapping) and details.get(marker) is True:
+                message["details"] = {marker: True}
+        messages.append(deepcopy(message))
+    return tuple(messages)
 
 
 def _messages_text(message):
@@ -318,7 +346,8 @@ class ProviderTurnExecutor:
             attempts = decision.next_overflow_compaction_attempts
             self._emit("compaction-attempt", {"attempt": attempts})
             ok, _reason = await self._compact(
-                branch, foreground=prompt, mid_turn=False, before_admission=True, system_prompt=system_prompt, allowed_tools=allowed
+                branch, foreground=prompt, mid_turn=False, before_admission=True,
+                system_prompt=system_prompt, allowed_tools=allowed, identity=_summary_identity(runner),
             )
             if not ok:
                 return preflight, staged
@@ -328,7 +357,10 @@ class ProviderTurnExecutor:
         denied = {tool.name for tool in runner.extra_tools if not tool.execution_allowed}
         return [tool["name"] for tool in offered_tools if tool["name"] not in denied]
 
-    async def _compact(self, session, *, foreground, mid_turn, allowed_tools, before_admission=False, system_prompt=""):
+    async def _compact(
+        self, session, *, foreground, mid_turn, allowed_tools, before_admission=False,
+        system_prompt="", identity=MEMORY_REMAINS_RUNTIME_IDENTITY,
+    ):
         snapshot = session.read()
         manager = TranscriptSessionManager.from_active_branch(snapshot["visibleEvents"])
         branch = session_context_entries(manager.get_branch())
@@ -378,19 +410,17 @@ class ProviderTurnExecutor:
         boundary = start if split else cut
 
         async def summarize(entries, split_turn):
-            answer = await self.summarize(
-                ProviderSummaryRequest(
-                    tuple(deepcopy(e["message"]) for e in entries), None if split_turn else prior, split_turn
-                )
-            )
+            visible = _summary_messages(entries, identity)
+            previous = None if split_turn else prior
+            if not visible:
+                return previous or "No prior history."
+            answer = await self.summarize(ProviderSummaryRequest(visible, previous, split_turn))
             if not isinstance(answer, str) or not answer.strip():
                 raise ValueError("The compaction model returned an empty summary")
             return answer
 
         try:
-            summary = (
-                await summarize(messages[:boundary], False) if boundary else prior or "No prior history."
-            )
+            summary = await summarize(messages[:boundary], False)
             if split:
                 suffix = await summarize(messages[start:cut], True)
                 summary += "\n\n---\n\n**Turn Context (split turn):**\n\n" + suffix
@@ -535,6 +565,7 @@ class ProviderTurnExecutor:
                 ok, reason = await self._compact(
                     branch, foreground=foreground, mid_turn=source == "mid-turn",
                     allowed_tools=self._replay_tool_names(turn._runner, request["tools"]),
+                    identity=_summary_identity(turn._runner),
                 )
                 args.update(
                     overflow_compaction_attempts=attempts,
