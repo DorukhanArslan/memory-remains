@@ -54,6 +54,7 @@ from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
     SessionIngestionState,
+    live_citation_owner,
     read_session_ingestion_state,
     write_session_ingestion_state,
 )
@@ -1339,6 +1340,9 @@ def _forget_workspace_memory(
     corpus_snippets: set[str] = set()
     indexed_snippets: set[str] = set()
     removed_corpus_lines = 0
+    # Retain the original spelling for older citations. New live rows use
+    # a normalized alias only when the same database owns both spellings.
+    live_owners = {agent_id, live_citation_owner(agent_id, ledger)}
     try:
         corpus_files = sorted(
             entry.name for entry in os.scandir(corpus_dir) if entry.is_file(follow_symlinks=False)
@@ -1353,8 +1357,9 @@ def _forget_workspace_memory(
         lines = content.split("\n")
         retained: list[int] = []
         for index, line in enumerate(lines):
-            if not references_session(line, agent_id, session_ids) or _cites_unselected_session(
-                line, agent_id, session_ids
+            if not any(
+                references_session(line, owner, session_ids) and not _cites_unselected_session(line, owner, session_ids)
+                for owner in live_owners
             ):
                 retained.append(index)
                 continue
@@ -1460,11 +1465,12 @@ def _forget_workspace_memory(
     ]
     # Seen-message scopes store exact IDs, including literal ".jsonl" or
     # archive-like endings. Only rendered paths use the filename grammar.
-    selected_scopes = {f"{agent_id}:{session}" for session in session_ids}
-    selected_scopes.update(f"{agent_id}:sessions/{agent_id}/{session}" for session in session_ids)
+    selected_scopes = {f"{owner}:{session}" for owner in live_owners for session in session_ids}
+    selected_scopes.update(f"{owner}:sessions/{owner}/{session}" for owner in live_owners for session in session_ids)
+    scope_prefixes = tuple(f"{owner}:" for owner in live_owners)
 
     def selected_scope(scope: str) -> bool:
-        if scope.startswith(f"{agent_id}:"):
+        if scope.startswith(scope_prefixes):
             return scope in selected_scopes
         return references_session(scope, agent_id, session_ids)
 
@@ -1475,7 +1481,7 @@ def _forget_workspace_memory(
     retained_file_states = {
         key: value
         for key, value in ingestion_state.files.items()
-        if not references_session(key, agent_id, session_ids)
+        if not any(references_session(key, owner, session_ids) for owner in live_owners)
     }
     rewritten_backups = 0
     backup_document = read_preimage_document(preimage_path(workspace))

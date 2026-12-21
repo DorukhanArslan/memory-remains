@@ -577,3 +577,68 @@ def test_unrepresentable_session_ids_cannot_publish_another_sessions_citation(tm
     assert visited == ["x"]
     assert [row.session_id for row in ledger.list("main")] == ["x"]
     assert _body(tmp_path).count(RETAINED) == 1 and PRIVATE not in _body(tmp_path)
+
+
+@pytest.mark.parametrize("owner,selector", [
+    ("MAIN", "main"), (" main ", "main"), ("main", "MAIN"), ("main", " MAIN "), ("MAIN", "MAIN"),
+])
+def test_ledger_aliases_can_forget_an_import_from_either_spelling(tmp_path, mode, owner, selector):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    entry = _source(tmp_path, mode, agent=owner)
+    _ingest(tmp_path, [entry], ledger, agent=owner)
+    assert _body(tmp_path).count(PRIVATE) == 1 and len(_records(tmp_path)) == 1
+    result = forget_memory_entries(
+        config=MemoryConfig(tmp_path), agent_id=selector, session_ids=["target"], origins=ledger,
+        corpus_entries=lambda _: [entry], now_ms=NOW,
+    )
+    assert result.artifacts["sessionCorpusLines"] == 1
+    assert not _body(tmp_path) and not _records(tmp_path)
+    state = ingestion.read_session_ingestion_state(tmp_path)
+    assert not state.files and not state.seen_messages
+    assert not _ingest(tmp_path, [entry], ledger, agent=owner).batches
+
+
+@pytest.mark.parametrize("selector", ["main", "MAIN"])
+def test_equal_normalized_agent_ids_in_different_ledgers_keep_distinct_citations(tmp_path, mode, selector):
+    ledger = MemoryEntryOriginLedger(lambda agent: tmp_path / f"{agent}.sqlite")
+    survivor = "MAIN" if selector == "main" else "main"
+    first = _source(tmp_path, mode, agent=selector)
+    second = _source(tmp_path, mode, agent=survivor, text=RETAINED)
+    _ingest(tmp_path, [first], ledger, agent=selector)
+    _ingest(tmp_path, [second], ledger, agent=survivor)
+    assert _body(tmp_path).count(PRIVATE) == _body(tmp_path).count(RETAINED) == 1
+    result = forget_memory_entries(
+        config=MemoryConfig(tmp_path), agent_id=selector, session_ids=["target"], origins=ledger,
+        corpus_entries=lambda _: [first], now_ms=NOW,
+    )
+    assert result.artifacts["sessionCorpusLines"] == 1
+    assert PRIVATE not in _body(tmp_path) and _body(tmp_path).count(RETAINED) == 1
+    state = ingestion.read_session_ingestion_state(tmp_path)
+    assert len(state.files) == len(state.seen_messages) == len(_records(tmp_path)) == 1
+    assert [row.session_id for row in ledger.list(survivor)] == ["target"]
+    assert not _ingest(tmp_path, [second], ledger, agent=survivor).batches
+
+
+@pytest.mark.parametrize("session", ["x" * 400, "\U0001f331" * 170], ids=["ascii", "non-bmp"])
+def test_long_live_session_citation_preserves_the_complete_id_and_body(tmp_path, mode, session):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    entry = replace(_source(tmp_path, mode), session_id=session)
+    _ingest(tmp_path, [entry], ledger)
+    assert session in _body(tmp_path) and _body(tmp_path).count(PRIVATE) == 1
+    result = forget_memory_entries(
+        config=MemoryConfig(tmp_path), agent_id="main", session_ids=[session], origins=ledger,
+        corpus_entries=lambda _: [entry], now_ms=NOW,
+    )
+    assert result.artifacts["sessionCorpusLines"] == 1
+    assert not _body(tmp_path) and not _records(tmp_path)
+    state = ingestion.read_session_ingestion_state(tmp_path)
+    assert not state.files and not state.seen_messages
+
+
+def test_unmapped_whitespace_owner_cannot_publish_an_unaddressable_citation(tmp_path, mode):
+    entry = _source(tmp_path, mode, agent=" main ")
+    ledger = MemoryEntryOriginLedger({" main ": tmp_path / "only.sqlite"}.__getitem__)
+    for selected in (None, ledger):
+        result = _ingest(tmp_path, [entry], selected, agent=" main ")
+        assert not result.batches and not result.changed
+        assert not _body(tmp_path) and not _records(tmp_path)
