@@ -213,6 +213,42 @@ def _eligible_index_rows(db: sqlite3.Connection, key: tuple[str, str], model: st
     return eligible
 
 
+def _read_index_file(path: Path) -> tuple[bytes, os.stat_result] | None:
+    """Read a regular file and check that its name still identifies the read."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    for delay in (0.025, 0.05, None):
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                return None
+            descriptor = os.open(path, flags)
+            try:
+                before = os.fstat(descriptor)
+                if not stat.S_ISREG(before.st_mode):
+                    return None
+                with os.fdopen(descriptor, "rb", closefd=False) as stream:
+                    raw = stream.read()
+                # A descriptor can still read successfully after an unlink or
+                # atomic rename. An in-place rewrite can also span the read.
+                after = path.lstat()
+                if (not os.path.samestat(before, after) or before.st_size != len(raw)
+                        or after.st_size != len(raw) or before.st_mtime_ns != after.st_mtime_ns
+                        or before.st_ctime_ns != after.st_ctime_ns):
+                    raise MemoryIndexSourceChangedError(
+                        "Memory source changed during the file read; retry the index refresh."
+                    )
+                return raw, after
+            finally:
+                os.close(descriptor)
+        except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+            return None
+        except OSError as error:
+            if error.errno == errno.ELOOP:
+                return None
+            if delay is None or error.errno not in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK):
+                raise
+            time.sleep(delay)
+
+
 def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
     """Inspect one source without changing newline or invalid-UTF-8 semantics.
 
@@ -253,23 +289,10 @@ def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
             index_entry=deepcopy(index_entry),
             archive_session_id=getattr(file, "archive_session_id", None),
         )
-    try:
-        info = file.abs_path.lstat()
-        if not stat.S_ISREG(info.st_mode):
-            return None
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        descriptor = os.open(file.abs_path, flags)
-        with os.fdopen(descriptor, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return None
-            raw = stream.read()
-    except (FileNotFoundError, NotADirectoryError):
+    read = _read_index_file(file.abs_path)
+    if read is None:
         return None
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            return None
-        raise
+    raw, info = read
     text = raw.decode("utf-8", errors="replace")
     return IndexSourceSnapshot(
         file.rel_path, file.source, _text_hash(text), text, info.st_mtime_ns / 1_000_000, info.st_size,
@@ -1168,6 +1191,13 @@ class SQLiteMemoryStore:
                 raise MemoryIndexSourceChangedError(
                     "Memory source changed while refresh was being prepared; retry the index refresh."
                 )
+            if candidate is None:
+                # A save can preserve decoded content while changing the file's
+                # time or byte count. Use the verified file for both the source
+                # row and chunk provenance. Keep session projections intact.
+                for key in changed:
+                    if key[0] == "memory":
+                        snapshots[key] = current[key]
 
         metadata_updates = {key for key in snapshots.keys() - changed if key[0] == "sessions"
                             and previous_source_metadata.get(key) !=
