@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -365,3 +366,142 @@ def test_late_marker_keeps_another_file_export_with_the_same_basename(tmp_path, 
     assert result.next_state.seen_messages["main:control"]
     assert not _ingest(tmp_path, sources, ledger).batches
     assert _body(tmp_path).count(RETAINED) == 1
+
+
+def _matching_exports(root, mode, *, expired=False):
+    exports = []
+    for session, text in (("first", "Earlier alders were planted near the lake."),
+                          ("second", "Younger cedars were planted near the lake.")):
+        source = _source(root, mode, session=session, text=text)
+        export = root / "exports" / session / "messages.jsonl"
+        export.parent.mkdir(parents=True)
+        Path(source.session_file).rename(export)
+        if expired and session == "first":
+            data = json.loads(export.read_bytes())
+            data["message"]["timestamp"] = NOW - 12 * 86_400_000
+            export.write_text(json.dumps(data) + "\n", encoding="utf-8")
+        os.utime(export, (NOW / 1000, NOW / 1000))
+        alias = root / "aliases" / session / export.name
+        alias.parent.mkdir(parents=True)
+        alias.symlink_to(export)
+        exports.append(replace(source, session_file=str(alias)))
+    assert len({ingestion._stat_fingerprint(row.session_file) for row in exports}) == 1
+    return exports
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("stage", ["before", "enumerate", "metadata", "redaction", "publication"])
+def test_checkpoint_for_forgotten_export_cannot_hide_a_matching_neighbor(tmp_path, mode, reverse, stage, monkeypatch):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    peer = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    entries = _matching_exports(tmp_path, mode, expired=True)
+    initial = _ingest(tmp_path, entries[:1], ledger)
+    assert initial.next_state.files and not initial.batches
+    if reverse:
+        entries.reverse()
+    marked = False
+
+    def mark(step):
+        nonlocal marked
+        if step == stage and not marked:
+            peer.record_session_tombstones(" MAIN ", ["first"])
+            marked = True
+
+    def enumerate_sources(_):
+        yield entries[0]
+        mark("enumerate")
+        yield entries[1]
+
+    def metadata(*_):
+        mark("metadata")
+        return {}
+
+    def redact(text):
+        mark("redaction")
+        return text
+
+    guard = ledger.guard_session_publication
+
+    def publish(agents):
+        mark("publication")
+        return guard(agents)
+
+    monkeypatch.setattr(ledger, "guard_session_publication", publish)
+    mark("before")
+    events = []
+    work = _ingest(tmp_path, enumerate_sources, ledger, metadata=metadata, redact=redact, events=events)
+    assert marked and len(work.batches) == 1
+    assert _body(tmp_path).count("Younger cedars") == 1 and "Earlier alders" not in _body(tmp_path)
+    assert [row.session_id for row in ledger.list("main")] == ["second"]
+    for order in (entries[::-1], entries):
+        assert not _ingest(tmp_path, order, ledger, events=events).batches
+    assert _body(tmp_path).count("Younger cedars") == 1 and len(_records(tmp_path)) == 1
+    assert sum(len(event["results"]) for event in events) == 1
+
+
+@pytest.mark.parametrize("retained", [True, False])
+@pytest.mark.parametrize("legacy", [True, False])
+def test_replacing_a_file_export_keeps_the_seen_messages_of_each_session(tmp_path, retained, legacy):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    first, second = _matching_exports(tmp_path, "file")
+    state = _ingest(tmp_path, [first], ledger).next_state
+    if legacy:
+        # Before owner-specific keys, both files used this one v3 checkpoint.
+        state.files = {"main:sessions/messages.jsonl": next(iter(state.files.values()))}
+        ingestion.write_session_ingestion_state(tmp_path, state)
+    entries = [second, first] if retained else [second]
+    batch = _ingest(tmp_path, entries, ledger)
+    assert len(batch.batches) == 1 and len(batch.batches[0].results) == 1
+    assert sorted(row.session_id for row in ledger.list("main")) == ["first", "second"]
+    assert len(batch.next_state.files) == len(entries)
+    assert str(tmp_path) not in json.dumps(batch.next_state.to_json())
+    assert not _ingest(tmp_path, [first, second], ledger).batches
+    assert _body(tmp_path).count("Earlier alders") == _body(tmp_path).count("Younger cedars") == 1
+    assert len(_records(tmp_path)) == 2
+
+
+def test_v3_checkpoint_for_an_opaque_export_resumes_without_republishing(tmp_path):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    first, _ = _matching_exports(tmp_path, "file")
+    state = _ingest(tmp_path, [first], ledger).next_state
+    state.files = {"main:sessions/messages.jsonl": next(iter(state.files.values()))}
+    ingestion.write_session_ingestion_state(tmp_path, state)
+    assert not _ingest(tmp_path, [first], ledger).batches
+
+    def unexpected_read(_):
+        pytest.fail("The next unchanged sweep must use the upgraded checkpoint")
+
+    assert not _ingest(tmp_path, [first], ledger, redact=unexpected_read).batches
+    assert _body(tmp_path).count("Earlier alders") == 1 and len(_records(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("mode,legacy", [("file", "main:sessions/main/target.jsonl"),
+                                         ("sqlite", "main:sessions/main/target")])
+def test_existing_logical_checkpoint_still_skips_an_unchanged_source(tmp_path, mode, legacy):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    source = _source(tmp_path, mode)
+    state = _ingest(tmp_path, [source], ledger).next_state
+    assert list(state.files) == [legacy]
+
+    def unexpected_read(_):
+        pytest.fail("An existing logical checkpoint must keep its stat fast path")
+
+    assert not _ingest(tmp_path, [source], ledger, redact=unexpected_read).changed
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_sqlite_session_id_ending_in_jsonl_does_not_alias_a_file_checkpoint(tmp_path, reverse):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    file = _source(tmp_path, "file", session="first", text="Mina kept the original elm tree outside.")
+    store = _source(tmp_path, "sqlite", session="first.jsonl", text="Tina kept the original oak tree outside.")
+    entries = [store, file] if reverse else [file, store]
+    assert ingestion.session_path_from_corpus(file) == ingestion.session_path_from_corpus(store)
+    for entry in entries:
+        os.utime(entry.session_file, (NOW / 1000, NOW / 1000))
+    assert len({ingestion._stat_fingerprint(row.session_file) for row in entries}) == 1
+    assert len(_ingest(tmp_path, entries[:1], ledger).batches) == 1
+    assert len(_ingest(tmp_path, entries, ledger).batches) == 1
+    assert sorted(row.session_id for row in ledger.list("main")) == ["first", "first.jsonl"]
+    assert not _ingest(tmp_path, entries[::-1], ledger).batches
+    assert _body(tmp_path).count("elm tree") == _body(tmp_path).count("oak tree") == 1
+    assert len(_records(tmp_path)) == 2
