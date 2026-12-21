@@ -22,7 +22,10 @@ def test_reviewed_resolutions_preserve_inputs_oracles_and_detection():
     assert ledger["rawHash"] == digest(pairs)
     assert cases.keys() == pairs.keys()
     assert len(cases) == 50
-    assert active == {k: h for k, h in history["open"].items() if k not in cases}
+    retained = {k: h for k, h in history["open"].items() if k not in cases}
+    # The separate SEARCH-007 decision replaced only the former provider diagnosis.
+    assert active.keys() == retained.keys()
+    assert {key for key in retained if active[key] != retained[key]} == {"search-unavailable/worker"}
 
     replay = []
     previous = []
