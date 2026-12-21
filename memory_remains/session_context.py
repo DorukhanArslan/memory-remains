@@ -12,7 +12,10 @@ from typing import Any
 
 from memory_remains.bootstrap._js import js_truthy
 from memory_remains.compaction_replay import _js_number_to_string, strip_compaction_replay_checkpoint
-from memory_remains.session_context_window import _iterate_session_context_entries
+from memory_remains.session_context_window import (
+    _is_excluded_custom_message,
+    _iterate_session_context_entries,
+)
 from memory_remains.session_entry import js_date_parse
 from memory_remains.tools.common import MemoryToolError
 
@@ -83,6 +86,8 @@ def project_session_entry_message(entry: Mapping[str, Any]) -> Mapping[str, Any]
         message = entry['message']
         return None if message.get('excludeFromContext') is True else message
     if kind == 'custom_message':
+        if _is_excluded_custom_message(entry):
+            return None
         return create_custom_message(
             entry.get('customType', _MISSING), entry.get('content', _MISSING),
             entry.get('display', _MISSING), entry.get('details', _MISSING),
