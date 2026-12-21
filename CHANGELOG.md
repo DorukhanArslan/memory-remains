@@ -22,7 +22,7 @@
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
 - Hosts that supply a model for managed Dreaming can set the diary request timeout with `ManagedDreamingOptions(narrative_timeout_seconds=180)`. The default stays at 60 seconds.
 - Opening a retired OpenClaw SQLite index now stops before the SDK adds tables or rebuilds its chunks. The error identifies the migration version. Earlier seven-column Python SDK indexes remain supported.
-- The SDK preserves incompatible SQLite source tables and reports the mismatch before indexing or forgetting. Reordered source and chunk columns now receive the right values.
+- The SDK preserves incompatible SQLite source tables and reports the mismatch before indexing or forgetting. Reordered source and chunk columns now receive the right values. Refresh refuses to discard extra writable chunk fields.
 - A watched keyword index finishes settled renames and deletions queued behind an active publication during shutdown. [Watcher lifecycle](docs/host_kit.md#close-a-watched-index)
 - Schedule session checks with `HostKit.heartbeat_scheduler()`. By default, checks wait for the agent to be idle. Set `active_hours` to limit when they run.
 - Keep pending checks across restarts and record each result in the session job history. Scheduled checks can deliver the same alert again. Return `NO_REPLY` to stay silent.

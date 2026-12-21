@@ -198,6 +198,37 @@ def missing_metadata_sources(db: sqlite3.Connection) -> set[tuple[str, str]]:
     ))
 
 
+def _check_chunk_writes(
+    db: sqlite3.Connection,
+    prepared: PreparedIndexRevision,
+    retained: dict[tuple[str, str], set[str]],
+) -> None:
+    # All SDK layouts have seven writable columns. Like SQLite's positional
+    # INSERT, table_info excludes virtual and stored generated fields.
+    width = len(db.execute("PRAGMA table_info(chunks)").fetchall())
+    if width <= 7:
+        return
+    if any(not chunk.retained for entry in prepared.sources for chunk in entry.chunks):
+        # Named inserts would silently replace unknown fields with defaults.
+        raise sqlite3.OperationalError(f"table chunks has {width} columns but 7 values were supplied")
+
+    # An empty replacement can discard those fields without any INSERT. Allow
+    # metadata-only refreshes that leave every existing chunk in place.
+    if prepared.replace_all:
+        deletes = db.execute("SELECT 1 FROM chunks LIMIT 1").fetchone() is not None
+    else:
+        deletes = any(
+            chunk_id not in retained.get(key, ())
+            for key in retained.keys() | set(prepared.removed_sources)
+            for (chunk_id,) in db.execute("SELECT id FROM chunks WHERE source=? AND path=?", key)
+        )
+    if deletes:
+        raise sqlite3.OperationalError(
+            "Cannot remove chunks with additional writable columns. Preserve this database "
+            "and select a separate SDK index path before indexing."
+        )
+
+
 def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision) -> None:
     """Write one complete/selected revision inside the caller's transaction."""
     check_fts_ownership(db)
@@ -209,12 +240,7 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
     if prepared.replace_all and any(retained.values()):
         raise ValueError("Full index replacement cannot retain rows from the previous index")
     check_source_schema(db)
-    # Preserve the old positional INSERT's width check. Silently defaulting an
-    # extra writable field could discard its previous value on replacement.
-    # Like SQLite's positional writes, table_info excludes generated columns.
-    width = len(db.execute("PRAGMA table_info(chunks)").fetchall())
-    if width > 7 and any(not chunk.retained for entry in prepared.sources for chunk in entry.chunks):
-        raise sqlite3.OperationalError(f"table chunks has {width} columns but 7 values were supplied")
+    _check_chunk_writes(db, prepared, retained)
     if prepared.replace_all:
         db.execute("DELETE FROM chunks")
         db.execute("DELETE FROM chunks_fts")
