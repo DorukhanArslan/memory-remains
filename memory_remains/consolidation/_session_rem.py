@@ -133,13 +133,13 @@ class _Item:
 
 
 def _snippets(rel_path: str, rows: list[str]) -> tuple[list[_Item], dict[str, tuple[str, str]]]:
-    groups: dict[str, list[_Item]] = {}
+    snippets = []
     citations = {}
     for line, raw in enumerate(rows, 3):
         citation = _CITATION.match(raw)
         if not citation:
             continue
-        text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", raw[citation.end():])
+        text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", raw[citation.end() :])
         text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
         # Score the stripped prefix as upstream does. Restoring "#L" too soon
         # would turn IDs such as "prefer" into standalone memory signals.
@@ -147,19 +147,23 @@ def _snippets(rel_path: str, rows: list[str]) -> tuple[list[_Item], dict[str, tu
         text = normalize_snippet(prefix + re.sub(r"[`*_~>#]", "", text))
         if utf16_len(text) < 10:
             continue
-        # Rank a repeated row once, retaining every source even when session IDs
-        # differ only by case and are folded together by the upstream text key.
         ref = f"{rel_path}:{line}"
         citations[ref] = (prefix, citation[0])
-        groups.setdefault(text.lower(), []).append(_Item(text, (ref,)))
-    return [_Item(items[0].text, _refs(items)) for items in groups.values()], citations
+        snippets.append(_Item(text, (ref,)))
+    # A repeated row still contributes a source if two IDs differ only in case.
+    return _coalesce(snippets, fold_case=True), citations
 
 
 def _summary_score(item: _Item) -> float:
     score = 1.0
     for signal, weight in (
-        (_MEMORY, 2.2), (_BUILD, 1.2), (_INCIDENT, 1.2), (_LOGISTICS, 0.9),
-        (_ROUTING, 1.4), (_EXTERNALIZATION, 1.1), (_RETRY, 0.9),
+        (_MEMORY, 2.2),
+        (_BUILD, 1.2),
+        (_INCIDENT, 1.2),
+        (_LOGISTICS, 0.9),
+        (_ROUTING, 1.4),
+        (_EXTERNALIZATION, 1.1),
+        (_RETRY, 0.9),
     ):
         if signal.search(item.text):
             score += weight
@@ -174,13 +178,25 @@ def _candidate_score(text: str) -> float:
     # Keep the original floating-point addition order at the selection thresholds.
     score = 0.0
     for signal, weight in (
-        (_PERSISTENCE, 3.2), (_MEMORY, 2.4), (_EXPLICIT_PREFERENCE, 1.8),
-        (_PERSON_PATTERN, 2.3), (_OPERATOR_RULE, 1.6), (_STABLE_PERSON, 1.5),
-        (_METADATA_HEAVY, -2.4), (_PROJECT_META, -2.2), (_PROCESS_FRAME, -2.4),
-        (_TOOLING_META, 0 if person else -2.1), (_MONITORING, 0 if memory else -4.2),
-        (_TRAVEL_DECISION, -2.6), (_SPECIFICITY, 0 if person else -1.2),
-        (_SITUATIONAL, -2.8), (_TRANSIENT, -2), (_INCIDENT, -1.6), (_TASK, -1.2),
-        (_LOGISTICS, 0 if memory else -1.4), (_BUILD, 0 if memory else -0.8),
+        (_PERSISTENCE, 3.2),
+        (_MEMORY, 2.4),
+        (_EXPLICIT_PREFERENCE, 1.8),
+        (_PERSON_PATTERN, 2.3),
+        (_OPERATOR_RULE, 1.6),
+        (_STABLE_PERSON, 1.5),
+        (_METADATA_HEAVY, -2.4),
+        (_PROJECT_META, -2.2),
+        (_PROCESS_FRAME, -2.4),
+        (_TOOLING_META, 0 if person else -2.1),
+        (_MONITORING, 0 if memory else -4.2),
+        (_TRAVEL_DECISION, -2.6),
+        (_SPECIFICITY, 0 if person else -1.2),
+        (_SITUATIONAL, -2.8),
+        (_TRANSIENT, -2),
+        (_INCIDENT, -1.6),
+        (_TASK, -1.2),
+        (_LOGISTICS, 0 if memory else -1.4),
+        (_BUILD, 0 if memory else -0.8),
     ):
         if weight and signal.search(text):
             score += weight
@@ -232,14 +248,14 @@ def _best(items: list[_Item], score: Callable[[_Item], float], limit: int) -> li
 
 
 def _coalesce(items: list[_Item], *, fold_case: bool = False) -> list[_Item]:
-    by_text: dict[str, _Item] = {}
+    groups: dict[str, list[_Item]] = {}
     for item in items:
         key = item.text.lower() if fold_case else item.text
-        if previous := by_text.get(key):
-            refs = tuple(dict.fromkeys(previous.refs + item.refs))
-            item = _Item(previous.text, refs, previous.score)
-        by_text[key] = item
-    return list(by_text.values())
+        groups.setdefault(key, []).append(item)
+    return [
+        _Item(group[0].text, tuple(dict.fromkeys(_refs(group))), group[0].score)
+        for group in groups.values()
+    ]
 
 
 def _facts_and_candidates(snippets: list[_Item]) -> tuple[list[_Item], list[_Item]]:
@@ -276,7 +292,9 @@ def _facts_and_candidates(snippets: list[_Item]) -> tuple[list[_Item], list[_Ite
             groups.append((score, claims))
     selected = sorted(range(len(groups)), key=lambda i: -groups[i][0])[:2]
     candidates = [
-        claim for index in sorted(selected) for claim in groups[index][1]
+        claim
+        for index in sorted(selected)
+        for claim in groups[index][1]
         if utf16_len(claim.text) >= 12 and claim.score >= 1.8
     ]
     return _coalesce(facts, fold_case=True), _coalesce(candidates)
@@ -302,72 +320,90 @@ def _reflections(
 
     reflections = []
     if not facts:
-        return [_Item(
-            "This day reads mostly as monitoring and operational state, not as durable memory. "
-            "It should be treated as current-state exhaust unless a clearer rule or preference appears.",
-            (file_ref,),
-        )]
+        return [
+            _Item(
+                "This day reads mostly as monitoring and operational state, not as durable memory. "
+                "It should be treated as current-state exhaust unless a clearer rule or preference appears.",
+                (file_ref,),
+            )
+        ]
     if implications:
-        reflections.append(_Item(
-            "A stable rule or preference was stated explicitly, which suggests operating choices "
-            "are being made legible instead of left implicit.",
-            _refs(implications),
-        ))
+        reflections.append(
+            _Item(
+                "A stable rule or preference was stated explicitly, which suggests operating choices "
+                "are being made legible instead of left implicit.",
+                _refs(implications),
+            )
+        )
     people = [fact for fact in facts if _STABLE_PERSON.search(fact.text)]
     builds = count(_BUILD)
     incidents = count(_INCIDENT)
     if len(people) >= 2:
-        reflections.append(_Item(
-            "More than one active relationship thread appears in the same day, which means "
-            "person-memory matters operationally: who each person is should be kept separate "
-            "from the transient date or venue details attached to them.",
-            _refs(people),
-        ))
+        reflections.append(
+            _Item(
+                "More than one active relationship thread appears in the same day, which means "
+                "person-memory matters operationally: who each person is should be kept separate "
+                "from the transient date or venue details attached to them.",
+                _refs(people),
+            )
+        )
     else:
         if count(_ROUTING) >= 2 and builds >= incidents:
-            reflections.append(_Item(
-                "The strongest pattern here is a preference for converting messy inbound "
-                "information into routed workflows with different downstream actions, instead "
-                "of handling each case manually.",
-                evidence(_ROUTING),
-            ))
+            reflections.append(
+                _Item(
+                    "The strongest pattern here is a preference for converting messy inbound "
+                    "information into routed workflows with different downstream actions, instead "
+                    "of handling each case manually.",
+                    evidence(_ROUTING),
+                )
+            )
         if count(_EXTERNALIZATION) >= 2:
-            reflections.append(_Item(
-                "Important context tends to get externalized quickly into notes, trackers, or "
-                "memory surfaces, which suggests a preference for explicit systems over "
-                "holding context informally.",
-                evidence(_EXTERNALIZATION),
-            ))
+            reflections.append(
+                _Item(
+                    "Important context tends to get externalized quickly into notes, trackers, or "
+                    "memory surfaces, which suggests a preference for explicit systems over "
+                    "holding context informally.",
+                    evidence(_EXTERNALIZATION),
+                )
+            )
         if builds >= 2 and any(_BUILD.search(fact.text) for fact in facts):
-            reflections.append(_Item(
-                "The day leaned toward building operator infrastructure, which suggests the "
-                "interaction is often used to reshape the system around recurring needs rather "
-                "than just complete isolated tasks.",
-                evidence(_BUILD),
-            ))
+            reflections.append(
+                _Item(
+                    "The day leaned toward building operator infrastructure, which suggests the "
+                    "interaction is often used to reshape the system around recurring needs rather "
+                    "than just complete isolated tasks.",
+                    evidence(_BUILD),
+                )
+            )
     if incidents >= 2:
         repeated = count(_RETRY) >= 2
-        reflections.append(_Item(
-            "When something breaks repeatedly, the response is systematic: retries, root-cause "
-            "narrowing, and preserving enough state to resume once the blocker is fixed."
-            if repeated else
-            "A meaningful share of the day went into friction, and the interaction pattern "
-            "looks pragmatic rather than emotional: diagnose the blocker, preserve state, and move on.",
-            evidence(_INCIDENT, _RETRY) if repeated else evidence(_INCIDENT),
-        ))
+        reflections.append(
+            _Item(
+                "When something breaks repeatedly, the response is systematic: retries, root-cause "
+                "narrowing, and preserving enough state to resume once the blocker is fixed."
+                if repeated
+                else "A meaningful share of the day went into friction, and the interaction pattern "
+                "looks pragmatic rather than emotional: diagnose the blocker, preserve state, and move on.",
+                evidence(_INCIDENT, _RETRY) if repeated else evidence(_INCIDENT),
+            )
+        )
     if len(people) < 2 and count(_LOGISTICS) >= 2 and any(_LOGISTICS.search(f.text) for f in facts):
-        reflections.append(_Item(
-            "Personal logistics and operating-system work are being managed in the same surface, "
-            "which suggests a preference for one integrated control plane rather than separate "
-            "personal and technical loops.",
-            evidence(_LOGISTICS),
-        ))
+        reflections.append(
+            _Item(
+                "Personal logistics and operating-system work are being managed in the same surface, "
+                "which suggests a preference for one integrated control plane rather than separate "
+                "personal and technical loops.",
+                evidence(_LOGISTICS),
+            )
+        )
     if not reflections and count(_TASK) >= 3:
-        reflections.append(_Item(
-            "The raw note is mostly task and current-state material, so it should not be "
-            "over-read as memory.",
-            (file_ref,),
-        ))
+        reflections.append(
+            _Item(
+                "The raw note is mostly task and current-state material, so it should not be "
+                "over-read as memory.",
+                (file_ref,),
+            )
+        )
     return reflections[: len(facts) + 1]
 
 
@@ -379,7 +415,7 @@ def render_session_rem(
     """Render a virtual transcript and pass *all* sources to the diary marker writer."""
     if not content.startswith(_HEADER):
         return None
-    rows = content[len(_HEADER):].rstrip("\n").split("\n")
+    rows = content[len(_HEADER) :].rstrip("\n").split("\n")
     snippets, citations = _snippets(rel_path, rows)
     if not snippets:
         return None
@@ -392,7 +428,7 @@ def render_session_rem(
             return item.text
         stripped, original = citation
         prefix = "" if shared or len(item.refs) > 1 else original
-        return prefix + item.text[len(stripped):]
+        return prefix + item.text[len(stripped) :]
 
     selected = _best(snippets, _summary_score, 3)
     summary_refs = _refs(selected)
@@ -411,9 +447,7 @@ def render_session_rem(
     ):
         implications.append(_Item(body, summary_refs))
 
-    reflections = _reflections(
-        snippets, facts, implications, f"{rel_path}:1-{len(rows) + 2}"
-    )
+    reflections = _reflections(snippets, facts, implications, f"{rel_path}:1-{len(rows) + 2}")
     lean_rank = {"likely_durable": 0, "unclear": 1, "likely_situational": 2}
     visible = sorted(ranked, key=lambda item: lean_rank[item.lean])[:4]
 

@@ -29,7 +29,9 @@ def _preview(*messages: str) -> tuple[str, list[tuple[str, ...]]]:
     return rendered, refs
 
 
-@pytest.mark.parametrize("content", ["## Notes\n\nOrdinary daily note.\n", _HEADER, _HEADER + "short\n"])
+@pytest.mark.parametrize(
+    "content", ["## Notes\n\nOrdinary daily note.\n", _HEADER, _HEADER + "short\n"]
+)
 def test_no_preview_leaves_the_diary_fallback_in_control(content):
     assert render_session_rem(_PATH, content, lambda *_: pytest.fail("unexpected marker")) is None
 
@@ -43,7 +45,9 @@ def test_coalesced_claim_keeps_all_sources_beyond_the_visible_citation_cap():
     a = "[main/s0#L9] User: Owner prefers cobalt lanterns"
     b = "[main/s1#L9] User: Owner prefers cedar lanterns"
     shared = "always use green tea."
-    assert rendered == f"""## What Happened
+    assert (
+        rendered
+        == f"""## What Happened
 1. {a}; {shared} [{first}]
 2. {b}; {shared} [{second}]
 
@@ -59,10 +63,17 @@ def test_coalesced_claim_keeps_all_sources_beyond_the_visible_citation_cap():
 - {a} [{first}]
 - {b} [{second}]
 - {shared} [{first}, {second}]"""
+    )
     assert refs == [
-        (first,), (second,), (first, second, first, second),
-        (first,), (second,), (first, second),
-        (first,), (second,), (first, second),
+        (first,),
+        (second,),
+        (first, second, first, second),
+        (first,),
+        (second,),
+        (first, second),
+        (first,),
+        (second,),
+        (first, second),
     ]
 
 
@@ -127,15 +138,21 @@ def test_atomic_claim_minimum_uses_utf16_units():
     assert "## Candidates" not in _preview("Our choice; prefer 🍵🍵")[0]
 
 
-@pytest.mark.parametrize("messages,reflection", [
-    (("My partner likes orange. A hotel.", "My wife likes blue. A hotel."), "relationship thread"),
-    (("A repeated error.", "The retry failed."), "breaks repeatedly"),
-    (("A new error.", "The task failed."), "diagnose the blocker"),
-    (("A new flight.", "A new schedule."), "Personal logistics"),
-    (("Built routing.", "Installed the workflow."), "routed workflows"),
-    (("Created notebooks.", "Built a desk."), "building operator infrastructure"),
-    (("A memory tracker.", "Documented a flight."), "externalized quickly"),
-])
+@pytest.mark.parametrize(
+    "messages,reflection",
+    [
+        (
+            ("My partner likes orange. A hotel.", "My wife likes blue. A hotel."),
+            "relationship thread",
+        ),
+        (("A repeated error.", "The retry failed."), "breaks repeatedly"),
+        (("A new error.", "The task failed."), "diagnose the blocker"),
+        (("A new flight.", "A new schedule."), "Personal logistics"),
+        (("Built routing.", "Installed the workflow."), "routed workflows"),
+        (("Created notebooks.", "Built a desk."), "building operator infrastructure"),
+        (("A memory tracker.", "Documented a flight."), "externalized quickly"),
+    ],
+)
 def test_reflections_depend_on_distinct_rows(messages, reflection):
     rendered, _ = _preview(*messages)
     assert reflection in rendered
@@ -151,24 +168,31 @@ def test_restoring_a_session_id_does_not_turn_it_into_a_preference_signal():
     assert "## Possible Lasting Updates" not in rendered
 
 
-@pytest.mark.parametrize("messages,reflection,lines", [
-    (
-        ("A new error occurred.", "The task failed."),
-        "diagnose the blocker", (6, 7),
-    ),
-    (
-        ("A new error occurred.", "The task failed.", "Retry once.", "Again later."),
-        "breaks repeatedly", (6, 7, 8, 9),
-    ),
-    (
-        ("Route to the inbox.", "Run the workflow."),
-        "routed workflows", (6, 7),
-    ),
-    (
-        ("Store in memory.", "Open the tracker."),
-        "externalized quickly", (6, 7),
-    ),
-])
+@pytest.mark.parametrize(
+    "messages,reflection,lines",
+    [
+        (
+            ("A new error occurred.", "The task failed."),
+            "diagnose the blocker",
+            (6, 7),
+        ),
+        (
+            ("A new error occurred.", "The task failed.", "Retry once.", "Again later."),
+            "breaks repeatedly",
+            (6, 7, 8, 9),
+        ),
+        (
+            ("Route to the inbox.", "Run the workflow."),
+            "routed workflows",
+            (6, 7),
+        ),
+        (
+            ("Store in memory.", "Open the tracker."),
+            "externalized quickly",
+            (6, 7),
+        ),
+    ],
+)
 def test_inference_uses_actual_evidence_outside_the_top_three(messages, reflection, lines):
     top = [f"Owner prefers to always use the calendar for flight {i}." for i in range(3)]
     rendered, refs = _preview(*top, *messages)
@@ -178,10 +202,13 @@ def test_inference_uses_actual_evidence_outside_the_top_three(messages, reflecti
     assert sources in refs
 
 
-@pytest.mark.parametrize("signal,reflection", [
-    ("built", "building operator infrastructure"),
-    ("flight", "Personal logistics"),
-])
+@pytest.mark.parametrize(
+    "signal,reflection",
+    [
+        ("built", "building operator infrastructure"),
+        ("flight", "Personal logistics"),
+    ],
+)
 def test_operational_reflection_preserves_matching_rows_absent_from_facts(signal, reflection):
     rendered, refs = _preview(
         f"Owner prefers {signal} options.",
