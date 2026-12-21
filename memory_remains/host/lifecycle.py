@@ -31,7 +31,7 @@ from memory_remains.consolidation.file_lock import pid_definitely_dead, process_
 from memory_remains.curation import APPEND_DAILY_NOTE, CURATION_OPERATIONS
 from memory_remains.host.agent_activity import agent_activity
 from memory_remains.host.flush import FlushOutcome, FlushRequest
-from memory_remains.host.kit import MINIMAL_PROMPT_KINDS, HostKit, TurnContext
+from memory_remains.host.kit import MINIMAL_PROMPT_KINDS, HostKit, TurnContext, _READ_TOOL_NAMES
 from memory_remains.host.recovery_history import recovered_session_messages
 from memory_remains.host.session import SessionState, TurnUsage, apply_turn_usage
 from memory_remains.memory_write_provenance import _observe_memory_write_entry
@@ -713,7 +713,8 @@ class HostSessionRunner:
         if any(inspect.iscoroutinefunction(tool.execute) for tool in self.extra_tools):
             raise TypeError("This runner profile uses synchronous registered tools; the model callback may be async")
         names = [tool["name"] for tool in kit.tools()] + [tool.name for tool in self.extra_tools]
-        if len(names) != len(set(names)):
+        # Disabling the built-in readers must not free their names for extra tools.
+        if len(names) != len(set(names)) or any(tool.name in _READ_TOOL_NAMES for tool in self.extra_tools):
             raise ValueError("A host tool name must select exactly one registration")
         self._lane_key = (str(catalog.path), catalog.agent_id, key)
         self.last_outcome: HostTurnOutcome | None = None

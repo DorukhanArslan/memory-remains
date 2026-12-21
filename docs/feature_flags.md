@@ -38,7 +38,7 @@ Set `base_url` on the provider to use another compatible endpoint. With explicit
 
 | FeatureFlags field | Default | Effect when enabled |
 | --- | --- | --- |
-| `memory` | True | The host can offer the search tool. |
+| `memory` | True | The tool factories and [HostKit](host_kit.md#recall-missing-context) can offer `memory_search` and `memory_get` to the model. |
 | `vector_search` | True | Use embeddings for retrieval. |
 | `text_search` | True | Use the SQLite full-text index. |
 | `mmr` | True | Favor diversity when ranking hybrid results. |
