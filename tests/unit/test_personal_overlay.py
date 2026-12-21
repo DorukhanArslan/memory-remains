@@ -66,7 +66,7 @@ def test_current_profile_is_refreshed_in_context_and_released(workspace, kind):
     assert [f.content for f in ctx.files if f.personal_user] == [PERSONAL]
     assert private.origin == {"kind": "personal", "rootPath": str(workspace / "users/alice")}
     assert ctx.prompt_text.index(SHARED) < ctx.prompt_text.index(PERSONAL)
-    assert catalog.entered == catalog.released == 1 and catalog.lookups == 2
+    assert catalog.entered == catalog.released == 1 and catalog.lookups == 3
     (workspace / "users/alice/USER.md").write_text("New personal preference")
     assert "New personal preference" in build(workspace, catalog).prompt_text
     catalog.identity = "bob"
@@ -255,3 +255,18 @@ def test_shared_and_personal_files_cannot_come_from_different_workspaces(workspa
     result = build(workspace, Catalog())
     assert not any(f.personal_user for f in result.bootstrap_files)
     assert "other agent" not in result.prompt_text
+
+
+@pytest.mark.parametrize("replacement", ["bob", None, 1])
+def test_sharing_refresh_can_retire_the_selected_identity(workspace, replacement):
+    class Merged(Catalog):
+        def has_multiple_session_sharing_identities(self):
+            if self.lookups:
+                self.identity = replacement
+            return True
+
+    catalog = Merged()
+    ctx = build(workspace, catalog)
+    assert [f.content for f in users(ctx)] == [SHARED]
+    assert PERSONAL not in ctx.prompt_text and "Bob preferences" not in ctx.prompt_text
+    assert catalog.released == 1
