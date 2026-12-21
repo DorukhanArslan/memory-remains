@@ -2,6 +2,8 @@
 
 Start with the [measured assessment and current work queue](STATUS.md). The accepted target is the [project reference](../equivalence/reference.json). The [other frozen sources](references.json) remain independent comparisons. The audit runs from this repository and writes under `.audit/` by default. The SDK does not import this package. Nothing here edits the accepted target or installs audit tooling in the SDK distribution.
 
+The [SDK responsibility review at 168ac0b4](reviews/sdk-roles-168ac0b4/README.md) links each of the 3,565 measured Python definitions to a counterpart, an SDK extension or an open question. It is a historical supplement to the formal mapping register.
+
 ## Clean installation and primary comparison
 
 Use a clean trusted Git checkout. Retain the full SDK history for the historical studies. Use Python 3.12.14, uv, Node 24 and npm. The initial source scans used Node 24.19.0. Native validation used the release runtime 24.22.1. Each run records its actual versions. Linux with SQLite FTS5 is the tested platform. File locks, symlinks, case sensitivity, Node permission flags, native providers and SQLite builds need platform-specific tests elsewhere.
