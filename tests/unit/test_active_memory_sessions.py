@@ -472,3 +472,23 @@ def test_changed_archive_binding_hides_the_previous_generation_until_reindexed(t
     rows = store.search("cobalt")
     assert any(row.path == path for row in rows)
     assert all(PROMPT not in row.snippet for row in rows)
+
+
+@pytest.mark.parametrize("owner,visible", [(RECALL_ID, False), ("prior-owner", False), ("historical", True)])
+def test_archive_without_current_catalog_metadata_uses_surviving_index_evidence(tmp_path, owner, visible):
+    catalog, workspace, store = _setup(tmp_path)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    path = "sessions/main/historical" + ARCHIVE
+    _legacy(store, [("sessions", path, 1, not visible), ("sessions", "sessions/main/ordinary.jsonl", 1, False)],
+            archive_owner=owner)
+    if owner == RECALL_ID:
+        # A raw reader can recognize the published recall ID even without a catalog.
+        raw = SQLiteMemoryStore(store.config, None)
+        assert not raw.search_path_candidates(path, limit=1)
+        assert all(PROMPT not in row.snippet for row in raw.search("cobalt"))
+    with Memory.from_workspace(workspace.root, config=store.config, session_catalog=catalog,
+                               initialize=False, reindex=False) as memory:
+        hits = memory.search("cobalt", corpus="sessions", agent_session_key=ORDINARY)["results"]
+        assert any(hit["path"] == path for hit in hits) == visible
+        assert any(hit["path"].endswith("/ordinary.jsonl") for hit in hits)
+        assert all(PROMPT not in row["snippet"] for row in hits)
