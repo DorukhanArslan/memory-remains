@@ -204,3 +204,110 @@ def test_retry_after_metadata_edit_commits_one_receipt_and_no_second_alert(tmp_p
     assert attempts == [receipt["runId"]] * 2 and sent == ["Ready."]
     current, = other.list_jobs()
     assert current.next_run_at_ms == NOW + MINUTE and current.description == "During settlement"
+
+
+@pytest.mark.parametrize("kind", ["every", "cron", "at"])
+@pytest.mark.parametrize(
+    "before, after, same",
+    [
+        ({"min": "1m"}, {"min": "60s"}, True),
+        ({"max": "1h30m"}, {"max": " 90m "}, True),
+        ({"min": "0.5s", "max": "5m"}, {"min": "500", "max": "300s"}, True),
+        ({"min": "1m"}, {"min": "2m"}, False),
+        ({"min": "1m"}, {"max": "60s"}, False),
+        ({"min": "1m"}, {"min": "0s"}, False),
+        ({"min": "1m"}, {"min": "bad"}, False),
+        ({"min": "2m", "max": "1m"}, {"min": "120s", "max": "60s"}, False),
+    ],
+)
+def test_schedule_ownership_compares_pacing_bounds_in_milliseconds(tmp_path, kind, before, after, same):
+    job = _job(kind, delete=True)
+    store = FileAutomationStore(tmp_path)
+    store.save_jobs([replace(job, options={**job.options, "pacing": before})])
+    claim = store.claim_session_job("main", KEY, "check", NOW)
+    other = FileAutomationStore(tmp_path)
+    _edit(other, options={**claim.options, "pacing": after})
+    store.complete_session_job(claim, resolve_automation_reply("Done"), ended_at_ms=NOW + 2)
+    receipt, = other.list_session_job_runs("main", KEY, "check")
+    if same and kind == "at":
+        assert other.list_jobs() == [] and receipt.get("nextRunAtMs") is None
+        return
+    saved, = other.list_jobs()
+    assert saved.options["pacing"] == after
+    assert receipt["nextRunAtMs"] == saved.next_run_at_ms
+    if same:
+        assert saved.next_run_at_ms > NOW
+        assert other.claim_session_job("main", KEY, "check", NOW) == "not-due"
+    else:
+        assert saved.next_run_at_ms == NOW
+
+
+@pytest.mark.parametrize(
+    "changes, same",
+    [
+        ({"expr": "  * * * * *  "}, True),
+        ({"tz": " UTC "}, True),
+        ({"note": "Calendar note"}, True),
+        ({"tz": "Europe/Istanbul"}, False),
+        ({"expr": "0 * * * *"}, False),
+        ({"staggerMs": 5_000}, False),
+    ],
+)
+def test_calendar_identity_respects_actual_schedule_changes(tmp_path, changes, same):
+    store = FileAutomationStore(tmp_path)
+    store.save_jobs([_job("cron")])
+    claim = store.claim_session_job("main", KEY, "check", NOW)
+    calendar = {**claim.calendar_schedule, **changes}
+    _edit(FileAutomationStore(tmp_path), calendar_schedule=calendar)
+    done = record_automation_job_run(claim, started_at_ms=NOW, ended_at_ms=NOW + 2)
+    store.complete_claimed_job(claim, done)
+    reopened = FileAutomationStore(tmp_path)
+    saved, = reopened.list_jobs()
+    assert saved.calendar_schedule == calendar
+    assert saved.next_run_at_ms == (done.next_run_at_ms if same else NOW)
+    assert (reopened.claim_session_job("main", KEY, "check", NOW) == "not-due") == same
+
+
+def test_calendar_identity_distinguishes_explicit_stagger_from_default():
+    from memory_remains.automation import _owns_claimed_slot, assert_automation_jobs_can_persist
+
+    job = _job("cron")
+    raw = job.to_json()
+    raw["schedule"]["staggerMs"] = "0"
+    edited = AutomationJob.from_json(raw)
+    assert _owns_claimed_slot(job, edited)
+    # Comparing a host input does not expand the accepted file-store schema.
+    with pytest.raises(ValueError):
+        assert_automation_jobs_can_persist([edited])
+    del raw["schedule"]["staggerMs"]
+    assert not _owns_claimed_slot(job, AutomationJob.from_json(raw))
+
+
+@pytest.mark.parametrize("method", ["session", "claimed"])
+@pytest.mark.parametrize("reschedule", [True, False])
+@pytest.mark.parametrize("status", ["ok", "error"])
+def test_edited_job_records_only_the_current_run_diagnostics(tmp_path, method, reschedule, status):
+    initial = {
+        "lastError": "Previous failure", "lastErrorReason": "stale", "lastDiagnostics": ["old"],
+        "lastDiagnosticSummary": "Previous attempt", "lastFailureAlertAtMs": NOW - MINUTE,
+    }
+    store = FileAutomationStore(tmp_path)
+    store.save_jobs([replace(_job("every"), runtime_state=initial)])
+    claim = store.claim_session_job("main", KEY, "check", NOW)
+    other = FileAutomationStore(tmp_path)
+    _edit(other, name="Updated", next_run_at_ms=NOW + MINUTE * 3 if reschedule else NOW)
+    error = "Current failure" if status == "error" else None
+    reply = resolve_automation_reply("Done", error=error)
+    expected = record_automation_job_run(
+        claim, started_at_ms=NOW, ended_at_ms=NOW + 2, status=status,
+        error=reply.summary if method == "session" and error else error,
+    )
+    if method == "session":
+        store.complete_session_job(claim, reply, ended_at_ms=NOW + 2)
+    else:
+        store.complete_claimed_job(claim, expected)
+    saved, = other.list_jobs()
+    assert saved.name == "Updated" and saved.runtime_state["lastRunStatus"] == status
+    assert {k: saved.runtime_state[k] for k in initial if k in saved.runtime_state} == {
+        k: expected.runtime_state[k] for k in initial if k in expected.runtime_state
+    }

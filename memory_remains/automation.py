@@ -60,7 +60,7 @@ from memory_remains._heartbeat_constants import (
 )
 from memory_remains.automation_reply import AutomationReply
 from memory_remains.bootstrap._js import js_json_stringify, js_trim, locale_sort_key
-from memory_remains.heartbeat import HeartbeatScheduledTask
+from memory_remains.heartbeat import HeartbeatScheduledTask, parse_duration_ms
 from memory_remains.heartbeat_scratch import (
     HeartbeatMonitorOwner,
     HeartbeatMonitorScratch,
@@ -491,15 +491,54 @@ def record_automation_job_run(
     return replace(ran, next_run_at_ms=next_at)
 
 
+def _schedule_identity(job: AutomationJob) -> tuple:
+    """Compare persisted timer inputs as in src/cron/schedule-identity.ts."""
+    from memory_remains.automation_schedule import _explicit_stagger
+
+    schedule = job.calendar_schedule
+    if schedule is None:
+        return "every", job.every_ms, job.anchor_ms
+
+    def text(key: str) -> str:
+        value = schedule.get(key)
+        return js_trim(value) if isinstance(value, str) else ""
+
+    if schedule.get("kind") == "at":
+        return "at", text("at")
+    return "cron", text("expr"), text("tz"), _explicit_stagger(schedule.get("staggerMs"))
+
+
+def _pacing_bounds(pacing: object) -> tuple[int | None, int | None] | None:
+    if not isinstance(pacing, dict):
+        return None
+
+    def bound(key: str) -> int | None:
+        value = pacing.get(key)
+        return parse_duration_ms(value) if isinstance(value, str) and js_trim(value) else None
+
+    try:
+        low, high = bound("min"), bound("max")
+    except ValueError:
+        return None
+    if low == 0 or high == 0 or (low is not None and high is not None and low > high):
+        return None
+    return (low, high) if low is not None or high is not None else None
+
+
+def _same_pacing(previous: object, current: object) -> bool:
+    if previous == current:
+        return True
+    bounds = _pacing_bounds(previous)
+    return bounds is not None and bounds == _pacing_bounds(current)
+
+
 def _owns_claimed_slot(claim: AutomationJob, current: AutomationJob) -> bool:
     """An in-flight reschedule owns its replacement slot, even at the same time."""
     return (
         current.enabled == claim.enabled
         and current.next_run_at_ms == claim.next_run_at_ms
-        and current.every_ms == claim.every_ms
-        and current.anchor_ms == claim.anchor_ms
-        and current.calendar_schedule == claim.calendar_schedule
-        and current.options.get("pacing") == claim.options.get("pacing")
+        and _schedule_identity(current) == _schedule_identity(claim)
+        and _same_pacing(claim.options.get("pacing"), current.options.get("pacing"))
         and (current.options.get("trigger") is None) == (claim.options.get("trigger") is None)
         and current.runtime_state.get("runningScheduleChangeId") is None
         and current.runtime_state.get("scheduleActivatedAtMs") == claim.runtime_state.get("scheduleActivatedAtMs")
@@ -513,8 +552,8 @@ def _settle_edited_job(
     state = dict(current.runtime_state)
     for key in (
         "runningReceiptId", "runningReceiptSessionKey", "heartbeatWorker", "runningMonitorGeneration",
-        "runningScheduleChangeId", "lastError", "lastDelivered", "lastDeliveryError",
-        "deliverySuppressionReason", "failureAlertIncident",
+        "runningScheduleChangeId", "lastError", "lastErrorReason", "lastDiagnostics", "lastDiagnosticSummary",
+        "lastDelivered", "lastDeliveryError", "deliverySuppressionReason", "failureAlertIncident", "lastFailureAlertAtMs",
     ):
         state.pop(key, None)
     state.update({key: val for key, val in completed.runtime_state.items()
