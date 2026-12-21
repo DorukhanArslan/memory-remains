@@ -1,0 +1,1457 @@
+{
+  "sdkCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "sdkTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+  "python": "3.12.14",
+  "sqlite": "3.53.1",
+  "inputs": {
+    "nowMs": 1794182400000,
+    "modes": {
+      "default": {},
+      "legacy": {
+        "dreaming_enabled": true
+      },
+      "automatic": {
+        "dreaming": true
+      },
+      "both": {
+        "dreaming_enabled": true,
+        "dreaming": true
+      }
+    },
+    "note": "- The compass collection contains a citrine kestrel instrument.\n",
+    "query": {
+      "query": "kestrel amberprobe",
+      "minScore": 0
+    },
+    "daily": "The separate synthetic note contains thistlematrix.",
+    "message": "Synthetic transcript marker crystalmarker.",
+    "states": {
+      "normal": {
+        "sessionKey": "agent:main:dm:synthetic",
+        "sessionId": "sample",
+        "kind": "main",
+        "entry": {
+          "sessionId": "sample",
+          "compactionCount": 0
+        },
+        "lastOutputTokens": null,
+        "seenTruncationSignatures": [],
+        "completedBootstrapTurn": false
+      },
+      "key": {
+        "sessionKey": "agent:main:dashboard:incognito-synthetic",
+        "sessionId": "sample",
+        "kind": "main",
+        "entry": {
+          "sessionId": "sample",
+          "compactionCount": 0
+        },
+        "lastOutputTokens": null,
+        "seenTruncationSignatures": [],
+        "completedBootstrapTurn": false
+      },
+      "flag": {
+        "sessionKey": "agent:main:dm:synthetic",
+        "sessionId": "sample",
+        "kind": "main",
+        "entry": {
+          "incognito": true
+        },
+        "lastOutputTokens": null,
+        "seenTruncationSignatures": [],
+        "completedBootstrapTurn": false
+      }
+    },
+    "reader": {
+      "sessionKey": "agent:main:dm:reader",
+      "sessionId": "reader",
+      "kind": "main",
+      "entry": {
+        "sessionId": "reader",
+        "compactionCount": 0
+      },
+      "lastOutputTokens": null,
+      "seenTruncationSignatures": [],
+      "completedBootstrapTurn": false
+    }
+  },
+  "search": {
+    "default": {
+      "normal": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "key": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "flag": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      }
+    },
+    "legacy": {
+      "normal": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "kestrel amberprobe",
+            "resultCount": 1
+          }
+        ],
+        "closed": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            }
+          ]
+        },
+        "reopened": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            }
+          ]
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "key": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "kestrel amberprobe",
+            "resultCount": 1
+          }
+        ],
+        "closed": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            }
+          ]
+        },
+        "reopened": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            }
+          ]
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "flag": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "kestrel amberprobe",
+            "resultCount": 1
+          }
+        ],
+        "closed": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            }
+          ]
+        },
+        "reopened": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            }
+          ]
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      }
+    },
+    "automatic": {
+      "normal": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "kestrel amberprobe",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "closed": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            },
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 0,
+              "dailyCount": 1,
+              "queryHashes": [
+                "305b93bc8a29"
+              ]
+            }
+          ]
+        },
+        "reopened": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            },
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 0,
+              "dailyCount": 1,
+              "queryHashes": [
+                "305b93bc8a29"
+              ]
+            }
+          ]
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "key": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "flag": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      }
+    },
+    "both": {
+      "normal": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "kestrel amberprobe",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "closed": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            },
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 0,
+              "dailyCount": 1,
+              "queryHashes": [
+                "305b93bc8a29"
+              ]
+            }
+          ]
+        },
+        "reopened": {
+          "file": true,
+          "entries": [
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 1,
+              "dailyCount": 0,
+              "userQueryHashes": [
+                "9c17cfdf5269"
+              ],
+              "queryHashes": [
+                "9c17cfdf5269"
+              ]
+            },
+            {
+              "path": "memory/2026-11-09.md",
+              "recallCount": 0,
+              "dailyCount": 1,
+              "queryHashes": [
+                "305b93bc8a29"
+              ]
+            }
+          ]
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "key": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      },
+      "flag": {
+        "hits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ],
+        "events": [],
+        "closed": {
+          "file": false,
+          "entries": []
+        },
+        "reopened": {
+          "file": false,
+          "entries": []
+        },
+        "noteUnchanged": true,
+        "markerFiles": [],
+        "readerHits": []
+      }
+    }
+  },
+  "controls": {
+    "noObserver": {
+      "hits": [
+        {
+          "path": "memory/2026-11-09.md",
+          "source": "memory",
+          "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+        }
+      ],
+      "events": [],
+      "closed": {
+        "file": true,
+        "entries": [
+          {
+            "path": "memory/2026-11-09.md",
+            "recallCount": 1,
+            "dailyCount": 0,
+            "userQueryHashes": [
+              "9c17cfdf5269"
+            ],
+            "queryHashes": [
+              "9c17cfdf5269"
+            ]
+          }
+        ]
+      },
+      "reopened": {
+        "file": true,
+        "entries": [
+          {
+            "path": "memory/2026-11-09.md",
+            "recallCount": 1,
+            "dailyCount": 0,
+            "userQueryHashes": [
+              "9c17cfdf5269"
+            ],
+            "queryHashes": [
+              "9c17cfdf5269"
+            ]
+          }
+        ]
+      },
+      "noteUnchanged": true,
+      "markerFiles": [],
+      "readerHits": []
+    },
+    "defaultThreshold": {
+      "hits": [
+        {
+          "path": "memory/2026-11-09.md",
+          "source": "memory",
+          "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: memory/2026-11-09.md#L1-L2"
+        }
+      ],
+      "events": [
+        {
+          "type": "memory.recall.recorded",
+          "query": "KESTREL",
+          "resultCount": 1
+        }
+      ],
+      "closed": {
+        "file": true,
+        "entries": [
+          {
+            "path": "memory/2026-11-09.md",
+            "recallCount": 1,
+            "dailyCount": 0,
+            "userQueryHashes": [
+              "9d65c9c5a1ed"
+            ],
+            "queryHashes": [
+              "9d65c9c5a1ed"
+            ]
+          }
+        ]
+      },
+      "reopened": {
+        "file": true,
+        "entries": [
+          {
+            "path": "memory/2026-11-09.md",
+            "recallCount": 1,
+            "dailyCount": 0,
+            "userQueryHashes": [
+              "9d65c9c5a1ed"
+            ],
+            "queryHashes": [
+              "9d65c9c5a1ed"
+            ]
+          }
+        ]
+      },
+      "noteUnchanged": true,
+      "markerFiles": [],
+      "readerHits": []
+    },
+    "otherPath": {
+      "hits": [
+        {
+          "path": "MEMORY.md",
+          "source": "memory",
+          "snippet": "- The compass collection contains a citrine kestrel instrument.\n\nSource: MEMORY.md#L1-L2"
+        }
+      ],
+      "events": [
+        {
+          "type": "memory.recall.skipped",
+          "query": "kestrel amberprobe"
+        }
+      ],
+      "closed": {
+        "file": false,
+        "entries": []
+      },
+      "reopened": {
+        "file": false,
+        "entries": []
+      },
+      "noteUnchanged": true,
+      "markerFiles": [],
+      "readerHits": []
+    },
+    "noHits": {
+      "hits": [],
+      "events": [],
+      "closed": {
+        "file": false,
+        "entries": []
+      },
+      "reopened": {
+        "file": false,
+        "entries": []
+      },
+      "noteUnchanged": true,
+      "markerFiles": [],
+      "readerHits": []
+    }
+  },
+  "daily": {
+    "default": {
+      "normal": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ]
+      },
+      "key": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ]
+      },
+      "flag": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ]
+      }
+    },
+    "legacy": {
+      "normal": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ]
+      },
+      "key": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ]
+      },
+      "flag": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          }
+        ]
+      }
+    },
+    "automatic": {
+      "normal": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/.dreams/short-term-recall.json",
+          "memory/2026-11-09.md",
+          "memory/dreaming/light/2026-11-09.md",
+          "memory/dreaming/rem/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          },
+          {
+            "path": "memory/dreaming/light/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# Light Sleep\n\n- Candidate: The separate synthetic note contains thistlematrix.\n  - confidence: 0.62\n  - evidence: memory/2026-11-09.md:1-1\n  - recalls: 0\n  - status: staged\n\nSource: memory/dreaming/light/2026-11-09.md#L1-L8"
+          },
+          {
+            "path": "memory/dreaming/rem/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# REM Sleep\n\n### Reflections\n- Theme: `contains` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `separate` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `synthetic` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `thistlematrix` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n\n### Possible Lasting Truths\n- No strong candidate truths surfaced.\n\nSource: memory/dreaming/rem/2026-11-09.md#L1-L23"
+          }
+        ]
+      },
+      "key": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/.dreams/short-term-recall.json",
+          "memory/2026-11-09.md",
+          "memory/dreaming/light/2026-11-09.md",
+          "memory/dreaming/rem/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          },
+          {
+            "path": "memory/dreaming/light/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# Light Sleep\n\n- Candidate: The separate synthetic note contains thistlematrix.\n  - confidence: 0.62\n  - evidence: memory/2026-11-09.md:1-1\n  - recalls: 0\n  - status: staged\n\nSource: memory/dreaming/light/2026-11-09.md#L1-L8"
+          },
+          {
+            "path": "memory/dreaming/rem/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# REM Sleep\n\n### Reflections\n- Theme: `contains` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `separate` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `synthetic` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `thistlematrix` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n\n### Possible Lasting Truths\n- No strong candidate truths surfaced.\n\nSource: memory/dreaming/rem/2026-11-09.md#L1-L23"
+          }
+        ]
+      },
+      "flag": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/.dreams/short-term-recall.json",
+          "memory/2026-11-09.md",
+          "memory/dreaming/light/2026-11-09.md",
+          "memory/dreaming/rem/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          },
+          {
+            "path": "memory/dreaming/light/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# Light Sleep\n\n- Candidate: The separate synthetic note contains thistlematrix.\n  - confidence: 0.62\n  - evidence: memory/2026-11-09.md:1-1\n  - recalls: 0\n  - status: staged\n\nSource: memory/dreaming/light/2026-11-09.md#L1-L8"
+          },
+          {
+            "path": "memory/dreaming/rem/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# REM Sleep\n\n### Reflections\n- Theme: `contains` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `separate` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `synthetic` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `thistlematrix` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n\n### Possible Lasting Truths\n- No strong candidate truths surfaced.\n\nSource: memory/dreaming/rem/2026-11-09.md#L1-L23"
+          }
+        ]
+      }
+    },
+    "both": {
+      "normal": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/.dreams/short-term-recall.json",
+          "memory/2026-11-09.md",
+          "memory/dreaming/light/2026-11-09.md",
+          "memory/dreaming/rem/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          },
+          {
+            "path": "memory/dreaming/light/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# Light Sleep\n\n- Candidate: The separate synthetic note contains thistlematrix.\n  - confidence: 0.62\n  - evidence: memory/2026-11-09.md:1-1\n  - recalls: 0\n  - status: staged\n\nSource: memory/dreaming/light/2026-11-09.md#L1-L8"
+          },
+          {
+            "path": "memory/dreaming/rem/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# REM Sleep\n\n### Reflections\n- Theme: `contains` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `separate` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `synthetic` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `thistlematrix` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n\n### Possible Lasting Truths\n- No strong candidate truths surfaced.\n\nSource: memory/dreaming/rem/2026-11-09.md#L1-L23"
+          }
+        ]
+      },
+      "key": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/.dreams/short-term-recall.json",
+          "memory/2026-11-09.md",
+          "memory/dreaming/light/2026-11-09.md",
+          "memory/dreaming/rem/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          },
+          {
+            "path": "memory/dreaming/light/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# Light Sleep\n\n- Candidate: The separate synthetic note contains thistlematrix.\n  - confidence: 0.62\n  - evidence: memory/2026-11-09.md:1-1\n  - recalls: 0\n  - status: staged\n\nSource: memory/dreaming/light/2026-11-09.md#L1-L8"
+          },
+          {
+            "path": "memory/dreaming/rem/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# REM Sleep\n\n### Reflections\n- Theme: `contains` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `separate` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `synthetic` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `thistlematrix` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n\n### Possible Lasting Truths\n- No strong candidate truths surfaced.\n\nSource: memory/dreaming/rem/2026-11-09.md#L1-L23"
+          }
+        ]
+      },
+      "flag": {
+        "dispatch": {
+          "status": "ok",
+          "tool": "append_daily_note",
+          "path": "memory/2026-11-09.md",
+          "action": "appended"
+        },
+        "events": [
+          {
+            "type": "memory.recall.recorded",
+            "query": "__dreaming_daily__:2026-11-09",
+            "resultCount": 1
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "light",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "rem",
+            "outcome": "completed"
+          },
+          {
+            "type": "memory.dream.completed",
+            "phase": "deep",
+            "outcome": "completed"
+          }
+        ],
+        "markerFiles": [
+          ".memory-remains/main.sqlite",
+          "memory/.dreams/short-term-recall.json",
+          "memory/2026-11-09.md",
+          "memory/dreaming/light/2026-11-09.md",
+          "memory/dreaming/rem/2026-11-09.md"
+        ],
+        "readerGet": {
+          "status": "ok",
+          "text": "The separate synthetic note contains thistlematrix.",
+          "path": "memory/2026-11-09.md",
+          "from": 1,
+          "lines": 1
+        },
+        "readerHits": [
+          {
+            "path": "memory/2026-11-09.md",
+            "source": "memory",
+            "snippet": "The separate synthetic note contains thistlematrix.\n\nSource: memory/2026-11-09.md#L1-L2"
+          },
+          {
+            "path": "memory/dreaming/light/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# Light Sleep\n\n- Candidate: The separate synthetic note contains thistlematrix.\n  - confidence: 0.62\n  - evidence: memory/2026-11-09.md:1-1\n  - recalls: 0\n  - status: staged\n\nSource: memory/dreaming/light/2026-11-09.md#L1-L8"
+          },
+          {
+            "path": "memory/dreaming/rem/2026-11-09.md",
+            "source": "memory",
+            "snippet": "# REM Sleep\n\n### Reflections\n- Theme: `contains` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `separate` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `synthetic` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n- Theme: `thistlematrix` kept surfacing across 1 memories.\n  - confidence: 1.00\n  - evidence: memory/2026-11-09.md:1-1\n  - note: reflection\n\n### Possible Lasting Truths\n- No strong candidate truths surfaced.\n\nSource: memory/dreaming/rem/2026-11-09.md#L1-L23"
+          }
+        ]
+      }
+    }
+  },
+  "writesDisabled": {
+    "dispatch": {
+      "status": "error",
+      "tool": "append_daily_note",
+      "error": "tool append_daily_note is not available"
+    },
+    "events": [],
+    "markerFiles": [],
+    "readerGet": {
+      "status": "not_found",
+      "text": "",
+      "path": "memory/2026-11-09.md"
+    },
+    "readerHits": []
+  },
+  "runner": {
+    "privateKey": {
+      "caller": "key",
+      "initial": null,
+      "openError": "ValueError",
+      "workspaceCreated": false,
+      "callbackCount": 0,
+      "storedEntry": null,
+      "userMessages": [],
+      "markerFiles": []
+    },
+    "flagFresh": {
+      "caller": "flag",
+      "initial": null,
+      "ready": false,
+      "failures": [
+        {
+          "phase": "admission",
+          "error": "ValueError",
+          "message": "Incognito host lifecycle writes are unsupported"
+        }
+      ],
+      "workspaceCreated": true,
+      "callbackCount": 0,
+      "storedEntry": {
+        "incognito": true,
+        "sessionId": "sample",
+        "delivery": {
+          "kind": "none"
+        },
+        "updatedAt": 1794182400000
+      },
+      "userMessages": [],
+      "markerFiles": [],
+      "defaultReader": [],
+      "selfReader": []
+    },
+    "flagExisting": {
+      "caller": "flag",
+      "initial": {
+        "sessionId": "sample"
+      },
+      "ready": true,
+      "failures": [],
+      "workspaceCreated": true,
+      "callbackCount": 1,
+      "storedEntry": {
+        "sessionId": "sample",
+        "delivery": {
+          "kind": "none"
+        },
+        "updatedAt": 1794182400000,
+        "sdkHostLifecycle": {
+          "version": 1,
+          "kind": "main",
+          "lastOutputTokens": 2,
+          "seenTruncationSignatures": [],
+          "completedBootstrapTurn": false,
+          "needsIndex": false,
+          "lastTurnId": "fixture"
+        },
+        "totalTokens": 22,
+        "totalTokensFresh": true,
+        "totalTokensVersion": 2
+      },
+      "userMessages": [
+        "Synthetic transcript marker crystalmarker."
+      ],
+      "markerFiles": [
+        "catalog.sqlite",
+        "workspace/.memory-remains/main.sqlite"
+      ],
+      "defaultReader": [
+        {
+          "path": "sessions/main/sample.jsonl",
+          "source": "sessions",
+          "snippet": "User: Synthetic transcript marker crystalmarker.\nAssistant: Done.\n\nSource: sessions/main/sample.jsonl#L2-L3"
+        }
+      ],
+      "selfReader": []
+    },
+    "storedFlag": {
+      "caller": "normal",
+      "initial": {
+        "sessionId": "sample",
+        "incognito": true
+      },
+      "ready": false,
+      "failures": [
+        {
+          "phase": "admission",
+          "error": "ValueError",
+          "message": "Incognito host lifecycle writes are unsupported"
+        }
+      ],
+      "workspaceCreated": true,
+      "callbackCount": 0,
+      "storedEntry": {
+        "sessionId": "sample",
+        "incognito": true,
+        "delivery": {
+          "kind": "none"
+        },
+        "updatedAt": 1794182400000
+      },
+      "userMessages": [],
+      "markerFiles": [],
+      "defaultReader": [],
+      "selfReader": []
+    },
+    "wrongId": {
+      "caller": "flag",
+      "initial": {
+        "sessionId": "another"
+      },
+      "ready": false,
+      "failures": [
+        {
+          "phase": "admission",
+          "error": "RuntimeError",
+          "message": "The current session incarnation changed; reopen the runner"
+        }
+      ],
+      "workspaceCreated": true,
+      "callbackCount": 0,
+      "storedEntry": {
+        "sessionId": "another",
+        "delivery": {
+          "kind": "none"
+        },
+        "updatedAt": 1794182400000
+      },
+      "userMessages": [],
+      "markerFiles": [],
+      "defaultReader": [],
+      "selfReader": []
+    },
+    "ordinary": {
+      "caller": "normal",
+      "initial": {
+        "sessionId": "sample"
+      },
+      "ready": true,
+      "failures": [],
+      "workspaceCreated": true,
+      "callbackCount": 1,
+      "storedEntry": {
+        "sessionId": "sample",
+        "delivery": {
+          "kind": "none"
+        },
+        "updatedAt": 1794182400000,
+        "sdkHostLifecycle": {
+          "version": 1,
+          "kind": "main",
+          "lastOutputTokens": 2,
+          "seenTruncationSignatures": [],
+          "completedBootstrapTurn": false,
+          "needsIndex": false,
+          "lastTurnId": "fixture"
+        },
+        "totalTokens": 22,
+        "totalTokensFresh": true,
+        "totalTokensVersion": 2
+      },
+      "userMessages": [
+        "Synthetic transcript marker crystalmarker."
+      ],
+      "markerFiles": [
+        "catalog.sqlite",
+        "workspace/.memory-remains/main.sqlite"
+      ],
+      "defaultReader": [
+        {
+          "path": "sessions/main/sample.jsonl",
+          "source": "sessions",
+          "snippet": "User: Synthetic transcript marker crystalmarker.\nAssistant: Done.\n\nSource: sessions/main/sample.jsonl#L2-L3"
+        }
+      ],
+      "selfReader": []
+    }
+  },
+  "separateWorkspace": {
+    "crystalmarker": [],
+    "thistlematrix": [],
+    "amberprobe": [],
+    "kestrel": [],
+    "dailyRead": {
+      "status": "not_found",
+      "text": "",
+      "path": "memory/2026-11-09.md"
+    }
+  },
+  "reviewSignals": {
+    "privateRecall": true,
+    "privateObserverEvent": true,
+    "queryMarkerStoredOrRetrieved": false,
+    "freshFlagMetadata": true,
+    "unexpectedAdmission": true,
+    "selfVisibilityHit": false,
+    "separateWorkspaceHit": false,
+    "disabledWrite": false
+  }
+}

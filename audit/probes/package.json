@@ -1,0 +1,13 @@
+{
+  "name": "memory-remains-upgrade-oracle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenClaw memory-core Markdown parser for session import handling during upgrade probes",
+  "dependencies": {
+    "markdown-it": "15.0.3"
+  },
+  "overrides": {
+    "argparse": "3.0.3",
+    "linkify-it": "6.1.0"
+  }
+}

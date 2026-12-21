@@ -1,0 +1,24 @@
+[
+  {
+    "id": "RISK-001",
+    "domain": "forget",
+    "title": "Forgetting a plain session block can erase the following unrelated note",
+    "status": "STATICALLY_MATCHED",
+    "severity": "P0",
+    "confidence": "high",
+    "upstream": ["extensions/memory-core/src/memory-forget-content.ts#scrubMemoryContent:29"],
+    "python": ["memory_remains/consolidation/forget.py#scrub_memory_content:305", "memory_remains/consolidation/forget.py#forget_memory_entries:652"],
+    "tests": ["tests/unit/test_forget_and_fence.py", "upstream:extensions/memory-core/src/memory-forget.test.ts"],
+    "expected": "Forgetting only target should preserve the unrelated paragraph. The pinned implementation also fails this safety requirement. Stable fixes paragraph and rule boundaries. Main protects list items as well.",
+    "actual": "In isolated MEMORY.md workspaces, Python preview left bytes unchanged, but apply erased the unrelated text in 10 of 14 selected cases. The pinned upstream scrubber returned the same bytes in all 14. Stable retained 10 suffixes and main retained all 14. Raw observations are in audit/evolution/forget.json.",
+    "trigger": "Use a plain Session ID: target line followed by the target note and another note after a paragraph break, horizontal rule or top-level list marker. Apply Forget for target.",
+    "cause": "The scan for a plain block runs to the next heading, session label or end of file. It lacks an end condition for unrelated Markdown blocks. The unit test for heading level only exercises a different branch.",
+    "origin": "Inherited from v2026.12.4. Compare stable a72752fc76d53eecbf30a6e016bd95a7e0696a0e and main PR #226161. This is a safety issue even where the Python and pinned results agree.",
+    "reproduction": "Create MEMORY.md with Session ID: target\\nRemove this note.\\n\\nKeep this note.\\n in a temporary workspace. Run python -m audit.evolution.forget PINNED STABLE HEAD --check. The first apply yields an empty file and the check returns 1.",
+    "impact": "An agent or operator can lose unrelated durable memory when forgetting one session. The preview reports one entry and does not expose the extra deleted bytes.",
+    "recommendation": "Block unsafe deletion pending review. Port the stronger plain-block boundaries, protect unrelated citations and lineage, and show the planned byte ranges during preview. Verify surviving bytes, index refresh and reopen before shipping.",
+    "complexity": "M",
+    "regression": "Use the isolated preview, apply and repeat matrix in audit/evolution/forget.py with LF and CRLF. Require 14 retained suffixes plus separate nested list, lineage, quotation, index and recovery tests.",
+    "category": "defect"
+  }
+]

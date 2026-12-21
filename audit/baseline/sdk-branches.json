@@ -1,0 +1,985 @@
+{
+  "repository": "https://github.com/DorukhanArslan/memory-remains",
+  "main": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "discoveryDate": "2026-12-19",
+  "heads": [
+    {
+      "ref": "refs/heads/audit/active-profile-heartbeat-20261205",
+      "commit": "0747f2a1075b212fb74199f58cb497352db74c02",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T07:18:22Z"
+    },
+    {
+      "ref": "refs/heads/audit/concurrent-session-notes-20261205",
+      "commit": "8b63ffc6792ec4bda5f6537b14ba2f94b5ac3f5a",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T06:31:54Z"
+    },
+    {
+      "ref": "refs/heads/audit/first-recall-after-flush-20261128",
+      "commit": "a9da1683c41f20f5998445b953e5c431f3e293e2",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-28T20:33:28Z"
+    },
+    {
+      "ref": "refs/heads/audit/heartbeat-search-retry-119",
+      "commit": "9430a2cb23a6660f281adbeadb0fb1b926687fa4",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-23T13:07:58Z"
+    },
+    {
+      "ref": "refs/heads/audit/interrupted-turn-recovery-20261127",
+      "commit": "f3e2ca80703676012c8676095570199c546e0179",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T14:11:56Z"
+    },
+    {
+      "ref": "refs/heads/audit/nov10-tool-result-and-repair",
+      "commit": "c100c2dcb9f03c0f8fdd3a9e57ea67e561ebd974",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T03:49:15Z"
+    },
+    {
+      "ref": "refs/heads/audit/openclaw-2026-12-3",
+      "commit": "d47254724413848ada25667f55b98d4e6ae4c68d",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T13:54:06Z"
+    },
+    {
+      "ref": "refs/heads/audit/read-only-flush-target-20261127",
+      "commit": "4a6e59531fd1f5b5c7166bf50b16640daadd1273",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T18:07:57Z"
+    },
+    {
+      "ref": "refs/heads/audit/remaining-memory-conditions-20261126",
+      "commit": "45ac3284219ac82bcec99353c5d5b896bdbae5d7",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-26T17:01:23Z"
+    },
+    {
+      "ref": "refs/heads/codex/automatic-dreaming",
+      "commit": "fa50f9104384584e95f6021680cffc233c9d77db",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-20T00:12:05+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/0.2.0-parity-scope",
+      "commit": "606f19a078029fbab835c188d611b87186dc3cd9",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-10T16:36:25+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/124-main-sdk-proof",
+      "commit": "c75fe3c56a6ac1161e50e1d4269e87d9fe4df5db",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T18:08:49Z"
+    },
+    {
+      "ref": "refs/heads/docs/december-frozen-catalog-ceiling",
+      "commit": "8be4da838a7129b141e9287be9392045354e8dab",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T13:54:47Z"
+    },
+    {
+      "ref": "refs/heads/docs/first-release-guide",
+      "commit": "2ef262beea469f59a79cb99e54bb6d82030a5ce5",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T23:17:48+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/heartbeat-origin-check-20261205",
+      "commit": "84b6e1d0010124750d444890613aea5c98a795d4",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T03:22:06Z"
+    },
+    {
+      "ref": "refs/heads/docs/latest-equivalence-status",
+      "commit": "feba59e06aea739d5b0786ecd915a4ee2ee03d1d",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T20:19:14Z"
+    },
+    {
+      "ref": "refs/heads/docs/live-memory-recall-openrouter",
+      "commit": "474d445a9df6c15f75a54a18a00d17b587582fdb",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-07T13:25:40+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/memory-remains-readme",
+      "commit": "f7b4c1d32ec8b5b466ae9cad780ab830375a6a5b",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-17T04:11:04+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/nov10-memory-comparison",
+      "commit": "d4c815752e3a5d8397594337f73af8fdaf379620",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T03:50:04Z"
+    },
+    {
+      "ref": "refs/heads/docs/parity-completion-tracker",
+      "commit": "b86204a3c747aee4ba46ff744838ac19294aafce",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-17T10:25:11Z"
+    },
+    {
+      "ref": "refs/heads/docs/readme-theme-and-python-port",
+      "commit": "33ccf26817613ee2e61ff5ec27c47496ca7cfda5",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-17T12:00:37+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/remove-stale-source-annotations",
+      "commit": "c16d46cfac64eb0ac52a4d0b6520af24ed15744d",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:28:54+03:00"
+    },
+    {
+      "ref": "refs/heads/docs/single-parity-baseline",
+      "commit": "d544b073f1667c6e08fa994028bdf68870c2b39a",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:12:49+03:00"
+    },
+    {
+      "ref": "refs/heads/feat/close-port-gaps-3",
+      "commit": "12d1023d4abad6f966defa0087d532d128d84380",
+      "ancestorOfMain": false,
+      "committedAt": "2026-10-06T16:04:41Z"
+    },
+    {
+      "ref": "refs/heads/feat/close-port-gaps-4",
+      "commit": "db3b9abfa4639d8aa0104515e1eebbc54c4ef933",
+      "ancestorOfMain": false,
+      "committedAt": "2026-10-06T22:23:12Z"
+    },
+    {
+      "ref": "refs/heads/feat/close-port-gaps-5",
+      "commit": "22087c9821e7f34cf3b6e8e888973e164a8ba4a2",
+      "ancestorOfMain": false,
+      "committedAt": "2026-10-07T08:27:44Z"
+    },
+    {
+      "ref": "refs/heads/feat/heartbeat-idle-admission",
+      "commit": "17b289d0c4533cbd7279f0e6548d130188de3ef5",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-19T23:42:12+03:00"
+    },
+    {
+      "ref": "refs/heads/feat/heartbeat-scheduler",
+      "commit": "31151318d7518e32cbb17fbe380aded2194ab732",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-19T21:31:36+03:00"
+    },
+    {
+      "ref": "refs/heads/feat/port-area-5",
+      "commit": "7de0f08934db9f1eea6d3017b23adb54a3c43148",
+      "ancestorOfMain": false,
+      "committedAt": "2026-09-30T02:47:05+03:00"
+    },
+    {
+      "ref": "refs/heads/feature/console-python-api-key",
+      "commit": "bb04d833f61ccffb664e3a1e38ca1fd8f8a79621",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T19:25:46Z"
+    },
+    {
+      "ref": "refs/heads/feature/english-chat-workspace",
+      "commit": "c19b31e7d7b5987740d739699a7e9293a30d8a95",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T19:13:41Z"
+    },
+    {
+      "ref": "refs/heads/feature/memory-notebook",
+      "commit": "575c7cfb07b6f2d0c63cc13025a7b4e107a4273b",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T15:00:18Z"
+    },
+    {
+      "ref": "refs/heads/feature/portable-sdk-release",
+      "commit": "d8ea0b4f771d105e4cb035f7013a876211054fd0",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T14:29:53Z"
+    },
+    {
+      "ref": "refs/heads/feature/sdk-console",
+      "commit": "f56bd887d2e263eb13c76ef83c7525b3c048d7f6",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T15:54:23Z"
+    },
+    {
+      "ref": "refs/heads/fix/banner-contrast-fallback",
+      "commit": "95ea39f51f1c75f12b609fc7aa8513c3e208c069",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-17T12:57:32+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/compaction-tool-replay",
+      "commit": "ded3e475dc20b23040b970e901f3811ea6c231d8",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T19:29:39+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/concurrent-host-publication",
+      "commit": "295b35ee58048a938708b892f2cbfa83cf009185",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:56:04+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/concurrent-session-notes",
+      "commit": "87656f888c5ea824930124f869db30cf67c1afad",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T06:32:29Z"
+    },
+    {
+      "ref": "refs/heads/fix/december-reset-prompts",
+      "commit": "8ac54832eab364bcc50cabb0067f03ab9ecd71b4",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-10T15:03:25+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/flush-replay-guard",
+      "commit": "9419e050a9115587267b1951f51242052d4a0523",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-10T16:02:17+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/forget-publication",
+      "commit": "28aec674c86e8b053f6d7f4569957f517697271b",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T16:30:06Z"
+    },
+    {
+      "ref": "refs/heads/fix/heartbeat-job-cutover",
+      "commit": "842b1c5ee11f7a7ebaff9031924be43077631404",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:26:41+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/home-path-error-display",
+      "commit": "c47e9b5e64586c3e1e4a4653f73a5f2b592b6562",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T19:52:02Z"
+    },
+    {
+      "ref": "refs/heads/fix/incognito-forced-flush",
+      "commit": "5e552d4ee34242a55ccabbe649ea18072d8a9136",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:44:25+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/owned-fixture-home-paths",
+      "commit": "7360c4a0add64204f53fee593c40de3339f80ad5",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T20:44:01Z"
+    },
+    {
+      "ref": "refs/heads/fix/preserve-damaged-recall-data",
+      "commit": "7483b3c231d4963e2d5e57b4ed672ef39bcabd8b",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:22:27+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/private-session-memory-reset",
+      "commit": "8bdc7f092883ee19ee639683ff694f347f9554dd",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:23:23+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/project-prompt-scope",
+      "commit": "db8c585e887849ba2004d424b93aa34d4535c629",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:52:58+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/release-review-findings",
+      "commit": "4888eeb04ac48f9907f4d0b5addaf36ada9f6538",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T21:03:19+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/renamed-sdk-example-installs",
+      "commit": "eefab1334153688a0ca7222c58e3ac0a48e3aa54",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-17T11:46:09+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/retain-child-result-on-restart",
+      "commit": "d6a0e832c1a711116e34b51aac9ed76036224efd",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T18:23:14+03:00"
+    },
+    {
+      "ref": "refs/heads/fix/selected-project-heartbeat-repair",
+      "commit": "97a38b31c17079a6a0b9d713255436400ef0570c",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T04:48:31Z"
+    },
+    {
+      "ref": "refs/heads/forget-index-fence-acceptance",
+      "commit": "793bb128f6191fc8228b3dc1cc40d6667fc2897c",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T13:35:09Z"
+    },
+    {
+      "ref": "refs/heads/host-restart-recall-verification",
+      "commit": "503326f50a7042ac2e9968fdc3f3f07358258677",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-09T22:10:16Z"
+    },
+    {
+      "ref": "refs/heads/host-turn-barrier-boundaries",
+      "commit": "5492055a7af34ee0085b2112dd60c8c2f7fdda06",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-10T14:42:20Z"
+    },
+    {
+      "ref": "refs/heads/host-turn-barrier-verification",
+      "commit": "9e50aef1ec9aeced499565a68c5d2b2756120c78",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-10T10:50:59Z"
+    },
+    {
+      "ref": "refs/heads/host-update-followup-integration",
+      "commit": "c83ef6bde1f690b58980caf6c9024654cbc0065d",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-10T11:32:46Z"
+    },
+    {
+      "ref": "refs/heads/host-update-isolation-verification",
+      "commit": "f68d49be2bd5fc5ab1d14f947c976132a04e7861",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-10T12:51:35Z"
+    },
+    {
+      "ref": "refs/heads/index-identity-boundaries",
+      "commit": "4e2d82a21d0018aea38495e33bae6954b9b17dbb",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-10T18:46:14Z"
+    },
+    {
+      "ref": "refs/heads/inspect-retained-equivalence-43673106847",
+      "commit": "bead3ffda63334daf97df3ae0501f68b0d06f8cf",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T12:52:19Z"
+    },
+    {
+      "ref": "refs/heads/main",
+      "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-20T00:20:21+03:00"
+    },
+    {
+      "ref": "refs/heads/next-turn-notice-observation",
+      "commit": "bb7cb9a4bac0ab890f3ab79df10a33097228d196",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-13T13:30:42Z"
+    },
+    {
+      "ref": "refs/heads/parity/agent-reminder-management",
+      "commit": "c9a662ea68ce803a03586a32304ef0033b3c21aa",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T17:35:26+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/archive-reads",
+      "commit": "098ee40bcbdc6f32a86c3110888a727a78873a4c",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:31:31+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/automation-result-delivery",
+      "commit": "9b7d29e5f36550a0d7a9ff551a682bed35767565",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:13:00+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/background-session-index",
+      "commit": "df9697ba373eb42e64eeb9a74398f6dd617ad3be",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-08T01:11:41+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/compaction-provider-routes",
+      "commit": "308378d08d26685b70f5b220a93d90af639e072e",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:35:32+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/current-heartbeat-schedule",
+      "commit": "01981862b45e31c7693e9a70b9c17690fa7e6e8b",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:17:31+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/current-memory-operations",
+      "commit": "64be2c344952decaf1b2d230191f144ccc1abed0",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T23:28:53+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/dec3-flush-usage-measure",
+      "commit": "142534dec81dfc1886ff1206f9a0c7156e816dde",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T13:07:39Z"
+    },
+    {
+      "ref": "refs/heads/parity/dec3-forget-replay-boundary",
+      "commit": "b5707a0d5b38083c71ac4d48a9c7d52dce8402b5",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T11:59:24Z"
+    },
+    {
+      "ref": "refs/heads/parity/dec3-validated-repairs",
+      "commit": "6deda9c3e723a5e555fdc31ca4f8843180ec9dea",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T13:34:54Z"
+    },
+    {
+      "ref": "refs/heads/parity/december-preserve-chunk-updates",
+      "commit": "8290c65be18b97f18739fc512ce3fe19b7ec834c",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-05T10:48:04Z"
+    },
+    {
+      "ref": "refs/heads/parity/december-reindex-on-upgrade",
+      "commit": "240d753551f75343dd5bc54f8debe7960eb5f1f0",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-05T10:04:47Z"
+    },
+    {
+      "ref": "refs/heads/parity/december-verified-sessions",
+      "commit": "d15394ecba77a0b4d17565ee114afec7e5d6d14d",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T11:29:11Z"
+    },
+    {
+      "ref": "refs/heads/parity/embedding-cache-reopen",
+      "commit": "8d0c5521b7633cf838482c7a777752660b95dc93",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:22:15+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/embedding-provider-selection",
+      "commit": "35ca364c6348c1398406818e0a9e96374e60b012",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:39:10+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/first-recall-after-flush",
+      "commit": "0c9aa81dd64d27380ddcf0ee7d85d0892efc7fa1",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-28T20:32:37Z"
+    },
+    {
+      "ref": "refs/heads/parity/flush-cancel-reopen",
+      "commit": "3b216e698665ca287ef79a9936b540627d30eb9d",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-10T16:34:46+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/flush-read-completion",
+      "commit": "d5be57737e8d3a49df88d263b397aea28d9aeddd",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:35:50+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/flush-repeated-failures",
+      "commit": "72c69bc7af953941147a9608667493dd55705146",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:09:00+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/flush-trigger-boundaries",
+      "commit": "333bbb991b5905b924d12fb286e996f25bd49870",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:17:24+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/foreground-flush-compaction",
+      "commit": "7e8d5827792119dd79b79632e937fc33cc06f644",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T12:59:53+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/foreground-queue-and-overflow",
+      "commit": "17ebbabd754da3ca1010ff61d974a223a5eb624d",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:46:32+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/forget-during-refresh",
+      "commit": "fc4446a3b961846b9f769cff7fbcc993e066a2cf",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-10T14:23:39+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/heartbeat-actionable-repair",
+      "commit": "cb02c71e31e84e8bc3ba88346ec1dceceb65006c",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T03:31:34Z"
+    },
+    {
+      "ref": "refs/heads/parity/heartbeat-due-slot",
+      "commit": "8b8ae1e941a1a0efc430a4aa9ef11031bbd01922",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:28:46+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/heartbeat-migration",
+      "commit": "0290d5ffd6e0a46502de358350509256769d633c",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:04:35+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/heartbeat-scratch-migration",
+      "commit": "9432f39f5b475281c29bf8caca5ce96607035b3a",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-23T13:09:04Z"
+    },
+    {
+      "ref": "refs/heads/parity/hybrid-ranking",
+      "commit": "df6cbdd00489d7e7931f8413c7bb8c4f0a036795",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:21:13+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/index-file-publication",
+      "commit": "7f9b03e5d5011a10dd4a6b987c7d22228c9e97dc",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:57:27+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/interrupted-turn-recovery",
+      "commit": "f953b01739f0bd6286545e9b1720a57a48824088",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T14:10:37Z"
+    },
+    {
+      "ref": "refs/heads/parity/managed-dreaming-turns",
+      "commit": "2bce0e9e786e92106ebf3529b8fabd567679efe3",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:55:12+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/memory-get-boundaries",
+      "commit": "7c1eb41c5fd32cb1a65804676e016d93a9d61189",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:36:51+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/openclaw-2026-12-3",
+      "commit": "d6fae75e6284ea44fc2ae458e506c0f1fdd42766",
+      "ancestorOfMain": false,
+      "committedAt": "2026-12-05T09:21:38Z"
+    },
+    {
+      "ref": "refs/heads/parity/openclaw-2026-12-3-followup",
+      "commit": "fa7ff5f24b2f5f49d12f7e5583e6bb12c0e1004d",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-05T09:50:31Z"
+    },
+    {
+      "ref": "refs/heads/parity/openclaw-2026-12-4",
+      "commit": "3f65b36bb9e7b9b1f0bc94478e25473fa1d94e87",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T16:36:39+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/ordinary-job-history",
+      "commit": "885917cec264b0a6ae740126f0a2270840f52df4",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T16:04:29+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/pre-reply-recall",
+      "commit": "74473cbd53cbf2a92b98b36cd3aeaed7703250bb",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T16:10:08+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/private-session-index",
+      "commit": "acd2a3910fea92ac6ba24964b4914a800afe1441",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:12:18+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/provider-tool-redaction",
+      "commit": "8cd65bc47ec1f345143e3e9f5a6e2d7492c2533e",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-08T00:23:43+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/read-only-flush-target",
+      "commit": "1b87774f1babc6022b7cb03a344a0c00ad0b75b9",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T18:07:01Z"
+    },
+    {
+      "ref": "refs/heads/parity/recall-and-dreaming",
+      "commit": "2ee250cf3ab9b16b48dbbdc9555bce6d25decb15",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:45:06+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/redacted-result-reuse",
+      "commit": "cd0b4cd39e2169250031bd80612495c59588c211",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-28T20:56:56Z"
+    },
+    {
+      "ref": "refs/heads/parity/refused-tool-compaction",
+      "commit": "8a7ce29b6ec7b19f907e7067862d0b6fc56a6e1e",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T23:10:41+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/remaining-memory-conditions",
+      "commit": "ade93f61b8edc111f7b1a2d1fddbc9e924fd9c1e",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-26T17:01:39Z"
+    },
+    {
+      "ref": "refs/heads/parity/search-provider-cooldown",
+      "commit": "4b325a0433df5bbfe851b8db3cf7217eb1a57b38",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:47:28+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/session-bootstrap-budget",
+      "commit": "0706279c36e9f4af3c8a5ebe0d3d56e23a5837c7",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:36:25+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/session-transcript-visibility",
+      "commit": "56b529ac7c20d24f4ccbd62920edf874bb2d9538",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T14:10:12+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/standing-intents",
+      "commit": "f5e3dfc304d6f3e122a464d18eef946ac39ee66c",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:39:24+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/text-retrieval-modes",
+      "commit": "42af6d71b1f22da666a4947cfdb6dd6ea165447c",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T16:04:32+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/turn-trust-and-pattern-masking",
+      "commit": "e1c5ec3450776fbeb0fbab64a65716f6383d4bf5",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:56:13+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/vector-hybrid-search",
+      "commit": "99b5523999535fa6ece58fd088249e66dfe6891c",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-10T13:52:43+03:00"
+    },
+    {
+      "ref": "refs/heads/parity/watch-and-rebuild",
+      "commit": "d5ae190cebca035e782c2634016534d85611c3f0",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:07:42+03:00"
+    },
+    {
+      "ref": "refs/heads/promotion-apply-family-verification",
+      "commit": "1f7b4e197085c799024a7ffc2913d66b54f38575",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-09T12:47:38Z"
+    },
+    {
+      "ref": "refs/heads/query-sync-boundaries-acceptance",
+      "commit": "a4706ec9429e1f0a97daa16dbcdc1c6cafc4e9dc",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-13T18:19:01Z"
+    },
+    {
+      "ref": "refs/heads/query-sync-boundaries-verification",
+      "commit": "41f6649f1a5c3eba7ea75ced8c651c533f3fd4f4",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-12T14:24:56Z"
+    },
+    {
+      "ref": "refs/heads/query-sync-outcomes-verification",
+      "commit": "612c7a5d4a348fd1b4f55274ff8c45ea6b1044b2",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-10T20:59:00Z"
+    },
+    {
+      "ref": "refs/heads/refactor/current-memory-runtime",
+      "commit": "d3e26ac8d457309b84321f6d9f51f49b934f611d",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-07T23:23:38+03:00"
+    },
+    {
+      "ref": "refs/heads/release/markdown-sqlite-scope",
+      "commit": "dbe558dbb49c58effd76e2f7ca8e14e24bdf9543",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T16:27:03+03:00"
+    },
+    {
+      "ref": "refs/heads/release/memory-remains",
+      "commit": "bab5efaa7484964e70f278ed34979fb0d53fdf50",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-15T18:19:07+03:00"
+    },
+    {
+      "ref": "refs/heads/release/package-metadata",
+      "commit": "58466c71a2fb21ab059a0191f93796ab0ec58160",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:03:46+03:00"
+    },
+    {
+      "ref": "refs/heads/release/package-readme",
+      "commit": "890e604719f3b30a09d7d070626150278962eab0",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T16:49:34+03:00"
+    },
+    {
+      "ref": "refs/heads/release/verified-distributions",
+      "commit": "ed752b142d2a9ca62bff9f54e3ab37a6113498e3",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T16:13:21+03:00"
+    },
+    {
+      "ref": "refs/heads/release/verify-coverage",
+      "commit": "b31587d7379d65e0bd7890a7443d9b98390675e0",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T15:53:41+03:00"
+    },
+    {
+      "ref": "refs/heads/test/deterministic-search-deadline",
+      "commit": "1bc0397fadf0eada4275c95a94e65e7cc8646edc",
+      "ancestorOfMain": true,
+      "committedAt": "2026-12-12T13:04:15+03:00"
+    },
+    {
+      "ref": "refs/heads/verify/assess-retained-memory-44214324963",
+      "commit": "34b52d79f6082e061b8f1ce47a6ca27d407fb391",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-18T03:59:39Z"
+    },
+    {
+      "ref": "refs/heads/verify/embedding-cache-lifecycle",
+      "commit": "a4be01dfaaf80e7f7a16ad637875fd3e0f2f92c3",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T16:46:34Z"
+    },
+    {
+      "ref": "refs/heads/verify/embedding-cache-once",
+      "commit": "d53c91e294204567f9a7735ccc69029669639070",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T14:21:56Z"
+    },
+    {
+      "ref": "refs/heads/verify/first-recall-after-flush-20261128",
+      "commit": "d607da18f5cc5f140a44113558110ab30b1613af",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-28T17:26:32Z"
+    },
+    {
+      "ref": "refs/heads/verify/forget-boundaries-once",
+      "commit": "2e51b61b623528a17504d4e8f62db0c8d34d5b79",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T03:05:55Z"
+    },
+    {
+      "ref": "refs/heads/verify/forget-lineage-baseline",
+      "commit": "afc834cf0c396f0d30fa16a9c4b75ee865109a35",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T02:00:08Z"
+    },
+    {
+      "ref": "refs/heads/verify/forget-lineage-boundaries",
+      "commit": "74b39245f6d8e62e0515602b42ee11a53fd62294",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T04:31:16Z"
+    },
+    {
+      "ref": "refs/heads/verify/forget-lineage-outcomes-full",
+      "commit": "9669482d4510b23479c4fe51d99151d40f3e7a68",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T23:03:17Z"
+    },
+    {
+      "ref": "refs/heads/verify/forget-lineage-outcomes-report-43772670403",
+      "commit": "76704bd94eeba7fd1063be9c6f255076d2edfcba",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T01:09:24Z"
+    },
+    {
+      "ref": "refs/heads/verify/forget-lineage-report-review-43772670403",
+      "commit": "0e93a6326b3b81a198128a95c049e016d15763b2",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T01:53:13Z"
+    },
+    {
+      "ref": "refs/heads/verify/heartbeat-119-observed-decision",
+      "commit": "5bd9ac41dfa66b7732a6898b6a4e02366dd836de",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T20:05:14Z"
+    },
+    {
+      "ref": "refs/heads/verify/heartbeat-home-119-once",
+      "commit": "6639e46da03d6f37dc144a826c26fa2f395a5fda",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T16:57:45Z"
+    },
+    {
+      "ref": "refs/heads/verify/heartbeat-scratch-119-once",
+      "commit": "31221e378e0cb315121cefa750a3b3dfe1c2a04c",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T14:26:57Z"
+    },
+    {
+      "ref": "refs/heads/verify/heartbeat-search-retry-119-once",
+      "commit": "8a8b447bf539c4f270c5d319da9ca84d5879530d",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-23T10:10:00Z"
+    },
+    {
+      "ref": "refs/heads/verify/interrupted-turn-recovery-20261127",
+      "commit": "524a2603bf45d48f099cc319b8b55517963b68c4",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T11:02:26Z"
+    },
+    {
+      "ref": "refs/heads/verify/maintenance-workspace",
+      "commit": "aaa29cc2a138d472f0adb334b0a1fd748c81f78f",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-18T00:20:43Z"
+    },
+    {
+      "ref": "refs/heads/verify/maintenance-workspace-once",
+      "commit": "50f61b80d50cbbbd67fde0326cd6a19d772c6cad",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-18T00:18:31Z"
+    },
+    {
+      "ref": "refs/heads/verify/memory-contract-remainder",
+      "commit": "26ea003da06d5ab16f81eca8b3cb66bf27922d93",
+      "ancestorOfMain": true,
+      "committedAt": "2026-11-18T04:01:15Z"
+    },
+    {
+      "ref": "refs/heads/verify/memory-contract-remainder-once",
+      "commit": "8b00530188a1d6e87a02172bebf7b6e8b5c49433",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-18T01:14:49Z"
+    },
+    {
+      "ref": "refs/heads/verify/merged-forget-once",
+      "commit": "c3419a3d58fcdb38fec174f6cffb8725a4c48d13",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-15T16:53:07Z"
+    },
+    {
+      "ref": "refs/heads/verify/promotion-recall-signals",
+      "commit": "6e2a2ce63b25a588ad903d9792e85bafbb8a0821",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T12:45:21Z"
+    },
+    {
+      "ref": "refs/heads/verify/prompt-history-repair",
+      "commit": "aaa29cc2a138d472f0adb334b0a1fd748c81f78f",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-18T00:20:43Z"
+    },
+    {
+      "ref": "refs/heads/verify/prompt-history-repair-once",
+      "commit": "3fd0b69fb51895507149de459a03de9b39d321ba",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-17T22:20:56Z"
+    },
+    {
+      "ref": "refs/heads/verify/prompt-runtime-context",
+      "commit": "775464d9ad49cc2e8681c89f9ef376460e94c072",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-17T19:47:22Z"
+    },
+    {
+      "ref": "refs/heads/verify/prompt-runtime-context-diagnose-once",
+      "commit": "38e4712a0e5bed05036ac587a0e4975f5948984b",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-17T15:26:58Z"
+    },
+    {
+      "ref": "refs/heads/verify/prompt-runtime-context-once",
+      "commit": "a882d3d78424ca3552fabce53355da1a6a8cdb65",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-17T13:02:29Z"
+    },
+    {
+      "ref": "refs/heads/verify/prompt-runtime-context-recheck-once",
+      "commit": "a27ec473f04b7f36d4bf68b28397223d805583cf",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-17T15:37:38Z"
+    },
+    {
+      "ref": "refs/heads/verify/read-heartbeat-44913992591",
+      "commit": "b13b44a7b1271c0ceb0da59b18169f786efadf4f",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T16:51:15Z"
+    },
+    {
+      "ref": "refs/heads/verify/read-host-v4-44206756377",
+      "commit": "b17a8a0aacfee601d9ab053abd98aa7201a1c005",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-18T01:00:09Z"
+    },
+    {
+      "ref": "refs/heads/verify/read-only-flush-target-20261127",
+      "commit": "232aa039a89ee84075eeca8d713817e8b8f6517c",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-27T14:58:31Z"
+    },
+    {
+      "ref": "refs/heads/verify/read-query-timeline-44927413199",
+      "commit": "49c70abf5f65e9940e22c90bee6c1f75bf1f3190",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T20:04:39Z"
+    },
+    {
+      "ref": "refs/heads/verify/recall-signals-once",
+      "commit": "970d5d6f6fbdac9999b269198c5c3f4aeb754b39",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T10:26:25Z"
+    },
+    {
+      "ref": "refs/heads/verify/recount-44913992591-retained",
+      "commit": "6f5356a9666c5a3e9b3de6f16f98b37ec6f8527c",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T16:58:08Z"
+    },
+    {
+      "ref": "refs/heads/verify/recount-44927413199-retained",
+      "commit": "59da2929000dc09b9bac9ff2be841442c098319f",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-21T19:55:18Z"
+    },
+    {
+      "ref": "refs/heads/verify/remaining-memory-conditions-20261126",
+      "commit": "c7ac7cd757d510c047fcd9b5d24b9e4b5b9ec2d6",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-26T14:33:04Z"
+    },
+    {
+      "ref": "refs/heads/verify/session-reset-boundaries",
+      "commit": "bf26d74989fb0748c71a946fba2a0939224c5b4d",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T23:29:11Z"
+    },
+    {
+      "ref": "refs/heads/verify/session-reset-boundaries-once",
+      "commit": "a1bdec4e12fd434fdbb868f0ca0fb2319811fc4e",
+      "ancestorOfMain": false,
+      "committedAt": "2026-11-16T21:34:05Z"
+    }
+  ]
+}
