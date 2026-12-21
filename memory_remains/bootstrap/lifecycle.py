@@ -243,8 +243,21 @@ def _read_state_file(path: Path) -> WorkspaceSetupState | None:
     return _parse_state(raw)
 
 
-def _write_state(root: Path, state: WorkspaceSetupState) -> None:
+def _check_setup_root(root: Path, expected: os.stat_result) -> None:
+    try:
+        if os.path.samestat(root.stat(), expected):
+            return
+    except OSError:
+        pass
+    raise WorkspaceBootstrapSeedConflictError("The workspace changed during setup")
+
+
+def _write_state(
+    root: Path, state: WorkspaceSetupState, *, expected_root: os.stat_result | None = None
+) -> None:
     """``JSON.stringify(state, null, 2) + "\\n"``, written atomically."""
+    if expected_root is not None:
+        _check_setup_root(root, expected_root)
     path = _state_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     content = js_json_stringify(state.to_json(), indent=2) + "\n"
@@ -252,6 +265,8 @@ def _write_state(root: Path, state: WorkspaceSetupState) -> None:
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(js_utf8_encode(content))
+        if expected_root is not None:
+            _check_setup_root(root, expected_root)
         os.replace(temp_name, path)
     except BaseException:
         try:
@@ -452,6 +467,79 @@ def _bootstrap_template_identity(path: Path, template: bytes) -> tuple[int, int,
         return None
 
 
+def _restore_checklist(staged: Path, path: Path, workspace: os.stat_result) -> None:
+    """Move the checked-out file back only if the public slot is still vacant."""
+    from memory_remains.atomic_publication import _rename_no_replace
+
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    target = os.open(path.parent, flags)
+    try:
+        if not os.path.samestat(os.fstat(target), workspace):
+            raise WorkspaceBootstrapSeedConflictError("The workspace changed during setup")
+        source = os.open(staged.parent.name, flags | getattr(os, "O_NOFOLLOW", 0), dir_fd=target)
+        try:
+            _rename_no_replace(source, staged.name, path.name, destination_fd=target)
+        finally:
+            os.close(source)
+    finally:
+        os.close(target)
+
+
+def _retire_template(
+    path: Path,
+    template: bytes,
+    original: tuple[int, int, int, int],
+    workspace: os.stat_result,
+) -> Literal["removed", "changed", "retained"]:
+    """Detach the candidate before cleanup. Never unlink the public checklist name."""
+    root = path.parent
+    _check_setup_root(root, workspace)
+    try:
+        folder = Path(tempfile.mkdtemp(prefix=".bootstrap-cleanup-", dir=root))
+    except OSError:
+        return "retained" if _bootstrap_template_identity(path, template) == original else "changed"
+    staged = folder / path.name
+    try:
+        _check_setup_root(root, workspace)
+        try:
+            os.rename(path, staged)
+        except OSError:
+            return "retained" if _bootstrap_template_identity(path, template) == original else "changed"
+        # A rename changes ctime. Validate the inode, modification time and
+        # exact bytes again in case an editor won the race to the old name.
+        current = _bootstrap_template_identity(staged, template)
+        unchanged = current is not None and current[:3] == original[:3]
+        if unchanged:
+            try:
+                os.unlink(staged)
+            except OSError:
+                _check_setup_root(root, workspace)
+            else:
+                return "changed" if _path_may_exist(path) else "removed"
+        _check_setup_root(root, workspace)
+        if unchanged and _path_may_exist(path) and _bootstrap_template_identity(staged, template) == current:
+            # A new checklist already won. Only the original template is in staging.
+            try:
+                os.unlink(staged)
+            except OSError:
+                pass
+            return "changed"
+        try:
+            _restore_checklist(staged, path, workspace)
+        except (OSError, RuntimeError) as exc:
+            raise WorkspaceBootstrapSeedConflictError(
+                f"Cannot restore the workspace checklist. Preserved a copy at {staged}"
+            ) from exc
+        restored = _bootstrap_template_identity(path, template)
+        return "retained" if unchanged and restored and restored[:3] == original[:3] else "changed"
+    finally:
+        # A failed restore may own unique user data. Remove only empty directories.
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
+
+
 @dataclass(frozen=True)
 class _ReconcileResult:
     repaired: bool
@@ -467,6 +555,7 @@ def _reconcile_completion_state(
     templates: Mapping[str, str],
     state: WorkspaceSetupState,
     bootstrap_exists: bool,
+    workspace: os.stat_result,
     now_iso: str,
 ) -> _ReconcileResult:
     """Reconcile an outstanding first run against the host's resolved template."""
@@ -474,43 +563,46 @@ def _reconcile_completion_state(
         return _ReconcileResult(False, bootstrap_exists, state)
     if state.bootstrap_seeded_at and not bootstrap_exists:
         completed = replace(state, setup_completed_at=now_iso)
-        _write_state(root, completed)
+        _write_state(root, completed, expected_root=workspace)
         return _ReconcileResult(True, False, completed)
-    if not bootstrap_exists or not workspace_profile_looks_configured(
-        root, layout=layout, templates=templates
-    ):
-        return _ReconcileResult(False, bootstrap_exists, state)
+    if not bootstrap_exists:
+        return _ReconcileResult(False, False, state)
     path = root / layout.bootstrap_file
     template = js_utf8_encode(templates[layout.bootstrap_file])
     original = _bootstrap_template_identity(path, template)
-    if original is None:
+    if original is None or not workspace_profile_looks_configured(root, layout=layout, templates=templates):
+        return _ReconcileResult(False, True, state)
+    _check_setup_root(root, workspace)
+    if _bootstrap_template_identity(path, template) != original:
         return _ReconcileResult(False, True, state)
     repaired = replace(
         state,
-        bootstrap_seeded_at=(
-            state.bootstrap_seeded_at if state.bootstrap_seeded_at is not None else now_iso
-        ),
+        bootstrap_seeded_at=state.bootstrap_seeded_at if state.bootstrap_seeded_at is not None else now_iso,
         setup_completed_at=now_iso,
     )
-    _write_state(root, repaired)
-    # State publication runs before best-effort cleanup. A concurrent edit or
-    # replacement still owns first-run instructions, even with identical text.
-    if _bootstrap_template_identity(path, template) != original:
-        if not _path_may_exist(path):
-            return _ReconcileResult(True, False, repaired)
+    _write_state(root, repaired, expected_root=workspace)
+    _check_setup_root(root, workspace)
+
+    def restore_pending() -> WorkspaceSetupState:
+        # Only roll back our own completion. A new state belongs to its publisher.
+        _check_setup_root(root, workspace)
         current = read_workspace_setup_state(root)
         if current == repaired:
-            _write_state(root, state)
-            current = state
-        return _ReconcileResult(True, True, current)
-    try:
-        os.unlink(path)
-    except FileNotFoundError:
-        pass
-    except OSError:
-        # Completion state is authoritative; stale BOOTSTRAP cleanup is best-effort.
-        return _ReconcileResult(True, True, repaired)
-    return _ReconcileResult(True, False, repaired, bootstrap_removed=True)
+            _write_state(root, state, expected_root=workspace)
+            return state
+        return current
+
+    cleanup = "changed"
+    if _bootstrap_template_identity(path, template) == original:
+        try:
+            cleanup = _retire_template(path, template, original, workspace)
+        except WorkspaceBootstrapSeedConflictError:
+            restore_pending()
+            raise
+    _check_setup_root(root, workspace)
+    if cleanup == "changed" and _path_may_exist(path):
+        return _ReconcileResult(True, True, restore_pending())
+    return _ReconcileResult(True, cleanup == "retained", repaired, bootstrap_removed=cleanup == "removed")
 
 
 def initialize_agent_workspace(
@@ -634,6 +726,7 @@ def initialize_agent_workspace(
             target.mkdir(parents=True, exist_ok=True)
             created_dirs.append(dirname)
 
+    workspace = root_path.stat()
     state = read_workspace_setup_state(root_path)
     dirty = False
     bootstrap_path = root_path / layout.bootstrap_file
@@ -651,6 +744,7 @@ def initialize_agent_workspace(
             templates=resolved,
             state=state,
             bootstrap_exists=bootstrap_exists,
+            workspace=workspace,
             now_iso=stamp,
         )
         if repair.repaired:
@@ -680,8 +774,9 @@ def initialize_agent_workspace(
             state = replace(state, setup_completed_at=stamp)
             dirty = True
 
+    _check_setup_root(root_path, workspace)
     if dirty:
-        _write_state(root_path, state)
+        _write_state(root_path, state, expected_root=workspace)
 
     return WorkspaceInitResult(
         root=root_path,

@@ -28,9 +28,9 @@ File reads retry temporary `EAGAIN`, `EWOULDBLOCK` and `EDEADLK` errors twice, a
 
 ## Preserve first-run instructions
 
-Pass the same host templates each time you call `initialize_agent_workspace`. When a profile, note or skill indicates that setup is complete, the SDK can remove a `BOOTSTRAP.md` that still matches the resolved template byte for byte. An omitted template defaults to empty. A customized, unreadable or linked checklist keeps setup pending and continues to use its share of the prompt budget. After completing the instructions, remove the checklist and run initialization again.
+Pass the same host templates each time you call `initialize_agent_workspace`. When a profile, note or skill indicates that setup is complete, the SDK can remove a `BOOTSTRAP.md` that still matches the resolved template byte for byte. An omitted template defaults to empty. A customized, unreadable or linked checklist keeps setup pending. A selected checklist or its unreadable-file notice still counts toward the prompt budget. After completing the instructions, remove the checklist and run initialization again.
 
-Earlier versions could remove a customized checklist as soon as a profile or memory appeared. The SDK cannot reconstruct a file that was already removed. Restore it from a trusted copy if necessary. Serialize workspace setup with editors and other writers. The SDK rechecks the file after recording completion, but a filesystem cannot atomically compare content and unlink a path.
+Earlier versions could remove a customized checklist as soon as a profile or memory appeared. The SDK cannot reconstruct a file that was already removed. Restore it from a trusted copy if necessary. Serialize workspace setup with editors and other writers. The SDK rechecks the file after recording completion and moves it to a private staging directory before cleanup. If another version appears, recovery never overwrites it. If the moved file cannot be put back, the conflict reports a path under `.bootstrap-cleanup-*`. Compare both versions and restore the desired checklist before retrying setup. Serialize edits through already-open file handles as well.
 
 ## Diagnose missing bootstrap instructions
 
