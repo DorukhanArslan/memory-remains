@@ -256,15 +256,17 @@ def resolve_model_bound_thinking_replay_mode(
 
     source_id = _replay_model_identity(source)
     target_id = _replay_model_identity(target)
-    if source_id.startswith("claude-"):
-        # An Opus alias can report its canonical name on the same route. Compare
-        # exact identities here so an unbound fallback cannot bypass a mismatch.
-        if (
-            target_id in _BARE_OPUS_ALIASES
-            and _same_replay_route(source, target)
-            and source_id == resolve_claude_opus5_model_identity({"id": target_id})
-        ):
+    if target_id in _BARE_OPUS_ALIASES and _same_replay_route(source, target):
+        # The SDK accepts either bare spelling of Opus 5 in the response.
+        # Compare exact identities here, even for normally unbound generations.
+        reported = (
+            resolve_claude_opus5_model_identity({"id": source_id})
+            if source_id in _BARE_OPUS_ALIASES
+            else source_id
+        )
+        if reported == resolve_claude_opus5_model_identity({"id": target_id}):
             return "preserve"
+    if source_id.startswith("claude-"):
         if target_id.startswith("claude-") and (
             source_id == target_id or _UNBOUND_THINKING.search(source_id)
         ):
