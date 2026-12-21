@@ -498,6 +498,15 @@ class AutomationJobConflictError(RuntimeError):
     """A job definition changed during a proposed task migration."""
 
 
+def _same_job_json(left: Any, right: Any) -> bool:
+    """Compare all stored fields. JSON true and false are distinct from 1 and 0."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_job_json(value, right[k]) for k, value in left.items())
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(_same_job_json(a, b) for a, b in zip(left, right, strict=True))
+    return isinstance(left, bool) == isinstance(right, bool) and left == right
+
+
 def _check_expected_jobs(
     stored: list, jobs: Sequence[AutomationJob], expected: Sequence[tuple[AutomationJob | None, AutomationJob]],
     removed: set[str],
@@ -523,9 +532,12 @@ def _check_expected_jobs(
 
         # A migration can verify unchanged rows without writing them again.
         normalized = _persisted_job(proposed)
-        if normalized is None or writes.pop(ident, previous) != normalized:
+        actual = writes.pop(ident, previous)
+        if normalized is None or actual is None or actual != normalized:
             raise AutomationJobConflictError(ident)
         encoded = normalized.to_json()
+        if not _same_job_json(actual.to_json(), encoded):
+            raise AutomationJobConflictError(ident)
         if encoded.get("agentId", "main") != proposed.agent_id or encoded.get("declarationKey") != key:
             raise AutomationJobConflictError(ident)
 
@@ -542,11 +554,9 @@ def _check_expected_jobs(
         if (previous.id != ident or previous.agent_id != proposed.agent_id
                 or previous.declaration_key != key or len(matches) != 1):
             raise AutomationJobConflictError(ident)
-        try:
-            current = AutomationJob.from_json(matches[0])
-        except (TypeError, ValueError) as exc:
-            raise AutomationJobConflictError(ident) from exc
-        if current != previous:
+        # Parsing the stored job first would hide unmapped payload or schedule
+        # fields. Refuse to rewrite a snapshot that cannot round-trip completely.
+        if not _same_job_json(matches[0], previous.to_json()):
             raise AutomationJobConflictError(ident)
     if writes:
         raise AutomationJobConflictError(next(iter(writes)))
@@ -1225,7 +1235,8 @@ class FileAutomationStore:
         A nonempty ``expected_jobs`` guards every upsert with a pair of
         (previous snapshot or None for creation, proposed job). Unchanged
         pairs may be omitted from ``jobs``. Keep the ID, agent and declaration
-        of an existing job. A mismatch raises ``AutomationJobConflictError``
+        of an existing job. Include the full stored row in the snapshot.
+        A mismatch or an unrepresented field raises ``AutomationJobConflictError``
         and leaves both the store and scratch unchanged.
 
         For an owned scratch commit, ``scratch_job_id`` and

@@ -155,3 +155,42 @@ def test_unchanged_task_snapshots_remain_conditions_on_scratch_only_commit(tmp_p
     assert rerun.changes and not rerun.warnings
     assert store.list_jobs() == list(initial.jobs)
     assert "tasks:" not in store.read_scratch("main").content
+
+
+@pytest.mark.parametrize("key", [None, "declared"])
+@pytest.mark.parametrize("scratch", [False, True])
+@pytest.mark.parametrize("change", ["boolean", "schedule", "payload", "missing", "typed-write"])
+def test_lossy_comparison_does_not_replace_new_raw_values(tmp_path, key, scratch, change):
+    store = FileAutomationStore(tmp_path)
+    initial = replace(_job(key=key), options={"policy": {"flags": [True, "retained"]}})
+    store.save_jobs([initial])
+    store.write_scratch("main", "Keep", now_ms=NOW)
+    edited = replace(initial, name="New name")
+    actual = edited
+    doc = json.loads(store.path.read_text())
+    row, = doc["jobs"]
+    if change == "boolean":
+        row["policy"]["flags"][0] = 1
+    elif change == "typed-write":
+        actual = replace(edited, options={"policy": {"flags": [1, "retained"]}})
+    elif change == "missing":
+        del row["enabled"]
+    else:
+        row[change]["extra"] = "future field"
+    store.path.write_text(json.dumps(doc))
+    before = store.path.read_bytes()
+    args = {"scratch_agent_id": "main", "scratch_content": "New"} if scratch else {}
+    with pytest.raises(AutomationJobConflictError):
+        store.save_jobs([actual], expected_jobs=[(initial, edited)], **args)
+    assert store.path.read_bytes() == before
+
+
+def test_field_order_and_equal_json_numbers_do_not_prevent_a_guarded_update(tmp_path):
+    store = FileAutomationStore(tmp_path)
+    previous = replace(_job(), options={"policy": {"ratio": 1.0, "enabled": True}})
+    store.save_jobs([previous])
+    document = json.loads(store.path.read_text())
+    store.path.write_text(json.dumps(document, sort_keys=True))
+    changed = replace(previous, description="changed")
+    store.save_jobs([changed], expected_jobs=[(previous, changed)])
+    assert store.list_jobs() == [changed]
