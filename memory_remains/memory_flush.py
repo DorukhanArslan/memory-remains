@@ -621,10 +621,13 @@ def resolve_memory_flush_runtime_accounting(
         active = select_visible_transcript_events(list(transcript_events))
         try:
             entries = [e for e in active if isinstance(e, Mapping)]
-            # Keep IDs for reset and compaction boundaries, omitting excluded bodies at hydration.
-            messages = list(iterate_session_context_messages(
-                entries, read_entry=lambda row: row if _flush_context_eligible(row) else {},
-            ))
+            # The projection already omits ordinary excluded messages. A reset can
+            # explicitly retain turns and paired tool results despite that flag.
+            # Count those bodies without changing the stored transcript.
+            messages = [
+                dict(message, excludeFromContext=False) if message.get("excludeFromContext") is True else message
+                for message in iterate_session_context_messages(entries)
+            ]
             derived_prompt = _estimate_flush_context_messages(messages, context_window_tokens, identity)
         except (KeyError, ValueError, TypeError):
             # The native preflight treats an unreadable context as an unknown estimate.

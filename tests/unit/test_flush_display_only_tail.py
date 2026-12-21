@@ -224,3 +224,45 @@ def test_large_custom_entry_agrees_with_model_continuation_and_flush(tmp_path, e
     assert result.decision.total_tokens == (1 if excluded else 80_001)
     assert result.decision.should_flush is (not excluded)
     assert reopened.read_continuation(sid, session_key=key) == snapshot
+
+
+@pytest.mark.parametrize("role", ["user", "assistant"])
+@pytest.mark.parametrize("retained", [True, False])
+@pytest.mark.parametrize("excluded", [True, False])
+def test_flush_estimate_respects_reset_retention_over_ordinary_exclusion(role, retained, excluded):
+    body = [{"type": "text", "text": "x" * 320_000}]
+    earlier = dict(message(role, body, excludeFromContext=excluded), id="prior", parentId=None)
+    reset = {"type": "reset", "id": "reset", "parentId": "prior"}
+    if retained:
+        reset["firstKeptEntryId"] = "prior"
+    hidden = dict(message("user", "y" * 320_000, excludeFromContext=True), id="hidden", parentId="reset")
+    current = dict(message("user", "next"), id="new", parentId="hidden")
+    events = [earlier, reset, hidden, current]
+    before = deepcopy(events)
+    context = list(iterate_session_context_messages(events))
+    assert [row["role"] for row in context] == ([role, "user"] if retained else ["user"])
+    result = account(events)
+    assert result.decision.total_tokens == (80_001 if retained else 1)
+    assert result.decision.should_flush is retained
+    assert events == before
+
+
+@pytest.mark.parametrize("paired", [True, False])
+def test_flush_estimate_counts_only_paired_tool_results_retained_by_reset(paired):
+    call = {"type": "toolCall", "id": "call", "name": "read", "arguments": {}}
+    assistant = dict(message("assistant", [call]), id="a", parentId=None)
+    result = message("toolResult", [{"type": "text", "text": "x" * 320_000}],
+                     toolCallId="call" if paired else "orphan", excludeFromContext=True)
+    events = [
+        assistant, dict(result, id="tool", parentId="a"),
+        {"type": "reset", "id": "reset", "parentId": "tool", "firstKeptEntryId": "a"},
+    ]
+    context = list(iterate_session_context_messages(events))
+    assert [m["role"] for m in context] == (["assistant", "toolResult"] if paired else ["assistant"])
+    # Tool projection caps the body before estimating it. An explicitly
+    # retained result must cost the same as its ordinary visible twin.
+    visible = deepcopy(events)
+    del visible[1]["message"]["excludeFromContext"]
+    total = account(events).decision.total_tokens
+    assert total == account(visible).decision.total_tokens
+    assert (total > estimate_flush_messages_tokens([assistant["message"]])) is paired
