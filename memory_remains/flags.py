@@ -12,9 +12,9 @@ class FeatureFlags:
     mirrors OpenClaw's `provider: "none"` FTS-only mode, where keyword
     results keep their full text score and no embedder is ever invoked.
 
-    ``memory`` controls availability of the model-facing search-tool factory.
-    It does not gate direct store or Python retrieval calls; hosts may keep
-    using those while withholding the model-facing capability.
+    ``memory`` controls the model-facing search and get factories and the
+    corresponding HostKit tools. Direct store and Python retrieval calls
+    remain available to the host.
 
     `subject_promotion` enables manual consolidation on live subject workspaces.
     Opening a subject with `dreaming=True` enables consolidation and scheduling
@@ -32,7 +32,7 @@ class FeatureFlags:
     temporal_decay: bool = True
     subject_promotion: bool = False
     curated_memory_writes: bool = True
-    # Resolved host policy for whether the model-facing search tool is offered.
+    # Resolved host policy for the model-facing read tools.
     memory: bool = True
 
     def __post_init__(self) -> None:

@@ -52,6 +52,10 @@ Use positive whole numbers for model token limits and nonnegative whole numbers 
 
 ## Recall missing context
 
+Set `FeatureFlags(memory=False)` to withhold both `memory_search` and `memory_get` from the model. Earlier versions of HostKit still offered both tools and could return a file excerpt through `memory_get` with this setting. HostKit now omits both definitions and refuses calls to either tool. If you select tool names explicitly, leave both out of the list when disabled.
+
+Your application can still call `kit.memory.search()`, `kit.memory.get()` and the store directly. The flag leaves workspace context, standing intents and curated writes under their own controls. To withhold the curated write tools too, set `curated_memory_writes=False`.
+
 Use what the current turn already supplies. When an answer needs a missing detail about prior work, ask the model to use `memory_search` with the `corpus` field omitted. This searches the host's configured sources. The tool description mentions indexed session transcripts when ordinary searches include them. A host can index transcripts separately while limiting ordinary queries to memory files. Tool descriptions never grant access to additional sessions or files.
 
 Use `memory_get` for the necessary lines of a known memory file. For session hits, use only the session tools the host offers. Search line numbers cannot locate an excerpt in session history. Keep the recall section in the system prompt when an adapter defers tool descriptions.
