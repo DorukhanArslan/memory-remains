@@ -369,15 +369,14 @@ def build_session_file_entry(
     *,
     redact_text: Callable[[str], str] | None = None,
     runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
+    origins: MemoryEntryOriginLedger | None = None,
 ) -> SessionFileEntry | None:
     """``buildSessionEntry`` of a JSONL transcript file (``None`` when it cannot be read)."""
     try:
         with Path(source.absolute_path).open("rb") as handle:
             info = os.fstat(handle.fileno())
             # A host alias can move after discovery or the checkpoint stat.
-            if not source.foreign and not _matches_live_path(
-                source.absolute_path, normalize_ledger_agent_id(source.agent_id), opened=info,
-            ):
+            if not source.foreign and not _matches_live_source(source, origins, opened=info):
                 return None
             text = handle.read().decode("utf-8", errors="replace")
     except OSError:
@@ -724,57 +723,82 @@ def _session_file_cap(source_count: int) -> int:
     )
 
 
+def _same_live_owner(owner: str, candidate: str, origins: MemoryEntryOriginLedger | None) -> bool:
+    """Case and whitespace aliases require evidence of one shared ledger."""
+    if owner == candidate:
+        return True
+    if origins is None or normalize_ledger_agent_id(candidate) != normalize_ledger_agent_id(owner):
+        return False
+    try:
+        return origins.database_path(owner).resolve() == origins.database_path(candidate).resolve()
+    except (LookupError, OSError, RuntimeError, ValueError):
+        # A host may only expose a mapping for the requested spelling.
+        return False
+
+
 def _matches_live_owner(
     entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
 ) -> bool:
     """A host export may have an opaque name, but explicit owners must agree."""
-    owner = normalize_ledger_agent_id(agent_id)
-    if not owner or normalize_ledger_agent_id(entry.agent_id) != owner:
+    if not normalize_ledger_agent_id(agent_id) or not _same_live_owner(agent_id, entry.agent_id, origins):
         return False
-    if origins is not None and agent_id != entry.agent_id:
-        # Forget treats casing and whitespace as aliases inside one selected ledger only.
-        if origins.database_path(agent_id).resolve() != origins.database_path(entry.agent_id).resolve():
-            return False
     key = js_trim(entry.session_key or "")
     if key[:6].lower() == "agent:":
         keyed, _, tail = key[6:].partition(":")
-        if normalize_ledger_agent_id(keyed) != owner or not js_trim(tail) or tail.startswith(":"):
+        if not _same_live_owner(agent_id, keyed, origins) or not js_trim(tail) or tail.startswith(":"):
             return False
-    for path in (entry.session_file, entry.store_path):
-        if path and not _matches_live_path(path, owner):
-            return False
-    return True
+    return all(_matches_live_path(path, agent_id, origins) for path in (entry.session_file, entry.store_path) if path)
 
 
-def _matches_live_path(path: str, owner: str, *, opened: os.stat_result | None = None) -> bool:
+def _matches_live_path(
+    path: str, owner: str, origins: MemoryEntryOriginLedger | None, *, opened: os.stat_result | None = None,
+) -> bool:
     # Check both a host alias and the directory containing its destination.
     try:
         resolved = Path(path).resolve()
         for name in (path, str(resolved)):
             agent = extract_agent_id_from_session_path(name)
-            if agent is not None and normalize_ledger_agent_id(agent) != owner:
+            if agent is not None and not _same_live_owner(owner, agent, origins):
                 return False
         return opened is None or os.path.samestat(opened, resolved.stat())
     except (OSError, RuntimeError):
         return False
 
 
+def _matches_live_source(
+    source: SessionIngestionSource, origins: MemoryEntryOriginLedger | None, *, opened: os.stat_result | None = None,
+) -> bool:
+    store_path = source.build_options.get("storePath")
+    if store_path and not _matches_live_path(store_path, source.agent_id, origins):
+        return False
+    return _matches_live_path(source.absolute_path, source.agent_id, origins, opened=opened)
+
+
+def _live_session_key(source: SessionIngestionSource | SessionIngestionCandidate) -> tuple[str, str] | None:
+    # A file checkpoint uses only the canonical suffix or basename. Distinct
+    # host exports can share that spelling even when only one was forgotten.
+    origin = source.session_origin
+    return (origin["agentId"], origin["sessionId"]) if origin else None
+
+
 def _mark_forgotten_sources(
     sources: Sequence[SessionIngestionSource],
     origins: MemoryEntryOriginLedger | None,
     files: dict[str, SessionIngestionFileState],
-) -> set[str]:
+) -> set[tuple[str, str]]:
     """Check exact session IDs again after host callbacks, once per owner."""
     if origins is None:
         return set()
-    forgotten = {
-        agent: {row.session_id for row in origins.list_session_tombstones(agent)}
+    blocked = {
+        (agent, row.session_id)
         for agent in {source.agent_id for source in sources}
+        for row in origins.list_session_tombstones(agent)
     }
-    blocked = set()
+    if not blocked:
+        return set()
+    retained = {source.state_key for source in sources if _live_session_key(source) not in blocked}
     for source in sources:
-        if source.session_origin and source.session_origin["sessionId"] in forgotten[source.agent_id]:
-            blocked.add(source.state_key)
+        if source.state_key not in retained:
             updated = math.floor(source.build_options.get("updatedAtMs") or 0)
             files[source.state_key] = SessionIngestionFileState(updated, 0, "", 0, 0, "forgotten")
     return blocked
@@ -861,7 +885,7 @@ def collect_session_ingestion_batches(
 
     # A provider or metadata callback can record a deletion during enumeration.
     blocked = _mark_forgotten_sources(sources, origins, next_files)
-    sorted_sources = sorted((s for s in sources if s.state_key not in blocked), key=cmp_to_key(compare))
+    sorted_sources = sorted((s for s in sources if _live_session_key(s) not in blocked), key=cmp_to_key(compare))
     contributors = []
     total_cap = SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP
     remaining = total_cap
@@ -869,7 +893,7 @@ def collect_session_ingestion_batches(
     for source in sorted_sources:
         if remaining <= 0:
             break
-        if not _matches_live_path(source.absolute_path, normalize_ledger_agent_id(source.agent_id)):
+        if not _matches_live_source(source, origins):
             continue
         file_cap = max(1, min(per_file_cap, remaining))
         scan = scan_session_ingestion_source(
@@ -880,7 +904,7 @@ def collect_session_ingestion_batches(
             max_candidates=file_cap,
             classify_day=lambda day: "include" if is_day_within_lookback(day, cutoff) else "skip",
             build_entry=lambda src: build_session_file_entry(
-                src, redact_text=redact_text, runtime_identity=runtime_identity
+                src, redact_text=redact_text, runtime_identity=runtime_identity, origins=origins
             ),
         )
         if scan.status == "absent":
@@ -908,13 +932,13 @@ def collect_session_ingestion_batches(
     with guard:
         blocked = _mark_forgotten_sources(contributors, origins, next_files)
         for source in contributors:
-            if source.state_key in blocked:
+            if _live_session_key(source) in blocked:
                 if source.scope in state.seen_messages:
                     next_seen[source.scope] = state.seen_messages[source.scope]
                 else:
                     next_seen.pop(source.scope, None)
         for day in sorted(batch_by_day):
-            day_lines = [line for line in batch_by_day[day] if line.state_key not in blocked]
+            day_lines = [line for line in batch_by_day[day] if _live_session_key(line) not in blocked]
             if not day_lines:
                 continue
             results = append_session_corpus_lines(workspace_dir=workspace_dir, day=day, lines=day_lines)

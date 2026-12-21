@@ -253,3 +253,115 @@ def test_metadata_callback_cannot_reassign_the_source_of_a_late_deletion(tmp_pat
     result = _ingest(tmp_path, [source], ledger, metadata=lookup)
     assert not result.batches and not _body(tmp_path) and not _records(tmp_path)
     assert not ledger.list("main") and not ledger.list("other")
+
+
+@pytest.mark.parametrize("alias", ["MAIN", " main "])
+@pytest.mark.parametrize("field", ["entry", "key", "file", "store", "file-link", "store-link"])
+@pytest.mark.parametrize("mapping", ["separate", "shared", "unmapped", "no-ledger"])
+def test_explicit_owner_alias_requires_the_selected_ledger(tmp_path, mode, alias, field, mapping):
+    main_db = tmp_path / "main.sqlite"
+    databases = {"main": main_db}
+    if mapping != "unmapped":
+        databases[alias] = main_db if mapping == "shared" else tmp_path / "other.sqlite"
+    ledger = None if mapping == "no-ledger" else MemoryEntryOriginLedger(databases.__getitem__)
+    if mapping == "separate":
+        ledger.record_session_tombstones(alias, ["target"])
+    source = _source(tmp_path, mode)
+    control = _source(tmp_path, mode, session="control", text=RETAINED)
+    if field == "entry":
+        source = replace(source, agent_id=alias)
+    elif field == "key":
+        source = replace(source, session_key=f"agent:{alias}:direct:room")
+    else:
+        directory = tmp_path / "agents" / alias / "sessions"
+        directory.mkdir(parents=True)
+        target = directory / ("export.jsonl" if field.startswith("file") else "sessions.json")
+        if field.startswith("file"):
+            Path(source.session_file).rename(target)
+        else:
+            target.write_text("{}", encoding="utf-8")
+        if field.endswith("link"):
+            link = tmp_path / target.name
+            link.symlink_to(target)
+            target = link
+        source = (replace(source, session_file=str(target)) if field.startswith("file")
+                  else replace(source, store_path=str(target)))
+
+    visited = []
+    result = _ingest(tmp_path, [source, control], ledger, metadata=lambda origin, _: visited.append(origin["sessionId"]))
+    allowed = mapping == "shared"
+    assert visited == (["target", "control"] if allowed else ["control"])
+    assert _body(tmp_path).count(RETAINED) == 1
+    assert _body(tmp_path).count(PRIVATE) == int(allowed)
+    assert len(result.batches) == 1 and len(result.batches[0].results) == 1 + int(allowed)
+    assert not _ingest(tmp_path, [source, control], ledger).batches
+
+
+@pytest.mark.parametrize("stage", ["metadata", "fingerprint"])
+@pytest.mark.parametrize("field", ["file", "store"])
+def test_retargeted_live_alias_must_keep_the_same_ledger(tmp_path, mode, stage, field, monkeypatch):
+    source = _source(tmp_path, mode, text=RETAINED)
+    other = _source(tmp_path, mode, agent="MAIN")
+    link = tmp_path / "current.jsonl"
+    link.symlink_to(source.session_file)
+    ledger = MemoryEntryOriginLedger(lambda name: tmp_path / f"{name}.sqlite")
+    ledger.record_session_tombstones("MAIN", ["target"])
+    source = (replace(source, session_file=str(link)) if field == "file"
+              else replace(source, store_path=str(link)))
+
+    def switch():
+        replacement = tmp_path / "next.jsonl"
+        replacement.symlink_to(other.session_file)
+        replacement.replace(link)
+
+    def metadata(*_):
+        if stage == "metadata":
+            switch()
+        return {}
+
+    fingerprint = ingestion._stat_fingerprint
+
+    def stat(path):
+        result = fingerprint(path)
+        if stage == "fingerprint":
+            switch()
+        return result
+
+    monkeypatch.setattr(ingestion, "_stat_fingerprint", stat)
+    visited = []
+    result = _ingest(tmp_path, [source], ledger, metadata=metadata, redact=lambda text: visited.append(text) or text)
+    assert link.resolve() == Path(other.session_file)
+    assert not visited and not result.batches and not _body(tmp_path)
+    assert not _records(tmp_path) and not ledger.list("main")
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("stage", ["enumerate", "redaction"])
+def test_late_marker_keeps_another_file_export_with_the_same_basename(tmp_path, reverse, stage):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    sources = []
+    for session, text in [("target", PRIVATE), ("control", RETAINED)]:
+        source = _source(tmp_path, "file", session=session, text=text)
+        export = tmp_path / "exports" / session / "messages.jsonl"
+        export.parent.mkdir(parents=True)
+        Path(source.session_file).rename(export)
+        sources.append(replace(source, session_file=str(export)))
+
+    def entries(_):
+        if stage == "enumerate":
+            ledger.record_session_tombstones("main", ["target"])
+        return list(reversed(sources)) if reverse else sources
+
+    def redact(text):
+        if stage == "redaction" and PRIVATE in text:
+            ledger.record_session_tombstones("main", ["target"])
+        return text
+
+    result = _ingest(tmp_path, entries, ledger, redact=redact)
+    assert _body(tmp_path).count(RETAINED) == 1 and PRIVATE not in _body(tmp_path)
+    assert [row.session_id for row in ledger.list("main")] == ["control"]
+    assert len(result.batches) == 1 and len(result.batches[0].results) == 1
+    assert "main:target" not in result.next_state.seen_messages
+    assert result.next_state.seen_messages["main:control"]
+    assert not _ingest(tmp_path, sources, ledger).batches
+    assert _body(tmp_path).count(RETAINED) == 1
