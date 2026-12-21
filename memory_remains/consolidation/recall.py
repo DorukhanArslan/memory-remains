@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 from string import punctuation
 from typing import Any
 
-from memory_remains.bootstrap._js import js_i_pattern, js_trim
+from memory_remains.bootstrap._js import js_i_pattern, js_trim, truncate_utf16_safe
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation._phase_signals import record_phase_signals
 from memory_remains.consolidation._util import (
@@ -171,8 +171,8 @@ def normalize_iso_day(iso_like: object) -> str | None:
     """``normalizeIsoDay``: the leading ``YYYY-MM-DD`` of a timestamp, else ``None``."""
     if not isinstance(iso_like, str):
         return None
-    match = re.match(r"(\d{4}-\d{2}-\d{2})", iso_like.strip())
-    return match.group(1) if match else None
+    match = re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", js_trim(iso_like))
+    return match.group(0) if match else None
 
 
 def normalize_project_key_list(value: object) -> str | None:
@@ -741,9 +741,8 @@ def _consume_dreaming_lead_prefix(snippet: str) -> str:
 
 def _has_dreaming_narrative_lead(snippet: str) -> bool:
     without_prefix = _consume_dreaming_lead_prefix(snippet)
-    if re.match(js_i_pattern(r"^(?:Candidate|Reflections?):"), without_prefix):
-        return True
-    head = without_prefix[:200]
+    # Only the first 200 code points can contribute to the host's 200 UTF-16 units.
+    head = truncate_utf16_safe(without_prefix[:200], 200)
     return (
         re.search(js_i_pattern(r"\b(?:Candidate|Reflections?):"), head) is not None
         or re.search(js_i_pattern(r"#{1,6}\s+Reflections?\b"), head) is not None

@@ -19,14 +19,12 @@ from memory_remains.consolidation.recall import (
     MAX_RECALL_DAYS,
     is_contaminated_dreaming_snippet,
     is_short_term_session_corpus_path,
+    normalize_iso_day,
     normalize_memory_path,
     normalize_project_key_list,
 )
 from memory_remains.consolidation.store import truncate_short_term_snippet
 from memory_remains.session_entry import js_date_parse
-
-
-_ISO_DAY = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})")
 
 
 def _record(value: Any) -> dict[str, Any]:
@@ -131,8 +129,8 @@ def normalize_short_term_recall_store(
         query_hashes = _strings(entry.get("queryHashes"))[:MAX_QUERY_HASHES]
         user_hashes = (_strings(entry["userQueryHashes"])[:MAX_QUERY_HASHES] if isinstance(entry.get("userQueryHashes"), list)
                        else query_hashes.copy() if daily == 0 and grounded == 0 else None)
-        days = [match.group(1) for day in entry.get("recallDays", [])
-                if isinstance(day, str) and (match := _ISO_DAY.match(js_trim(day)))] if isinstance(entry.get("recallDays"), list) else []
+        raw_days = entry.get("recallDays")
+        days = [day for item in raw_days if (day := normalize_iso_day(item))] if isinstance(raw_days, list) else []
         concepts = (_strings([js_trim(tag).lower() if isinstance(tag, str) else tag for tag in entry["conceptTags"]])[:MAX_CONCEPT_TAGS]
                     if isinstance(entry.get("conceptTags"), list) else derive_concept_tags(path, snippet))
         provenance = _provenance(entry, last_at, now_iso, for_publication=for_publication)
