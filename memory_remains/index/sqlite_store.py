@@ -2317,21 +2317,27 @@ class SQLiteMemoryStore:
         match_any: bool = False,
         signal: CancellationSignal | None = None,
     ) -> list[KeywordHit]:
+        if limit <= 0:
+            return []
         fts_query = build_fallback_fts_query(query) if match_any else build_fts_query(query)
         if not fts_query:
             return []
         matchers = prepare_query_matchers(ranking_query)
 
         def load(predicate: str, params: Sequence[str], *, ranked: bool) -> list[KeywordHit]:
-            rank = "bm25(chunks_fts)" if ranked else "NULL"
+            # FTS5 delivers matches in rank order. CROSS JOIN keeps each chunk
+            # lookup inside that loop even if ANALYZE saw only one chunk. Filter
+            # before LIMIT so an orphan or withheld session never consumes a slot.
+            rank = "chunks_fts.rank" if ranked else "NULL"
             sql = (
                 f"SELECT c.id, c.path, c.start_line, c.end_line, c.source, c.text, {rank} AS rank "
-                "FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.id "
+                "FROM chunks_fts CROSS JOIN chunks c INDEXED BY sqlite_autoindex_chunks_1 "
+                "ON c.id = chunks_fts.id "
                 f"WHERE {predicate}" + source_filter.and_sql
-                + (" ORDER BY rank" if ranked else "") + " LIMIT ?"
+                + (" ORDER BY rank" if ranked else "") + " LIMIT +?"
             )
             hits: list[KeywordHit] = []
-            for row in db.execute(sql, (*params, *source_filter.params, limit)):
+            for row in _execute_chunk_lookup(db, sql, (*params, *source_filter.params, limit)):
                 text_score = bm25_rank_to_score(float(row[6])) if row[6] is not None else 0.0
                 hits.append(KeywordHit(
                     id=row[0], path=row[1], start_line=row[2], end_line=row[3], source=row[4],
@@ -2344,7 +2350,10 @@ class SQLiteMemoryStore:
             return hits
 
         try:
-            return load("chunks_fts MATCH ?", [fts_query], ranked=True)
+            # Ignore persistent custom rank settings without changing the index.
+            return load(
+                "chunks_fts MATCH ? AND chunks_fts.rank MATCH 'bm25()'", [fts_query], ranked=True,
+            )
         except sqlite3.OperationalError as error:
             _checkpoint(signal)
             if not _keyword_expression_error(error):
@@ -2437,8 +2446,11 @@ class SQLiteMemoryStore:
 
         # Retain live logical sources before LIMIT. The first-chunk projection
         # belongs to the same SQLite statement snapshot as path admission.
+        # Drive the join from retained paths so stale statistics cannot repeat
+        # the first-chunk sort for every row in the chunks table.
         first_chunk_join = (
-            " JOIN chunks c ON c.id = (SELECT candidate.id FROM chunks candidate "
+            " CROSS JOIN chunks c INDEXED BY sqlite_autoindex_chunks_1 "
+            "ON c.id = (SELECT candidate.id FROM chunks candidate "
             "WHERE candidate.path = retained.path AND candidate.source = retained.source "
             "ORDER BY candidate.start_line, candidate.end_line, candidate.id LIMIT 1)"
         )
@@ -2479,7 +2491,7 @@ class SQLiteMemoryStore:
                 + projection + ", retained.specificity FROM retained" + first_chunk_join
                 + " ORDER BY retained.specificity DESC, retained.path ASC, retained.source ASC"
             )
-            return db.execute(sql, [*params, exact_limit, *snippet_params]).fetchall()
+            return _execute_chunk_lookup(db, sql, [*params, exact_limit, *snippet_params]).fetchall()
 
         by_id: dict[str, KeywordHit] = {}
         if patterns and exact_limit > 0:
@@ -2514,7 +2526,7 @@ class SQLiteMemoryStore:
             )
             params = [*([match] if match else []), *terms, *source_filter.params,
                       result_limit, *snippet_params]
-            return db.execute(sql, params).fetchall()
+            return _execute_chunk_lookup(db, sql, params).fetchall()
 
         def load_partitions(match: str | None, terms: list[str]):
             return [
@@ -2578,6 +2590,22 @@ def _path_hit_sort_key(hit: KeywordHit):
         hit.start_line,
         locale_sort_key(hit.id),
     )
+
+
+def _execute_chunk_lookup(
+    db: sqlite3.Connection, sql: str, params: Sequence[Any],
+) -> sqlite3.Cursor:
+    """Prefer the SDK primary key, allowing an equivalent existing unique index."""
+    try:
+        return db.execute(sql, params)
+    except sqlite3.OperationalError as error:
+        # A table with an explicit unique id index can support the same reads
+        # without SQLite's implicit primary-key index. Retry only this prepare
+        # error. Never create an index or relax source filters during a read.
+        if (getattr(error, "sqlite_errorcode", None) != sqlite3.SQLITE_ERROR
+                or str(error) != "no such index: sqlite_autoindex_chunks_1"):
+            raise
+        return db.execute(sql.replace(" INDEXED BY sqlite_autoindex_chunks_1", ""), params)
 
 
 def _keyword_expression_error(error: sqlite3.OperationalError) -> bool:
