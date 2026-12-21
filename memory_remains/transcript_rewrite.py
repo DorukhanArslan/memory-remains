@@ -663,6 +663,24 @@ def _remap_entry_id(entry_id: Any, rewritten_entry_ids: Mapping[str, str]) -> st
     return rewritten_entry_ids.get(entry_id, entry_id)
 
 
+def _remap_background_placement(data: Any, rewritten_entry_ids: Mapping[str, str]) -> dict[str, Any]:
+    """Keep the placement tied to the copied results before publishing the new branch."""
+    marker = data if isinstance(data, Mapping) else {}
+    after = marker.get("afterEntryId", UNDEFINED)
+    results = marker.get("resultEntryIds")
+    if (
+        (after is not None and not isinstance(after, str))
+        or not isinstance(results, list)
+        or not results
+        or not all(isinstance(item, str) and item for item in results)
+    ):
+        raise ValueError("Invalid background result placement marker")
+    return {
+        "afterEntryId": _remap_entry_id(after, rewritten_entry_ids),
+        "resultEntryIds": [rewritten_entry_ids.get(item, item) for item in results],
+    }
+
+
 def _strip_stale_prefix_replay(message: Any) -> Any:
     if isinstance(message, Mapping) and message.get("role") == "assistant":
         return strip_compaction_replay_checkpoint(message)
@@ -731,9 +749,11 @@ def _append_branch_entry(
             entry.get("provider", UNDEFINED), entry.get("modelId", UNDEFINED)
         )
     if entry_type == "custom":
-        return session_manager.append_custom_entry(
-            entry.get("customType", UNDEFINED), entry.get("data", UNDEFINED)
-        )
+        custom_type = entry.get("customType", UNDEFINED)
+        data = entry.get("data", UNDEFINED)
+        if custom_type == "openclaw.background-result-placement":
+            data = _remap_background_placement(data, rewritten_entry_ids)
+        return session_manager.append_custom_entry(custom_type, data)
     if entry_type == "custom_message":
         return session_manager.append_custom_message_entry(
             entry.get("customType", UNDEFINED),
@@ -767,7 +787,7 @@ def rewrite_transcript_entries_in_session_manager(
 
     Branches from the first rewritten message's parent and re-appends the suffix: replaced
     messages with their replacement, every other entry as a fresh copy with ids remapped
-    (``firstKeptEntryId``, label targets and branch-summary parents follow the new ids). A
+    (including background result placements, kept entries, labels and summary parents). A
     prefix-bound compaction replay checkpoint is stripped from every re-appended assistant message
     (the explicit replacements keep theirs only with ``preserve_replacement_compaction_replay``).
     ``replacements`` items carry ``entryId`` and ``message``; blank ids are ignored.
