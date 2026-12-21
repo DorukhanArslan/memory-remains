@@ -396,11 +396,6 @@ class SQLiteMemoryStore:
         self._flush_generation = 0
         self._flush_publisher: threading.Thread | None = None
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        if self.path.is_file():
-            # Even closing a writable connection could checkpoint another
-            # application's WAL. Inspect existing files read-only first.
-            with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)) as reader:
-                check_fts_ownership(reader)
         self._init_schema()
 
     def connect(self) -> sqlite3.Connection:
@@ -516,16 +511,18 @@ class SQLiteMemoryStore:
 
     def _init_schema(self) -> None:
         path = self.path.resolve()
-        if path.with_name(path.name + "-wal").exists() and path.exists():
+        if path.is_file():
             # Closing the last writable connection could checkpoint a retired
             # index even on refusal. Read any outstanding frames first.
             with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as reader:
                 reader.execute("BEGIN")
                 reject_retired_memory_index(reader)
+                check_fts_ownership(reader, initializing=True)
         with closing(self.connect()) as db, db:
             # The cache checks the host layout before the first schema write.
             # Keep that decision and all initialization under one writer lock.
             db.execute("BEGIN IMMEDIATE")
+            check_fts_ownership(db, initializing=True)
             ensure_embedding_cache_schema(db)
             db.execute(
                 """
@@ -540,9 +537,6 @@ class SQLiteMemoryStore:
                 )
                 """
             )
-            if not db.in_transaction:
-                db.execute("BEGIN IMMEDIATE")
-            check_fts_ownership(db)
             db.execute(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(id UNINDEXED, text)"
             )

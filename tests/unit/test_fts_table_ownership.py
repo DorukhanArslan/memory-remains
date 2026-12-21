@@ -151,3 +151,60 @@ def test_refusing_an_application_wal_does_not_checkpoint_committed_rows(tmp_path
     with pytest.raises(RuntimeError, match=REFUSAL):
         SQLiteMemoryStore(MemoryConfig(tmp_path, store_path=path), None)
     assert path.read_bytes() == original and wal.read_bytes() == frames
+
+
+@pytest.mark.parametrize("name", TABLES)
+def test_check_writer_before_initializing_any_schema(config, monkeypatch, name):
+    path = config.resolved_store_path()
+    connect = SQLiteMemoryStore.connect
+    initial = None
+
+    def open_after_host_setup(store):
+        nonlocal initial
+        if initial is None:
+            with closing(sqlite3.connect(path)) as host, host:
+                _unrelated(host, name, "ordinary")
+                initial = host.execute("SELECT * FROM sqlite_schema").fetchall()
+        return connect(store)
+
+    monkeypatch.setattr(SQLiteMemoryStore, "connect", open_after_host_setup)
+    with pytest.raises(RuntimeError, match=REFUSAL):
+        SQLiteMemoryStore(config, None)
+    with closing(sqlite3.connect(path)) as reader:
+        assert reader.execute("SELECT * FROM sqlite_schema").fetchall() == initial
+        assert reader.execute(f"SELECT * FROM {name}").fetchall() == [("customer", "private")]
+
+
+@pytest.mark.parametrize("name", TABLES)
+@pytest.mark.parametrize("operation", ["publish", "purge"])
+def test_missing_fts_table_never_selects_an_attached_database(config, monkeypatch, name, operation):
+    store = SQLiteMemoryStore(config, None)
+    (config.workspace_dir / "MEMORY.md").write_text("A local note.", encoding="utf-8")
+    workspace = MemoryWorkspace(config.workspace_dir)
+    store.reindex(workspace, force=True)
+    with closing(store.connect()) as db, db:
+        (hit,) = db.execute("SELECT id, path, source FROM chunks").fetchall()
+        db.execute(f"DROP TABLE {name}")
+
+    report = config.workspace_dir.parent / "report.sqlite"
+    row = (hit[0], "private") if name == "chunks_fts" else hit[1:]
+    with closing(sqlite3.connect(report)) as db, db:
+        _unrelated(db, name, "ordinary", *row)
+    before = report.read_bytes()
+    connect = store.connect
+
+    def with_report():
+        db = connect()
+        db.execute("ATTACH DATABASE ? AS report", (str(report),))
+        return db
+
+    monkeypatch.setattr(store, "connect", with_report)
+    with pytest.raises(RuntimeError, match=REFUSAL):
+        if operation == "publish":
+            store.reindex(workspace, force=True)
+        else:
+            purge_memory_index(store, IndexPlan([hit], [hit[1:]]))
+    assert report.read_bytes() == before
+    with closing(store.connect()) as db:
+        assert db.execute(f"SELECT * FROM report.{name}").fetchall() == [row]
+        assert db.execute("SELECT id, path, source FROM main.chunks").fetchall() == [hit]
