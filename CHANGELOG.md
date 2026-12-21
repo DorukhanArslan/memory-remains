@@ -16,6 +16,7 @@
 - Forget now preserves adjacent notes in Markdown files and their stored backups. An empty session label ends the preceding section. After a plain session label, indent list items that belong to that session. A top-level item starts a separate entry.
 - [Private sessions](docs/private_sessions.md) stay out of durable host runners. Incognito searches skip recall recording and observer events with either Dreaming option.
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
+- A watched keyword index finishes settled renames and deletions queued behind an active publication during shutdown. [Watcher lifecycle](docs/host_kit.md#close-a-watched-index)
 - Schedule session checks with `HostKit.heartbeat_scheduler()`. By default, checks wait for the agent to be idle. Set `active_hours` to limit when they run.
 - Keep pending checks across restarts and record each result in the session job history. Scheduled checks can deliver the same alert again. Return `NO_REPLY` to stay silent.
 - Import the SDK as `memory_remains`. The original `memory_core` import still works.
