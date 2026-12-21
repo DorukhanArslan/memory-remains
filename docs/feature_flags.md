@@ -48,6 +48,12 @@ Set `base_url` on the provider to use another compatible endpoint. With explicit
 
 Keep at least one search mode enabled. An explicit `FeatureFlags` object takes precedence over the scoring switches in `MemoryConfig`.
 
+### Fixed-width embedding providers
+
+A provider can declare `output_dimensions` as a positive integer shared by query and document vectors. If an existing publication has a different width, search pauses even when the model and cache key still match. Refresh the full index with the intended provider before using vector search. The refresh can incur provider costs. A compatible alias cannot override a width mismatch.
+
+For custom providers, include a stable identifier for model weights and document settings in `cache_key_data`. A dimension check alone cannot distinguish two different models of the same width. Omit secrets from the identifier. Providers without a declared width retain their existing scoring behavior.
+
 ### OpenAI-compatible embedding batches
 
 The SDK accepts an ordered list of vectors without indices or a complete set of unique, zero-based indices. Indexed replies can arrive in any order. Both query and document responses must contain exactly one nonempty vector per input with finite coordinates and consistent dimensions. A malformed response raises a `ValueError` with code `INVALID_EMBEDDING_RESPONSE`. No vector from that response enters the cache or the published index.
