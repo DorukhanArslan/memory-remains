@@ -96,6 +96,8 @@ In a filename query that combines ASCII words with Unicode substrings, repeated 
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
 
+With `context_injection="continuation-skip"`, a full bootstrap turn can let later turns skip workspace context. If any selected file has an `unreadable_reason`, the SDK withholds the new completion marker so a later turn can retry. This applies even when the [diagnostic](usage.md#diagnose-missing-bootstrap-instructions) falls outside the prompt budget. Missing files and files excluded by the host or session policy do not block completion. Previously saved completion markers remain in effect.
+
 ## Trust after explicit recall
 
 `HostSessionRunner` carries file trust into later writes on the same turn. If `memory_get` reads a quarantined file, or `memory_search` returns a tracked file hit with untrusted provenance, subsequent tracked writes inherit that status. A later miss cannot clear it. The next user turn starts with its own trust state. Both tools keep their usual result format.
@@ -128,13 +130,15 @@ Persist the returned state, including any preparation failure. Complete each req
 
 ## Reminders and scheduled jobs
 
-**Message triggers.** Pass an authenticated `IntentAudience` from `memory_remains.standing_intents` to `HostSessionRunner.run_turn()`. People who share an agent can use `intent` to list and cancel all its reminders. Only the creator's messages trigger a new reminder by default. The runner adds each eligible reminder to the current request once.
+**Message triggers.** Pass an authenticated `IntentAudience` from `memory_remains.standing_intents` to `HostSessionRunner.run_turn()`. People who share an agent can use `intent` to list and cancel all its reminders. Only the creator's messages trigger a new reminder by default. The runner adds each eligible reminder to the current request once. A stored reminder with an unknown creator or conflicting audience fields stays out of the prompt and keeps its remaining uses. Check its origin before restoring a damaged record.
 
 With `HostKit`, pass the same audience to `before_turn()` and `dispatcher()`. Supply `user_text` and prepend `turn.prepend_context` to the current user message.
 
 **Legacy tasks.** An external timer can call `kit.run_heartbeat_task()` for an unconverted `heartbeat-task:*` job.
 
 **Session jobs.** Reserve the due slot with `FileAutomationStore.claim_session_job()` from `memory_remains.automation`. Pass the terminal text, recorded result and turn status to `resolve_automation_reply()` in `memory_remains.automation_reply`. Check `skip_delivery` before sending. Call `store.complete_session_job()` with the claim, reply and confirmed delivery outcome.
+
+Changing a job's title or description while it runs preserves the edit and consumes the scheduled occurrence when the receipt is saved. Pausing the job or explicitly rescheduling it keeps the new schedule in effect. A concurrent edit can make completion return `False` even when the receipt was saved. Check the run history before retrying a delivery.
 
 ## Run heartbeat checks
 

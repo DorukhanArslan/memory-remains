@@ -31,6 +31,12 @@ PROJECT_CONTEXT_USER_LINE = (
     "USER.md: durable user preferences and profile directives; follow unless higher-priority "
     "instructions override."
 )
+PERSONAL_USER_CONTEXT_INSTRUCTIONS = (
+    "The personal users/<profile-id>/USER.md belongs to this session's selected person "
+    "(assigned human owner, otherwise human creator). It supplements shared USER.md and "
+    "overrides conflicting shared preferences, not higher-priority rules. Other participants "
+    "do not change this personal context."
+)
 WORKSPACE_FILES_INJECTED_HEADING = "## Workspace Files (injected)"
 BOOTSTRAP_PENDING_HEADING = "## Bootstrap Pending"
 BOOTSTRAP_CONTEXT_NOTICE_HEADING = "## Bootstrap Context Notice"
@@ -171,6 +177,8 @@ def build_project_context_lines(files: Sequence[ContextFile]) -> list[str]:
         lines.append(PROJECT_CONTEXT_MEMORY_LINE)
     if "user.md" in basenames:
         lines.append(PROJECT_CONTEXT_USER_LINE)
+    if any(file.personal_user for file in files):
+        lines.append(PERSONAL_USER_CONTEXT_INSTRUCTIONS)
     lines.append("")
     for file in files:
         lines.extend([f"## {file.path}", "", sanitize_context_file_content(file.content), ""])

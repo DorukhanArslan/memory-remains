@@ -13,10 +13,9 @@ from memory_remains.tool_result_projection import (
     CACHE_TTL_CUSTOM_TYPE,
     CacheTtlPruningSettings,
     ToolResultPromptProjectionState,
-    hash_tool_result_projection_snapshot,
+    persist_tool_result_projections,
     prune_expired_cache_ttl_tool_results,
     resolve_cache_ttl_pruning_settings,
-    serialize_cache_ttl_tool_result_projections,
 )
 
 CacheTtlProviderHook = Callable[[dict[str, Any]], "bool | None"]
@@ -208,8 +207,8 @@ def append_attempt_cache_ttl_if_needed(
 ) -> bool:
     """``appendAttemptCacheTtlIfNeeded``: append the marker when policy and model allow it.
 
-    The marker carries ``timestamp``, ``provider`` and ``modelId``, plus the projection snapshot
-    when it changed since the last write. Returns whether the transcript was eligible for a marker;
+    The marker carries ``timestamp``, ``provider`` and ``modelId``, plus a projection checkpoint
+    or delta when the projection changed. Returns whether the transcript was eligible for a marker;
     a session manager without ``appendCustomEntry`` (``append_custom_entry=None``) records none.
     """
 
@@ -225,19 +224,15 @@ def append_attempt_cache_ttl_if_needed(
     ):
         return False
     if append_custom_entry is not None:
-        state = tool_result_prompt_projection_state
-        snapshot = serialize_cache_ttl_tool_result_projections(state)
-        digest = hash_tool_result_projection_snapshot(snapshot)
-        append_custom_entry(
-            CACHE_TTL_CUSTOM_TYPE,
-            {
+        persist_tool_result_projections(
+            tool_result_prompt_projection_state,
+            append_custom_entry,
+            cache_touch={
                 "timestamp": now if now is not None else int(time.time() * 1000),
                 "provider": provider,
                 "modelId": model_id,
-                **(snapshot if digest != state.last_written_snapshot_hash else {}),
             },
         )
-        state.last_written_snapshot_hash = digest
     return True
 
 

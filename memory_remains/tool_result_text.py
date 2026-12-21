@@ -115,9 +115,10 @@ def _redact_inline_data_uris(value: str) -> str:
 def _js_key_order(keys: Sequence[str]) -> list[str]:
     """Own property order of a JS object: array-index keys ascending, then insertion order."""
 
-    index_keys = [key for key in keys if _ARRAY_INDEX.match(key) and int(key) < 2**32 - 1]
+    index_keys = [key for key in keys if _ARRAY_INDEX.fullmatch(key) and int(key) < 2**32 - 1]
     index_keys.sort(key=int)
-    others = [key for key in keys if key not in set(index_keys)]
+    indices = set(index_keys)
+    others = [key for key in keys if key not in indices]
     return index_keys + others
 
 

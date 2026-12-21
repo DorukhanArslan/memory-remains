@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
+import io
 import json
 import math
 import os
@@ -12,13 +13,16 @@ from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
+from memory_remains._file_lock import exclusive_file_lock
 from memory_remains._tool_result_budget import (
     estimate_string_chars,
     estimate_string_chars_with_minimum_raw_weight,
     slice_tool_result_text_tail_to_budget,
     slice_tool_result_text_to_budget,
 )
-from memory_remains.bootstrap._js import js_json_stringify, js_trim, slice_utf16_safe, utf16_len
+from memory_remains.bootstrap._js import (
+    js_json_stringify, js_trim, reject_json_constant, slice_utf16_safe, utf16_len,
+)
 from memory_remains.compaction_replay import (
     ReplayIdentity,
     ReplayModel,
@@ -1069,18 +1073,21 @@ def _clear_tool_result_text(
     return spread_message(message, {"content": new_content})
 
 
-def _get_trailing_tool_result_entry_ids(branch: list[dict[str, Any]]) -> set[str]:
-    ids: set[str] = set()
+def _pending_tool_batch(
+    branch: list[dict[str, Any]], *, include_orphans: bool
+) -> list[dict[str, Any]]:
+    # Only an assistant consumes prior results. User steering and runtime context
+    # may appear between results of the same pending batch.
+    pending: list[dict[str, Any]] = []
     for entry in reversed(branch):
         message = entry.get("message")
-        # Only an assistant response consumes tool results. Runtime context and queued
-        # steering must not make the pending batch eligible for elision.
-        if entry.get("type") == "message" and isinstance(message, dict):
-            if message.get("role") == "assistant":
-                break
-            if message.get("role") == "toolResult" and isinstance(entry.get("id"), str):
-                ids.add(entry["id"])
-    return ids
+        if entry.get("type") != "message" or not isinstance(message, dict):
+            continue
+        if message.get("role") == "assistant":
+            return pending[::-1]
+        if message.get("role") == "toolResult":
+            pending.append(entry)
+    return pending[::-1] if include_orphans else []
 
 
 def _build_oversized_tool_result_replacements(
@@ -1290,10 +1297,20 @@ def build_tool_result_replacement_plan(
     aggregate_budget_chars: int,
     min_keep_chars: int = MIN_KEEP_CHARS,
     protect_trailing_tool_results: bool = False,
+    preserve_sent_tool_results: bool = False,
 ) -> ToolResultReplacementPlan:
-    protected_entry_ids = (
-        _get_trailing_tool_result_entry_ids(branch) if protect_trailing_tool_results else None
-    )
+    protected_entry_ids = None
+    if protect_trailing_tool_results or preserve_sent_tool_results:
+        trailing = _pending_tool_batch(branch, include_orphans=not preserve_sent_tool_results)
+        if preserve_sent_tool_results:
+            # Predicted pressure authorizes only the pending batch. Previously
+            # sent results count toward context pressure, but consume none of
+            # the pending batch's aggregate reduction budget.
+            branch = trailing
+        if protect_trailing_tool_results:
+            protected_entry_ids = {
+                entry["id"] for entry in trailing if isinstance(entry.get("id"), str)
+            }
     # Measurements belong to this synchronous plan; replacement producers supply the next one.
     measured_branch: list[tuple[dict[str, Any], int | float]] = [
         (
@@ -1381,6 +1398,7 @@ def estimate_tool_result_reduction_potential(
     context_window_tokens: int,
     max_chars_override: int | None = None,
     aggregate_max_chars_override: int | None = None,
+    preserve_sent_tool_results: bool = False,
 ) -> ToolResultReductionPotential:
     max_chars = max(1, max_chars_override or calculate_max_tool_result_chars(context_window_tokens))
     aggregate_budget_chars = _recovery_aggregate_tool_result_chars(
@@ -1407,6 +1425,7 @@ def estimate_tool_result_reduction_potential(
         max_chars=max_chars,
         aggregate_budget_chars=aggregate_budget_chars,
         min_keep_chars=RECOVERY_MIN_KEEP_CHARS,
+        preserve_sent_tool_results=preserve_sent_tool_results,
     )
     return ToolResultReductionPotential(
         max_chars=max_chars,
@@ -1441,18 +1460,23 @@ def _first_tool_content(message: dict[str, Any]) -> str | None:
     return None
 
 
-def _read_jsonl_entries(path: Path) -> list[dict[str, Any]]:
+def _read_jsonl_entries(source: bytes) -> tuple[list[dict[str, Any]], bytes]:
     entries: list[dict[str, Any]] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        if not raw.strip():
-            continue
-        try:
-            value = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict):
+    newline = b"\n"
+    # Only physical line endings delimit JSONL. Unicode separators can occur
+    # unescaped inside a JSON string and must survive a branch rewrite.
+    with io.TextIOWrapper(io.BytesIO(source), encoding="utf-8-sig", newline="") as stream:
+        for line in stream:
+            raw = line.rstrip("\r\n")
+            if len(raw) != len(line):
+                newline = line[len(raw):].encode("ascii")
+            if not raw.strip(" \t"):
+                continue
+            value = json.loads(raw, parse_constant=reject_json_constant)
+            if not isinstance(value, dict):
+                raise ValueError("Expected a session record")
             entries.append(value)
-    return entries
+    return entries, newline
 
 
 def _active_branch(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1476,12 +1500,31 @@ def _active_branch(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return branch
 
 
-def _append_jsonl_entries(path: Path, entries: list[dict[str, Any]]) -> None:
+def _append_jsonl_entries(
+    path: Path, entries: list[dict[str, Any]], *, source: bytes, source_stat: os.stat_result,
+    newline: bytes,
+) -> None:
     if not entries:
         return
-    with path.open("a", encoding="utf-8") as handle:
-        for entry in entries:
-            handle.write(f"{json.dumps(entry, separators=(',', ':'))}\n")
+    # Serialize the whole replacement before appending any part of the branch.
+    payload = bytearray() if source.endswith((b"\r", b"\n")) else bytearray(newline)
+    for entry in entries:
+        payload.extend(json.dumps(entry, separators=(",", ":"), allow_nan=False).encode("ascii"))
+        payload.extend(newline)
+
+    # Open the existing transcript without recreating a removed session. Two
+    # concurrent recovery attempts must not publish plans from the same leaf.
+    fd = os.open(path, os.O_RDWR | os.O_APPEND | getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "r+b") as handle, exclusive_file_lock(handle):
+        # A replacement session may share every byte of the old transcript.
+        if (
+            not os.path.samestat(source_stat, os.fstat(fd))
+            or handle.read() != source
+            or not os.path.samestat(source_stat, path.stat())
+        ):
+            raise OSError("Session transcript changed during compaction")
+        handle.write(payload)
+        handle.flush()
 
 
 def _branch_tool_texts(branch: list[dict[str, Any]]) -> tuple[tuple[str, ...], tuple[str | None, ...]]:
@@ -1503,18 +1546,28 @@ def truncate_oversized_tool_results_in_session_file(
     max_chars_override: int | None = None,
     aggregate_max_chars_override: int | None = None,
     protect_trailing_tool_results: bool = False,
+    preserve_sent_tool_results: bool = False,
     projection_state: Any = None,
 ) -> SessionToolResultTruncationResult:
     """The session-file variant of ``truncateOversizedToolResultsInSessionManager``.
 
+    With ``preserve_sent_tool_results``, only new reductions after the last assistant
+    can be written. An existing projection alone cannot authorize a history edit.
+
     ``projection_state`` (a :class:`~memory_remains.tool_result_projection.ToolResultPromptProjectionState`)
     enables the recovery projection: frozen replacements replay into the plan and are rewritten
     into the transcript, and the state is reconciled against the rewritten branch.
+    Unreadable records or a stale input file prevent publication of the replacement.
     """
 
     path = Path(session_file)
     try:
-        entries = _read_jsonl_entries(path)
+        with path.open("rb") as handle:
+            source_stat = os.fstat(handle.fileno())
+            source = handle.read()
+        entries, newline = _read_jsonl_entries(source)
+    except (ValueError, RecursionError):
+        return SessionToolResultTruncationResult(False, 0, "invalid session JSONL")
     except OSError as exc:
         return SessionToolResultTruncationResult(False, 0, str(exc))
     branch = _active_branch(entries)
@@ -1541,6 +1594,7 @@ def truncate_oversized_tool_results_in_session_file(
         aggregate_budget_chars=aggregate_budget_chars,
         min_keep_chars=RECOVERY_MIN_KEEP_CHARS,
         protect_trailing_tool_results=protect_trailing_tool_results,
+        preserve_sent_tool_results=preserve_sent_tool_results,
     )
     # buildRecoveryToolResultReplacementPlan: a replacement exists only where the final message
     # differs from the stored one (identity, then JSON equality).
@@ -1549,6 +1603,8 @@ def truncate_oversized_tool_results_in_session_file(
         message = entry.get("message")
         entry_id = entry.get("id")
         if entry.get("type") != "message" or not message or not isinstance(entry_id, str):
+            continue
+        if preserve_sent_tool_results and entry_id not in plan.replacement_messages_by_entry_id:
             continue
         final_message = plan.replacement_messages_by_entry_id.get(
             entry_id, projected_entry.get("message")
@@ -1607,7 +1663,12 @@ def truncate_oversized_tool_results_in_session_file(
         rewritten_ids[old_id] = new_id
         current_parent_id = new_id
         appended.append(next_entry)
-    _append_jsonl_entries(path, appended)
+    try:
+        _append_jsonl_entries(
+            path, appended, source=source, source_stat=source_stat, newline=newline,
+        )
+    except (OSError, ValueError, RecursionError) as exc:
+        return SessionToolResultTruncationResult(False, 0, str(exc))
 
     after_branch = _active_branch([*entries, *appended])
     if projection_state is not None:
@@ -1725,11 +1786,14 @@ def _resolve_compaction_pressure_decision(
     effective_reserve = resolve_effective_compaction_reserve_tokens(context_budget, reserve_tokens)
     prompt_budget_before_reserve = max(1, context_budget - effective_reserve)
     overflow_tokens = max(0, estimated_prompt_tokens - prompt_budget_before_reserve)
-    potential = estimate_tool_result_reduction_potential(
-        messages=messages,
-        context_window_tokens=context_token_budget,
-        max_chars_override=tool_result_max_chars,
-    )
+    reducible = 0
+    if overflow_tokens > 0:
+        reducible = estimate_tool_result_reduction_potential(
+            messages=messages,
+            context_window_tokens=context_token_budget,
+            max_chars_override=tool_result_max_chars,
+            preserve_sent_tool_results=True,
+        ).max_reducible_chars
     try:
         overflow_chars: int | float = float(overflow_tokens) * ESTIMATED_CHARS_PER_TOKEN
     except OverflowError:
@@ -1739,7 +1803,6 @@ def _resolve_compaction_pressure_decision(
         overflow_chars + truncation_buffer_chars,
         _js_ceil(overflow_chars * 1.5),
     )
-    reducible = potential.max_reducible_chars
 
     route = "fits"
     if overflow_tokens > 0:

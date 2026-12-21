@@ -968,6 +968,9 @@ def commit_deep_consolidation(
         return DeepConsolidationCommit(
             skipped_reason="the MEMORY.md directory blocked atomic replacement"
         )
+    finally:
+        if rollback_origins is not None:
+            rollback_origins.close()
     return DeepConsolidationCommit(result=result, retained_preimage_keys=retained_preimage_keys)
 
 

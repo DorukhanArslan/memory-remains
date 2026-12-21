@@ -26,9 +26,21 @@ When a refresh reads a local file, it checks that the path still identifies the 
 
 File reads retry temporary `EAGAIN`, `EWOULDBLOCK` and `EDEADLK` errors twice, after 25 and 50 milliseconds. If an editor saves the same decoded text during preparation, the index uses the modification time and byte count from the final check. The original bytes stay on disk. A later edit needs another refresh.
 
+## Preserve first-run instructions
+
+Pass the same host templates each time you call `initialize_agent_workspace`. When a profile, note or skill indicates that setup is complete, the SDK can remove a `BOOTSTRAP.md` that still matches the resolved template byte for byte. An omitted template defaults to empty. A customized, unreadable or linked checklist keeps setup pending. A selected checklist or its unreadable-file notice still counts toward the prompt budget. After completing the instructions, remove the checklist and run initialization again.
+
+Earlier versions could remove a customized checklist as soon as a profile or memory appeared. The SDK cannot reconstruct a file that was already removed. Restore it from a trusted copy if necessary. Serialize workspace setup with editors and other writers. The SDK rechecks the file after recording completion and moves it to a private staging directory before cleanup. If another version appears, recovery never overwrites it. If the moved file cannot be put back, the conflict reports a path under `.bootstrap-cleanup-*`. Compare both versions and restore the desired checklist before retrying setup. Serialize edits through already-open file handles as well.
+
+The SDK coordinates setup writers and legacy imports for the same physical workspace. On POSIX the setup lock uses the workspace state directory. A new host can therefore check recovery while a curator holds the workspace root lock. A waiting initializer checks the recorded milestones again before publishing. If a callback attempts recursive setup, wait for the outer operation to return and try again. Read-only setup queries do not take the writer lock.
+
+Legacy import first checks every source. It then moves each file to its reserved `.doctor-importing` name with exclusive rename and archives the claimed file as `.migrated.<sha256>.<uuid>`. A new file at the original name survives. A failed rollback reports both paths. Preserve both versions and reconcile the outstanding claim before retrying. Migration requires a filesystem supporting exclusive rename and the SDK currently uses native Linux and macOS primitives for that operation.
+
 ## Diagnose missing bootstrap instructions
 
 `load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
+
+If the file itself is a symbolic link, the SDK refuses to read its target and keeps `missing=False`. When selected for Project Context, the `[UNREADABLE: symlink path component not allowed]` diagnostic counts toward the prompt budget. [OpenClaw at the reference revision](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/src/agents/workspace-file-read.ts#L285-L297) marks this entry missing and renders a `[MISSING]` placeholder.
 
 A transient filesystem error (`EAGAIN`, `EWOULDBLOCK` or `EINTR`) allows up to three attempts, 50 ms apart. Each retry checks the path again and reads from the beginning with a fresh descriptor. Permission denials, links at the final path, hard links and oversized files stop the read immediately.
 
@@ -94,15 +106,23 @@ preview = forget_memory_entries(
 edits = preview.byte_ranges
 ```
 
+To include transcript evidence, pass a trusted `corpus_entries(agent_id)` callback. For a selected session, `preview.curated_writes` lists observed writes to memory files. A reported path alone does not authorize deleting the file. The callback can supply registered reset or deleted JSONL archives ending in `.zst` as file-backed `SessionCorpusEntry` rows with `artifact_kind="archive-artifact"`. Forget reads complete UTF-8 archives in place. Unreadable archives supply no observations, so an empty list cannot establish that the session made no writes.
+
 Each edit gives a workspace-relative `relativePath` and a zero-based interval `[startByte, endByte)` in the original document. Adjacent selected rows form one interval. For notes and session corpus files, count the original bytes, including line endings and invalid UTF-8. For a backup, `backupIndex` is the zero-based position returned by `read_memory_preimages()`. Measure the decoded `content` as UTF-8, replacing any lone surrogate with U+FFFD.
 
 The backup reader lists only JSON objects. An object without a text `content` field still occupies a position. Forget changes only the selected text and its content hash, preserving unrelated bytes including escapes, numbers and spacing. Backup rotation retains unrecognized rows alongside the eight most recent recognized snapshots.
 
 Duplicate object keys make a backup ambiguous and raise `MemoryWriteConflictError` even in a preview. Repair the duplicate keys before retrying. Forget skips unreadable backups, and the backup writer refuses to replace them. If another writer changes the backup after it was read, Forget or the writer raises `MemoryWriteConflictError`. Earlier cleanup steps may already have completed. Review a fresh preview before retrying.
 
-`replacementBytes` counts any bytes inserted to keep adjacent Markdown code intact. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
+`replacementBytes` counts bytes inserted to keep adjacent Markdown code intact or preserve a later corpus citation. Forget removes selected text and preserves line breaks through the last fixed citation in surviving claims, reports and backups. A live daily claim can move with its line when its content key, owner and unique source text agree. If that range includes a removed final line without a newline, an empty line keeps a later append outside the range. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
 
 Use `preview.to_json(include_byte_ranges=True)` for a `byteRanges` array. The default JSON stays compatible with OpenClaw. The ranges omit excerpts, but paths may be sensitive. Keep the report private. A dry run leaves the workspace unchanged. Applying the request plans again, so repeat the preview if the workspace changes before approval.
+
+### Select retained sessions
+
+When deleting by key, pass the host's authorized live rows in `instances` and retained rows in `archives`. For example, `SessionArchive("session-42", "agent:main:project", 1000)` lets `session_ids=["agent:main:project"]` select the retained session. For a local key without an agent prefix, supply its logical owner explicitly as `SessionArchive("session-42", "project", 1000, agent_id="main")`. Older three-argument rows with local keys still support direct ID lookup. An explicit owner must agree with any agent prefix.
+
+Review `preview.session_resolutions` before applying. A reused key selects all matching IDs in that agent's inventory, including a live session and older archives. A string that is both an ID and a key can select both. A live match takes precedence for the same ID. The `since` filter excludes older rows. If a selected live or retained row has a nonfinite creation time, a dated request raises `ValueError` before writing anything. An unknown selector still creates a tombstone for its literal value in the requested agent's ledger.
 
 ## Consolidate notes
 
@@ -140,6 +160,16 @@ If your host imports an OpenClaw configuration, see [Dreaming settings for a sch
 Deep dreaming writes to the workspace's top-level `MEMORY.md`. Use a regular UTF-8 file with one link. A first promotion creates the file with owner-only permissions. If the SDK reports a symlink, hard link or invalid file, preserve the original and ask the workspace owner to install an independent UTF-8 copy before retrying. The SDK leaves link targets in place.
 
 If the note changes during model planning, a deep sweep can discard the rewrite and append a deterministic section to the current note. Standalone consolidation rejects a stale plan. Only the deterministic append can retry in place when the directory blocks atomic replacement. It checks the existing handle and original bytes before writing. In-place writes can still be interrupted by a crash. Coordinate other writers with the workspace lock because a separate process can change the file after the final check.
+
+The origins ledger asks the host for each agent's database once during an operation. A Forget request keeps that selection across planning, retries, marking and deletion. A guarded recall checks and records the same session and file. An independent later operation can use a different host selection. If an existing database disappears or is replaced, the operation can stop so you can check the original ledger and retry.
+
+A consolidation can reserve the source sessions for a replacement entry before writing the note. If publication is canceled, the SDK only undoes rows it still owns. A replaced ledger or another writer's SQLite commit can prevent the rollback, even when that writer changed an unrelated row. In that case cleanup raises an error and keeps the uncertain lineage. Check the note and ledger together before retrying.
+
+A second publisher can adopt rows the first publisher reserved. Even a duplicate `record()` or reservation with no new rows commits the existing SQLite `user_version` value to signal ownership to other connections. This leaves the version number, origin values, row IDs and index revision intact. The file's change counter can advance. A duplicate claim on an unrelated row in the same database also prevents rollback. Separate databases settle independently.
+
+Use one database filename for every writer in WAL mode. A reservation refuses a WAL database with multiple hard links, which could have conflicting SQLite journals. Symlinks resolving to the same file work. Stop all users and follow SQLite's backup procedures before replacing a database. Moving the main file while it has an active WAL can replay old pages over another database. The SDK attempts a checkpoint after small origin writes when the WAL is at most 1 MiB. It skips busy readers and larger logs. A failed checkpoint logs a warning. The origin transaction remains committed.
+
+Direct callers of `reserve_memory_entry_origins()` can call the returned rollback once after a canceled write. Call `rollback.close()` after successful or uncertain publication to release the database handles and retain the rows. The built-in consolidation path handles both outcomes.
 
 ### Which files count as evidence?
 

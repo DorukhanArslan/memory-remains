@@ -1,0 +1,24 @@
+{
+  "run": "2026-12-19T221718Z-d51d9a60-ba32dcf0",
+  "views": {
+    "Findings": "1\u201330 of 71 records",
+    "Scope": "1\u201330 of 338 records",
+    "Contracts": "1\u201330 of 34 records",
+    "Deletion checks": "1\u201315 of 15 records",
+    "Cases": "1\u201330 of 340 records",
+    "Symbols": "1\u201330 of 11,847 records",
+    "Tests": "1\u201330 of 6,052 records",
+    "Modules": "1\u201330 of 925 records",
+    "Upgrades": "1\u201330 of 47 records",
+    "Deviations": "1\u20135 of 5 records",
+    "pin-main inputs": "1\u201330 of 340 records",
+    "pin-stable inputs": "1\u201330 of 340 records",
+    "stable-main inputs": "1\u201330 of 340 records",
+    "pin \u2192 main": "1\u201330 of 4,385 records",
+    "pin \u2192 stable": "1\u201330 of 3,250 records",
+    "previous-python": "0 of 0 records",
+    "previous-upstream": "0 of 0 records",
+    "stable \u2192 main": "1\u201330 of 1,748 records"
+  },
+  "errors": []
+}
