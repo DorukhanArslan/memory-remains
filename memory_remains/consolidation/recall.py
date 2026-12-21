@@ -102,12 +102,16 @@ def is_workspace_contained_path(workspace_dir: Path, relative_path: str) -> bool
     return (root / normalized).resolve().is_relative_to(root)
 
 
-_SHORT_TERM_PATH_RE = re.compile(r"(?:^|/)memory/(?:[^/]+/)*\d{4}-\d{2}-\d{2}(?:-[^/]+)?\.md")
+# Match the final file, including its extension. A dated directory or the
+# beginning of a backup filename cannot establish the source of a claim.
+_SHORT_TERM_DATE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+_DAILY_NOTE = _SHORT_TERM_DATE + r"(?:-[^/]+)?\.md"
+_SHORT_TERM_PATH_RE = re.compile(r"(?:^|/)memory/(?:[^/]+/)*" + _DAILY_NOTE + r"\Z")
 _DREAMING_MEMORY_PATH_RE = re.compile(r"(?:^|/)memory/dreaming/")
 _SESSION_CORPUS_PATH_RE = re.compile(
-    r"(?:^|/)memory/\.dreams/session-corpus/\d{4}-\d{2}-\d{2}\.(?:md|txt)"
+    r"(?:^|/)memory/\.dreams/session-corpus/" + _SHORT_TERM_DATE + r"\.(?:md|txt)\Z"
 )
-_SHORT_TERM_BASENAME_RE = re.compile(r"\d{4}-\d{2}-\d{2}(?:-[^/]+)?\.md")
+_SHORT_TERM_BASENAME_RE = re.compile(_DAILY_NOTE)
 MAX_QUERY_HASHES = 32
 MAX_RECALL_DAYS = 16
 _PROVENANCE_PRIORITY = ("owner", "agent", "system", "untrusted")
@@ -128,9 +132,7 @@ def is_short_term_memory_path(file_path: str) -> bool:
     normalized = normalize_memory_path(file_path)
     if _DREAMING_MEMORY_PATH_RE.search(normalized):
         return False
-    if _SHORT_TERM_PATH_RE.search(normalized) and re.search(
-        r"\.md\Z", normalized
-    ):
+    if _SHORT_TERM_PATH_RE.search(normalized):
         return True
     if _SESSION_CORPUS_PATH_RE.search(normalized):
         return True
