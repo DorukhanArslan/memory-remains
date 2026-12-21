@@ -161,3 +161,35 @@ def test_public_search_preserves_body_and_exact_path_hits_across_reopen(store):
     assert again == hits
     assert json.dumps([r.to_payload() for r in again]) == json.dumps([r.to_payload() for r in hits])
     assert reopened.path.read_bytes() == original
+
+
+@pytest.mark.parametrize("layout", ["named-primary", "explicit-unique", "without-rowid"])
+def test_reopened_chunk_indexes_keep_body_and_path_search(tmp_path, layout):
+    config = MemoryConfig(
+        tmp_path, store_path=tmp_path / "index.sqlite",
+        flags=FeatureFlags(vector_search=False, temporal_decay=False, mmr=False),
+    )
+    with closing(sqlite3.connect(config.store_path)) as db:
+        key = "NOT NULL" if layout == "explicit-unique" else "CONSTRAINT chunk_pk PRIMARY KEY"
+        suffix = " WITHOUT ROWID" if layout == "without-rowid" else ""
+        db.execute(
+            f"CREATE TABLE chunks (id TEXT {key}, path TEXT NOT NULL, start_line INTEGER NOT NULL, "
+            "end_line INTEGER NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL, "
+            f"embedding TEXT NOT NULL){suffix}"
+        )
+        if layout == "explicit-unique":
+            db.execute("CREATE UNIQUE INDEX old_id ON chunks(id)")
+        db.commit()
+
+    (tmp_path / "memory").mkdir()
+    (tmp_path / "memory/lantern.md").write_text("orchid compass")
+    store = SQLiteMemoryStore(config, None)
+    store.reindex(MemoryWorkspace(tmp_path))
+    original = store.path.read_bytes()
+    reopened = SQLiteMemoryStore(config, None)
+    assert [row.path for row in reopened.search("orchid")] == ["memory/lantern.md"]
+    with closing(sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True)) as db:
+        for query in ("lantern", "lantern.md"):
+            rows = reopened.search_path_candidates(query, limit=1, db=db)
+            assert [(row.path, row.snippet) for row in rows] == [("memory/lantern.md", "orchid compass")]
+    assert store.path.read_bytes() == original
