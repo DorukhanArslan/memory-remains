@@ -12,31 +12,50 @@ class InvalidEmbeddingResponseError(ValueError):
 
 
 def _ordered_vectors(payload: object, count: int, dimensions: int | None) -> list[list[float]]:
-    from memory_remains.index.embedding_cache import validate_memory_embedding_batch
+    from memory_remains.index.embedding_cache import MALFORMED_VECTOR_RESPONSE, _finite_number
+
+    def invalid(reason: str) -> InvalidEmbeddingResponseError:
+        # Never include response values, model names, endpoints or input text.
+        return InvalidEmbeddingResponseError(f"openai embeddings failed: {reason}")
 
     rows = payload.get("data") if isinstance(payload, dict) else None
-    if not isinstance(rows, list) or len(rows) != count:
-        raise InvalidEmbeddingResponseError("Expected one embedding per input")
+    if not isinstance(rows, list):
+        raise invalid("missing data array")
+    if len(rows) != count:
+        if not rows:
+            raise invalid(f"empty data array; expected {count} vectors")
+        raise invalid(f"expected {count} vectors, got {len(rows)}")
     vectors: list[list[float]] = [[] for _ in rows]
     indexed = None
     for position, row in enumerate(rows):
-        if not isinstance(row, dict) or not isinstance(row.get("embedding"), list) or not row["embedding"]:
-            raise InvalidEmbeddingResponseError("Expected a nonempty embedding array")
-        if indexed is None:
-            indexed = "index" in row
-        elif indexed != ("index" in row):
-            raise InvalidEmbeddingResponseError("Mixed indexed and positional embeddings")
+        if not isinstance(row, dict) or not isinstance(row.get("embedding"), list):
+            raise invalid(f"missing embedding array at position {position}")
+        if not row["embedding"]:
+            raise invalid(f"empty embedding at position {position}")
+        uses_index = "index" in row
+        if indexed is not None and indexed != uses_index:
+            missing = 0 if uses_index else position
+            raise invalid(f"missing index at position {missing} (mixed indexed and positional entries)")
+        indexed = uses_index
+        for offset, value in enumerate(row["embedding"]):
+            if not _finite_number(value):
+                kind = "non-finite" if type(value) in (int, float) else "non-numeric"
+                raise invalid(f"{kind} coordinate at position {position}, coordinate {offset}")
         index = row.get("index", position)
         # Match Number.isInteger for JSON numbers such as 1.0 and exclude Python booleans.
         if isinstance(index, float) and index.is_integer():
             index = int(index)
-        if type(index) is not int or not 0 <= index < count or vectors[index]:
-            raise InvalidEmbeddingResponseError("Invalid or duplicate embedding index")
+        if type(index) is not int or not 0 <= index < count:
+            raise invalid(f"invalid index at position {position}; expected an integer in [0, {count - 1}]")
+        if vectors[index]:
+            raise invalid(f"duplicate index {index} at position {position}")
         vectors[index] = row["embedding"]
-    try:
-        validate_memory_embedding_batch(vectors, count, dimensions)
-    except ValueError as error:
-        raise InvalidEmbeddingResponseError(str(error)) from None
+    # Every entry already has nonempty, finite coordinates. Check the batch
+    # width in request order without traversing all coordinates a second time.
+    if dimensions is None and vectors:
+        dimensions = len(vectors[0])
+    if any(len(vector) != dimensions for vector in vectors):
+        raise InvalidEmbeddingResponseError(MALFORMED_VECTOR_RESPONSE)
     return vectors
 
 

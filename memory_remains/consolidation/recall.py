@@ -18,8 +18,10 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable, Iterable, Mapping
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
+from itertools import chain
 from pathlib import Path, PurePosixPath
+from string import punctuation
 from typing import Any
 
 from memory_remains.bootstrap._js import js_i_pattern, js_trim
@@ -64,7 +66,13 @@ _RAW_CONVERSATION_SUMMARY_RE = re.compile(js_i_pattern(r"^(?:[-*+]\s*)?Conversat
 _DECEMBER_CONVERSATION_SUMMARY_RE = re.compile(js_i_pattern(
     r"^(?:[-*+]\s*)?Conversation Summary:\s*(?:$|(?:[-*+]\s*)?(?:user|assistant|(?:\*\*)?Session (?:Key|ID)(?:\*\*)?):\s)"
 ))
-_RAW_TRANSCRIPT_TURN_RE = re.compile(js_i_pattern(r"^(?:[-*+]\s*)?(?:user|assistant):\s"))
+# Project Markdown punctuation only around a leading role label. Retain
+# the colon boundary and leave inline code such as `User:` alone.
+_ROLE_MARKS = re.escape(punctuation.replace(":", "").replace("`", ""))
+_TRANSCRIPT_PREFIX_RE = re.compile(rf"(?:[0-9]+\\?[.)]|\[[ xX]\]|[\s{_ROLE_MARKS}])")
+_RAW_TRANSCRIPT_TURN_RE = re.compile(
+    rf"(?ai:user|assistant)[\s{_ROLE_MARKS}]*:[{_ROLE_MARKS}]*\s"
+)
 _MEMORY_FLUSH_PROMPT_RE = re.compile(
     js_i_pattern(
         r"Save important context from this session to the daily memory file\.\s*STRICT RULES:"
@@ -267,29 +275,26 @@ def record_short_term_recalls(
         return 0
     memory_results = [r for r in results if r.get("source", "memory") == "memory"]
     relevant = [r for r in memory_results if is_short_term_memory_path(str(r.get("path") or ""))]
-    skipped_hits = [r for r in memory_results if not is_short_term_memory_path(str(r.get("path") or ""))]
-    if not relevant and (not skipped_hits or signal_type == "grounded"):
+    skipped_hits = (
+        [r for r in memory_results if not is_short_term_memory_path(str(r.get("path") or ""))]
+        if on_event is not None and signal_type != "grounded" else []
+    )
+    if not relevant and not skipped_hits:
         return 0
-    if not relevant:
-        if on_event is not None:
-            on_event(_skipped_event(iso_ms(now_ms), query, 0, skipped_hits))
-        return 0
-    store_path = recall_store_path(config.workspace_dir)
-    now_iso = iso_ms(now_ms)
-    today_bucket = format_memory_dreaming_day(now_ms, timezone)
-    changed = 0
     source_sessions: dict[str, set[str]] = {}
     if origins is not None:
-        for result in relevant:
+        for result in chain(relevant, skipped_hits):
             session_origin = _session_origin(result)
             if session_origin is not None:
                 source_sessions.setdefault(session_origin["agentId"], set()).add(session_origin["sessionId"])
-    with memory_workspace_lock(config.workspace_dir), ExitStack() as publication:
-        from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
+    # A skipped-only observation must not create or repair a recall store.
+    workspace_lock = memory_workspace_lock(config.workspace_dir) if relevant else nullcontext()
+    with workspace_lock, ExitStack() as publication:
+        if relevant:
+            from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
 
-        resume_corpus_cleanup(config.workspace_dir)
-        store = read_recall_store(store_path, now_ms, for_update=True)
-        entries = store["entries"]
+            resume_corpus_cleanup(config.workspace_dir)
+        forgotten: dict[str, set[str]] = {}
         if origins is not None and source_sessions:
             publication.enter_context(origins.guard_session_publication(source_sessions))
             # A forget can finish while transcripts are being scanned.
@@ -297,19 +302,35 @@ def record_short_term_recalls(
                 agent: {t.session_id for t in origins.list_session_tombstones(agent, sorted(ids))}
                 for agent, ids in source_sessions.items()
             }
-            relevant = [
-                result
-                for result in relevant
-                if (so := _session_origin(result)) is None or so["sessionId"] not in forgotten.get(so["agentId"], ())
-            ]
-            if not relevant:
-                return 0
+
+        def visible(hit: dict[str, Any]) -> bool:
+            origin = _session_origin(hit)
+            if origin and origin["sessionId"] in forgotten.get(origin["agentId"], ()):
+                return False
+            path = normalize_memory_path(str(hit.get("path") or ""))
+            return is_workspace_contained_path(config.workspace_dir, path)
+
+        # An observation includes the query and source path even if there is
+        # no eligible snippet. Apply both checks before creating either event.
+        relevant = [hit for hit in relevant if visible(hit)]
+        skipped_hits = [hit for hit in skipped_hits if visible(hit)]
+        if not relevant:
+            publication.close()
+            if on_event is not None and skipped_hits:
+                on_event(_skipped_event(iso_ms(now_ms), query, 0, skipped_hits))
+            return 0
+
+        store_path = recall_store_path(config.workspace_dir)
+        store = read_recall_store(store_path, now_ms, for_update=True)
+        entries = store["entries"]
+        now_iso = iso_ms(now_ms)
+        today_bucket = format_memory_dreaming_day(now_ms, timezone)
+        changed = 0
         origin_rows: list[MemoryEntryOrigin] = []
         for result in relevant:
             normalized_path = normalize_memory_path(str(result.get("path") or ""))
-            if not is_workspace_contained_path(config.workspace_dir, normalized_path):
-                continue
-            raw_snippet = normalize_snippet(str(result.get("snippet") or ""))
+            source_snippet = str(result.get("snippet") or "")
+            raw_snippet = normalize_snippet(source_snippet)
             snippet = truncate_short_term_snippet(raw_snippet)
             start_line = to_int(result.get("startLine"), 1)
             end_line = to_int(result.get("endLine"), start_line)
@@ -322,7 +343,7 @@ def record_short_term_recalls(
             ):
                 continue
             if is_contaminated_dreaming_snippet(
-                raw_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
+                source_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
                 and is_short_term_session_corpus_path(normalized_path),
             ):
                 continue
@@ -452,6 +473,15 @@ def record_short_term_recalls(
             entry["conceptTags"] = concept_tags or list(prior.get("conceptTags") or [])
             entry["provenance"] = provenance
             entry["claimHash"] = claim_hash
+            # A repeated daily claim may point at another file. A digest
+            # belongs only to the physical range retained by this entry.
+            daily_hash = prior.get("dailySourceHash") if prior.get("snippet") == snippet else None
+            if signal_type == "daily" and (
+                entry["path"], entry["startLine"], entry["endLine"]
+            ) == (normalized_path, range_start, range_end):
+                daily_hash = result.get("dailySourceHash")
+            if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
+                entry["dailySourceHash"] = daily_hash
             if project_key:
                 entry["projectKey"] = project_key
             if prior.get("promotedAt"):
@@ -472,7 +502,7 @@ def record_short_term_recalls(
                 )
         if origins is not None:
             # Reserve lineage before publishing the entries.
-            for agent in source_sessions:
+            for agent in dict.fromkeys(row.agent_id for row in origin_rows):
                 origins.record(agent, [row for row in origin_rows if row.agent_id == agent])
         store["updatedAt"] = now_iso
         write_recall_store(store_path, store)
@@ -613,6 +643,23 @@ def undecorate_search_results(results: Iterable[Mapping[str, Any]]) -> list[dict
     return undecorated
 
 
+def contains_transcript_turn(raw: str) -> bool:
+    """Check role labels on logical lines before the text is flattened."""
+    # A pasted transcript can start with a byte order mark or a logical line
+    # break inside a single Markdown line. Inspect those boundaries before
+    # flattening the claim. Keep breaks after a role label as whitespace.
+    lines = raw.replace("\ufeff", "\n").strip().splitlines(keepends=True)
+    for line in lines:
+        # Consume nested block quotes, headings and list markers only at the
+        # start. An inline mention in an ordinary sentence stays eligible.
+        position = 0
+        while prefix := _TRANSCRIPT_PREFIX_RE.match(line, position):
+            position = prefix.end()
+        if _RAW_TRANSCRIPT_TURN_RE.match(line, position):
+            return True
+    return False
+
+
 def is_contaminated_dreaming_snippet(
     raw: str, *, allow_transcript_turn_snippet: bool = False) -> bool:
     """True for snippets that are pipeline scaffolding rather than memory content.
@@ -623,7 +670,9 @@ def is_contaminated_dreaming_snippet(
     ``Candidate:``/``Reflections:`` narrative lines with confidence, evidence,
     status and recall fields.
     """
-    snippet = normalize_snippet(raw)
+    # Preserve the existing checks for scaffolding with control whitespace.
+    # This projection never becomes claim text.
+    snippet = " ".join(normalize_snippet(raw).split())
     if not snippet:
         return False
     if contains_promotion_marker(snippet):
@@ -634,7 +683,7 @@ def is_contaminated_dreaming_snippet(
     if (
         _RAW_SESSION_METADATA_RE.search(snippet)
         or summary_header.match(snippet)
-        or (not allow_transcript_turn_snippet and _RAW_TRANSCRIPT_TURN_RE.match(snippet))
+        or (not allow_transcript_turn_snippet and contains_transcript_turn(raw))
         or _MEMORY_FLUSH_PROMPT_RE.search(snippet)
         or _PROMOTION_SCORE_METADATA_RE.search(snippet)
     ):

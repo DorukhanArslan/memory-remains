@@ -270,7 +270,7 @@ def test_tools_lists_memory_tools_then_the_allowed_curation_tools(tmp_path):
     curator = MemoryCurator(root)
 
     assert kit.tools() == [
-        memory_search_tool_definition(),
+        memory_search_tool_definition(index_sessions=True),
         memory_get_tool_definition(),
         *curator.tool_definitions(),
     ]

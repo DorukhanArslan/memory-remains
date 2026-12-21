@@ -12,14 +12,17 @@
 - Forget preserves unrelated JSON bytes in backups, including escaped text and precise numbers. Forget and backup rotation now reject duplicate object keys and raise `MemoryWriteConflictError` when another writer changes a backup after it was read.
 - Forget preserves lines that cite an unselected session, including references like `main:other`, even if they quote the selected session verbatim. This applies to notes, stored backups and the session corpus. A heading indented by up to three spaces ends a plain session block. Markdown code examples also stay intact.
 - Archiving a dreaming source now removes its short-term recall entries and phase signals when no live source remains. If cleanup fails, the archive stays available and the repair report includes a warning.
+- Dreaming recognizes user and assistant turns behind a byte order mark in daily notes. New claim keys and promoted text follow OpenClaw’s whitespace rules. Unicode separators within a line no longer shift the cited line numbers.
 - Forget now preserves adjacent notes in Markdown files and their stored backups. An empty session label ends the preceding section. After a plain session label, indent list items that belong to that session. A top-level item starts a separate entry.
 - [Private sessions](docs/private_sessions.md) stay out of durable host runners. Incognito searches skip recall recording and observer events with either Dreaming option.
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
+- A watched keyword index finishes settled renames and deletions queued behind an active publication during shutdown. [Watcher lifecycle](docs/host_kit.md#close-a-watched-index)
 - Schedule session checks with `HostKit.heartbeat_scheduler()`. By default, checks wait for the agent to be idle. Set `active_hours` to limit when they run.
 - Keep pending checks across restarts and record each result in the session job history. Scheduled checks can deliver the same alert again. Return `NO_REPLY` to stay silent.
 - Import the SDK as `memory_remains`. The original `memory_core` import still works.
 - New workspaces use `.memory-remains`. Existing workspaces keep using `.memory-core` without moving files.
 - Use `MEMORY_REMAINS_NOTEBOOK_DIR` for the console. The original `MEMORY_CORE_NOTEBOOK_DIR` setting remains a fallback.
+- Keyword search now follows OpenClaw's Unicode rules for word and filename matches. Searching for `iris` no longer gives `ıris.md` or `İris.md` an extra filename boost.
 
 ## 0.2.0
 
