@@ -2317,7 +2317,7 @@ class SQLiteMemoryStore:
                 + (" ORDER BY rank" if ranked else "") + " LIMIT +?"
             )
             hits: list[KeywordHit] = []
-            for row in db.execute(sql, (*params, *source_filter.params, limit)):
+            for row in _execute_chunk_lookup(db, sql, (*params, *source_filter.params, limit)):
                 text_score = bm25_rank_to_score(float(row[6])) if row[6] is not None else 0.0
                 hits.append(KeywordHit(
                     id=row[0], path=row[1], start_line=row[2], end_line=row[3], source=row[4],
@@ -2471,7 +2471,7 @@ class SQLiteMemoryStore:
                 + projection + ", retained.specificity FROM retained" + first_chunk_join
                 + " ORDER BY retained.specificity DESC, retained.path ASC, retained.source ASC"
             )
-            return db.execute(sql, [*params, exact_limit, *snippet_params]).fetchall()
+            return _execute_chunk_lookup(db, sql, [*params, exact_limit, *snippet_params]).fetchall()
 
         by_id: dict[str, KeywordHit] = {}
         if patterns and exact_limit > 0:
@@ -2506,7 +2506,7 @@ class SQLiteMemoryStore:
             )
             params = [*([match] if match else []), *terms, *source_filter.params,
                       result_limit, *snippet_params]
-            return db.execute(sql, params).fetchall()
+            return _execute_chunk_lookup(db, sql, params).fetchall()
 
         def load_partitions(match: str | None, terms: list[str]):
             return [
@@ -2570,6 +2570,22 @@ def _path_hit_sort_key(hit: KeywordHit):
         hit.start_line,
         locale_sort_key(hit.id),
     )
+
+
+def _execute_chunk_lookup(
+    db: sqlite3.Connection, sql: str, params: Sequence[Any],
+) -> sqlite3.Cursor:
+    """Prefer the SDK primary key, allowing an equivalent existing unique index."""
+    try:
+        return db.execute(sql, params)
+    except sqlite3.OperationalError as error:
+        # A table with an explicit unique id index can support the same reads
+        # without SQLite's implicit primary-key index. Retry only this prepare
+        # error. Never create an index or relax source filters during a read.
+        if (getattr(error, "sqlite_errorcode", None) != sqlite3.SQLITE_ERROR
+                or str(error) != "no such index: sqlite_autoindex_chunks_1"):
+            raise
+        return db.execute(sql.replace(" INDEXED BY sqlite_autoindex_chunks_1", ""), params)
 
 
 def _keyword_expression_error(error: sqlite3.OperationalError) -> bool:
