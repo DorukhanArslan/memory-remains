@@ -1,4 +1,4 @@
-"""A storage worker owns its failure code. A model or error message cannot set it."""
+"""The backend owns the failure code. Each host renders its own recovery instructions."""
 
 from __future__ import annotations
 
@@ -10,11 +10,13 @@ from memory_remains import HostKit, SessionState
 from memory_remains.config import MemoryConfig
 from memory_remains.flags import FeatureFlags
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
+from memory_remains.project_name import DISPLAY_NAME
 from memory_remains.runtime_identity import (
     MEMORY_REMAINS_RUNTIME_IDENTITY,
     OPENCLAW_COMPAT_RUNTIME_IDENTITY,
 )
 from memory_remains.tools import memory_search
+from memory_remains.tools.deadline import create_memory_search_deadline_error
 from memory_remains.tools.memory_search import (
     MemorySearchToolContext,
     build_memory_search_unavailable_result,
@@ -32,6 +34,10 @@ PYTHON_ACTION = (
 GATEWAY_ACTION = (
     "Run openclaw plugins reload memory-core, or restart the Gateway, then retry memory_search."
 )
+MIGRATION_WARNING = (
+    "Memory search is unavailable because the session catalog requires session-key migration."
+)
+DEADLINE_WARNING = "Memory search did not finish within its time limit."
 SESSION = SessionState.new(session_key="agent:main:main", session_id="diagnostics")
 
 
@@ -102,6 +108,141 @@ def test_worker_text_or_inexact_code_alone_keeps_generic_diagnostics(reason, cod
 def _config(root):
     (root / "MEMORY.md").write_text("The cedar project is active.\n", encoding="utf-8")
     return MemoryConfig(root, session_search=False, flags=FeatureFlags(vector_search=False))
+
+
+@pytest.mark.parametrize("gateway_first", [False, True], ids=["python-first", "gateway-first"])
+@pytest.mark.parametrize(
+    "reason,options,python_messages,gateway_messages",
+    [
+        (
+            "missing node:sqlite",
+            {},
+            (
+                f"Memory search is unavailable because this {DISPLAY_NAME} Python runtime "
+                "does not provide SQLite support.",
+                f"Run {DISPLAY_NAME} with a Python build that includes the sqlite3 module, "
+                "then retry memory_search.",
+            ),
+            (
+                "Memory search is unavailable because this OpenClaw Node runtime does not "
+                "provide SQLite support.",
+                "Run OpenClaw with a Node runtime that includes node:sqlite, then retry memory_search.",
+            ),
+        ),
+        ("closed", {"code": CODE}, (WARNING, PYTHON_ACTION), (WARNING, GATEWAY_ACTION)),
+        (
+            "test",
+            {"code": "SESSION_CANONICAL_KEY_MIGRATION_REQUIRED"},
+            (
+                MIGRATION_WARNING,
+                "Stop the host and migrate its session catalog to canonical keys, then restart "
+                "it and retry memory_search.",
+            ),
+            (
+                MIGRATION_WARNING,
+                "Stop the Gateway and run openclaw doctor --fix, then restart the Gateway "
+                "and retry memory_search.",
+            ),
+        ),
+        (
+            "timeout",
+            {"deadline": True, "agent_id": "audit"},
+            (
+                DEADLINE_WARNING,
+                "Retry memory_search. If memory-corpus timeouts persist, inspect the memory index "
+                "(SQLiteMemoryStore.index_identity()) of agent audit, and rebuild it with "
+                "SQLiteMemoryStore.reindex(workspace) only if it reports the index stale or incomplete",
+            ),
+            (
+                DEADLINE_WARNING,
+                "Retry memory_search. If memory-corpus timeouts persist, run: openclaw memory status "
+                "--deep --agent audit, and rebuild with openclaw memory index --force --agent audit "
+                "only if it reports the index dirty or incomplete",
+            ),
+        ),
+    ],
+    ids=["sqlite", "worker", "migration", "agent"],
+)
+def test_unavailable_diagnostics_follow_the_calling_host_across_retries(
+    tmp_path, monkeypatch, gateway_first, reason, options, python_messages, gateway_messages
+):
+    config = MemoryConfig(
+        tmp_path, agent_id="audit", session_search=False, flags=FeatureFlags(vector_search=False)
+    )
+    monkeypatch.setattr(memory_search, "_now_ms", lambda: 1000)
+    attempts = []
+    deadline = options.get("deadline", False)
+
+    def fail(*args, **kwargs):
+        attempts.append(reason)
+        if deadline:
+            raise create_memory_search_deadline_error(reason)
+        error = RuntimeError(reason)
+        if "code" in options:
+            error.code = options["code"]
+        raise error
+
+    profiles = [
+        ({}, python_messages),
+        ({"runtime_identity": OPENCLAW_COMPAT_RUNTIME_IDENTITY}, gateway_messages),
+    ]
+    if gateway_first:
+        profiles.reverse()
+    with HostKit.open(tmp_path, config=config, seed_bootstrap=False) as kit:
+        store = kit.memory.store
+        monkeypatch.setattr(store, "search", fail)
+        for profile, messages in profiles:
+            expected = _expected(reason, *messages, deadline=deadline)
+            assert build_memory_search_unavailable_result(reason, **options, **profile) == expected
+            tool = create_memory_search_tool(config, store, **profile)
+            reply = tool.execute("read", {"query": "cedar"})
+            assert reply["details"] == expected
+            assert json.loads(reply["content"][0]["text"]) == expected
+    # Deadlines allow immediate retry. All other cases replay the shared failure.
+    assert attempts == ([reason, reason] if deadline else [reason])
+
+
+@pytest.mark.parametrize(
+    "reason,options,expected",
+    [
+        (
+            " \n ",
+            {},
+            _expected(
+                "memory search unavailable",
+                "Memory search is unavailable due to an embedding/provider error.",
+                "Check embedding provider configuration and retry memory_search.",
+            ),
+        ),
+        (
+            "429",
+            {},
+            _expected(
+                "429",
+                "Memory search is unavailable because the embedding provider quota is exhausted.",
+                "Top up or switch embedding provider, then retry memory_search.",
+            ),
+        ),
+        (
+            "timeout",
+            {"deadline": True},
+            _expected(
+                "timeout",
+                DEADLINE_WARNING,
+                "Retry memory_search. If memory-corpus timeouts persist, inspect this agent's "
+                "memory index before rebuilding it.",
+                deadline=True,
+            ),
+        ),
+        ("429", {"warning": "wait", "action": "retry"}, _expected("429", "wait", "retry")),
+    ],
+    ids=["empty", "quota", "deadline", "override"],
+)
+def test_shared_diagnostics_are_identical_in_both_hosts(reason, options, expected):
+    assert build_memory_search_unavailable_result(reason, **options) == expected
+    assert build_memory_search_unavailable_result(
+        reason, runtime_identity=OPENCLAW_COMPAT_RUNTIME_IDENTITY, **options
+    ) == expected
 
 
 @pytest.mark.parametrize("operation", ["index_identity", "search"])
