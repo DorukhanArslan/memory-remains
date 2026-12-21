@@ -67,6 +67,10 @@ def normalize_memory_artifact_relative_path(relative_path: str) -> str | None:
     return normalized
 
 
+def _reject_non_json_number(token: str) -> None:
+    raise ValueError("Non-JSON numeric constant.")
+
+
 class MemoryArtifactProvenanceStore:
     """The trust records of every workspace of a host, in one SQLite file."""
 
@@ -94,14 +98,26 @@ class MemoryArtifactProvenanceStore:
         return workspace_key, relative, f"{workspace_key}:{_sha256(relative)}"
 
     @staticmethod
-    def _normalize(raw: str | None, workspace_key: str, relative: str) -> dict[str, Any] | None:
+    def _normalize(
+        raw: str | None, workspace_key: str, relative: str, *, require_valid: bool = False,
+    ) -> dict[str, Any] | None:
         """``normalizeStoredProvenance``: a record that does not describe this address reads as absent."""
         if raw is None:
             return None
         try:
-            value = json.loads(raw)
+            value = json.loads(raw, parse_constant=_reject_non_json_number if require_valid else None)
         except ValueError:
             return None
+        if require_valid and isinstance(value, dict):
+            # JSON.parse represents integral decimal literals as numbers, including
+            # negative zero. The reference requires Number.isSafeInteger for time.
+            time = value.get("observedAt")
+            if isinstance(time, float) and time.is_integer():
+                time = value["observedAt"] = int(time)
+            if (isinstance(value.get("version"), bool) or type(time) is not int
+                    or abs(time) > 2**53 - 1 or not isinstance(value.get("fileHash"), str)
+                    or not _HASH_RE.fullmatch(value["fileHash"])):
+                return None
         if (
             not isinstance(value, dict)
             or value.get("version") != 1
@@ -249,8 +265,10 @@ class MemoryArtifactProvenanceStore:
                 db.execute("ROLLBACK")
                 raise
 
-    def read(self, *, workspace_dir: str | Path, relative_path: str) -> MemoryArtifactProvenance | None:
-        """``readMemoryArtifactProvenance``: the record of one file, ``None`` when absent or unreadable."""
+    def read(
+        self, *, workspace_dir: str | Path, relative_path: str, require_valid: bool = False,
+    ) -> MemoryArtifactProvenance | None:
+        """Read one record. Turn recall must distinguish missing from damaged records."""
         address = self._address(workspace_dir, relative_path)
         if address is None:
             return None
@@ -259,7 +277,11 @@ class MemoryArtifactProvenanceStore:
             row = db.execute(
                 "SELECT value FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
             ).fetchone()
-        stored = self._normalize(row[0] if row else None, workspace_key, relative)
+        stored = self._normalize(
+            row[0] if row else None, workspace_key, relative, require_valid=require_valid,
+        )
+        if require_valid and row is not None and stored is None:
+            raise ValueError("Invalid memory artifact provenance.")
         return self._public(stored) if stored else None
 
     def list(self, workspace_dir: str | Path) -> list[tuple[str, MemoryArtifactProvenance]]:
