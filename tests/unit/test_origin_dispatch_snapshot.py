@@ -391,3 +391,117 @@ def test_owned_marker_iterator_keeps_its_dispatched_database(tmp_path, monkeypat
             list(pending)
     else:
         assert [row.session_id for row in pending] == ["forgotten"]
+
+
+@pytest.mark.parametrize("worker", ["copy", "to_thread", "task", "callback"])
+@pytest.mark.parametrize("action", ["list", "record", "delete"])
+def test_active_guard_is_not_inherited_by_another_execution_owner(tmp_path, worker, action):
+    import asyncio
+    from contextvars import copy_context
+    from threading import get_ident
+
+    parent = tmp_path / "parent"
+    child = tmp_path / "child"
+    prior = _row()
+    second = replace(prior, observed_at=2000)
+    _fixed(parent).record("main", [prior])
+    _fixed(child).record("main", [second])
+    calls = []
+
+    async def run():
+        thread, task = get_ident(), asyncio.current_task()
+
+        def host(agent):
+            owner = get_ident() == thread and asyncio.current_task() is task
+            calls.append((agent, owner))
+            return parent if owner else child
+
+        ledger = MemoryEntryOriginLedger(host)
+
+        def invoke():
+            if action == "list":
+                return ledger.list("main")
+            if action == "record":
+                return ledger.record("main", [_row("new")])
+            return ledger.delete("main", ["prior"])
+
+        async def spawned():
+            return invoke()
+
+        with ledger.guard_session_publication(["main"]):
+            assert copy_context().run(ledger.list, "main") == [prior]
+            if worker == "copy":
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    result = pool.submit(copy_context().run, invoke).result(timeout=15)
+            elif worker == "to_thread":
+                result = await asyncio.to_thread(invoke)
+            elif worker == "task":
+                result = await asyncio.create_task(spawned())
+            else:
+                loop = asyncio.get_running_loop()
+                done = loop.create_future()
+
+                def callback():
+                    try:
+                        done.set_result(invoke())
+                    except Exception as error:
+                        done.set_exception(error)
+
+                loop.call_soon(callback)
+                result = await asyncio.wait_for(done, timeout=15)
+            assert ledger.list("main") == [prior]
+        return result
+
+    observed = asyncio.run(run())
+    assert calls == [("main", True), ("main", False)]
+    assert _fixed(parent).list("main") == [prior]
+    if action == "list":
+        assert observed == [second]
+    elif action == "record":
+        assert observed == [_row("new")]
+        assert _fixed(child).list("main") == [_row("new"), second]
+    else:
+        assert observed == 1 and _fixed(child).list("main") == []
+
+
+def test_worker_dispatch_survives_parent_scope_exit(tmp_path, monkeypatch):
+    from contextvars import copy_context
+    from threading import get_ident
+
+    parent, child = tmp_path / "parent", tmp_path / "child"
+    second = replace(_row(), observed_at=2000)
+    _fixed(parent).record("main", [_row()])
+    _fixed(child).record("main", [second])
+    entered, release = Event(), Event()
+    leader = get_ident()
+    calls = []
+    selected = []
+
+    def host(agent):
+        owner = get_ident() == leader
+        calls.append((agent, owner))
+        return parent if owner else child
+
+    ledger = MemoryEntryOriginLedger(host)
+    read = ledger._read
+
+    def paused(*args, **kwargs):
+        rows = read(*args, **kwargs)
+        selected.extend(rows)
+        entered.set()
+        assert release.wait(15)
+        return rows
+
+    monkeypatch.setattr(ledger, "_read", paused)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        try:
+            with ledger.guard_session_publication(["main"]):
+                pending = pool.submit(copy_context().run, ledger.delete, "main", ["prior"])
+                assert entered.wait(15)
+        finally:
+            release.set()
+        assert pending.result(timeout=15) == 1
+    assert calls == [("main", True), ("main", False)]
+    assert selected == [second]
+    assert _fixed(parent).list("main") == [_row()]
+    assert _fixed(child).list("main") == []
