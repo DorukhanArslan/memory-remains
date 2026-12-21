@@ -288,6 +288,7 @@ def resolve_memory_index_identity_state(
     provider_key: str | None = None,
     provider_aliases: Sequence[Mapping[str, Any]] = (),
     provider_key_known: bool | None = None,
+    declared_dimensions: int | None = None,
     configured_sources: Sequence[str],
     configured_scope_hash: str,
     chunk_tokens: int,
@@ -401,7 +402,15 @@ def resolve_memory_index_identity_state(
     content = _content_scope_identity_state(meta, **content_scope)
     if content["status"] != "valid":
         return content
-    if vector_ready and has_indexed_chunks is not False and _falsy(_get(meta, "vectorDims")):
+    # A provider can start honoring a width setting without changing its key.
+    # Only the SDK owner's explicit declaration opts into this check. Omission
+    # preserves the pinned resolver, including its treatment of extra fields.
+    published = _get(meta, "vectorDims")
+    if (declared_dimensions is not None and has_indexed_chunks is not False
+            and provider_key_known is not False and published is not UNDEFINED
+            and not _strict_equal(declared_dimensions, published)):
+        return _configured_mismatch("vector_dims", "index vector dimensions changed")
+    if vector_ready and has_indexed_chunks is not False and _falsy(published):
         return _configured_mismatch("vector_dims", "index vector dimensions are missing")
     return {"status": "valid"}
 
