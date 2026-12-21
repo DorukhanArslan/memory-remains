@@ -1458,10 +1458,18 @@ def _forget_workspace_memory(
         for key in phase_signals["entries"]
         if key in entry_keys or key in removed_short_term_keys
     ]
+    # Seen-message scopes store exact IDs, including literal ".jsonl" or
+    # archive-like endings. Only rendered paths use the filename grammar.
+    selected_scopes = {f"{agent_id}:{session}" for session in session_ids}
+    selected_scopes.update(f"{agent_id}:sessions/{agent_id}/{session}" for session in session_ids)
+
+    def selected_scope(scope: str) -> bool:
+        if scope.startswith(f"{agent_id}:"):
+            return scope in selected_scopes
+        return references_session(scope, agent_id, session_ids)
+
     retained_seen = {
-        scope: hashes
-        for scope, hashes in ingestion_state.seen_messages.items()
-        if not references_session(scope, agent_id, session_ids)
+        scope: hashes for scope, hashes in ingestion_state.seen_messages.items() if not selected_scope(scope)
     }
     removed_seen_scopes = len(ingestion_state.seen_messages) - len(retained_seen)
     retained_file_states = {

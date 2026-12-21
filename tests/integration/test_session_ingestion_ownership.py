@@ -9,6 +9,7 @@ import pytest
 
 from memory_remains import MemoryConfig
 from memory_remains.consolidation import session_ingestion as ingestion
+from memory_remains.consolidation.forget import forget_memory_entries
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 from memory_remains.consolidation.store import read_recall_store, recall_store_path
 
@@ -505,3 +506,74 @@ def test_sqlite_session_id_ending_in_jsonl_does_not_alias_a_file_checkpoint(tmp_
     assert not _ingest(tmp_path, entries[::-1], ledger).batches
     assert _body(tmp_path).count("elm tree") == _body(tmp_path).count("oak tree") == 1
     assert len(_records(tmp_path)) == 2
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("layout", [
+    "canonical", "opaque", "both-target", "both-control", "owner-alias",
+    "suffix", "suffix-neighbor", "archive", "trajectory",
+])
+def test_forget_after_live_publication_uses_the_session_instead_of_the_export_name(tmp_path, mode, layout, reverse):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    target, control = {
+        "suffix": ("target.jsonl", "target"),
+        "suffix-neighbor": ("target", "target.jsonl"),
+        "archive": ("target.jsonl.reset.2026-05-26T16-00-00.123Z", "target"),
+        "trajectory": ("target.trajectory", "target"),
+    }.get(layout, ("target", "control"))
+    entries = []
+    for session, text in ((target, PRIVATE), (control, RETAINED)):
+        entry = _source(tmp_path, mode, session=session, text=text)
+        if layout == "opaque":
+            export = tmp_path / "exports" / session / "messages.jsonl"
+        elif layout in {"both-target", "both-control"}:
+            name = layout.removeprefix("both-")
+            export = tmp_path / "agents/main/sessions/nested" / session / f"{name}.jsonl"
+        else:
+            export = None
+        if export is not None:
+            export.parent.mkdir(parents=True)
+            Path(entry.session_file).rename(export)
+            entry = replace(entry, session_file=str(export))
+        if layout == "owner-alias":
+            entry = replace(entry, agent_id=" MAIN ")
+        entries.append(entry)
+    if reverse:
+        entries.reverse()
+    work = _ingest(tmp_path, entries, ledger)
+    before = _body(tmp_path)
+    assert before.count(PRIVATE) == before.count(RETAINED) == 1
+    assert len(_records(tmp_path)) == len(work.next_state.files) == len(work.next_state.seen_messages) == 2
+
+    def forget(*, preview=False):
+        return forget_memory_entries(
+            config=MemoryConfig(tmp_path), agent_id="main", session_ids=[target], origins=ledger,
+            corpus_entries=lambda _: entries, now_ms=NOW, dry_run=preview,
+        )
+
+    preview = forget(preview=True)
+    assert _body(tmp_path) == before and not ledger.list_session_tombstones("main")
+    result = forget()
+    assert not result.refusals and preview.artifacts["sessionCorpusLines"] == result.artifacts["sessionCorpusLines"] == 1
+    survivor = next(line for line in before.splitlines(keepends=True) if RETAINED in line)
+    assert _body(tmp_path) == survivor
+    assert len(_records(tmp_path)) == 1 and RETAINED in _records(tmp_path)[0]["snippet"]
+    assert [row.session_id for row in ledger.list("main", include_owner_aliases=True)] == [control]
+    state = ingestion.read_session_ingestion_state(tmp_path)
+    assert len(state.files) == len(state.seen_messages) == 1
+    assert forget().artifacts["sessionCorpusLines"] == 0
+    reopened = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    assert not _ingest(tmp_path, entries[::-1], reopened).batches
+    assert _body(tmp_path) == survivor and len(_records(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("bad_id", ["", "x y", "x\ny", "x[y", "x]y", "x#y", "x;y", "x:y", "x/y", "x)y"])
+def test_unrepresentable_session_ids_cannot_publish_another_sessions_citation(tmp_path, mode, bad_id):
+    ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    entry = replace(_source(tmp_path, mode), session_id=bad_id)
+    neighbor = _source(tmp_path, mode, session="x", text=RETAINED)
+    visited = []
+    _ingest(tmp_path, [entry, neighbor], ledger, metadata=lambda origin, _: visited.append(origin["sessionId"]))
+    assert visited == ["x"]
+    assert [row.session_id for row in ledger.list("main")] == ["x"]
+    assert _body(tmp_path).count(RETAINED) == 1 and PRIVATE not in _body(tmp_path)
