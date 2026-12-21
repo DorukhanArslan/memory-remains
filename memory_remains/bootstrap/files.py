@@ -53,10 +53,12 @@ NON_PRIVATE_SESSION_KINDS = frozenset({"subagent", "cron", "group", "channel"})
 class WorkspaceBootstrapFile:
     """One workspace bootstrap file (upstream ``WorkspaceBootstrapFile``).
 
-    ``unreadable_reason`` is memory-remains metadata: set when the guarded read refused the file, in
-    which case ``content`` is upstream's ``[UNREADABLE: <reason>]`` text and ``missing`` is
-    false, exactly as upstream loads it. Hosts can mark a supplied personal USER.md overlay
-    with ``personal_user`` or provide a verified profile through ``build_workspace_context``.
+    For an unreadable file, the SDK records ``unreadable_reason`` and puts
+    ``[UNREADABLE: <reason>]`` in ``content``. A refused final symlink keeps
+    ``missing=False`` so the diagnostic counts toward the prompt budget.
+
+    Hosts can mark a supplied personal USER.md overlay with ``personal_user``
+    or provide a verified profile through ``build_workspace_context``.
     """
 
     name: str
