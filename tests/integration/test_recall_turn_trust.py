@@ -314,3 +314,58 @@ def test_primary_read_failing_after_file_access_does_not_taint_a_wiki_fallback(t
         assert not trust.is_tainted()
     finally:
         runner.kit.close()
+
+
+@pytest.mark.parametrize("corpus", ["memory", "all"])
+@pytest.mark.parametrize("failure", ["file-in-place-of-ledger-directory", "permission"])
+def test_read_failure_hides_internal_provenance_details(tmp_path, monkeypatch, corpus, failure):
+    runner = _runner(tmp_path)
+    try:
+        _register(runner, DAILY)
+        trust, dispatch = _bound_tools(runner)
+        internal = tmp_path / "PrivateLedgerOwner"
+        if failure == "file-in-place-of-ledger-directory":
+            internal.write_text("Synthetic file.", encoding="utf-8")
+            monkeypatch.setattr(runner.artifact_provenance, "path", internal / "ledger.sqlite")
+        else:
+            def refused(**_):
+                raise PermissionError(f"Internal ledger {internal} is offline")
+
+            monkeypatch.setattr(runner.artifact_provenance, "read", refused)
+
+        result = dispatch("memory_get", {"path": DAILY, "corpus": corpus})
+        assert internal.name not in json.dumps(result) and FACT not in json.dumps(result)
+        assert result == {
+            "path": DAILY, "text": "", "status": "error", "code": "MEMORY_READ_FAILED",
+            "error": "Memory file trust could not be verified.",
+        }
+        assert not trust.is_tainted()
+    finally:
+        runner.kit.close()
+
+
+@pytest.mark.parametrize("corpus", ["memory", "all"])
+def test_search_failure_hides_private_observer_details(tmp_path, monkeypatch, corpus):
+    from memory_remains.turn_trust import TurnTrust
+
+    runner = _runner(tmp_path)
+    try:
+        _register(runner, DAILY)
+        runner.kit.memory.store.reindex(runner.kit.memory.workspace)
+
+        def denied(_trust):
+            raise PermissionError("PrivateLedgerOwner observer unavailable")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(TurnTrust, "_observe_untrusted_recall", denied, raising=False)
+            trust, dispatch = _bound_tools(runner)
+            result = dispatch("memory_search", {"query": QUERY, "corpus": corpus})
+        assert "PrivateLedgerOwner" not in json.dumps(result) and FACT not in json.dumps(result)
+        assert result.get("unavailable") and not result["results"]
+        assert result["error"] == "Memory file trust could not be verified."
+        assert not trust.is_tainted()
+        retry, dispatch = _bound_tools(runner)
+        assert dispatch("memory_search", {"query": QUERY, "corpus": corpus})["results"]
+        assert retry.is_tainted()
+    finally:
+        runner.kit.close()

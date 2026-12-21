@@ -668,7 +668,14 @@ def execute_memory_search_tool(
                 path, provenance = hit.get("path"), hit.get("provenance")
                 if (isinstance(provenance, Mapping) and provenance.get("originClass") == "untrusted"
                         and isinstance(path, str) and normalize_memory_artifact_relative_path(path)):
-                    context.on_untrusted_recall()
+                    try:
+                        context.on_untrusted_recall()
+                    except Exception:
+                        # Private observer errors do not belong in the response or provider cooldown.
+                        return build_memory_search_unavailable_result(
+                            "Memory file trust could not be verified.",
+                            agent_id=config.agent_id, runtime_identity=runtime_identity,
+                        )
                     break
         return response
     except SessionAgentSelectionRequiredError:
