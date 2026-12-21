@@ -107,9 +107,18 @@ def _match_candidate(row, audience):
         if row["sender"] is not None and sender != audience.sender_id:
             return None
         record = _public(row)
-    except (TypeError, ValueError, RecursionError):
-        return None
-    if record.get("creatorSender") != sender or record.get("id") != row["id"]:
+        if record["creatorSender"] != sender or record["id"] != row["id"]:
+            return None
+        # A missing SQL binding must not widen a restricted reminder.
+        scope = record["scope"]
+        if scope not in ("anywhere", "channel", "conversation"):
+            return None
+        channel = audience.channel_scope(scope)
+        if row["channel"] != channel or record["channelScope"] != (json.loads(channel)[-1] if channel else None):
+            return None
+        if record["senderScope"] != (sender if row["sender"] is not None else None):
+            return None
+    except (KeyError, TypeError, ValueError, RecursionError):
         return None
     return record
 

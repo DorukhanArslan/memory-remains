@@ -135,3 +135,50 @@ def test_nullable_import_skips_missing_creator_without_removing_the_row(tmp_path
     visible, = store.match("calendar", ALICE, NOW + 2)
     assert visible["id"] == second["id"]
     assert _row(store, old["id"]) == original
+
+
+@pytest.mark.parametrize(
+    "scope, shared, damage, recipient",
+    [
+        ("conversation", False, "sender", BOB),
+        ("conversation", False, "channel", IntentAudience("chat", "alice", "elsewhere")),
+        ("conversation", False, "both", IntentAudience("other", "bob", "away")),
+        ("conversation", True, "channel", IntentAudience("chat", "bob", "elsewhere")),
+        ("conversation", True, "replace", IntentAudience("chat", "bob", "elsewhere")),
+        ("conversation", False, "widen", IntentAudience("chat", "alice", "elsewhere")),
+        ("channel", True, "channel", IntentAudience("other", "bob", "away")),
+        ("channel", False, "sender", BOB),
+        ("anywhere", False, "sender", IntentAudience("other", "bob", "away")),
+    ],
+)
+def test_lost_recipient_binding_cannot_widen_a_stored_reminder(tmp_path, scope, shared, damage, recipient):
+    store = StandingIntentStore(tmp_path / "intents.sqlite", "main")
+    params = {**PARAMS, "scope": scope, "senderScope": "anyone" if shared else "sender"}
+    first = store.create(params, ALICE, "old", NOW)
+    second = store.create({**PARAMS, "description": "For the recipient."}, recipient, "new", NOW + 1)
+    with closing(sqlite3.connect(store.path)) as db, db:
+        if damage in {"sender", "both"}:
+            db.execute("UPDATE intents SET sender=NULL WHERE id=?", (first["id"],))
+        if damage in {"channel", "both", "replace", "widen"}:
+            bound = {"replace": recipient.channel_scope("conversation"), "widen": recipient.channel_scope("channel")}
+            db.execute("UPDATE intents SET channel=? WHERE id=?", (bound.get(damage), first["id"]))
+    original = _row(store, first["id"])
+    reopened = StandingIntentStore(store.path, "main")
+    visible, = reopened.match("calendar", recipient, NOW + 2)
+    assert visible["id"] == second["id"]
+    assert _row(reopened, first["id"]) == original
+
+
+@pytest.mark.parametrize("key", ["scope", "channelScope", "senderScope"])
+@pytest.mark.parametrize("shared", [True, False])
+def test_absent_scope_fields_do_not_authorize_a_match(tmp_path, key, shared):
+    store = StandingIntentStore(tmp_path / "intents.sqlite", "main")
+    params = {**PARAMS, "scope": "anywhere" if shared else "conversation", "senderScope": "anyone" if shared else "sender"}
+    saved = store.create(params, ALICE, "old", NOW)
+    with closing(sqlite3.connect(store.path)) as db:
+        details = json.loads(db.execute("SELECT details FROM intents").fetchone()[0])
+    del details[key]
+    _amend(store, saved["id"], details=details)
+    original = _row(store, saved["id"])
+    assert store.match("calendar", BOB if shared else ALICE, NOW + 1) == []
+    assert _row(store, saved["id"]) == original
