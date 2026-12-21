@@ -1,6 +1,6 @@
 """Store event-conditioned reminders and claim the ones that fit the next user prompt."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -86,6 +86,43 @@ def _public(row):
     }
 
 
+def _match_candidate(row, audience):
+    """A persisted reminder must still have a known creator before spending a fire."""
+    if not isinstance(row["creator"], str):
+        return None
+    try:
+        identity = json.loads(row["creator"])
+        if not isinstance(identity, list) or len(identity) != 3:
+            return None
+        if not all(isinstance(value, str) and value and value == js_trim(value) for value in identity):
+            return None
+        provider, account, sender = identity
+        if sender.lower() == "unknown":
+            return None
+        # SQL has already matched any bound channel and sender to this audience.
+        # Shared, anywhere reminders need not have been created by the recipient.
+        if row["channel"] is not None or row["sender"] is not None:
+            if (provider, account) != (audience.provider, audience.account_id):
+                return None
+        if row["sender"] is not None and sender != audience.sender_id:
+            return None
+        record = _public(row)
+        if record["creatorSender"] != sender or record["id"] != row["id"]:
+            return None
+        # A missing SQL binding must not widen a restricted reminder.
+        scope = record["scope"]
+        if scope not in ("anywhere", "channel", "conversation"):
+            return None
+        channel = audience.channel_scope(scope)
+        if row["channel"] != channel or record["channelScope"] != (json.loads(channel)[-1] if channel else None):
+            return None
+        if record["senderScope"] != (sender if row["sender"] is not None else None):
+            return None
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return None
+    return record
+
+
 def render_standing_intents(intents):
     if not intents:
         return ""
@@ -106,12 +143,16 @@ class StandingIntentStore:
         if not isinstance(audience, IntentAudience):
             raise TypeError("Standing intents require an authenticated audience")
         if not create and not self.path.exists():
-            yield None
+            yield None, None
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute("BEGIN IMMEDIATE")
+            # A competing writer can hold the lock across expiry or cooldown. Sample
+            # the host clock once for both lifecycle transitions and the fire claim.
+            if callable(now):
+                now = now()
             if create:
                 db.execute("""CREATE TABLE IF NOT EXISTS intents (
                     id TEXT PRIMARY KEY, agent TEXT NOT NULL, creator TEXT NOT NULL,
@@ -132,7 +173,7 @@ class StandingIntentStore:
                 AND last_fired + cooldown * 1000 <= ? AND fires < max_fires""",
                 (self.agent, now),
             )
-            yield db
+            yield db, now
 
     def create(self, params: Mapping, audience: IntentAudience, session_id: str, now: int):
         scope = params.get("scope", "channel")
@@ -181,7 +222,7 @@ class StandingIntentStore:
             "cooldownSeconds": cooldown,
             "sourceSessionId": session_id,
         }
-        with self._transaction(audience, now, create=True) as db:
+        with self._transaction(audience, now, create=True) as (db, _):
             row = db.execute(
                 """INSERT INTO intents (id,agent,creator,channel,sender,created,expires,status,
                                 cooldown,max_fires,details) VALUES (?,?,?,?,?,?,?,'armed',?,?,?)""",
@@ -207,7 +248,7 @@ class StandingIntentStore:
     def list(self, audience, now, status=None):
         if status is not None and status not in _STATUSES:
             raise ValueError("Invalid standing intent status")
-        with self._transaction(audience, now) as db:
+        with self._transaction(audience, now) as (db, _):
             if db is None:
                 return []
             return [
@@ -221,7 +262,7 @@ class StandingIntentStore:
 
     def cancel(self, ident, audience, now):
         ident = _required(ident, "id", 200)
-        with self._transaction(audience, now) as db:
+        with self._transaction(audience, now) as (db, _):
             if db is None:
                 return None
             row = db.execute(
@@ -231,7 +272,7 @@ class StandingIntentStore:
             ).fetchone()
             return _public(row) if row is not None else None
 
-    def match(self, prompt, audience, now):
+    def match(self, prompt, audience, now: int | Callable[[], int]):
         normalized = normalize_nfc(lowercase(prompt))
         terms = set(_terms(normalized))
         if not terms:
@@ -240,7 +281,7 @@ class StandingIntentStore:
             audience.channel_scope("channel"),
             audience.channel_scope("conversation") if audience.conversation_id else None,
         ]
-        query = """SELECT i.* FROM intents AS i WHERE i.agent=? AND i.status='armed' AND
+        query = """SELECT i.* FROM intents AS i WHERE i.agent=? AND i.status='armed' AND i.creator IS NOT NULL AND
                    (i.channel IS NULL OR i.channel IN (?,?)) AND (i.sender IS NULL OR i.sender=?)"""
         args = (self.agent, *channels, audience.sender_scope())
         fts = " OR ".join('"' + term + '"' for term in sorted(terms))
@@ -253,7 +294,7 @@ class StandingIntentStore:
         if _unspaced(normalized):
             lanes.append(("", args))
         selected = []
-        with self._transaction(audience, now) as db:
+        with self._transaction(audience, now) as (db, now):
             if db is None:
                 return []
             remaining = 256
@@ -262,8 +303,9 @@ class StandingIntentStore:
                     query + clause + " ORDER BY i.created,i.id LIMIT ?", (*params, remaining)
                 ):
                     remaining -= 1
-                    record = _public(r)
-
+                    record = _match_candidate(r, audience)
+                    if record is None:
+                        continue
                     if not any(
                         _matches_keyword(k, normalized, terms) for k in record["triggerKeywords"]
                     ):
