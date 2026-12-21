@@ -22,10 +22,12 @@ from memory_remains.consolidation.daily_ingestion import (
     normalize_memory_day,
 )
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
-from memory_remains.consolidation.recall import record_short_term_recalls
+from memory_remains.consolidation.recall import contains_transcript_turn, record_short_term_recalls
+from memory_remains.consolidation.session_backfill import _contains_nested_turn
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.session_entry import (
     SessionEntry,
+    _default_strip_runtime_context,
     build_session_entry,
     matches_session_entry_prefix_hash,
     parse_jsonl_records,
@@ -317,7 +319,25 @@ def _collapse(text: str) -> str:
     return _WHITESPACE_RUN_RE.sub(" ", text)
 
 
+def _build_ingestion_entry(*, redact_text: Callable[[str], str] | None, **options: Any) -> SessionEntry:
+    """Filter the whole source message while its logical lines are still available."""
+    def strip_context(text: str) -> str:
+        visible = _default_strip_runtime_context(text)
+        return "" if contains_transcript_turn(visible) else visible
+
+    def redact(text: str) -> str:
+        assert redact_text is not None
+        masked = redact_text(text)
+        return "" if contains_transcript_turn(masked) else masked
+
+    return build_session_entry(
+        **options, strip_runtime_context=strip_context, redact_text=redact if redact_text is not None else None,
+    )
+
+
 def normalize_session_corpus_snippet(value: str) -> str:
+    if _contains_nested_turn(value):
+        return ""
     return truncate_utf16_safe(js_trim(_collapse(value)), SESSION_INGESTION_MAX_SNIPPET_CHARS)
 
 
@@ -358,7 +378,7 @@ def build_session_file_entry(
     seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
     mtime_ms = seconds * 1000 + nanos / 1e6
     options = source.build_options
-    entry = build_session_entry(
+    entry = _build_ingestion_entry(
         records=parse_jsonl_records(text),
         mtime_ms=mtime_ms,
         session_kind=options.get("sessionKind") or "unknown",
@@ -641,6 +661,10 @@ def append_session_corpus_lines(
     *, workspace_dir: str | Path, day: str, lines: Sequence[SessionIngestionCandidate]
 ) -> list[dict[str, Any]]:
     """``appendSessionCorpusLines``: add the day's rendered lines, return their search-result rows."""
+    lines = [
+        line for line in lines
+        if not _contains_nested_turn(line.snippet) and not _contains_nested_turn(line.rendered)
+    ]
     if not lines:
         return []
     relative = f"{SESSION_CORPUS_RELATIVE_DIR}/{day}.txt"

@@ -33,7 +33,7 @@ from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.llm_consolidation import hash_memory_content
 from memory_remains.consolidation.markers import format_promotion_marker
 from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
-from memory_remains.consolidation.recall import record_grounded_short_term_candidates
+from memory_remains.consolidation.recall import contains_transcript_turn, record_grounded_short_term_candidates
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 
 SESSION_BACKFILL_QUERY_PREFIX = "__dreaming_session_backfill__"
@@ -56,6 +56,11 @@ class SessionBackfillCandidate:
     provenance: Mapping[str, Any]
     # ``{"agentId", "sessionId", optional "sessionKey"}``.
     session_origin: Mapping[str, Any] | None = None
+
+
+def _contains_nested_turn(text: str) -> bool:
+    """Ignore the one speaker label added by the session renderer."""
+    return contains_transcript_turn(_ROLE_PREFIX_RE.sub("", text, count=1))
 
 
 def _json_stringify(value: Any) -> str:
@@ -123,6 +128,12 @@ def _plan_diary_entries(
 
     entries: list[dict[str, Any]] = []
     for day, candidates in days:
+        candidates = [
+            candidate for candidate in candidates
+            if not _contains_nested_turn(candidate.snippet) and not _contains_nested_turn(candidate.rendered)
+        ]
+        if not candidates:
+            continue
         body_lines: list[str] | None = None
         if rem_preview is not None:
             rel_path = f"memory/{day}.md"
@@ -183,6 +194,10 @@ def coalesce_backfill_claims(results: Sequence[Mapping[str, Any]]) -> list[dict[
     coalesced: list[dict[str, Any]] = []
     for result in results:
         snippet = js_trim(_ROLE_PREFIX_RE.sub("", str(result["snippet"]), count=1))
+        # Check before coalescing. An inline mention can otherwise supply
+        # the citation and text for a pasted turn with the same flat key.
+        if contains_transcript_turn(snippet):
+            continue
         key = _WHITESPACE_RUN_RE.sub(" ", snippet).lower()
         if not key:
             continue

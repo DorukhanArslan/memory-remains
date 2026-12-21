@@ -1,6 +1,8 @@
 # Backfill trusted session history
 
-Use `memory_remains.consolidation.execute_session_backfill_batch` to preview or import one bounded slice of history for a single agent. Existing installations keep their current scheduler, ingestion and retention behavior. Upgrading performs no migration and starts no import.
+Use `memory_remains.consolidation.execute_session_backfill_batch` to preview or import one bounded slice of history for a single agent. Existing installations keep their scheduler and retention settings. Upgrading performs no migration and starts no import.
+
+Session ingestion and backfill now check each message for pasted transcript turns before joining lines or wrapping long text. A message containing a separate line such as `> User: quoted text` is skipped as a whole, including in diary previews and grounded recall. Ordinary inline mentions remain eligible. This filter leaves the original transcript and ordinary session search unchanged. It does not remove older imports.
 
 ## Connect the host catalog
 

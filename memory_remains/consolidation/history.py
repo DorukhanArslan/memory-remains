@@ -23,7 +23,6 @@ from memory_remains.consolidation.origins import MemoryEntryOriginLedger, read_o
 from memory_remains.consolidation.store import memory_workspace_lock
 from memory_remains.session_artifacts import is_primary_session_transcript_file_name
 from memory_remains.session_entry import (
-    build_session_entry,
     is_cron_run_session_key,
     is_dreaming_narrative_session_store_key,
 )
@@ -220,8 +219,8 @@ def execute_session_backfill_batch(
                 raise SessionBackfillConflict("Transcript belongs to another session")
             if event.get("type") == "reset":
                 raise SessionBackfillConflict("Host must supply an authorized history slice across resets")
-        built = build_session_entry(
-            events,
+        built = ingestion._build_ingestion_entry(
+            events=events,
             mtime_ms=transcript.mtime_ms,
             session_kind="interactive",
             session_key=entry.session_key,
