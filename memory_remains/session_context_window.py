@@ -88,29 +88,30 @@ def _iter_reset_kept_entries(
         for occurrence in frame.occurrences
         if occurrence.source_result_index is not None
     }
-    placed: set[str] | None = None
-    hidden: set[int] = set()
+    # Validate the original rows together. Hydrating one of them in place must
+    # never legitimize a mixed marker or reassign another result.
+    pending = {
+        index: entry.get("id")
+        for index, entry in enumerate(rows)
+        if _is_pending_result(entry["message"])
+    }
+    placed = _placed_results(entries, branch) if pending else set()
+    hidden = {
+        index for index, key in pending.items() if not isinstance(key, str) or key not in placed
+    }
     for index, entry in enumerate(rows):
-        message = entry["message"]
-        role = message.get("role")
+        if index in hidden:
+            continue
+        role = entry["message"].get("role")
         if role == "toolResult":
             if index not in owners or owners[index] in hidden:
                 continue
         elif role not in ("user", "assistant"):
             continue
-        pending_id = None
-        if _is_pending_result(message):
-            if placed is None:
-                placed = _placed_results(entries, branch)
-            pending_id = entry.get("id")
-            if not isinstance(pending_id, str) or pending_id not in placed:
-                hidden.add(index)
-                continue
         if read_entry is not None:
-            # Snapshot the selected identity before hydration can change it in place.
             entry = read_entry(entry)
             if _is_pending_result(entry.get("message")) and (
-                pending_id is None or entry.get("id") != pending_id
+                index not in pending or entry.get("id") != pending[index]
             ):
                 hidden.add(index)
                 continue
