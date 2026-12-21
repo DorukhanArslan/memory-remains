@@ -417,8 +417,8 @@ class HostKit:
 
         ``initialize_agent_workspace`` with the kit's layout, templates and seed setting:
         upstream runs ``ensureAgentWorkspace`` on every reply
-        (src/auto-reply/reply/get-reply.ts:443-448), which is where BOOTSTRAP.md is reconciled
-        away once setup evidence appears.
+        (src/auto-reply/reply/get-reply.ts:443-448), which is where BOOTSTRAP.md is retired only
+        when setup evidence appears and the original template is unchanged.
         """
         return initialize_agent_workspace(
             self._root,
@@ -466,7 +466,7 @@ class HostKit:
         if audience.provider != "webchat" and not audience.conversation_id:
             return ""
         try:
-            return render_standing_intents(self._intents.match(user_text, audience, self._clock()))
+            return render_standing_intents(self._intents.match(user_text, audience, self._clock))
         except (OSError, sqlite3.Error, ValueError):
             _log.warning("Standing intent matching failed for the current turn", exc_info=True)
             return ""

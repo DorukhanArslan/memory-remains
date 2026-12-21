@@ -140,7 +140,7 @@ def test_recent_content_keeps_user_and_assistant_text(tmp_path: Path):
     )
 
 
-def test_recent_content_takes_the_first_text_block(tmp_path: Path):
+def test_recent_content_keeps_text_after_thinking_block(tmp_path: Path):
     session = _write_jsonl(
         tmp_path / "session.jsonl",
         _row(

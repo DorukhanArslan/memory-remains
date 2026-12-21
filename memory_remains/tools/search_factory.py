@@ -13,13 +13,12 @@ from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING, Any
 
-from memory_remains.bootstrap._js import js_json_stringify
 from memory_remains.cancellation import CancellationSignal
 from memory_remains.config import MemoryConfig
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.supplements import MemoryCorpusSupplement
-from memory_remains.tools.common import MemoryToolError, as_tool_params_record
+from memory_remains.tools.common import MemoryToolError, as_tool_params_record, memory_tool_json_result
 from memory_remains.tools.deadline import MemoryToolDeadlineContext
 from memory_remains.tools.memory_search import (
     MEMORY_SEARCH_UNAVAILABLE_REASON,
@@ -55,12 +54,8 @@ def prepare_memory_search_arguments(params: object) -> object:
     return normalized
 
 
-def serialize_search_tool_result(
-    payload: Any) -> dict[str, Any]:
-    """Serialize the registered tool's result without changing its original details."""
-    indent = None
-    return {"content": [{"type": "text", "text": js_json_stringify(payload, indent=indent)}],
-            "details": payload}
+def serialize_search_tool_result(payload: Any) -> dict[str, Any]:
+    return memory_tool_json_result(payload)
 
 
 def _enabled(context: MemorySearchToolContext) -> bool:

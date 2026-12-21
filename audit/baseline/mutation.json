@@ -1,0 +1,122 @@
+{
+  "previous": {
+    "id": "2026-12-19T221000Z-d51d9a60-ba32dcf0",
+    "inputs": {
+      "context": "9047858b6fef7648f91b3305cbae81e2f0ec4d605628d85d2afd04c667ad7ed7",
+      "python": "3774f02ed1d8dad3722ec5ef3059b86b5a25b9ee131ff98a1fdd647791cf52ab",
+      "upstream": "e807e7739178302fb4c9bcf028ae1fd9ab978c244d951f9e02eec5f3d0a405fa",
+      "upstreamTree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e"
+    },
+    "reused": false,
+    "evidenceHash": "4276b579c2a16d04b5032d0247b5a920fb31498742d9ce47a76db4427c0c7c68",
+    "result": "INCOMPLETE_CANDIDATE",
+    "counts": {
+      "MATCH": 284,
+      "OPEN": 56
+    },
+    "case": "MATCH"
+  },
+  "current": {
+    "id": "2026-12-19T221411Z-d51d9a60-ba32dcf0",
+    "inputs": {
+      "context": "d905574d9969a49a0d65e7150f7e6a369b842914253f676ee001d07f7ffaab05",
+      "python": "3774f02ed1d8dad3722ec5ef3059b86b5a25b9ee131ff98a1fdd647791cf52ab",
+      "upstream": "e807e7739178302fb4c9bcf028ae1fd9ab978c244d951f9e02eec5f3d0a405fa",
+      "upstreamTree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e"
+    },
+    "reused": false,
+    "evidenceHash": "fd1357e12de1056e6343eff08434fe0781bc485795f9c131053233fb1363ef06",
+    "result": "NEW_DIFFERENCE",
+    "counts": {
+      "MATCH": 283,
+      "OPEN": 56,
+      "REGRESSION": 1
+    },
+    "case": "REGRESSION"
+  },
+  "change": "An isolated checkout changes only the Python observation adapter. For artifact-path and the MEMORY.md input, return the constant controlled observation change before calling the product.",
+  "exit": 1,
+  "case": {
+    "contract": "artifact-path",
+    "error": null,
+    "id": "artifact-path/root",
+    "input": "MEMORY.md",
+    "python": "controlled observation change",
+    "status": "MISMATCH",
+    "upstream": "MEMORY.md"
+  },
+  "planned": {
+    "previous-upstream": {
+      "artifact-path": "runtime, contract, fixture, tooling or external inputs changed",
+      "bm25": "runtime, contract, fixture, tooling or external inputs changed",
+      "budget": "runtime, contract, fixture, tooling or external inputs changed",
+      "chunks": "runtime, contract, fixture, tooling or external inputs changed",
+      "citations": "runtime, contract, fixture, tooling or external inputs changed",
+      "claim": "runtime, contract, fixture, tooling or external inputs changed",
+      "contamination": "runtime, contract, fixture, tooling or external inputs changed",
+      "corpus-outcomes": "runtime, contract, fixture, tooling or external inputs changed",
+      "corpus-path": "runtime, contract, fixture, tooling or external inputs changed",
+      "dream-dedupe": "runtime, contract, fixture, tooling or external inputs changed",
+      "dream-policy": "runtime, contract, fixture, tooling or external inputs changed",
+      "embedding-bytes": "runtime, contract, fixture, tooling or external inputs changed",
+      "embedding-order": "runtime, contract, fixture, tooling or external inputs changed",
+      "embedding-split": "runtime, contract, fixture, tooling or external inputs changed",
+      "flush-cycle": "runtime, contract, fixture, tooling or external inputs changed",
+      "flush-plan": "runtime, contract, fixture, tooling or external inputs changed",
+      "forget": "runtime, contract, fixture, tooling or external inputs changed",
+      "fts-tokens": "runtime, contract, fixture, tooling or external inputs changed",
+      "get-definition": "runtime, contract, fixture, tooling or external inputs changed",
+      "hybrid": "runtime, contract, fixture, tooling or external inputs changed",
+      "intent-expiry": "runtime, contract, fixture, tooling or external inputs changed",
+      "intent-match": "runtime, contract, fixture, tooling or external inputs changed",
+      "keywords": "runtime, contract, fixture, tooling or external inputs changed",
+      "origin": "runtime, contract, fixture, tooling or external inputs changed",
+      "presentation": "runtime, contract, fixture, tooling or external inputs changed",
+      "promotion-text": "runtime, contract, fixture, tooling or external inputs changed",
+      "recall-path": "runtime, contract, fixture, tooling or external inputs changed",
+      "recall-prompt": "runtime, contract, fixture, tooling or external inputs changed",
+      "reset": "runtime, contract, fixture, tooling or external inputs changed",
+      "search-arguments": "runtime, contract, fixture, tooling or external inputs changed",
+      "search-definition": "runtime, contract, fixture, tooling or external inputs changed",
+      "search-unavailable": "runtime, contract, fixture, tooling or external inputs changed",
+      "session-text": "runtime, contract, fixture, tooling or external inputs changed",
+      "timestamp": "runtime, contract, fixture, tooling or external inputs changed"
+    },
+    "previous-python": {
+      "artifact-path": "runtime, contract, fixture, tooling or external inputs changed",
+      "bm25": "runtime, contract, fixture, tooling or external inputs changed",
+      "budget": "runtime, contract, fixture, tooling or external inputs changed",
+      "chunks": "runtime, contract, fixture, tooling or external inputs changed",
+      "citations": "runtime, contract, fixture, tooling or external inputs changed",
+      "claim": "runtime, contract, fixture, tooling or external inputs changed",
+      "contamination": "runtime, contract, fixture, tooling or external inputs changed",
+      "corpus-outcomes": "runtime, contract, fixture, tooling or external inputs changed",
+      "corpus-path": "runtime, contract, fixture, tooling or external inputs changed",
+      "dream-dedupe": "runtime, contract, fixture, tooling or external inputs changed",
+      "dream-policy": "runtime, contract, fixture, tooling or external inputs changed",
+      "embedding-bytes": "runtime, contract, fixture, tooling or external inputs changed",
+      "embedding-order": "runtime, contract, fixture, tooling or external inputs changed",
+      "embedding-split": "runtime, contract, fixture, tooling or external inputs changed",
+      "flush-cycle": "runtime, contract, fixture, tooling or external inputs changed",
+      "flush-plan": "runtime, contract, fixture, tooling or external inputs changed",
+      "forget": "runtime, contract, fixture, tooling or external inputs changed",
+      "fts-tokens": "runtime, contract, fixture, tooling or external inputs changed",
+      "get-definition": "runtime, contract, fixture, tooling or external inputs changed",
+      "hybrid": "runtime, contract, fixture, tooling or external inputs changed",
+      "intent-expiry": "runtime, contract, fixture, tooling or external inputs changed",
+      "intent-match": "runtime, contract, fixture, tooling or external inputs changed",
+      "keywords": "runtime, contract, fixture, tooling or external inputs changed",
+      "origin": "runtime, contract, fixture, tooling or external inputs changed",
+      "presentation": "runtime, contract, fixture, tooling or external inputs changed",
+      "promotion-text": "runtime, contract, fixture, tooling or external inputs changed",
+      "recall-path": "runtime, contract, fixture, tooling or external inputs changed",
+      "recall-prompt": "runtime, contract, fixture, tooling or external inputs changed",
+      "reset": "runtime, contract, fixture, tooling or external inputs changed",
+      "search-arguments": "runtime, contract, fixture, tooling or external inputs changed",
+      "search-definition": "runtime, contract, fixture, tooling or external inputs changed",
+      "search-unavailable": "runtime, contract, fixture, tooling or external inputs changed",
+      "session-text": "runtime, contract, fixture, tooling or external inputs changed",
+      "timestamp": "runtime, contract, fixture, tooling or external inputs changed"
+    }
+  }
+}

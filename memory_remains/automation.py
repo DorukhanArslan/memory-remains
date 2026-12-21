@@ -60,7 +60,7 @@ from memory_remains._heartbeat_constants import (
 )
 from memory_remains.automation_reply import AutomationReply
 from memory_remains.bootstrap._js import js_json_stringify, js_trim, locale_sort_key
-from memory_remains.heartbeat import HeartbeatScheduledTask
+from memory_remains.heartbeat import HeartbeatScheduledTask, parse_duration_ms
 from memory_remains.heartbeat_scratch import (
     HeartbeatMonitorOwner,
     HeartbeatMonitorScratch,
@@ -491,11 +491,158 @@ def record_automation_job_run(
     return replace(ran, next_run_at_ms=next_at)
 
 
+def _schedule_identity(job: AutomationJob) -> tuple:
+    """Compare persisted timer inputs as in src/cron/schedule-identity.ts."""
+    from memory_remains.automation_schedule import _explicit_stagger
+
+    schedule = job.calendar_schedule
+    if schedule is None:
+        return "every", job.every_ms, job.anchor_ms
+
+    def text(key: str) -> str:
+        value = schedule.get(key)
+        return js_trim(value) if isinstance(value, str) else ""
+
+    if schedule.get("kind") == "at":
+        return "at", text("at")
+    return "cron", text("expr"), text("tz"), _explicit_stagger(schedule.get("staggerMs"))
+
+
+def _pacing_bounds(pacing: object) -> tuple[int | None, int | None] | None:
+    if not isinstance(pacing, dict):
+        return None
+
+    def bound(key: str) -> int | None:
+        value = pacing.get(key)
+        return parse_duration_ms(value) if isinstance(value, str) and js_trim(value) else None
+
+    try:
+        low, high = bound("min"), bound("max")
+    except ValueError:
+        return None
+    if low == 0 or high == 0 or (low is not None and high is not None and low > high):
+        return None
+    return (low, high) if low is not None or high is not None else None
+
+
+def _same_pacing(previous: object, current: object) -> bool:
+    if previous == current:
+        return True
+    bounds = _pacing_bounds(previous)
+    return bounds is not None and bounds == _pacing_bounds(current)
+
+
+def _owns_claimed_slot(claim: AutomationJob, current: AutomationJob) -> bool:
+    """An in-flight reschedule owns its replacement slot, even at the same time."""
+    return (
+        current.enabled == claim.enabled
+        and current.next_run_at_ms == claim.next_run_at_ms
+        and _schedule_identity(current) == _schedule_identity(claim)
+        and _same_pacing(claim.options.get("pacing"), current.options.get("pacing"))
+        and (current.options.get("trigger") is None) == (claim.options.get("trigger") is None)
+        and current.runtime_state.get("runningScheduleChangeId") is None
+        and current.runtime_state.get("scheduleActivatedAtMs") == claim.runtime_state.get("scheduleActivatedAtMs")
+    )
+
+
+def _settle_edited_job(
+    current: AutomationJob, completed: AutomationJob, *, owns_slot: bool,
+) -> AutomationJob:
+    """Keep the operator's edits while recording the finished invocation."""
+    state = dict(current.runtime_state)
+    for key in (
+        "runningReceiptId", "runningReceiptSessionKey", "heartbeatWorker", "runningMonitorGeneration",
+        "runningScheduleChangeId", "lastError", "lastErrorReason", "lastDiagnostics", "lastDiagnosticSummary",
+        "lastDelivered", "lastDeliveryError", "deliverySuppressionReason", "failureAlertIncident", "lastFailureAlertAtMs",
+    ):
+        state.pop(key, None)
+    state.update({key: val for key, val in completed.runtime_state.items()
+                  if key.startswith(("last", "consecutive")) or key in {"failureAlertIncident", "deliverySuppressionReason"}})
+    if owns_slot:
+        for key in ("startupCatchupAtMs", "admissionDeferred", "forcePreservedNextRunAtMs", "pacedNextRunAtMs"):
+            state.pop(key, None)
+            if key in completed.runtime_state:
+                state[key] = completed.runtime_state[key]
+    return replace(
+        current, running_at_ms=None, last_run_at_ms=completed.last_run_at_ms,
+        updated_at_ms=completed.updated_at_ms, runtime_state=state,
+        enabled=completed.enabled if owns_slot else current.enabled,
+        next_run_at_ms=completed.next_run_at_ms if owns_slot else current.next_run_at_ms,
+    )
+
+
 # --- store interface and default file-backed store ---------------------------------------------
 
 
 class AutomationJobConflictError(RuntimeError):
     """A job definition changed during a proposed task migration."""
+
+
+def _same_job_json(left: Any, right: Any) -> bool:
+    """Compare all stored fields. JSON true and false are distinct from 1 and 0."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_job_json(value, right[k]) for k, value in left.items())
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(_same_job_json(a, b) for a, b in zip(left, right, strict=True))
+    return isinstance(left, bool) == isinstance(right, bool) and left == right
+
+
+def _check_expected_jobs(
+    stored: list, jobs: Sequence[AutomationJob], expected: Sequence[tuple[AutomationJob | None, AutomationJob]],
+    removed: set[str],
+) -> None:
+    """Bind each conditional write to the same stored job checked under the lock."""
+    writes = {}
+    for job in jobs:
+        if job.id in writes:
+            raise AutomationJobConflictError(job.id)
+        writes[job.id] = job
+
+    checked = set()
+    declarations = set()
+    for previous, proposed in expected:
+        ident, key = proposed.id, proposed.declaration_key
+        if ident in checked or ident in removed:
+            raise AutomationJobConflictError(ident)
+        checked.add(ident)
+        if key is not None:
+            if not isinstance(key, str) or key in declarations:
+                raise AutomationJobConflictError(ident)
+            declarations.add(key)
+
+        # A migration can verify unchanged rows without writing them again.
+        normalized = _persisted_job(proposed)
+        actual = writes.pop(ident, previous)
+        if normalized is None or actual is None or actual != normalized:
+            raise AutomationJobConflictError(ident)
+        encoded = normalized.to_json()
+        if not _same_job_json(actual.to_json(), encoded):
+            raise AutomationJobConflictError(ident)
+        if encoded.get("agentId", "main") != proposed.agent_id or encoded.get("declarationKey") != key:
+            raise AutomationJobConflictError(ident)
+        kind = encoded["payload"].get("kind")
+        if kind not in ("agentTurn", "systemEvent") or (kind == "systemEvent" and proposed.session_target != "main"):
+            raise AutomationJobConflictError(ident)
+
+        # Ordinary jobs have no declaration. Only an explicit key participates
+        # in the additional uniqueness check for legacy migrations.
+        matches = [
+            row for row in stored if isinstance(row, dict)
+            and (row.get("id") == ident or (key is not None and row.get("declarationKey") == key))
+        ]
+        if previous is None:
+            if matches:
+                raise AutomationJobConflictError(ident)
+            continue
+        if (previous.id != ident or previous.agent_id != proposed.agent_id
+                or previous.declaration_key != key or len(matches) != 1):
+            raise AutomationJobConflictError(ident)
+        # Parsing the stored job first would hide unmapped payload or schedule
+        # fields. Refuse to rewrite a snapshot that cannot round-trip completely.
+        if not _same_job_json(matches[0], previous.to_json()):
+            raise AutomationJobConflictError(ident)
+    if writes:
+        raise AutomationJobConflictError(next(iter(writes)))
 
 
 class AutomationStore(HeartbeatScratchStore, Protocol):
@@ -1118,31 +1265,24 @@ class FileAutomationStore:
                     candidate = current.options.get("sessionKey")
                     if isinstance(candidate, str) and current.session_target == f"session:{candidate}":
                         session_key = candidate
+                # A metadata edit during a callback leaves this occurrence due
+                # until its receipt advances the original schedule.
+                unchanged = current == claim
+                owns_slot = unchanged or _owns_claimed_slot(claim, current)
+                if not unchanged:
+                    completed = _settle_edited_job(current, completed, owns_slot=owns_slot)
                 if (session_key is not None and current.running_at_ms is not None and completed.updated_at_ms is not None
                         and completed.runtime_state.get("lastRunStatus") in {"ok", "skipped", "error"}):
                     self._append_session_run(data, current, completed, session_key, receipt, reply=reply)
-                if current == claim:
-                    if ((current.calendar_schedule or {}).get("kind") == "at"
-                            and current.options.get("deleteAfterRun") is True and not completed.enabled
-                            and completed.runtime_state.get("lastRunStatus") == "ok"):
-                        del data["jobs"][index]
-                        data.get("heartbeatSchedules", {}).pop(current.id, None)
-                    else:
-                        data["jobs"][index] = completed.to_json()
+                if (owns_slot and (current.calendar_schedule or {}).get("kind") == "at"
+                        and current.options.get("deleteAfterRun") is True and not completed.enabled
+                        and completed.runtime_state.get("lastRunStatus") == "ok"):
+                    del data["jobs"][index]
+                    data.get("heartbeatSchedules", {}).pop(current.id, None)
                 else:
-                    # The latest edit still owns the future slot. Merge only
-                    # the finished invocation's outcome and release our reservation.
-                    state = dict(current.runtime_state)
-                    for key in ("runningReceiptId", "runningReceiptSessionKey", "heartbeatWorker", "runningMonitorGeneration", "lastError", "lastDelivered", "lastDeliveryError",
-                                "deliverySuppressionReason", "failureAlertIncident"):
-                        state.pop(key, None)
-                    state.update({key: val for key, val in completed.runtime_state.items()
-                                  if key.startswith(("last", "consecutive")) or key in {"failureAlertIncident", "deliverySuppressionReason"}})
-                    data["jobs"][index] = replace(current, running_at_ms=None,
-                        last_run_at_ms=completed.last_run_at_ms, updated_at_ms=completed.updated_at_ms,
-                        runtime_state=state).to_json()
+                    data["jobs"][index] = completed.to_json()
                 self._save(data)
-                return current == claim
+                return unchanged
             return False
 
     def save_jobs(
@@ -1167,6 +1307,14 @@ class FileAutomationStore:
         returned. Jobs are stored as :func:`assert_automation_jobs_can_persist` normalizes them;
         a job it refuses raises ``ValueError`` before anything is written (upstream's cron
         store runs ``assertCronStoreCanPersist`` on every save).
+
+        A nonempty ``expected_jobs`` guards every upsert with a pair of
+        (previous snapshot or None for creation, proposed job). Unchanged
+        pairs may be omitted from ``jobs``. Keep the ID, agent and declaration
+        of an existing job. Include the full stored row in the snapshot.
+        Use ``agentTurn`` for session targets. A ``systemEvent`` requires
+        the main session. A conflict or an unrepresented field raises ``AutomationJobConflictError``
+        and leaves both the store and scratch unchanged.
 
         For an owned scratch commit, ``scratch_job_id`` and
         ``scratch_owner_generation`` retain a writer's captured owner. Removing
@@ -1197,18 +1345,10 @@ class FileAutomationStore:
                     self._put_scratch(data, scratch_agent_id, new_state)
                 if not result.ok:
                     return result
-            for previous, proposed in expected_jobs:
-                matches = [row for row in data["jobs"] if isinstance(row, dict)
-                           and row.get("declarationKey") == proposed.declaration_key]
-                if previous is None:
-                    conflict = bool(matches) or any(isinstance(row, dict) and row.get("id") == proposed.id
-                                                    for row in data["jobs"])
-                else:
-                    conflict = len(matches) != 1 or AutomationJob.from_json(matches[0]) != previous
-                if conflict:
-                    raise AutomationJobConflictError(proposed.id)
-            by_id = {job.id: job for job in jobs}
             removed = set(remove)
+            if expected_jobs:
+                _check_expected_jobs(data["jobs"], jobs, expected_jobs, removed)
+            by_id = {job.id: job for job in jobs}
             for job_id in removed:
                 data.get("heartbeatSchedules", {}).pop(job_id, None)
             if self._owned(data):

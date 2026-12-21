@@ -105,13 +105,13 @@ def test_watching_requires_both_the_policy_and_the_memory_source(tmp_path, sourc
 def test_default_keyword_tokenizer_survives_an_external_index_location_and_reopen(tmp_path):
     root = tmp_path / "workspace"
     root.mkdir()
-    (root / "MEMORY.md").write_text("本周会议安排明天公布\n", encoding="utf-8")
+    (root / "MEMORY.md").write_text("\u672c\u5468\u4f1a\u8bae\u5b89\u6392\u660e\u5929\u516c\u5e03\n", encoding="utf-8")
     config = MemoryConfig(root, store_path=tmp_path / "host" / "archive.db")
     for build in (True, False):
         with Memory.from_workspace(root, config=config, initialize=False, reindex=build) as memory:
             assert memory.store.read_index_meta()["ftsTokenizer"] == "unicode61"
-            assert memory.search("本周会议安排明天公布", min_score=0)["results"]
-            assert not memory.search("会议安排", min_score=0)["results"]
+            assert memory.search("\u672c\u5468\u4f1a\u8bae\u5b89\u6392\u660e\u5929\u516c\u5e03", min_score=0)["results"]
+            assert not memory.search("\u4f1a\u8bae\u5b89\u6392", min_score=0)["results"]
     assert config.store_path.read_bytes().startswith(b"SQLite format 3\x00")
 
 

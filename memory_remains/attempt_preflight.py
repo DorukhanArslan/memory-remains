@@ -415,9 +415,10 @@ def handle_attempt_mid_turn_precheck(
 
     ``truncate_tool_results(context_window_tokens, max_chars_override)`` is the host's persisted
     truncation (``truncateOversizedToolResultsInSessionManager``, whose Python counterpart is
-    :func:`memory_remains.preemptive_compaction.truncate_oversized_tool_results_in_session_file`) and
-    returns an object with ``truncated``, ``truncated_count`` and ``reason``. After a successful
-    truncation the rebuilt context (``build_session_context_messages`` then
+    :func:`memory_remains.preemptive_compaction.truncate_oversized_tool_results_in_session_file`
+    with ``preserve_sent_tool_results=True``). The callback returns an object with
+    ``truncated``, ``truncated_count`` and ``reason``. After a successful truncation the
+    rebuilt context (``build_session_context_messages`` then
     ``sanitize_compaction_replay_messages``) goes to ``replace_session_messages``.
     """
 

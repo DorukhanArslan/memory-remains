@@ -1,0 +1,1227 @@
+{
+  "sdk": {
+    "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "tree": "fe7c9774378de322eef4221e96c4cd3450100909",
+    "comparisonTree": "0fe5e269d83f68cc3760b5a5597a642cc6e548e7"
+  },
+  "target": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "archive": "d47254724413848ada25667f55b98d4e6ae4c68d",
+  "privacyWitness": {
+    "openclaw": {
+      "observedAllOriginalMessages": true,
+      "firstSyntheticValueRetainedInContent": true
+    },
+    "sdk": {
+      "observedAllOriginalMessages": true,
+      "firstSyntheticValueRetainedInContent": false
+    },
+    "sdkCompat": {
+      "observedAllOriginalMessages": true,
+      "firstSyntheticValueRetainedInContent": false
+    }
+  },
+  "python": "3.12.14",
+  "driverSha256": {
+    "transcripts.py": "0a03e5e4d57cdda99ea4753535c2654128b32c2d0760f7551781e2c5fac32a6d",
+    "transcripts.mjs": "a68e5d8b753d9f92901ed8302ed65907207079fcdb8f189f3889e25ab5c59015",
+    "archive.py": "ac6723ef4c0bb5be6d34600dbb15fcfbf40d821c8a05287fd2a45be9c31dfd3a"
+  },
+  "totals": {
+    "sdk": {
+      "matched": 78,
+      "mismatched": 1
+    },
+    "sdkCompat": {
+      "matched": 78,
+      "mismatched": 1
+    }
+  },
+  "observations": {
+    "session-projection-legacy-corpus-00": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "0a23b1d730f77de4c07865407fe3429a28f8f90abe5c54193845186eb653d9dc",
+        "openclaw": "9a2bc26a6a147bd2d627ec38a69560011ecbc609bfaf3314acf9f5867b3727d0",
+        "sdk": "9a2bc26a6a147bd2d627ec38a69560011ecbc609bfaf3314acf9f5867b3727d0",
+        "sdkCompat": "9a2bc26a6a147bd2d627ec38a69560011ecbc609bfaf3314acf9f5867b3727d0"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-01": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "f5653ea351e3e31cbdf0dceb1b864ae631d1dcff53d84d6b7f5c04aa5ec88db2",
+        "openclaw": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda",
+        "sdk": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda",
+        "sdkCompat": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-02": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "42480cbd38ae84aeb21472fb97e8b23375207b2ce52086e877df1e5aed44ca42",
+        "openclaw": "7f4a1acc26b9be8280d4e801f185fb22f47d89f1815d4e6da9966a1f9fa58281",
+        "sdk": "7f4a1acc26b9be8280d4e801f185fb22f47d89f1815d4e6da9966a1f9fa58281",
+        "sdkCompat": "7f4a1acc26b9be8280d4e801f185fb22f47d89f1815d4e6da9966a1f9fa58281"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-03": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "15dea72e7f798193995204b0fc8edb9a99a373101b5d0d908796a4dade24ad75",
+        "openclaw": "a3983b5fd0140d22aaca1aee75b52ed2d83e0d86a605ec190d442bd65505d536",
+        "sdk": "a3983b5fd0140d22aaca1aee75b52ed2d83e0d86a605ec190d442bd65505d536",
+        "sdkCompat": "a3983b5fd0140d22aaca1aee75b52ed2d83e0d86a605ec190d442bd65505d536"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-04": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "be1daf77cd96d78fcd20b71615582867705de1e2ec46c3a8712b646a62a54374",
+        "openclaw": "14815be14f18b980bd03b8111c1116616740008872cb27b6854e40bb87f17173",
+        "sdk": "3dc7fc6aea2fce64a6ccf3c6a43a7209061cb690a903fcb92fff80b7d1fcc9d0",
+        "sdkCompat": "3dc7fc6aea2fce64a6ccf3c6a43a7209061cb690a903fcb92fff80b7d1fcc9d0"
+      },
+      "differences": {
+        "sdk": [
+          "entry.content",
+          "entry.hash"
+        ],
+        "sdkCompat": [
+          "entry.content",
+          "entry.hash"
+        ]
+      }
+    },
+    "session-projection-legacy-corpus-05": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "62b8c3c645c4cd82607c75ee26a296b6975382a67e01c0efb4734648d3c4f029",
+        "openclaw": "7ae84ca0f7b912d3bc3af755cd75965b43c6ec43cea5255d40f5b59e45f08fe1",
+        "sdk": "7ae84ca0f7b912d3bc3af755cd75965b43c6ec43cea5255d40f5b59e45f08fe1",
+        "sdkCompat": "7ae84ca0f7b912d3bc3af755cd75965b43c6ec43cea5255d40f5b59e45f08fe1"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-06": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "baefe4623c7d958a968c9a3fe9c794fa21d68f8ab6b48baef8c803153f00e4ae",
+        "openclaw": "cf7fb5b98b204930ace16ac6a4308891791642b04f120b2830f882851c958ff8",
+        "sdk": "cf7fb5b98b204930ace16ac6a4308891791642b04f120b2830f882851c958ff8",
+        "sdkCompat": "cf7fb5b98b204930ace16ac6a4308891791642b04f120b2830f882851c958ff8"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-07": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "d10d9c78da7e2921fc20cbbf96b2631b13a3ca354b966f2b6c188700077bcfd8",
+        "openclaw": "ebe8a33643e8f31244dc0aef0a59a6d1225836789cf176d57d8bb0acca249972",
+        "sdk": "ebe8a33643e8f31244dc0aef0a59a6d1225836789cf176d57d8bb0acca249972",
+        "sdkCompat": "ebe8a33643e8f31244dc0aef0a59a6d1225836789cf176d57d8bb0acca249972"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-08": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "e4cbfebfeccf1c069e18274c5b8f7aa044306191577ce167aaa65c8e6cfb1e27",
+        "openclaw": "02dfc4d0cc7f2297cf1a8780e2db5e9abad62bc44d0d7e39000aaef60decfd5a",
+        "sdk": "02dfc4d0cc7f2297cf1a8780e2db5e9abad62bc44d0d7e39000aaef60decfd5a",
+        "sdkCompat": "02dfc4d0cc7f2297cf1a8780e2db5e9abad62bc44d0d7e39000aaef60decfd5a"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-09": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "3ed3b592394c158b477a4de70a8f4453322a1ea247f0049bed41b1f7cd819253",
+        "openclaw": "378469edf03a228af55d259c5dc1997b01ec31cb070cc06465bbc38bed58087a",
+        "sdk": "378469edf03a228af55d259c5dc1997b01ec31cb070cc06465bbc38bed58087a",
+        "sdkCompat": "378469edf03a228af55d259c5dc1997b01ec31cb070cc06465bbc38bed58087a"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-10": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "c32425b48c90b0b3fb43b040acef2574f19ffae1f44fa4f6e56007578c863c6f",
+        "openclaw": "a2671e6c7ff0996515b5e0f5f42a7ff263fe335642347190f12fda02ee2f0021",
+        "sdk": "a2671e6c7ff0996515b5e0f5f42a7ff263fe335642347190f12fda02ee2f0021",
+        "sdkCompat": "a2671e6c7ff0996515b5e0f5f42a7ff263fe335642347190f12fda02ee2f0021"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-11": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "f4176f9ad3c66be5f642b1801af4bc4266b7697290d190cf0e2b4bd90a8883fa",
+        "openclaw": "6d11684959bbe758b50d9aad5289316a675d6c2e91fc7912c39530a4abd67122",
+        "sdk": "6d11684959bbe758b50d9aad5289316a675d6c2e91fc7912c39530a4abd67122",
+        "sdkCompat": "6d11684959bbe758b50d9aad5289316a675d6c2e91fc7912c39530a4abd67122"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-12": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "f059a441e8c96db6a13606893a747cbd77e2e8024a7c393aacc9276ea48aa2a9",
+        "openclaw": "bbc4f09f6d7d50a52e2fb9116125e330892bee9bac13212f0eb6b07046d4e401",
+        "sdk": "bbc4f09f6d7d50a52e2fb9116125e330892bee9bac13212f0eb6b07046d4e401",
+        "sdkCompat": "bbc4f09f6d7d50a52e2fb9116125e330892bee9bac13212f0eb6b07046d4e401"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-13": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "a2a7c15600cc7193d480da7401c4e74ab0b6716e8ad38fb577cd56fd631095a7",
+        "openclaw": "7e30f3569cb13bc218bc60164e95d067887abd45bbad07b4801368b122aa969b",
+        "sdk": "7e30f3569cb13bc218bc60164e95d067887abd45bbad07b4801368b122aa969b",
+        "sdkCompat": "7e30f3569cb13bc218bc60164e95d067887abd45bbad07b4801368b122aa969b"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-corpus-14": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "c51fcfa7fb991c8226ae8132a0b48ab531b7add3f88db300249271003f8de139",
+        "openclaw": "89c010d78633259cd33112f9026fdec486d2ad2e23625f9923b3ae5328a6b5a2",
+        "sdk": "89c010d78633259cd33112f9026fdec486d2ad2e23625f9923b3ae5328a6b5a2",
+        "sdkCompat": "89c010d78633259cd33112f9026fdec486d2ad2e23625f9923b3ae5328a6b5a2"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-30": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "98ce544f15661ee2256e68e3849de8c218850582e74c40f06293461cc9c28520",
+        "openclaw": "24017724aeac3b3598e95c3bfef1d2591ba6a1be5926562941381fb3d4853525",
+        "sdk": "24017724aeac3b3598e95c3bfef1d2591ba6a1be5926562941381fb3d4853525",
+        "sdkCompat": "24017724aeac3b3598e95c3bfef1d2591ba6a1be5926562941381fb3d4853525"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-31": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "9e716c951e66045297ee2800c28edbfa48ab520bed1306e3aa699f4c6865bf87",
+        "openclaw": "43476d7d2de68592699c01662ca70368088f6ea633a5443bed8906adb5487f04",
+        "sdk": "43476d7d2de68592699c01662ca70368088f6ea633a5443bed8906adb5487f04",
+        "sdkCompat": "43476d7d2de68592699c01662ca70368088f6ea633a5443bed8906adb5487f04"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-32": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "716b3f1f70c242cb52dce3f6f64adf3cb4686ed6fa2a73272762aa6aff096c3f",
+        "openclaw": "07957e32c3aca8b5b4f554a3763630665a0ac650b0838786a9193b26b4835e18",
+        "sdk": "07957e32c3aca8b5b4f554a3763630665a0ac650b0838786a9193b26b4835e18",
+        "sdkCompat": "07957e32c3aca8b5b4f554a3763630665a0ac650b0838786a9193b26b4835e18"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-33": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "9f87e5ae957203702ab11ce1d8be09aa4c7e2d3e7001d772ab4d9d722c11e7ff",
+        "openclaw": "d5c8d2189b4713d2510392133901bcbddf4684b90231907f2c4390bd626f80d5",
+        "sdk": "d5c8d2189b4713d2510392133901bcbddf4684b90231907f2c4390bd626f80d5",
+        "sdkCompat": "d5c8d2189b4713d2510392133901bcbddf4684b90231907f2c4390bd626f80d5"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-34": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "37ea792fb9ef8b02b1c656a42b3cafadb87bb0ac58ae670a643568a5535c037d",
+        "openclaw": "9e85a4570ab9c97075c2c25750299b161e68716083283598f964d47b71613bb0",
+        "sdk": "9e85a4570ab9c97075c2c25750299b161e68716083283598f964d47b71613bb0",
+        "sdkCompat": "9e85a4570ab9c97075c2c25750299b161e68716083283598f964d47b71613bb0"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-35": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "43fda3a4c23439158d0284848abb860a294dfca3301a70785d08154168df2d5f",
+        "openclaw": "8fecd581f0f0ae2c36d82d3daf4576d4f6df081b7783108dcc27229c1c09d499",
+        "sdk": "8fecd581f0f0ae2c36d82d3daf4576d4f6df081b7783108dcc27229c1c09d499",
+        "sdkCompat": "8fecd581f0f0ae2c36d82d3daf4576d4f6df081b7783108dcc27229c1c09d499"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-36": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "2b1e2bea50c1e7c8e14f421abdc38580a0220518ec0a4094b17110a457a69292",
+        "openclaw": "faadca2ac8206f0bf59d377e66a6aa6f632cea6d58eb8d3ace984b13bb0b1fc7",
+        "sdk": "faadca2ac8206f0bf59d377e66a6aa6f632cea6d58eb8d3ace984b13bb0b1fc7",
+        "sdkCompat": "faadca2ac8206f0bf59d377e66a6aa6f632cea6d58eb8d3ace984b13bb0b1fc7"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-37": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "4ae9a43bc21300a7079b2e64713a5b1fe61cabab13715dbbe259e3df81cfd9e0",
+        "openclaw": "b679c6eaad64acc4ef59e6823756ae18439dd99f319143806edce3fc95a8bca6",
+        "sdk": "b679c6eaad64acc4ef59e6823756ae18439dd99f319143806edce3fc95a8bca6",
+        "sdkCompat": "b679c6eaad64acc4ef59e6823756ae18439dd99f319143806edce3fc95a8bca6"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-38": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "670ac0c918a4d925c8c9ca82f5c5d45e433fe1cb6f627d79861d2f1f17f007cf",
+        "openclaw": "89c010d78633259cd33112f9026fdec486d2ad2e23625f9923b3ae5328a6b5a2",
+        "sdk": "89c010d78633259cd33112f9026fdec486d2ad2e23625f9923b3ae5328a6b5a2",
+        "sdkCompat": "89c010d78633259cd33112f9026fdec486d2ad2e23625f9923b3ae5328a6b5a2"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-40": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "47003ee5290f5ac1752f0ddb40c6899c7a2cbd46ad475b4ba1dc55a8a3ac646f",
+        "openclaw": "6b52b9bc170a12a03ae281053129cf54d71b5883640deeab50c68c86afe9abc8",
+        "sdk": "6b52b9bc170a12a03ae281053129cf54d71b5883640deeab50c68c86afe9abc8",
+        "sdkCompat": "6b52b9bc170a12a03ae281053129cf54d71b5883640deeab50c68c86afe9abc8"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-41": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "78c074364ed54573f555383706f43e61ee0bc11d1935407af7e691e93a2d2ca8",
+        "openclaw": "4641525a1c38a61e0340e802ccb934adddff41ae1b5131fe7d0f2f3926876523",
+        "sdk": "4641525a1c38a61e0340e802ccb934adddff41ae1b5131fe7d0f2f3926876523",
+        "sdkCompat": "4641525a1c38a61e0340e802ccb934adddff41ae1b5131fe7d0f2f3926876523"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-42": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "93b9093c3fd3418d6a1d9bb567186572be8f55020d8e7a27a735b23e26b2941e",
+        "openclaw": "2d79fb9639e063cf1f3a5e6630a35658d4f679375f06b218582f24338bf3e516",
+        "sdk": "2d79fb9639e063cf1f3a5e6630a35658d4f679375f06b218582f24338bf3e516",
+        "sdkCompat": "2d79fb9639e063cf1f3a5e6630a35658d4f679375f06b218582f24338bf3e516"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-43": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "1edb716bce03907af0fcfd2da823231c9a44886ef314716369970aa3b4c46eff",
+        "openclaw": "4a638a54a94ffb970c567d88bed6be883204f47d631d2b6774917cc0d2948ad2",
+        "sdk": "4a638a54a94ffb970c567d88bed6be883204f47d631d2b6774917cc0d2948ad2",
+        "sdkCompat": "4a638a54a94ffb970c567d88bed6be883204f47d631d2b6774917cc0d2948ad2"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-44": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "e8ef0cc5a2cb389d1c3d50f70f070b34bc744131b8b0f3ac1ed3b2520f8de3d7",
+        "openclaw": "f721480a88eb6b908fbe0efb65a504fc031de9acc3a797636e68fdceeab213a7",
+        "sdk": "f721480a88eb6b908fbe0efb65a504fc031de9acc3a797636e68fdceeab213a7",
+        "sdkCompat": "f721480a88eb6b908fbe0efb65a504fc031de9acc3a797636e68fdceeab213a7"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-45": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "ffc824731dd60c74638b1592ee1ec489e264dc59075a0f291fc89cb274f5a82a",
+        "openclaw": "f3c38ddf2758bf618c4b4b1037108be333fe7983ce34a1609b3882a80efdf20d",
+        "sdk": "f3c38ddf2758bf618c4b4b1037108be333fe7983ce34a1609b3882a80efdf20d",
+        "sdkCompat": "f3c38ddf2758bf618c4b4b1037108be333fe7983ce34a1609b3882a80efdf20d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-46": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "b05059b72551a6683155087fd99b26bdd9b7676579697188d35487c54cb4654e",
+        "openclaw": "becac3c35fe151a43407b46682a24097f93169d7e7c1f0ac61b5bb883db86beb",
+        "sdk": "becac3c35fe151a43407b46682a24097f93169d7e7c1f0ac61b5bb883db86beb",
+        "sdkCompat": "becac3c35fe151a43407b46682a24097f93169d7e7c1f0ac61b5bb883db86beb"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-47": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "e33607509a84d55f4c022e382e25817f82c7b483b06f9bc01d076c99b21fa04e",
+        "openclaw": "687fb443e6e672eb0fce4093b9dced5ea9487eb3b3247b3fbd6e6809a37c28b7",
+        "sdk": "687fb443e6e672eb0fce4093b9dced5ea9487eb3b3247b3fbd6e6809a37c28b7",
+        "sdkCompat": "687fb443e6e672eb0fce4093b9dced5ea9487eb3b3247b3fbd6e6809a37c28b7"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-48": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "abda582cb6178321016d04e1d8dd02785af56525db945dc7e5fb657669553c52",
+        "openclaw": "7dc089de44627b5f8cff8d810097c7ff5d5c9f3798c9bdb70e041f5fd8ebd82f",
+        "sdk": "7dc089de44627b5f8cff8d810097c7ff5d5c9f3798c9bdb70e041f5fd8ebd82f",
+        "sdkCompat": "7dc089de44627b5f8cff8d810097c7ff5d5c9f3798c9bdb70e041f5fd8ebd82f"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-recent-49": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "3bc6fc295ceffc6fd6ea5f7cf48aa7e5cbfdc301eae1bc0830b18a00081b18c2",
+        "openclaw": "6e5ed486adad162b24d0bbabbbfdd7a6e8f80c47ddc02f49357a7e30e2f09288",
+        "sdk": "6e5ed486adad162b24d0bbabbbfdd7a6e8f80c47ddc02f49357a7e30e2f09288",
+        "sdkCompat": "6e5ed486adad162b24d0bbabbbfdd7a6e8f80c47ddc02f49357a7e30e2f09288"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-failed-and-mirrored": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "04117827cf4c3e18ac70cea6600680ec68ca8c4d37f5967e1b0e07f21ab9105e",
+        "openclaw": "498a32c02db12bb9135a2e940353c2c7cb1789578d3adf44f34ccf33ca312062",
+        "sdk": "498a32c02db12bb9135a2e940353c2c7cb1789578d3adf44f34ccf33ca312062",
+        "sdkCompat": "498a32c02db12bb9135a2e940353c2c7cb1789578d3adf44f34ccf33ca312062"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-indexes-all-branches-in-file-order": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "9590ad330732df235d20d5a5c8321cbf63984dfb1a3ea6e9a7e055d956247693",
+        "openclaw": "fcdc04c4aab24da3fdba0a12f895419e8aa79a119d20821c58f6fb660fb15b6e",
+        "sdk": "fcdc04c4aab24da3fdba0a12f895419e8aa79a119d20821c58f6fb660fb15b6e",
+        "sdkCompat": "fcdc04c4aab24da3fdba0a12f895419e8aa79a119d20821c58f6fb660fb15b6e"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-indexes-side-append-entries-in-file-order": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "7b4c57d4aa41f1be9c5fc07754a981b6cf45fce06e596a6ad18029ad9229b85a",
+        "openclaw": "f15626ed99d4a3b30a401c3d5c30bdfc65f80e910c04cb29a2cd0af775e976b2",
+        "sdk": "f15626ed99d4a3b30a401c3d5c30bdfc65f80e910c04cb29a2cd0af775e976b2",
+        "sdkCompat": "f15626ed99d4a3b30a401c3d5c30bdfc65f80e910c04cb29a2cd0af775e976b2"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-keeps-file-order-without-leaf-controls": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "8442312fc2d2497fdfd1eee35d2a8c5f0d12308233930cf3f63e93cc2e943a72",
+        "openclaw": "c91346b338765c034ef6553eb090df98bc06611af81c0e4782f560194ecc33ba",
+        "sdk": "c91346b338765c034ef6553eb090df98bc06611af81c0e4782f560194ecc33ba",
+        "sdkCompat": "c91346b338765c034ef6553eb090df98bc06611af81c0e4782f560194ecc33ba"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-plain-reset-archive-ordinals": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "a28eac507d145b7070231cb3d7471bfaf363331e0b13daeb46abfa8dbf142d01",
+        "openclaw": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda",
+        "sdk": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda",
+        "sdkCompat": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-plain-deleted-archive-ordinals": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "c6784bf653b27492a662b4de5c0c4a408e1ac9926028decf86e88701eab52a8f",
+        "openclaw": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda",
+        "sdk": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda",
+        "sdkCompat": "78c57b61a2fb743d792673dee67480694354385fdf7498eb934e25c03efb5bda"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-00": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "3fc204f046e57d95cdbf55ec2da65caa427521edf39031ea384f9bd044e132df",
+        "openclaw": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdk": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdkCompat": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-01": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "bfe9d3e9e52e3da028b0aed1ca12aaeb43168f462c800da638113966ee524ea4",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-02": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "0597557226ed91542887c7426f778182360b35e40bd9f9d4009b7e8d131dff47",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-03": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "ee7e01049e9a408e3dc53bf102c2665f8a3cc7a13b8611f96f84b732d281fa10",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-04": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "ff4c2f04fb88dc448fd23d452d2db75765a6c599cadf841b58c335976e76a28d",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-05": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "8fb49975d843a5b460e563d7820a23dbe7cca51de5c7ded21ff33bd6ebf9c510",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-06": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "f1de61ae8664db75322d07349bee3cf2955fc38a91b62c0583e31ee4e5efe0b8",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-07": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "747556f853965e24bc3b8840544397d2edaba790793996724a64023bb6c55d8b",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-08": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "6c734912d6eaa76d53f67aa67dde6ca20a1595015157fdd6f63e3742c5f49fc2",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-09": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "ed30800f0d3f83803dad623eaf798ca579d3f2726ff4f8c4513d3a840a42f0cc",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-10": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "0d48e6f15527858ebab1ea4e1fc7c56549bc6b3574c67bddfd1b67179656d12a",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-11": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "d2b9c95442432b733da4d05001b69c43ff52fa09028cfec3aaa04d478367e768",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-12": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "432d68e7059e63cc7a18f910a3b1f4cc93f82b0ed4d7a23f73932ef34230c359",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-13": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "6518c314b393d4dcf2eff68c276cdd763108875f3c41dc42a7c54822b76bda84",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-14": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "29f7332f66cab73e00c5f9105ceb1293a1e9df22782e906114d66e2feddf97d4",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-15": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "d85d54f6e8665cbbafabcb50435354df082346fa824b6be40be8daf9bf0cde9c",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-16": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "0597557226ed91542887c7426f778182360b35e40bd9f9d4009b7e8d131dff47",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-17": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "8ea4952a11ee0eaa520f7d32a2866e7ac1414808b98e313cf0035641750760d8",
+        "openclaw": "e8935f96cc0d33b39474c7bc36a8bd7ab1cb679ab425f3e45449887561e39f5c",
+        "sdk": "e8935f96cc0d33b39474c7bc36a8bd7ab1cb679ab425f3e45449887561e39f5c",
+        "sdkCompat": "e8935f96cc0d33b39474c7bc36a8bd7ab1cb679ab425f3e45449887561e39f5c"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-18": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "8a3ab723ed47d22ca4ca29c63b12ae57d704822efcca6c6d2b3625579361b770",
+        "openclaw": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdk": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdkCompat": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-19": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "74c0869214bc18066f921c057de692b221f7d62638cdaff6a61e44afe73aaf9d",
+        "openclaw": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdk": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdkCompat": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-20": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "8d449e128b9feb0fc8a6a22489539d12f86be5b839957d4c64d252f015dea1b8",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-21": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "002446fd3fc4d73c83b74858a19babb76373e331521af4074d821daa20d8c994",
+        "openclaw": "76e97911f5941872cb94ca2b6c50d1d20cc769e86a777c5aeb01f490d5c99a0f",
+        "sdk": "76e97911f5941872cb94ca2b6c50d1d20cc769e86a777c5aeb01f490d5c99a0f",
+        "sdkCompat": "76e97911f5941872cb94ca2b6c50d1d20cc769e86a777c5aeb01f490d5c99a0f"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-22": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "3c689703471b94cd387d2c84e3529790bb73059aa0f7efe676b381c90cfc4054",
+        "openclaw": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdk": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdkCompat": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-23": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "a420a5846f40ee392c923aeffa3866b3b56ecab57e0badd5ddfc4ad75a12819b",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-24": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "c507a8555d3a92274945f79484b96684b4b2b170401caf484515f515764473b8",
+        "openclaw": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdk": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdkCompat": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-legacy-raw-tree-25": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "fc5110ac08e486ccc36a72dbe5ddc7ae9f62cdf2bb2a61f8aa3c7b6a4cf79b42",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-unit-line-map": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "87d007ca13083496a6215c576769b2f432ffcf0cdab2c8e712a0e96ec55251ee",
+        "openclaw": "9aabd9459cc13d805783beda3a3b14a64e6c94ab3744bd82554013d59a94e867",
+        "sdk": "9aabd9459cc13d805783beda3a3b14a64e6c94ab3744bd82554013d59a94e867",
+        "sdkCompat": "9aabd9459cc13d805783beda3a3b14a64e6c94ab3744bd82554013d59a94e867"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-unit-valid": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "b56f235c2017bcffcecbb669f15570af93a122fd7fe12b4b9001f4a2aa2a732e",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-helper-unit-valid": {
+      "historicalPoints": [],
+      "sha256": {
+        "input": "a80dfa42025a17baf4a6d0e868b64eda479f0f8e93feed624619e0ecb2d57e46",
+        "openclaw": "1bde82578a946f3a971982599fb2b5659b76d9cc6b2ae08cbd60dbababac4cf8",
+        "sdk": "1bde82578a946f3a971982599fb2b5659b76d9cc6b2ae08cbd60dbababac4cf8",
+        "sdkCompat": "1bde82578a946f3a971982599fb2b5659b76d9cc6b2ae08cbd60dbababac4cf8"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-unit-missing": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "076d08277e19d473ac4beddc0a239519afb55ad7843a7eb99c9fa1e0f84fe69d",
+        "openclaw": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdk": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdkCompat": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-helper-unit-missing": {
+      "historicalPoints": [],
+      "sha256": {
+        "input": "772dbc6e521b20f53c7acf81fdee7314a4ba309547835b2de376dd62333bcdb1",
+        "openclaw": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d",
+        "sdk": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d",
+        "sdkCompat": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-absent": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "3fc204f046e57d95cdbf55ec2da65caa427521edf39031ea384f9bd044e132df",
+        "openclaw": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdk": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d",
+        "sdkCompat": "91786c455af136e3f3fcedfb9130c8b22b293dc770581766bb1ab68be4a75c6d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-helper-absent": {
+      "historicalPoints": [],
+      "sha256": {
+        "input": "db6602303cb213d812d69d63f213d80237a56086aa559cb326714b959fb0d6a5",
+        "openclaw": "7dccbfd6856ace45e6ba40c4db997c5aa482a664f4de9af3c3b36c2748f185a2",
+        "sdk": "7dccbfd6856ace45e6ba40c4db997c5aa482a664f4de9af3c3b36c2748f185a2",
+        "sdkCompat": "7dccbfd6856ace45e6ba40c4db997c5aa482a664f4de9af3c3b36c2748f185a2"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-no-kept-id": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "c8166c8b871503d7e3030ca1f93466248c58f8c3a6c8077b29888a7dfd183288",
+        "openclaw": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdk": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65",
+        "sdkCompat": "a56cd0fe26b6d0d4bb3e3e4212c4fb49dbd53568638600b1732627045be0fe65"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-helper-no-kept-id": {
+      "historicalPoints": [],
+      "sha256": {
+        "input": "9f2a2deb19c0a71efe0250b1868f638eccb21cae42a5401d62cf5d3ac7a90785",
+        "openclaw": "1bde82578a946f3a971982599fb2b5659b76d9cc6b2ae08cbd60dbababac4cf8",
+        "sdk": "1bde82578a946f3a971982599fb2b5659b76d9cc6b2ae08cbd60dbababac4cf8",
+        "sdkCompat": "1bde82578a946f3a971982599fb2b5659b76d9cc6b2ae08cbd60dbababac4cf8"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-null-kept-id": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "f696014d693665c0a7e2e26d20d0c98f01abd92dce58b4ef7562e3fa48f6bcb3",
+        "openclaw": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdk": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdkCompat": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-helper-null-kept-id": {
+      "historicalPoints": [],
+      "sha256": {
+        "input": "9ce85d9cafdf5d1e7fbb30f17bb80ff172519a534b5627e43180b1d310f70a76",
+        "openclaw": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d",
+        "sdk": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d",
+        "sdkCompat": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-empty-kept-id": {
+      "historicalPoints": [
+        "sessions.transcript-filtering.outcomes"
+      ],
+      "sha256": {
+        "input": "0c7d439d84f32c366c6afc91e8467a4ea2d7db9f6c598b28285d59f9a61ced22",
+        "openclaw": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdk": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48",
+        "sdkCompat": "c802c0d7f6d558de2c2ae4afe95ccd23a3ab4fac2af85a329b1bb01365756d48"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    },
+    "session-projection-reset-helper-empty-kept-id": {
+      "historicalPoints": [],
+      "sha256": {
+        "input": "f711b0604198e7b1225a76a40d9c14dfad808e4eba3522d970ac0e1a02839ff7",
+        "openclaw": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d",
+        "sdk": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d",
+        "sdkCompat": "22de52d10861182b87f552f159650d0b2bbf49fd60fb65710d8c84e1cc17ac3d"
+      },
+      "differences": {
+        "sdk": [],
+        "sdkCompat": []
+      }
+    }
+  }
+}

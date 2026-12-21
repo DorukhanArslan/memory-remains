@@ -41,6 +41,7 @@ from memory_remains.index.embedding_cache import (
     ensure_embedding_cache_schema,
     is_valid_memory_embedding,
     load_memory_embedding_cache,
+    reject_retired_memory_index,
     upsert_memory_embedding_cache,
     validate_memory_embedding_batch,
 )
@@ -102,6 +103,7 @@ from memory_remains.index.publication import (
     PreparedChunk,
     PreparedIndexRevision,
     PreparedSource,
+    check_fts_ownership,
     ensure_publication_schema,
     missing_metadata_sources,
     read_published_rows,
@@ -113,6 +115,7 @@ from memory_remains.index.preparation import (
     resolve_chunk_provenance,
     strip_memory_annotation_carriers,
 )
+from memory_remains.index.source_schema import check_source_schema
 from memory_remains.index.temporal_decay import (
     TemporalDecayConfig,
     apply_temporal_decay_to_hybrid_results,
@@ -508,7 +511,22 @@ class SQLiteMemoryStore:
                 self._flush_lock.notify_all()
 
     def _init_schema(self) -> None:
-        with self.connect() as db:
+        path = self.path.resolve()
+        if path.is_file():
+            # Closing the last writable connection could checkpoint a retired
+            # index even on refusal. Read any outstanding frames first.
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as reader:
+                reader.execute("BEGIN")
+                reject_retired_memory_index(reader)
+                check_fts_ownership(reader, initializing=True)
+                check_source_schema(reader, allow_missing=True)
+        with closing(self.connect()) as db, db:
+            # The cache checks the host layout before the first schema write.
+            # Keep that decision and all initialization under one writer lock.
+            db.execute("BEGIN IMMEDIATE")
+            check_fts_ownership(db, initializing=True)
+            check_source_schema(db, allow_missing=True)
+            ensure_embedding_cache_schema(db)
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS chunks (
@@ -535,7 +553,6 @@ class SQLiteMemoryStore:
                 f"CREATE TABLE IF NOT EXISTS {MEMORY_INDEX_META_TABLE} "
                 "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
             )
-            ensure_embedding_cache_schema(db)
             # Source state is private to this Python schema. An empty source
             # still gets a row so later deletion/reopen decisions are sound.
             db.execute(
@@ -659,7 +676,7 @@ class SQLiteMemoryStore:
     def _existing_forget_revision(db: sqlite3.Connection) -> int | None:
         """Read an already-owned forget marker clock without creating ledger state."""
         if db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_index_state'"
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_index_state' COLLATE NOCASE"
         ).fetchone() is None:
             return None
         row = db.execute("SELECT revision FROM memory_index_state WHERE id=1").fetchone()
@@ -1166,6 +1183,7 @@ class SQLiteMemoryStore:
                 if (previous_workspace != workspace_root or agent is None
                         or agent[0] != normalize_session_agent_id(self.config.agent_id)):
                     raise MemoryIndexRequiresFullReindexError("This index has a different or unknown owner.")
+            check_source_schema(db)
             previous_source_rows = db.execute(
                 f"SELECT source, path, hash, chunk_count, mtime, size FROM {INDEX_SOURCES_TABLE}"
             ).fetchall()
@@ -1329,6 +1347,8 @@ class SQLiteMemoryStore:
                             (snapshots[key].hash, snapshots[key].mtime, snapshots[key].size)}
 
         def refresh_source_metadata(db):
+            if metadata_updates:
+                check_source_schema(db)
             for key in metadata_updates:
                 entry = snapshots[key]
                 updated = db.execute(
@@ -2072,7 +2092,8 @@ class SQLiteMemoryStore:
                     keyword = self.attach_recall_metadata(keyword, db=metadata_db, signal=signal)
             vector: list[HybridVectorResult] = []
             vector_candidates: list[HybridVectorResult] = []
-            if provider_identity and any(value != 0 for value in query_embedding):
+            has_vector = bool(provider_identity) and any(value != 0 for value in query_embedding)
+            if has_vector:
                 models = list(dict.fromkeys(identity["model"] for identity in provider_identity))
                 vector_candidates = self._search_vector_candidates(
                     db, sqlite_vec_scorer(query_embedding, strict_dimensions=query_dimensions is not None),
@@ -2092,6 +2113,12 @@ class SQLiteMemoryStore:
                           for item in vector]
                 vector = self.attach_recall_metadata(vector, db=db, signal=signal)
         _checkpoint(signal)
+        if provider_identity and not has_vector and is_valid_memory_embedding(query_embedding):
+            # Query text and adapter identifiers can contain private values.
+            logging.getLogger(__name__).warning(
+                "Memory search query embedding is all zeros. Vector recall skipped. "
+                "Check the embedding service and retry."
+            )
 
         if query_owner is None:
             return self._finalize_keyword_only(
@@ -2188,7 +2215,7 @@ class SQLiteMemoryStore:
         self, hits: list[KeywordHit], max_results: int, min_score: float, *,
         active_project_keys: Sequence[str] | None = None, now_ms: int | None = None,
     ) -> list[HybridResult]:
-        """``finalizeKeywordOnlyResults``: decay, tier sort, strict then relaxed min score."""
+        """Apply the keyword relevance threshold before recency adjusts the ranking."""
         applies_decay = self.flags.temporal_decay
         inputs = hits
         if applies_decay:
@@ -2203,8 +2230,20 @@ class SQLiteMemoryStore:
                 else hit
                 for hit in hits
             ]
+        projects = list(active_project_keys) if active_project_keys else None
+        active = set(projects) if projects else None
+        weighted = apply_project_ranking(apply_importance_multiplier(inputs), projects)
+
+        def public_score(hit: KeywordHit) -> float:
+            # Exact paths use their adjusted body score only to rank within a tier.
+            if hit.exact_path_specificity > 0:
+                return _project_score_multiplier(hit.project_key, active)
+            return hit.score
+
+        strict = [hit for hit in weighted if public_score(hit) >= min_score]
+        eligible = strict or [hit for hit in weighted if hit.score >= 0]
         decayed = apply_temporal_decay_to_hybrid_results(
-            inputs,
+            eligible,
             temporal_decay=TemporalDecayConfig(
                 enabled=applies_decay,
                 half_life_days=self.config.temporal_decay_half_life_days,
@@ -2215,27 +2254,14 @@ class SQLiteMemoryStore:
             now_ms=now_ms,
         )
         ranked = sorted(
-            apply_project_ranking(
-                apply_importance_multiplier(decayed),
-                list(active_project_keys) if active_project_keys is not None else None,
-            ), key=lambda hit: keyword_hit_sort_key(hit, prefer_exact_body=not applies_decay)
+            decayed, key=lambda hit: keyword_hit_sort_key(hit, prefer_exact_body=not applies_decay)
         )
-        # Specificity and adjusted body relevance are preserved before the exact public
-        # scores are normalized.
-        ranked = [
-            dataclasses.replace(hit, score=_project_score_multiplier(
-                hit.project_key, set(active_project_keys) if active_project_keys else None,
-            )) if hit.exact_path_specificity > 0 else hit
-            for hit in ranked
-        ]
-        strict = [hit for hit in ranked if hit.score >= min_score]
-        selected = strict[:max_results] if strict else [h for h in ranked if h.score >= 0][:max_results]
         return [
             HybridResult(
                 path=hit.path,
                 start_line=hit.start_line,
                 end_line=hit.end_line,
-                score=hit.score,
+                score=public_score(hit),
                 vector_score=0.0,
                 text_score=hit.text_score,
                 snippet=hit.snippet,
@@ -2247,7 +2273,7 @@ class SQLiteMemoryStore:
                 source_mtime=hit.source_mtime,
                 _retrieval_mode="keyword",
             )
-            for hit in selected
+            for hit in ranked[:max_results]
         ]
 
     def _search_keyword_with_fallback(
@@ -2297,21 +2323,27 @@ class SQLiteMemoryStore:
         match_any: bool = False,
         signal: CancellationSignal | None = None,
     ) -> list[KeywordHit]:
+        if limit <= 0:
+            return []
         fts_query = build_fallback_fts_query(query) if match_any else build_fts_query(query)
         if not fts_query:
             return []
         matchers = prepare_query_matchers(ranking_query)
 
         def load(predicate: str, params: Sequence[str], *, ranked: bool) -> list[KeywordHit]:
-            rank = "bm25(chunks_fts)" if ranked else "NULL"
+            # FTS5 delivers matches in rank order. CROSS JOIN keeps each chunk
+            # lookup inside that loop even if ANALYZE saw only one chunk. Filter
+            # before LIMIT so an orphan or withheld session never consumes a slot.
+            rank = "chunks_fts.rank" if ranked else "NULL"
             sql = (
                 f"SELECT c.id, c.path, c.start_line, c.end_line, c.source, c.text, {rank} AS rank "
-                "FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.id "
+                "FROM chunks_fts CROSS JOIN chunks c INDEXED BY sqlite_autoindex_chunks_1 "
+                "ON c.id = chunks_fts.id "
                 f"WHERE {predicate}" + source_filter.and_sql
-                + (" ORDER BY rank" if ranked else "") + " LIMIT ?"
+                + (" ORDER BY rank" if ranked else "") + " LIMIT +?"
             )
             hits: list[KeywordHit] = []
-            for row in db.execute(sql, (*params, *source_filter.params, limit)):
+            for row in _execute_chunk_lookup(db, sql, (*params, *source_filter.params, limit)):
                 text_score = bm25_rank_to_score(float(row[6])) if row[6] is not None else 0.0
                 hits.append(KeywordHit(
                     id=row[0], path=row[1], start_line=row[2], end_line=row[3], source=row[4],
@@ -2324,7 +2356,10 @@ class SQLiteMemoryStore:
             return hits
 
         try:
-            return load("chunks_fts MATCH ?", [fts_query], ranked=True)
+            # Ignore persistent custom rank settings without changing the index.
+            return load(
+                "chunks_fts MATCH ? AND chunks_fts.rank MATCH 'bm25()'", [fts_query], ranked=True,
+            )
         except sqlite3.OperationalError as error:
             _checkpoint(signal)
             if not _keyword_expression_error(error):
@@ -2417,8 +2452,11 @@ class SQLiteMemoryStore:
 
         # Retain live logical sources before LIMIT. The first-chunk projection
         # belongs to the same SQLite statement snapshot as path admission.
+        # Drive the join from retained paths so stale statistics cannot repeat
+        # the first-chunk sort for every row in the chunks table.
         first_chunk_join = (
-            " JOIN chunks c ON c.id = (SELECT candidate.id FROM chunks candidate "
+            " CROSS JOIN chunks c INDEXED BY sqlite_autoindex_chunks_1 "
+            "ON c.id = (SELECT candidate.id FROM chunks candidate "
             "WHERE candidate.path = retained.path AND candidate.source = retained.source "
             "ORDER BY candidate.start_line, candidate.end_line, candidate.id LIMIT 1)"
         )
@@ -2459,7 +2497,7 @@ class SQLiteMemoryStore:
                 + projection + ", retained.specificity FROM retained" + first_chunk_join
                 + " ORDER BY retained.specificity DESC, retained.path ASC, retained.source ASC"
             )
-            return db.execute(sql, [*params, exact_limit, *snippet_params]).fetchall()
+            return _execute_chunk_lookup(db, sql, [*params, exact_limit, *snippet_params]).fetchall()
 
         by_id: dict[str, KeywordHit] = {}
         if patterns and exact_limit > 0:
@@ -2494,7 +2532,7 @@ class SQLiteMemoryStore:
             )
             params = [*([match] if match else []), *terms, *source_filter.params,
                       result_limit, *snippet_params]
-            return db.execute(sql, params).fetchall()
+            return _execute_chunk_lookup(db, sql, params).fetchall()
 
         def load_partitions(match: str | None, terms: list[str]):
             return [
@@ -2558,6 +2596,22 @@ def _path_hit_sort_key(hit: KeywordHit):
         hit.start_line,
         locale_sort_key(hit.id),
     )
+
+
+def _execute_chunk_lookup(
+    db: sqlite3.Connection, sql: str, params: Sequence[Any],
+) -> sqlite3.Cursor:
+    """Prefer the SDK primary key, allowing an equivalent existing unique index."""
+    try:
+        return db.execute(sql, params)
+    except sqlite3.OperationalError as error:
+        # A table with an explicit unique id index can support the same reads
+        # without SQLite's implicit primary-key index. Retry only this prepare
+        # error. Never create an index or relax source filters during a read.
+        if (getattr(error, "sqlite_errorcode", None) != sqlite3.SQLITE_ERROR
+                or str(error) != "no such index: sqlite_autoindex_chunks_1"):
+            raise
+        return db.execute(sql.replace(" INDEXED BY sqlite_autoindex_chunks_1", ""), params)
 
 
 def _keyword_expression_error(error: sqlite3.OperationalError) -> bool:

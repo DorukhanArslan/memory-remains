@@ -283,6 +283,27 @@ def test_model_request_is_closed_after_callback_and_copies_actual_definitions(tm
     asyncio.run(scenario())
 
 
+def test_non_memory_mapping_keeps_its_model_json_format(tmp_path):
+    definition = {"name": "session_status", "description": "Registered status",
+                  "parameters": {"type": "object", "properties": {}}}
+    result = {"status": "ready", "value": 1.0}
+    tool = TurnTool("session_status", lambda *_: result, definition=definition)
+    runner = _runner(tmp_path, tools=(tool,))
+
+    async def model(turn):
+        turn.model_request()
+        turn.record_message({"role": "assistant", "content": [
+            {"type": "toolCall", "id": "check", "name": "session_status", "arguments": {}}]})
+        assert turn.dispatch("check", "session_status", {}) == result
+        message = next(row for row in turn.model_request()["messages"] if row["role"] == "toolResult")
+        assert message["content"] == [{"type": "text", "text": serialize_model_tool_json(result)}]
+        return _reply(turn)
+
+    outcome = asyncio.run(runner.run_turn("Check status", execute=model,
+        prompt_context=RuntimePromptInput(offered_tool_names=["session_status"])))
+    assert outcome.ready
+
+
 def test_unregistered_offered_tool_cannot_be_invented_by_prompt_context(tmp_path):
     async def scenario():
         called = False
@@ -378,7 +399,9 @@ def test_real_memory_get_loop_keeps_business_return_and_source_owned_model_json(
             assert message["content"] == actual_factory["content"] and "details" not in message
             assert message["toolCallId"] == "readnote"
             assert "runId" not in message.get("__openclaw", {})
-            assert "\n  " in message["content"][0]["text"]
+            assert message["content"][0]["text"] == json.dumps(
+                returned, ensure_ascii=False, separators=(",", ":")
+            )
             search_args = {"query": "saved", "minScore": 0, "maxResults": 6}
             turn.record_message({"role": "assistant", "responseId": "owned-search-response", "content": [
                 {"type": "toolCall", "id": "search-note", "name": "memory_search", "arguments": search_args}]})
@@ -390,7 +413,7 @@ def test_real_memory_get_loop_keeps_business_return_and_source_owned_model_json(
                                   if message.get("role") == "toolResult" and message["toolCallId"] == "searchnote")
             model_json = search_message["content"][0]["text"]
             assert json.loads(model_json) == searched
-            assert '"textScore": 9.99999000001e-7' in model_json and "e-07" not in model_json
+            assert '"textScore":9.99999000001e-7' in model_json and "e-07" not in model_json
             debug_keys = list(searched["debug"])
             assert debug_keys[0] == "backend" and debug_keys.index("managerMs") < debug_keys.index("searchMs")
             assert runner.kit.memory.workspace.index_sources == ("memory",)

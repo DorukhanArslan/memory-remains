@@ -1,0 +1,53 @@
+{
+  "sdk": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "target": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+  "scope": "Focused existing tests, including stale assertions. Source path provided, no paired runtime oracle in this selection.",
+  "totals": {
+    "tests": 188,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "files": {
+    "tests/equivalence/test_current_target.py": {
+      "tests": 15,
+      "sha256": "6869cdf06c7dd54f68fd4600604d97e79e41855359d49dc569289438449cd76c"
+    },
+    "tests/integration/test_extracted_upstream_constants.py": {
+      "tests": 1,
+      "sha256": "9e583281a9a6e715b03bb8d7f0630518fb328379f6ab94da6c2b389a4b12c0e3"
+    },
+    "tests/parity/test_dreaming_parity.py": {
+      "tests": 6,
+      "sha256": "d32338c278052e1652a4991ab98c2a2210d03481ed5159100a4291b10011e95c"
+    },
+    "tests/parity/test_promotion_fixture_runner.py": {
+      "tests": 1,
+      "sha256": "4d0b56ba1ca9ae532d749393d4e470bb63621f1c106b052a595d604d141ec1e4"
+    },
+    "tests/parity/test_prompt_section.py": {
+      "tests": 7,
+      "sha256": "9cb46bb32183a3a084825a3988a0126364dc817026995550ba61f8428ce94f22"
+    },
+    "tests/parity/test_search_algorithms.py": {
+      "tests": 6,
+      "sha256": "47216c45eed44c57f4ea8c10aee0faa4cdbbf7ee4d549f2ffbdca2a4e579104d"
+    },
+    "tests/parity/test_short_term_promotion_parity.py": {
+      "tests": 40,
+      "sha256": "104b528253e3b83eb141491c18de61b05009b2e4ee7c8b763947d153b5940b50"
+    },
+    "tests/unit/test_curation.py": {
+      "tests": 64,
+      "sha256": "e04fc758e0a92ec6bb94fbb9f3d61e819522e4e1ea2641db2b6eef950025eb19"
+    },
+    "tests/unit/test_keywords.py": {
+      "tests": 13,
+      "sha256": "e09a9d03f7ec967f412abd742d2dfdc393c827869852a4a59d84ac13ae90fbde"
+    },
+    "tests/unit/test_memory_search_params.py": {
+      "tests": 35,
+      "sha256": "806b3cb17209bce1b8a3a7c97ae48700d711fe0d41909da998b8c255bfabd0fd"
+    }
+  }
+}

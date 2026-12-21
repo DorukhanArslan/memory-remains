@@ -9,6 +9,7 @@ from memory_remains.bootstrap import (
     EXTENDED_WORKSPACE_LAYOUT,
     WORKSPACE_BOOTSTRAP_FILENAMES,
     WorkspaceBootstrapFile,
+    build_workspace_context,
     filter_bootstrap_files,
     filter_bootstrap_files_for_session,
     load_workspace_bootstrap_files,
@@ -113,7 +114,7 @@ def test_loader_includes_exact_memory_file(tmp_path):
 
 
 def test_loader_marks_a_refused_extension_file_unreadable(tmp_path):
-    # Listed but refused by the guarded read: upstream's [UNREADABLE: ...] content.
+    # The SDK keeps a diagnostic for a listed extension file that it cannot read.
     outside = _write(tmp_path, "outside.md", "secret")
     root = tmp_path / "workspace"
     root.mkdir()
@@ -125,6 +126,47 @@ def test_loader_marks_a_refused_extension_file_unreadable(tmp_path):
     assert refused.missing is False
     assert refused.content == "[UNREADABLE: symlink path component not allowed]"
     assert refused.unreadable_reason == "symlink path component not allowed"
+
+
+@pytest.mark.parametrize("name", TAG_ORDER)
+def test_symlink_refusal_keeps_the_diagnostic_in_the_prompt_budget(tmp_path, name):
+    _write(tmp_path, "note.txt", "Only the note contains this sentence.")
+    path = tmp_path / name
+    path.symlink_to("note.txt")
+
+    context = build_workspace_context(tmp_path, bootstrap_mode="full")
+    file = next(entry for entry in context.bootstrap_files if entry.name == name)
+    diagnostic = "[UNREADABLE: symlink path component not allowed]"
+    assert file.missing is False
+    assert file.unreadable_reason == "symlink path component not allowed"
+    assert file.content == diagnostic
+
+    stats = next(entry for entry in context.analysis.files if entry.name == name)
+    assert stats.missing is False
+    assert stats.raw_chars == stats.injected_chars == len(diagnostic)
+    assert stats.truncated is False
+    assert stats.to_openclaw_report()["origin"] == {
+        "kind": "agent-workspace",
+        "rootPath": str(tmp_path),
+    }
+    assert f"## {path}\n{diagnostic}" in context.prompt_text
+    assert f"[MISSING] Expected at: {path}" not in context.prompt_text
+    assert "Only the note contains this sentence." not in context.prompt_text
+
+
+def test_linked_user_file_and_absent_instructions_have_distinct_budget_entries(tmp_path):
+    _write(tmp_path, "SOUL.md", "Stable")
+    (tmp_path / "USER.md").symlink_to("SOUL.md")
+
+    context = build_workspace_context(tmp_path)
+    stats = {entry.name: entry for entry in context.analysis.files}
+    assert stats["AGENTS.md"].missing is True
+    assert stats["AGENTS.md"].raw_chars == 0
+    assert stats["USER.md"].missing is False
+    assert "MEMORY.md" not in stats
+    assert context.prompt_text.count("Stable") == 1
+    assert f"[MISSING] Expected at: {tmp_path / 'AGENTS.md'}" in context.prompt_text
+    assert "[UNREADABLE: symlink path component not allowed]" in context.prompt_text
 
 
 def test_loader_guards_size_symlinks_hardlinks_and_file_type(tmp_path):

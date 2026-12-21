@@ -8,16 +8,66 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+from itertools import islice
 import json
+import re
 import sqlite3
 
 from memory_remains.bootstrap._js import js_utf8_encode
 from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE, MEMORY_INDEX_META_KEY
+from memory_remains.index.source_schema import check_source_schema
 
 
 CHUNK_DETAILS_TABLE = "memory_index_chunk_details"
 CHUNK_PROVENANCE_TABLE = "memory_index_chunk_provenance"
 CHUNK_RECALL_TABLE = "memory_index_chunk_recall_metadata"
+
+
+def _fts_name(name: str) -> str:
+    # SQLite retains the original quoting of table and column identifiers.
+    return rf"""(?:{name}|"{name}"|'{name}'|\[{name}\]|`{name}`)"""
+
+
+def _fts_definition(name: str, columns: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"CREATE\s+VIRTUAL\s+TABLE\s+{_fts_name(name)}\s+USING\s+{_fts_name('fts5')}\s*\(\s*{columns}\s*\)",
+        re.IGNORECASE | re.ASCII,
+    )
+
+
+_FTS_TABLES = {
+    "chunks_fts": _fts_definition("chunks_fts", rf"{_fts_name('id')}\s+UNINDEXED\s*,\s*{_fts_name('text')}"),
+    "paths_fts": _fts_definition("paths_fts", rf"{_fts_name('path')}\s*,\s*{_fts_name('source')}\s+UNINDEXED"),
+}
+
+
+def check_fts_ownership(db: sqlite3.Connection, *, initializing: bool = False) -> None:
+    """Allow creation of missing tables only while initializing the main database.
+
+    CREATE IF NOT EXISTS accepts an ordinary table or view under the same
+    name. A later DELETE would then change someone else's data. Check the
+    writer's actual schema too, including temporary names shadowing main.
+    """
+    missing = set(_FTS_TABLES)
+    for name, sql in db.execute(
+        "SELECT name, sql FROM main.sqlite_schema WHERE type IN ('table','view') "
+        "AND name COLLATE NOCASE IN ('chunks_fts','paths_fts') "
+        "UNION ALL SELECT name, NULL FROM temp.sqlite_schema WHERE type IN ('table','view') "
+        "AND name COLLATE NOCASE IN ('chunks_fts','paths_fts')"
+    ):
+        missing.discard(name.lower())
+        if not sql or not _FTS_TABLES[name.lower()].fullmatch(sql):
+            raise RuntimeError(
+                f"Unsupported SQLite full-text index {name}. Preserve this database and "
+                "select a separate SDK index path before indexing or forgetting."
+            )
+    # An unqualified SQLite name can resolve to an attached database if the
+    # SDK table disappeared. Never authorize that fallback during a write.
+    if missing and not initializing:
+        raise RuntimeError(
+            f"Unsupported SQLite full-text index. Missing main table {min(missing)}. "
+            "Reopen the SDK store before indexing or forgetting."
+        )
 
 
 @dataclass(frozen=True)
@@ -139,6 +189,31 @@ def ensure_publication_schema(db: sqlite3.Connection) -> None:
         db.execute(f"INSERT OR IGNORE INTO {CHUNK_RECALL_TABLE} VALUES (?, NULL, NULL, NULL)", (chunk_id,))
 
 
+def _check_chunk_owners(db: sqlite3.Connection, prepared: PreparedIndexRevision) -> None:
+    # The chunk upsert keeps the original source and path. Check both the incoming
+    # revision and the published rows before any replacement can erase that evidence.
+    owners: dict[str, tuple[str, str]] = {}
+    for entry in prepared.sources:
+        owner = (entry.source, entry.path)
+        for chunk in entry.chunks:
+            if (chunk.source, chunk.path) != owner:
+                raise ValueError("Prepared chunk does not belong to its source")
+            if not isinstance(chunk.id, str):
+                raise ValueError("Prepared chunk ID must be text")
+            if owners.setdefault(chunk.id, owner) != owner:
+                raise ValueError("Prepared chunk ID belongs to multiple sources")
+
+    ids = iter(owners)
+    limit = min(500, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+    while batch := tuple(islice(ids, limit)):
+        placeholders = ",".join("?" for _ in batch)
+        for key, source, path in db.execute(
+            f"SELECT id, source, path FROM chunks WHERE id IN ({placeholders})", batch,
+        ):
+            if owners[key] != (source, path):
+                raise ValueError("Prepared chunk ID belongs to a different published source")
+
+
 def missing_metadata_sources(db: sqlite3.Connection) -> set[tuple[str, str]]:
     return set(db.execute(
         "SELECT DISTINCT c.source, c.path FROM chunks c "
@@ -149,15 +224,50 @@ def missing_metadata_sources(db: sqlite3.Connection) -> set[tuple[str, str]]:
     ))
 
 
+def _check_chunk_writes(
+    db: sqlite3.Connection,
+    prepared: PreparedIndexRevision,
+    retained: dict[tuple[str, str], set[str]],
+) -> None:
+    # All SDK layouts have seven writable columns. Like SQLite's positional
+    # INSERT, table_info excludes virtual and stored generated fields.
+    width = len(db.execute("PRAGMA table_info(chunks)").fetchall())
+    if width <= 7:
+        return
+    if any(not chunk.retained for entry in prepared.sources for chunk in entry.chunks):
+        # Named inserts would silently replace unknown fields with defaults.
+        raise sqlite3.OperationalError(f"table chunks has {width} columns but 7 values were supplied")
+
+    # An empty replacement can discard those fields without any INSERT. Allow
+    # metadata-only refreshes that leave every existing chunk in place.
+    if prepared.replace_all:
+        deletes = db.execute("SELECT 1 FROM chunks LIMIT 1").fetchone() is not None
+    else:
+        deletes = any(
+            chunk_id not in retained.get(key, ())
+            for key in retained.keys() | set(prepared.removed_sources)
+            for (chunk_id,) in db.execute("SELECT id FROM chunks WHERE source=? AND path=?", key)
+        )
+    if deletes:
+        raise sqlite3.OperationalError(
+            "Cannot remove chunks with additional writable columns. Preserve this database "
+            "and select a separate SDK index path before indexing."
+        )
+
+
 def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision) -> None:
     """Write one complete/selected revision inside the caller's transaction."""
+    check_fts_ownership(db)
     keys = [(entry.source, entry.path) for entry in prepared.sources]
     if len(set(keys)) != len(keys):
         raise ValueError("Duplicate prepared memory source")
+    _check_chunk_owners(db, prepared)
     retained = {(entry.source, entry.path): {chunk.id for chunk in entry.chunks if chunk.retained}
                 for entry in prepared.sources}
     if prepared.replace_all and any(retained.values()):
         raise ValueError("Full index replacement cannot retain rows from the previous index")
+    check_source_schema(db)
+    _check_chunk_writes(db, prepared, retained)
     if prepared.replace_all:
         db.execute("DELETE FROM chunks")
         db.execute("DELETE FROM chunks_fts")
@@ -193,15 +303,14 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
         # Empty sources are still eligible file/path search inputs upstream.
         db.execute("INSERT INTO paths_fts(path, source) VALUES (?, ?)", (entry.path, entry.source))
         for chunk in entry.chunks:
-            if (chunk.path, chunk.source) != (entry.path, entry.source):
-                raise ValueError("Prepared chunk does not belong to its source")
             if not chunk.retained:
                 # Equal fragments on one long source line share the native
                 # canonical ID. Its chunk writer updates the existing row and
                 # metadata; keep one corresponding FTS row here as its triggers do.
                 existing = db.execute("SELECT 1 FROM chunks WHERE id = ?", (chunk.id,)).fetchone()
                 db.execute(
-                    "INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "INSERT INTO chunks (id, path, start_line, end_line, source, text, embedding) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(id) DO UPDATE SET text=excluded.text, embedding=excluded.embedding",
                     (chunk.id, chunk.path, chunk.start_line, chunk.end_line, chunk.source,
                      chunk.text, json.dumps(list(chunk.embedding), allow_nan=False)),
@@ -234,7 +343,8 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
                        (chunk.id, r.importance, r.triggers, r.project_key))
         chunk_count = db.execute("SELECT COUNT(*) FROM chunks WHERE source=? AND path=?",
                                  (entry.source, entry.path)).fetchone()[0]
-        db.execute(f"INSERT INTO {INDEX_SOURCES_TABLE} VALUES (?, ?, ?, ?, ?, ?)",
+        db.execute(f"INSERT INTO {INDEX_SOURCES_TABLE} (source, path, hash, mtime, size, chunk_count) "
+                   "VALUES (?, ?, ?, ?, ?, ?)",
                    (entry.source, entry.path, entry.hash, entry.mtime, entry.size, chunk_count))
         if entry.archive_session_id is not None:
             db.execute(f"INSERT INTO {INDEX_ARCHIVE_OWNERS_TABLE} (source, path, session_id) VALUES (?, ?, ?)",
