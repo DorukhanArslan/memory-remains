@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import os
+import re
 import sqlite3
 import stat
 import threading
@@ -2480,6 +2481,10 @@ def _keyword_expression_error(error: sqlite3.OperationalError) -> bool:
     """Only query-local FTS or literal predicate failures permit a second probe."""
     if getattr(error, "sqlite_errorcode", sqlite3.SQLITE_ERROR) != sqlite3.SQLITE_ERROR:
         return False
+    # SQLite reports the connection's configured limit. Require the native
+    # code and full diagnostic before discarding a failed literal path probe.
+    if re.fullmatch(r"Expression tree is too large \(maximum depth [0-9]+\)", str(error)):
+        return getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_ERROR
     return str(error).lower().startswith((
         "fts5:", "fts5 match failed", "malformed match expression", "unterminated string",
         "unable to use function match", "unable to use function bm25",
@@ -2519,7 +2524,9 @@ def _path_plans(query: str) -> list[tuple[str | None, list[str], str]]:
         substring_terms = [token for token in tokens if not token.isascii()]
         if not substring_terms:
             continue
-        ascii_tokens = [token for token in tokens if token.isascii()]
+        # buildMatchQueryFromTerms counts each spelling once for BM25.
+        # The Unicode substring predicates retain their original order and count.
+        ascii_tokens = dict.fromkeys(token for token in tokens if token.isascii())
         match_query = (
             " AND ".join('"' + token.replace('"', "") + '"' for token in ascii_tokens)
             if ascii_tokens
