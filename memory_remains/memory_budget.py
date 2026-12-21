@@ -83,8 +83,13 @@ def _is_plain_marker(marker: re.Match[str]) -> bool:
         return False
     # The boundary pattern ends at the last close on the line. An earlier
     # close or a nested opener can hide a handwritten note in the same match.
-    body = marker.string[len("<!--"):marker.end("key")]
-    return "<!--" not in body and "-->" not in body and "--!>" not in body
+    # A nested opener can even share the closing dashes, as in ``<!-->``.
+    line = marker.string
+    return (
+        line.find("<!--", len("<!--")) == -1
+        and line.find("-->") == marker.end("key")
+        and "--!>" not in line
+    )
 
 
 def _is_blank(line: str) -> bool:
