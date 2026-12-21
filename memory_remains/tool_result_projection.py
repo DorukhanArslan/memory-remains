@@ -7,6 +7,7 @@ import hashlib
 import math
 import re
 from collections.abc import Callable, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,6 +36,17 @@ CACHE_TTL_DEFAULT_PLACEHOLDER = "[Old tool result content cleared]"
 OMITTED_ASSISTANT_REASONING_TEXT = "[assistant reasoning omitted]"
 
 _UNSET: Any = object()
+_CHECKPOINT_FIELDS = ("prunedToolResults", "ambiguousToolResultBaseKeys", "frozenToolResults")
+_MAX_CHECKPOINT_DELTAS = 31
+_MAX_CHECKPOINT_BYTES = 64 * 1024
+
+
+@dataclass(frozen=True)
+class _CacheTtlCheckpoint:
+    # The last committed snapshot is private and never mutated, including by cloned attempts.
+    snapshot: dict[str, Any]
+    deltas: int = 0
+    delta_bytes: int = 0
 
 
 @dataclass
@@ -49,6 +61,8 @@ class ToolResultPromptProjectionState:
     # key -> {"mode": "soft"} | {"mode": "hard", "placeholder": str}
     restored_cache_ttl: dict[str, dict[str, Any]] = field(default_factory=dict)
     last_written_snapshot_hash: str | None = None
+    _checkpoint: _CacheTtlCheckpoint | None = field(default=None, repr=False)
+    _uncertain_append: bool = field(default=False, repr=False)
 
 
 def create_tool_result_prompt_projection_state() -> ToolResultPromptProjectionState:
@@ -65,6 +79,8 @@ def clone_tool_result_prompt_projection_state(
         source_hash_by_key=dict(state.source_hash_by_key),
         restored_cache_ttl=dict(state.restored_cache_ttl),
         last_written_snapshot_hash=state.last_written_snapshot_hash,
+        _checkpoint=state._checkpoint,
+        _uncertain_append=state._uncertain_append,
     )
 
 
@@ -139,18 +155,72 @@ def hash_tool_result_projection_snapshot(snapshot: dict[str, Any]) -> str:
     return hashlib.sha256(js_json_stringify(snapshot).encode("utf-8")).hexdigest()
 
 
+def _projection_key(value: Any) -> str:
+    return value if isinstance(value, str) else value["key"]
+
+
+def _checkpoint_changes(before: list[Any], after: list[Any]) -> dict[str, list[Any]]:
+    remaining = {_projection_key(value): value for value in before}
+    changed = [value for value in after if remaining.pop(_projection_key(value), None) != value]
+    return {"set": changed, "remove": list(remaining)}
+
+
+def _delta_bytes(delta: dict[str, Any]) -> int:
+    return len(js_json_stringify({"cacheTtlDelta": delta}).encode("utf-8"))
+
+
+def _prepare_checkpoint(
+    snapshot: dict[str, Any], previous: _CacheTtlCheckpoint | None
+) -> tuple[dict[str, Any], _CacheTtlCheckpoint]:
+    if previous is not None:
+        delta = {
+            name: _checkpoint_changes(previous.snapshot[name], snapshot[name])
+            for name in _CHECKPOINT_FIELDS
+        }
+        if not any(change["set"] or change["remove"] for change in delta.values()):
+            return {}, previous
+        if previous.deltas < _MAX_CHECKPOINT_DELTAS:
+            size = previous.delta_bytes + _delta_bytes(delta)
+            if size < _MAX_CHECKPOINT_BYTES:
+                checkpoint = _CacheTtlCheckpoint(snapshot, previous.deltas + 1, size)
+                return {"cacheTtlDelta": delta}, checkpoint
+    return snapshot, _CacheTtlCheckpoint(snapshot)
+
+
 def persist_tool_result_projections(
-    state: ToolResultPromptProjectionState, append_entry: Callable[[str, Any], None]
+    state: ToolResultPromptProjectionState,
+    append_entry: Callable[[str, Any], Any],
+    *,
+    cache_touch: dict[str, Any] | None = None,
 ) -> None:
-    if not state.frozen:
-        return
+    """Commit a bounded delta or a full base, optionally alongside a cache touch."""
     snapshot = serialize_cache_ttl_tool_result_projections(state)
-    snapshot_hash = hash_tool_result_projection_snapshot(snapshot)
-    if snapshot_hash == state.last_written_snapshot_hash:
+    if (
+        state._checkpoint is None
+        and not state._uncertain_append
+        and cache_touch is None
+        and not any(snapshot.values())
+    ):
         return
-    append_entry(CACHE_TTL_CUSTOM_TYPE, snapshot)
-    # A failed owned write must leave the snapshot eligible for persistence.
-    state.last_written_snapshot_hash = snapshot_hash
+    marker, checkpoint = _prepare_checkpoint(snapshot, state._checkpoint)
+    if not marker and cache_touch is None:
+        return
+    digest = hash_tool_result_projection_snapshot(checkpoint.snapshot)
+    data = {}
+    if cache_touch is not None:
+        data = {name: cache_touch[name] for name in ("timestamp", "provider", "modelId")}
+    data.update(deepcopy(marker))
+    try:
+        append_entry(CACHE_TTL_CUSTOM_TYPE, data)
+    except BaseException:
+        # A rejection may follow a durable append. Even an empty retry needs a complete base.
+        state._checkpoint = None
+        state.last_written_snapshot_hash = None
+        state._uncertain_append = True
+        raise
+    state._checkpoint = checkpoint
+    state.last_written_snapshot_hash = digest
+    state._uncertain_append = False
 
 
 # --- keys and hashes -------------------------------------------------------------------------
@@ -305,48 +375,115 @@ def _parse_cache_ttl_snapshot(data: Any) -> dict[str, Any] | None:
     return parsed
 
 
-def restore_cache_ttl_tool_result_projections(
-    state: ToolResultPromptProjectionState, entries: Sequence[Any]
-) -> None:
-    """Reads pruned keys from the active transcript branch, never from a sibling branch."""
+def _parse_checkpoint_delta(value: Any) -> dict[str, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    additions: dict[str, Any] = {}
+    for name in _CHECKPOINT_FIELDS:
+        change = value.get(name)
+        if not isinstance(change, dict) or not _is_string_list(change.get("remove")):
+            return None
+        additions[name] = change.get("set")
+    # Validate all sets as one snapshot so a malformed field cannot apply a partial delta.
+    parsed = _parse_cache_ttl_snapshot(additions)
+    if parsed is None:
+        return None
+    return {
+        name: {"set": parsed[name], "remove": value[name]["remove"]}
+        for name in _CHECKPOINT_FIELDS
+    }
 
-    state.last_written_snapshot_hash = None
+
+def _is_cache_touch(data: Any) -> bool:
+    if not isinstance(data, dict) or any(name in data for name in _CHECKPOINT_FIELDS):
+        return False
+    timestamp = data.get("timestamp")
+    try:
+        return _is_number(timestamp) and math.isfinite(timestamp)
+    except OverflowError:
+        return False  # An unbounded Python integer may exceed the finite JS number range.
+
+
+def _replay_checkpoint(
+    snapshot: dict[str, Any], deltas: list[dict[str, Any]], damaged: bool
+) -> _CacheTtlCheckpoint:
+    for name in _CHECKPOINT_FIELDS:
+        items = snapshot.setdefault(name, [])
+        if not deltas:
+            continue
+        values = {_projection_key(item): item for item in items}
+        for delta in reversed(deltas):
+            for key in delta[name]["remove"]:
+                values.pop(key, None)
+            for item in delta[name]["set"]:
+                values[_projection_key(item)] = item
+        snapshot[name] = list(values.values())
+    return _CacheTtlCheckpoint(
+        snapshot,
+        _MAX_CHECKPOINT_DELTAS if damaged else len(deltas),
+        sum(_delta_bytes(delta) for delta in deltas),
+    )
+
+
+def _read_checkpoint(entries: Sequence[Any]) -> _CacheTtlCheckpoint | None:
+    deltas: list[dict[str, Any]] = []
+    damaged = False
     for entry in reversed(entries):
         entry_type = entry.get("type") if isinstance(entry, dict) else None
         if entry_type == "reset":
-            return
+            return None
         if entry_type != "custom" or entry.get("customType") != CACHE_TTL_CUSTOM_TYPE:
             continue
-        parsed = _parse_cache_ttl_snapshot(entry.get("data"))
-        if parsed is None:
-            continue
-        state.last_written_snapshot_hash = hash_tool_result_projection_snapshot(
-            {
-                "prunedToolResults": parsed["prunedToolResults"],
-                "ambiguousToolResultBaseKeys": parsed.get("ambiguousToolResultBaseKeys", []),
-                "frozenToolResults": parsed.get("frozenToolResults", []),
-            }
-        )
-        for key in parsed.get("ambiguousToolResultBaseKeys", []):
-            state.ambiguous_base_keys[key] = None
-        for item in parsed.get("frozenToolResults", []):
-            key = item["key"]
-            # A live attempt can be ahead of its last marker; never roll it back.
-            if key in state.source_hash_by_key:
+        data = entry.get("data")
+        if isinstance(data, dict) and "cacheTtlDelta" in data:
+            delta = _parse_checkpoint_delta(data["cacheTtlDelta"])
+            if delta is not None:
+                deltas.append(delta)
                 continue
-            state.source_hash_by_key[key] = item["sourceHash"]
-            state.frozen.add(key)
-            if "texts" in item:
-                state.replacements[key] = {
-                    "cacheTtl": None,
-                    "content": [{"type": "text", "text": text} for text in item["texts"]],
-                }
-        for mark in parsed["prunedToolResults"]:
-            key = mark["key"]
-            replacement = state.replacements.get(key)
-            if not (replacement and replacement.get("cacheTtl")):
-                state.restored_cache_ttl[key] = {k: v for k, v in mark.items() if k != "key"}
+        elif _is_cache_touch(data):
+            continue
+        else:
+            snapshot = _parse_cache_ttl_snapshot(data)
+            if snapshot is not None:
+                return _replay_checkpoint(snapshot, deltas, damaged)
+        # Later changes depend on the damaged marker. Retain only the valid prefix and
+        # force a fresh base on the next change.
+        deltas.clear()
+        damaged = True
+    return None
+
+
+def restore_cache_ttl_tool_result_projections(
+    state: ToolResultPromptProjectionState, entries: Sequence[Any]
+) -> None:
+    """Restore the newest valid checkpoint and changes from the active branch only."""
+    checkpoint = _read_checkpoint(entries)
+    state._checkpoint = checkpoint
+    state._uncertain_append = False
+    state.last_written_snapshot_hash = None
+    if checkpoint is None:
         return
+    parsed = checkpoint.snapshot
+    state.last_written_snapshot_hash = hash_tool_result_projection_snapshot(parsed)
+    for key in parsed.get("ambiguousToolResultBaseKeys", []):
+        state.ambiguous_base_keys[key] = None
+    for item in parsed.get("frozenToolResults", []):
+        key = item["key"]
+        # A live attempt can be ahead of its last marker; never roll it back.
+        if key in state.source_hash_by_key:
+            continue
+        state.source_hash_by_key[key] = item["sourceHash"]
+        state.frozen.add(key)
+        if "texts" in item:
+            state.replacements[key] = {
+                "cacheTtl": None,
+                "content": [{"type": "text", "text": text} for text in item["texts"]],
+            }
+    for mark in parsed["prunedToolResults"]:
+        key = mark["key"]
+        replacement = state.replacements.get(key)
+        if not (replacement and replacement.get("cacheTtl")):
+            state.restored_cache_ttl[key] = {k: v for k, v in mark.items() if k != "key"}
 
 
 def reconcile_tool_result_prompt_projection_state(

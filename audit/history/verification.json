@@ -1,0 +1,102 @@
+{
+  "archive": "d47254724413848ada25667f55b98d4e6ae4c68d",
+  "driverSha256": "811559af5722799e1d6417baf20cac0e2b4e00af855400d7ac0c21ea36d2aa56",
+  "exitCode": 1,
+  "groups": {
+    "contracts": {
+      "artifactSha256": "d22cde11060e068c1c5dcfe799654e1ec0a95a2dd36f61f966d248957cb9a980",
+      "counts": {
+        "knownOpen": 3,
+        "matched": 172
+      },
+      "identityChanges": [],
+      "review": {
+        "search-contract-unavailable-deadline-provenance": "knownOpen",
+        "search-contract-unavailable-session-migration": "knownOpen",
+        "search-contract-unavailable-sqlite": "knownOpen"
+      }
+    },
+    "discovery": {
+      "artifactSha256": "526cfdd8e6ee71ae880daefddcaa3a22acd340d7b561109e8e9f1ac94ecc992f",
+      "counts": {
+        "matched": 76
+      },
+      "identityChanges": [],
+      "review": {}
+    },
+    "prompts": {
+      "artifactSha256": "a8bccbad5155abf0e3ffb1a8058b1102e5c94936a5f1d9a605967d9dcc76d290",
+      "counts": {
+        "knownOpen": 24,
+        "matched": 8
+      },
+      "identityChanges": [],
+      "review": {
+        "memory_get+sessions_history/off": "knownOpen",
+        "memory_get+sessions_history/on": "knownOpen",
+        "memory_get+sessions_search+sessions_history/off": "knownOpen",
+        "memory_get+sessions_search+sessions_history/on": "knownOpen",
+        "memory_get+sessions_search/off": "knownOpen",
+        "memory_get+sessions_search/on": "knownOpen",
+        "memory_get/off": "knownOpen",
+        "memory_get/on": "knownOpen",
+        "memory_search+memory_get+sessions_history/off": "knownOpen",
+        "memory_search+memory_get+sessions_history/on": "knownOpen",
+        "memory_search+memory_get+sessions_search+sessions_history/off": "knownOpen",
+        "memory_search+memory_get+sessions_search+sessions_history/on": "knownOpen",
+        "memory_search+memory_get+sessions_search/off": "knownOpen",
+        "memory_search+memory_get+sessions_search/on": "knownOpen",
+        "memory_search+memory_get/off": "knownOpen",
+        "memory_search+memory_get/on": "knownOpen",
+        "memory_search+sessions_history/off": "knownOpen",
+        "memory_search+sessions_history/on": "knownOpen",
+        "memory_search+sessions_search+sessions_history/off": "knownOpen",
+        "memory_search+sessions_search+sessions_history/on": "knownOpen",
+        "memory_search+sessions_search/off": "knownOpen",
+        "memory_search+sessions_search/on": "knownOpen",
+        "memory_search/off": "knownOpen",
+        "memory_search/on": "knownOpen"
+      }
+    },
+    "replay": {
+      "artifactSha256": "0aa2e391d48196339e9e69aa5a4345d3eabf457bedfbc783e216e351e3068eea",
+      "counts": {
+        "knownOpen": 6,
+        "matched": 206
+      },
+      "identityChanges": [],
+      "review": {
+        "fts-generated-02": "knownOpen",
+        "fts-generated-06": "knownOpen",
+        "fts-generated-10": "knownOpen",
+        "fts-generated-12": "knownOpen",
+        "fts-generated-13": "knownOpen",
+        "fts-generated-14": "knownOpen"
+      }
+    },
+    "transcripts": {
+      "artifactSha256": "b364ab2136dce69997262f98013bc600e2d13b48901302628b7c40153d18e837",
+      "counts": {
+        "knownOpen": 1,
+        "matched": 78
+      },
+      "identityChanges": [],
+      "review": {
+        "session-projection-legacy-corpus-04": "knownOpen"
+      }
+    },
+    "vectors": {
+      "artifactSha256": "2f377c6a419ba5fcb9f8d75ddd2562673a0e43d64b41e53d993a9499148e705d",
+      "counts": {
+        "matched": 40
+      },
+      "identityChanges": [],
+      "review": {}
+    }
+  },
+  "sdk": {
+    "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "comparisonTree": "0fe5e269d83f68cc3760b5a5597a642cc6e548e7",
+    "tree": "fe7c9774378de322eef4221e96c4cd3450100909"
+  }
+}

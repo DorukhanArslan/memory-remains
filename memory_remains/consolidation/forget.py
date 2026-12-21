@@ -39,6 +39,7 @@ from memory_remains.bootstrap._js import (
     utf16_len,
 )
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
+from memory_remains.consolidation._phase_signals import PhaseSignalDocument
 from memory_remains.consolidation._preimage_json import read_preimage_document
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
@@ -50,10 +51,16 @@ from memory_remains.consolidation.origins import (
     normalize_ledger_agent_id,
     read_owned_session_tombstones,
 )
+from memory_remains.consolidation.recall import (
+    build_claim_hash,
+    build_daily_claim_entry_key,
+    normalize_memory_path,
+)
 from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
     SessionIngestionState,
+    _matches_corpus_owner,
     live_citation_owner,
     read_session_ingestion_state,
     write_session_ingestion_state,
@@ -61,10 +68,12 @@ from memory_remains.consolidation.session_ingestion import (
 from memory_remains.consolidation.store import (
     memory_workspace_lock,
     phase_signal_store_path,
-    read_phase_signal_store,
     read_recall_store,
+    read_store_entries,
     recall_store_path,
 )
+from memory_remains.index import publication as index_publication
+from memory_remains.index.source_schema import check_source_schema
 from memory_remains.index.identity import (
     INDEX_ARCHIVE_OWNERS_TABLE,
     INDEX_FORGET_PURGES_TABLE,
@@ -72,6 +81,7 @@ from memory_remains.index.identity import (
     INDEX_SOURCES_TABLE,
     INDEX_SYNC_TABLE,
 )
+from memory_remains.session_archive_codec import _read_session_transcript_source
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     parse_usage_counted_session_id_from_file_name,
@@ -116,6 +126,10 @@ _THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \
 _LIST_ITEM = re.compile(r"^([ \t]*)(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
 _CORPUS_SNIPPET_RE = re.compile(rf"^\[[^\]]+#L[0-9]+\][{_S}]*({_NOT_LINE_END}+)\Z")
 _CORPUS_FILE_RE = re.compile(r"\.(?:txt|md)\Z", re.IGNORECASE | re.ASCII)
+_CORPUS_REFERENCE = re.compile(
+    rf"(?P<path>{re.escape(SESSION_CORPUS_RELATIVE_DIR)}/[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}\.(?:txt|md))"
+    r"(?::[0-9]{1,15}-|#L[0-9]{1,15}-L)(?P<end>[0-9]{1,15})(?![0-9])"
+)
 _CONSOLIDATION_HISTORY_RE = re.compile(
     r"^## Memory Consolidation History\r?$[\s\S]*^ {2}- `[+-] ", re.MULTILINE
 )
@@ -142,11 +156,40 @@ class SessionInstance:
 
 @dataclass(frozen=True)
 class SessionArchive:
-    """A retained transcript archive (``loadArchivedSessions``)."""
+    """A retained transcript. Supply its logical agent to resolve an unscoped key."""
 
     session_id: str
     session_key: str
     created_at: float
+    agent_id: str | None = field(default=None, kw_only=True)
+
+
+def _selected_archive(archive: SessionArchive, owner: str, selectors: set[str]) -> bool:
+    """Match the host's archive inventory before expanding keys to opaque session IDs."""
+    by_id = archive.session_id in selectors
+    if not by_id and archive.session_key not in selectors:
+        return False
+    if not owner or not js_trim(archive.session_id):
+        return False
+    if archive.agent_id is not None and normalize_ledger_agent_id(archive.agent_id) != owner:
+        return False
+
+    key = js_trim(archive.session_key)
+    if not key.lower().startswith("agent:"):
+        # A legacy host may supply an already scoped archive inventory with only
+        # local keys. Keep direct ID lookup, but never guess a shared store's default.
+        return by_id or (archive.agent_id is not None and bool(key))
+
+    # The catalog's path normalizer would collapse distinct ledger owners such
+    # as team.ops and team-ops. Compare the raw owner under ledger rules instead.
+    agent, _, suffix = key[6:].partition(":")
+    return bool(
+        key == archive.session_key
+        and SAFE_AGENT_ID_RE.fullmatch(agent)
+        and normalize_ledger_agent_id(agent) == owner
+        and suffix
+        and not suffix.startswith(":")
+    )
 
 
 @dataclass(frozen=True)
@@ -177,10 +220,10 @@ def resolve_memory_session_targets(
 ) -> list[MemorySessionTarget]:
     """``resolveMemorySessionTargets``: the selectors resolved against the host's sessions.
 
-    A live session matches by id or key, by hook source or by participant id; a retained archive by
-    session id; a session id nobody knows becomes an ``unresolved`` target (its tombstone still
-    protects the future). ``since`` (an ISO date string or milliseconds) drops sessions created
-    before it.
+    IDs and keys select all matching live and retained sessions for the requested agent.
+    A live match wins for the same ID. Only live sessions match hooks or participants.
+    An unknown selector becomes an ``unresolved`` target so its tombstone protects the future.
+    ``since`` excludes older matches without treating known selectors as unknown.
     """
     wanted_ids = list(dict.fromkeys(session_ids))
     wanted_sources = list(dict.fromkeys(hook_sources))
@@ -196,6 +239,15 @@ def resolve_memory_session_targets(
         raise ValueError(f"Invalid memory session date: {since}")
     resolved_selectors: set[str] = set()
     targets: dict[str, MemorySessionTarget] = {}
+
+    def matches_date(created_at: float) -> bool:
+        if since_ms is None:
+            return True
+        # Both comparison directions are false for NaN. Refuse the request
+        # before building a deletion plan if a selected date is unknowable.
+        if not math.isfinite(created_at):
+            raise ValueError("Invalid memory session creation time")
+        return created_at >= since_ms
 
     def compare(left: SessionInstance, right: SessionInstance) -> int:
         if left.created_at != right.created_at:
@@ -215,7 +267,7 @@ def resolve_memory_session_targets(
         ):
             continue
         resolved_selectors.update((instance.session_id, instance.session_key))
-        if since_ms is None or instance.created_at >= since_ms:
+        if matches_date(instance.created_at):
             targets[instance.session_id] = MemorySessionTarget(
                 agent_id=instance.agent_id,
                 session_id=instance.session_id,
@@ -228,11 +280,11 @@ def resolve_memory_session_targets(
                 created_at=instance.created_at,
                 participants=tuple(identities),
             )
-    for archive in archives:
-        if archive.session_id not in wanted_ids:
-            continue
+    selectors = set(wanted_ids)
+    selected = (a for a in archives if _selected_archive(a, owner, selectors))
+    for archive in sorted(selected, key=lambda a: (a.created_at, a.session_id)):
         resolved_selectors.update((archive.session_id, archive.session_key))
-        if archive.session_id in targets or (since_ms is not None and archive.created_at < since_ms):
+        if not matches_date(archive.created_at) or archive.session_id in targets:
             continue
         targets[archive.session_id] = MemorySessionTarget(
             agent_id=agent_id,
@@ -426,7 +478,24 @@ def _citation_ids(line: str, agent_id: str) -> Iterator[str | None]:
 
 def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -> bool:
     """A shared quotation or a link to a target cannot establish exclusive ownership."""
-    return any(sid not in session_ids for sid in _citation_ids(line, agent_id))
+    if any(sid not in session_ids for sid in _citation_ids(line, agent_id)):
+        return True
+    if "`" not in line or "//" not in line or "sessions/" not in line:
+        return False
+
+    # URL masking can swallow a separate code span in `https://example.org`,`sessions/a/b`.
+    # Check for another owner across real span boundaries. A raw backtick in a URL
+    # must never expose a path that could authorize deleting a session section.
+    from markdown_it import MarkdownIt
+
+    after_url = False
+    for token in MarkdownIt("commonmark").parseInline(line)[0].children or ():
+        if after_url and token.type == "code_inline" and "sessions/" in token.content:
+            if any(sid not in session_ids for sid in _citation_ids(token.content, agent_id)):
+                return True
+        if _URL_PATH_RE.search(token.content):
+            after_url = token.type == "code_inline"
+    return False
 
 
 @dataclass
@@ -483,9 +552,102 @@ def _list_item_column(line: str) -> int | None:
     return len(item.group(1).expandtabs(4)) if item else None
 
 
-def _retain_lines(lines: list[str], indices: list[int]) -> str:
+def _retain_lines(
+    lines: list[str], indices: list[int], replacements: dict[int, str] | None = None
+) -> str:
     # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
-    return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
+    inserted = replacements or {}
+    return "".join(
+        inserted.get(i, "") + lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices
+    ) + inserted.get(len(lines), "")
+
+
+_DailyClaims = dict[str, tuple[dict[str, Any], set[str]]]
+
+
+def _index_corpus_claims(
+    entries: list[tuple[str, dict[str, Any]]],
+    origins: Iterable[MemoryEntryOrigin],
+    cited_through: dict[str, int],
+) -> dict[str, _DailyClaims]:
+    """Group daily claims by file and snippet, keeping all other positions fixed."""
+    owner_ids: dict[str, set[str]] = {}
+    for origin in origins:
+        if origin.entry_key.startswith("memory:claim:"):
+            owner_ids.setdefault(origin.entry_key, set()).add(origin.session_id)
+    daily: dict[str, _DailyClaims] = {}
+    for key, row in entries:
+        path = row.get("path")
+        start, end = row.get("startLine"), row.get("endLine")
+        if not (isinstance(path, str) and type(start) is type(end) is int and 0 < start <= end):
+            continue
+        relative = Path(normalize_memory_path(path)).as_posix()
+        snippet = row.get("snippet")
+        if (
+            start == end and key == row.get("key")
+            and type(row.get("dailyCount")) is int and row["dailyCount"] > 0
+            and isinstance(snippet, str) and len(owner_ids.get(key, ())) == 1
+            and key == build_daily_claim_entry_key(build_claim_hash(snippet))
+        ):
+            daily.setdefault(relative, {})[snippet] = row, owner_ids[key]
+        else:
+            cited_through[relative] = max(cited_through.get(relative, 0), end)
+    return daily
+
+
+def _plan_corpus_lines(
+    lines: list[str],
+    retained: list[int],
+    through: int,
+    daily: _DailyClaims,
+    owners: set[str],
+) -> tuple[dict[int, str], bool]:
+    """Keep fixed source positions while compacting unambiguous live daily records."""
+    # Live ingestion uses a content key independent of physical line numbers.
+    # Locate it by the exact surviving text and source session. On retry the
+    # recall store may already have moved while the corpus still has its old rows.
+    if not daily and not through:
+        return {}, False
+    positions: dict[str, int | None] = {}
+    if daily:
+        for index in retained:
+            match = _CORPUS_SNIPPET_RE.match(js_trim_end(lines[index]))
+            if not match:
+                continue
+            snippet = js_trim(match[1])
+            if snippet in daily and any(
+                references_session(lines[index][:match.start(1)], owner, daily[snippet][1])
+                for owner in owners
+            ):
+                positions[snippet] = index if snippet not in positions else None
+    movable = {}
+    for snippet, (row, _) in daily.items():
+        index = positions.get(snippet)
+        if index is None:
+            through = max(through, row["endLine"])
+        else:
+            movable[index] = row
+
+    replacements = {}
+    previous = -1
+    inserted = 0
+    shifted = False
+    for ordinal, index in enumerate(chain(retained, (len(lines),)), 1):
+        # Preserve the inclusive end of a retained range even when it was
+        # an unterminated tail. The next append must not inherit that range.
+        stop = min(index, through)
+        if previous + 1 < stop:
+            replacements[index] = "".join(
+                "\r\n" if lines[i].endswith("\r") else "\n" for i in range(previous + 1, stop)
+            )
+            inserted += stop - previous - 1
+        if index in movable:
+            row = movable[index]
+            if row["startLine"] != ordinal + inserted:
+                row["startLine"] = row["endLine"] = ordinal + inserted
+                shifted = True
+        previous = index
+    return replacements, shifted
 
 
 def _retain_markdown(
@@ -841,7 +1003,7 @@ class IndexPlan:
 
 def _index_table_exists(db: Any, table: str) -> bool:
     return db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE", (table,)
     ).fetchone() is not None
 
 
@@ -952,6 +1114,7 @@ def plan_memory_index(
     excluded_session_ids: set[str],
     matches_memory: Callable[[str], bool],
     archive_sessions: Mapping[str, str] | None = None,
+    exclude_archive: Callable[[str, str], bool] | None = None,
     prior_receipts: Sequence[bytes] = (),
     force_purge: bool = False,
     db: Any | None = None,
@@ -974,6 +1137,11 @@ def plan_memory_index(
         isinstance(index_agent, str) and not owns_catalog and normalize_session_agent_id(index_agent) == catalog_agent
     )
 
+    def matches_archive(path: str, owner: str | None) -> bool:
+        if owner in session_ids or owner in excluded_session_ids:
+            return True
+        return bool(owner and owns_catalog and exclude_archive and exclude_archive(path, owner))
+
     def matches_index_path(path: str, source: str, archive_owner: str | None) -> bool:
         if source != "sessions" or not session_ids:
             return references_session(path, agent_id, session_ids)
@@ -982,7 +1150,7 @@ def plan_memory_index(
         if archive_owner is not None:
             # The committed source owns its archive identity. The live catalog
             # may have changed since publication or since the preview.
-            return owns_catalog and (archive_owner in session_ids or archive_owner in excluded_session_ids)
+            return owns_catalog and matches_archive(path, archive_owner)
         if path.startswith("sessions/"):
             owner, separator, name = path.removeprefix("sessions/").partition("/")
             if not separator:
@@ -1000,23 +1168,25 @@ def plan_memory_index(
                 session_id = archive_sessions.get(name) if archive_sessions else None
                 if session_id is None:
                     session_id = parse_usage_counted_session_id_from_file_name(name)
-                return session_id in session_ids or session_id in excluded_session_ids
+                return matches_archive(path, session_id)
         return references_session(path, agent_id, session_ids) or references_session(
             path, agent_id, excluded_session_ids
         )
 
     with _index_snapshot(store, db) as db:
+        index_publication.check_fts_ownership(db)
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
-        # metadata so we never buffer a whole note or decode session transcripts.
+        # metadata so we never buffer a whole note or fetch session chunk text.
         completed, pending, removed = _read_purges(db, prior_receipts)
         changed = set(changed_paths)
         removed.update(removed_paths)
+        has_sources = check_source_schema(db, allow_missing=True)
         # A reader may have already published the cleaned files on reopen.
         # Check each source separately. A matching hash only overrides the
         # pending path, never a new change or a direct match for the target.
         clean: set[tuple[str, str]] = set()
-        if pending and _index_table_exists(db, INDEX_SOURCES_TABLE):
+        if pending and has_sources:
             lookup = (
                 f"SELECT source FROM {INDEX_SOURCES_TABLE} "
                 "WHERE source IN ('memory', 'sessions') AND path=? AND hash=?"
@@ -1051,7 +1221,7 @@ def plan_memory_index(
             # An empty projection has a published path but no chunks.
             removed_session_paths.update(
                 path for path, owner in db.execute(f"SELECT path, session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE}")
-                if owner in session_ids or owner in excluded_session_ids
+                if matches_archive(path, owner)
             )
         sources = [
             (path, source)
@@ -1099,17 +1269,20 @@ def purge_memory_index(
         # Own the write lock before clearing derived state and fencing its
         # next publisher. Older external stores need neither private table.
         db.execute("BEGIN IMMEDIATE")
+        has_sources = check_source_schema(db, allow_missing=True)
         if replan is not None:
             plan = replan(db)
+            has_sources = check_source_schema(db, allow_missing=not has_sources)
         purged = bool(plan.chunks or plan.sources or plan.purge_cache)
         if purged:
+            index_publication.check_fts_ownership(db)
             for batch in _chunk_id_batches(plan.chunks):
                 marks = ",".join("?" * len(batch))
                 db.execute(f"DELETE FROM chunks WHERE id IN ({marks})", batch)
                 db.execute(f"DELETE FROM chunks_fts WHERE id IN ({marks})", batch)
             for path, source in plan.sources:
                 db.execute("DELETE FROM paths_fts WHERE path = ? AND source = ?", (path, source))
-            if _index_table_exists(db, INDEX_SOURCES_TABLE):
+            if has_sources:
                 affected = {*plan.sources, *((path, source) for _id, path, source in plan.chunks)}
                 for path, source in affected:
                     db.execute(
@@ -1209,20 +1382,37 @@ def _selected_lineage_identity(
 def _build_corpus_entry(
     entry: SessionCorpusEntry, on_message: Callable[[object, int], None] | None
 ) -> SessionEntry | None:
-    try:
-        info = os.stat(entry.session_file)
-        text = Path(entry.session_file).read_bytes().decode("utf-8", errors="replace")
-    except OSError:
-        return None
-    seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+    path = Path(entry.session_file)
+    classify_archive = on_message is None and entry.artifact_kind == "archive-artifact"
+    if path.name.endswith(".zst") or classify_archive:
+        # Only a complete regular file can establish that an unselected
+        # archive should leave the index. Never publish a damaged prefix.
+        try:
+            source = _read_session_transcript_source(path)
+            if source is None:
+                return None
+            raw, mtime_ms, _ = source
+            text = raw.decode("utf-8")
+        except Exception:
+            # As in the corpus reader, unreadable inputs supply no transcript facts.
+            return None
+    else:
+        try:
+            info = path.stat()
+            text = path.read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            return None
+        seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+        mtime_ms = seconds * 1000 + nanos / 1e6
     sqlite = entry.transcript_source == "sqlite"
     return build_session_entry(
         records=parse_jsonl_records(text),
-        mtime_ms=seconds * 1000 + nanos / 1e6,
+        mtime_ms=mtime_ms,
         session_kind=entry.session_kind or "unknown",
         generated_by_dreaming_narrative=bool(entry.generated_by_dreaming_narrative),
         generated_by_cron_run=bool(entry.generated_by_cron_run),
         reset_recall_cutoff=None if sqlite else {"state": "absent"},
+        allow_record_cron_classification=classify_archive,
         on_transcript_message=on_message,
     )
 
@@ -1268,6 +1458,7 @@ def forget_memory_entries(
     if not session_ids and not hook_sources and not participants:
         raise ValueError("memory forget requires a session, hook source, or participant selector")
     workspace = Path(config.workspace_dir)
+    participants = tuple(participants or ())
     targets = resolve_memory_session_targets(
         agent_id,
         session_ids=session_ids or (),
@@ -1298,11 +1489,13 @@ def forget_memory_entries(
                 return report
         raise RuntimeError("memory forget could not settle: the origin lineage kept changing")
 
-    if dry_run:
-        return run()
-    # Hold the same workspace lock as recall writers through tombstoning and publication.
-    with memory_workspace_lock(workspace):
-        return run()
+    # Planning, retries, tombstoning and deletion must use the same ledger.
+    with origins._dispatch([agent_id]):
+        if dry_run:
+            return run()
+        # Hold the same workspace lock as recall writers through publication.
+        with memory_workspace_lock(workspace):
+            return run()
 
 
 def _forget_workspace_memory(
@@ -1336,7 +1529,8 @@ def _forget_workspace_memory(
     corpus_dir = workspace / SESSION_CORPUS_RELATIVE_DIR
 
     byte_ranges: list[dict[str, Any]] = []
-    corpus_rewrites: list[_Rewrite] = []
+    corpus_plans: list[tuple[Path, str, list[int]]] = []
+    cited_through: dict[str, int] = {}
     corpus_snippets: set[str] = set()
     indexed_snippets: set[str] = set()
     removed_corpus_lines = 0
@@ -1373,18 +1567,12 @@ def _forget_workspace_memory(
                 indexed_snippets.add(indexed)
         if len(retained) != len(lines):
             removed_corpus_lines += len(lines) - len(retained)
-            rewritten = _retain_lines(lines, retained)
-            relative = absolute.relative_to(workspace).as_posix()
-            remove = not js_trim(rewritten)
-            _RangeRecorder(byte_ranges, relative).record(
-                lines, retained, {}, remove_file=remove
-            )
-            corpus_rewrites.append(_Rewrite(absolute, relative, rewritten, remove, content))
+            corpus_plans.append((absolute, content, retained))
 
     def scrub(
         content: str, *, indexed: bool = False, ranges: _RangeRecorder | None = None
     ) -> _Scrubbed:
-        return scrub_memory_content(
+        result = scrub_memory_content(
             content=content,
             entry_keys=entry_keys,
             session_ids=session_ids,
@@ -1392,6 +1580,12 @@ def _forget_workspace_memory(
             agent_id=agent_id,
             _ranges=ranges,
         )
+        # Published reports and backups can outlive the bounded recall store.
+        if corpus_plans and not indexed:
+            for match in _CORPUS_REFERENCE.finditer(result.content):
+                path = match["path"]
+                cited_through[path] = max(cited_through.get(path, 0), int(match["end"]))
+        return result
 
     memory_rewrites: list[_Rewrite] = []
     removed_memory_entries = 0
@@ -1427,9 +1621,15 @@ def _forget_workspace_memory(
 
     now_iso = iso_ms(now_ms)
     recall_path = recall_store_path(workspace)
-    recall_store = read_recall_store(recall_path, now_ms, for_update=True)
+    # On an interrupted corpus rewrite a retry can update just the coordinates.
+    # Keep the original document metadata when making that in-place adjustment.
+    recall_store = (
+        read_store_entries(recall_path, "recall")
+        if corpus_plans
+        else read_recall_store(recall_path, now_ms, for_update=True)
+    )
     short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
-    phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
+    phase_signals = PhaseSignalDocument.read(phase_signal_store_path(workspace))
     ingestion_state = read_session_ingestion_state(workspace)
     provenance_records = (
         artifact_provenance.list(workspace, require_valid=True) if artifact_provenance is not None else []
@@ -1460,11 +1660,9 @@ def _forget_workspace_memory(
             removed_short_term_keys.add(key)
             if isinstance(value.get("key"), str):
                 removed_short_term_keys.add(value["key"])
-    removed_phase_signal_keys = [
-        key
-        for key in phase_signals["entries"]
-        if key in entry_keys or key in removed_short_term_keys
-    ]
+    # Aged and aliased rows still contribute to canonical ranking. Forget targets
+    # the logical key without applying the standalone writer's expiry policy.
+    removed_phase_signal_slots = phase_signals.matching_slots(entry_keys | removed_short_term_keys)
     # Seen-message scopes store exact IDs, including literal ".jsonl" or
     # archive-like endings. Only rendered paths use the filename grammar.
     selected_scopes = {f"{owner}:{session}" for owner in live_owners for session in session_ids}
@@ -1511,7 +1709,28 @@ def _forget_workspace_memory(
         }
         backup_edits[slot] = recorder.line_edits
 
+    corpus_rewrites: list[_Rewrite] = []
+    moved_claims = False
+    if corpus_plans:
+        daily = _index_corpus_claims(retained_short_term, all_origins, cited_through)
+        corpus_ranges = []
+        for absolute, content, retained in corpus_plans:
+            relative = absolute.relative_to(workspace).as_posix()
+            lines = content.split("\n")
+            separators, shifted = _plan_corpus_lines(
+                lines, retained, cited_through.get(relative, 0), daily.get(relative, {}), live_owners,
+            )
+            moved_claims |= shifted
+            rewritten = _retain_lines(lines, retained, separators)
+            remove = not js_trim(rewritten)
+            _RangeRecorder(corpus_ranges, relative).record(
+                lines, retained, {} if remove else separators, remove_file=remove
+            )
+            corpus_rewrites.append(_Rewrite(absolute, relative, rewritten, remove, content))
+        byte_ranges[:0] = corpus_ranges
+
     excluded_session_ids: set[str] = set()
+    unknown_archives: dict[tuple[str, str], SessionCorpusEntry | None] = {}
     for entry in corpus_entries(agent_id) if corpus_entries is not None else ():
         selected = entry.session_id in session_ids
         indexable = _is_memory_session_indexable(
@@ -1519,35 +1738,39 @@ def _forget_workspace_memory(
             generated_by_cron_run=entry.generated_by_cron_run,
             session_kind=entry.session_kind,
         )
+        # A host may return exports from several agents. A matching session
+        # ID alone cannot authorize a session-wide exclusion or a write observation.
+        if (selected or not indexable) and not _matches_corpus_owner(entry, agent_id, ledger):
+            continue
         if not indexable:
             excluded_session_ids.add(entry.session_id)
             if not selected:
                 continue
-        if selected or (
-            entry.artifact_kind == "archive-artifact" and (not entry.session_kind or entry.session_kind == "unknown")
-        ):
-            parsed = _build_corpus_entry(
-                entry,
-                (
-                    (
-                        lambda message, observed_at: collect_transcript_writes(
-                            message=message,
-                            observed_at=observed_at,
-                            workspace_dir=workspace,
-                            writes=curated_writes,
-                        )
-                    )
-                    if selected
-                    else None
-                ),
-            )
-            if parsed is not None and not _is_memory_session_indexable(
-                generated_by_dreaming_narrative=parsed.generated_by_dreaming_narrative,
-                generated_by_cron_run=parsed.generated_by_cron_run,
-                session_kind=parsed.session_kind,
-                line_provenance=parsed.line_provenance,
+        name = Path(entry.session_file).name
+        if not selected:
+            # The host can supply many unrelated archives. Defer classification
+            # until an indexed session source actually names this file and owner.
+            if (
+                store is not None and session_ids and entry.artifact_kind == "archive-artifact"
+                and entry.transcript_source == "file" and entry.session_kind in (None, "", "unknown")
+                and is_session_archive_artifact_name(name) and parse_usage_counted_session_id_from_file_name(name)
             ):
-                excluded_session_ids.add(entry.session_id)
+                key = name, entry.session_id
+                if unknown_archives.setdefault(key, entry) != entry:
+                    unknown_archives[key] = None  # A basename alone cannot disambiguate two exports.
+            continue
+        if name.endswith(".zst") and (
+            entry.artifact_kind != "archive-artifact"
+            or entry.transcript_source != "file"
+            or not parse_usage_counted_session_id_from_file_name(name)
+        ):
+            continue
+        _build_corpus_entry(
+            entry,
+            lambda message, observed_at: collect_transcript_writes(
+                message=message, observed_at=observed_at, workspace_dir=workspace, writes=curated_writes,
+            ),
+        )
 
     changed_paths = {rewrite.relative_path for rewrite in [*memory_rewrites, *corpus_rewrites]}
     catalog = getattr(store, "session_catalog", None)
@@ -1558,13 +1781,36 @@ def _forget_workspace_memory(
     )
     ingestion_changed = removed_seen_scopes > 0 or len(retained_file_states) != len(ingestion_state.files)
     pending_cleanup = bool(
-        changed_paths or entry_keys or removed_phase_signal_keys or removed_short_term_keys
+        changed_paths or entry_keys or removed_phase_signal_slots or removed_short_term_keys
         or ingestion_changed or rewritten_backups
     )
     removed_paths = {rewrite.relative_path for rewrite in corpus_rewrites if rewrite.remove}
     receipts = _purge_receipts(ledger, agent_id, session_ids, workspace) if store is not None and session_ids else []
 
     def current_index_plan(db: Any | None = None, *, after_rewrite: bool = False) -> IndexPlan:
+        # Scope the result to this plan. The actual purge can see a different
+        # published owner, a replaced archive or a newly published source.
+        classified: dict[tuple[str, str], bool] = {}
+
+        def exclude_archive(path: str, owner: str) -> bool:
+            name = path.rsplit("/", 1)[-1]
+            key = name, owner
+            entry = unknown_archives.get(key)
+            if entry is None or path not in (
+                f"sessions/{name}", f"sessions/{agent_id}/{name}",
+                f"sessions/{normalize_session_agent_id(agent_id)}/{name}",
+            ):
+                return False
+            if key not in classified:
+                parsed = _build_corpus_entry(entry, None) if _matches_corpus_owner(entry, agent_id, ledger) else None
+                classified[key] = parsed is not None and not _is_memory_session_indexable(
+                    generated_by_dreaming_narrative=parsed.generated_by_dreaming_narrative,
+                    generated_by_cron_run=parsed.generated_by_cron_run,
+                    session_kind=parsed.session_kind,
+                    line_provenance=parsed.line_provenance,
+                )
+            return classified[key]
+
         return plan_memory_index(
             store,
             agent_id=agent_id,
@@ -1573,6 +1819,7 @@ def _forget_workspace_memory(
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
             archive_sessions=archive_sessions,
+            exclude_archive=exclude_archive if unknown_archives else None,
             prior_receipts=receipts,
             force_purge=pending_cleanup,
             matches_memory=lambda content: scrub(content, indexed=True).content != content,
@@ -1680,18 +1927,20 @@ def _forget_workspace_memory(
         ftsRows=committed.fts_rows, embeddingCacheRows=committed.embedding_cache_rows,
     )
     del committed
-    if removed_phase_signal_keys:
+    if removed_phase_signal_slots:
         # Phase signals derive from recall rows: remove them first so a later failure leaves the
         # authoritative recall evidence for a retry.
-        for key in removed_phase_signal_keys:
-            del phase_signals["entries"][key]
-        phase_signals["updatedAt"] = now_iso
-        write_json_atomic(phase_signal_store_path(workspace), phase_signals)
+        for slot in removed_phase_signal_slots:
+            del phase_signals.entries[slot]
+        phase_signals.publish(now_iso)
     if len(retained_short_term) != len(short_term_entries):
-        write_json_atomic(
-            recall_path,
-            {**recall_store, "entries": dict(retained_short_term)},
-        )
+        # Keep unrelated entries in their original slots.
+        retained_keys = {key for key, _ in retained_short_term}
+        for key, _ in short_term_entries:
+            if key not in retained_keys:
+                del recall_store["entries"][key]
+    if removed_short_term_keys or moved_claims:
+        write_json_atomic(recall_path, recall_store)
     if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
     if backup_edits and backup_document is not None:

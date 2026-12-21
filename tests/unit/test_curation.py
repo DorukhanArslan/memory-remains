@@ -768,6 +768,15 @@ def test_budget_check_skips_bootstrap_md_once_setup_is_complete(tmp_path):
         curator.add_memory_entry("My Notes", "d" * 150)
 
     initialize_agent_workspace(tmp_path, templates={})
+    # A custom first-run file still occupies the budget after provisioning.
+    assert (tmp_path / "BOOTSTRAP.md").read_bytes() == b"b" * 900
+    assert not is_workspace_setup_completed(tmp_path)
+    with pytest.raises(CurationError, match="workspace context budget"):
+        curator.add_memory_entry("My Notes", "d" * 150)
+
+    # Complete the pending checklist before simulating a leftover file.
+    (tmp_path / "BOOTSTRAP.md").unlink()
+    initialize_agent_workspace(tmp_path, templates={})
     (tmp_path / "BOOTSTRAP.md").write_text("b" * 900, encoding="utf-8")
     assert is_workspace_setup_completed(tmp_path)
     assert curator.add_memory_entry("My Notes", "d" * 150).action == "added"

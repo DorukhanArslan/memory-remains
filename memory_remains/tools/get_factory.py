@@ -12,11 +12,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from memory_remains.bootstrap._js import js_json_stringify
 from memory_remains.config import MemoryConfig
 from memory_remains.cancellation import CancellationSignal
 from memory_remains.supplements import MemoryCorpusSupplement
-from memory_remains.tools.common import MemoryToolError
+from memory_remains.tools.common import MemoryToolError, memory_tool_json_result
 from memory_remains.tools.memory_get import execute_memory_get_tool, memory_get_tool_definition
 from memory_remains.tools.deadline import MemoryToolDeadlineContext
 
@@ -24,11 +23,7 @@ _DISABLED = "Memory is disabled for this agent. Enable memory search for this ag
 
 
 def serialize_get_tool_result(payload: Any) -> dict[str, Any]:
-    """Native ``jsonResult``: complete details and their pretty JSON text."""
-    return {
-        "content": [{"type": "text", "text": js_json_stringify(payload, indent=2)}],
-        "details": payload,
-    }
+    return memory_tool_json_result(payload)
 
 
 def _owner(config: MemoryConfig) -> tuple[Path, str]:

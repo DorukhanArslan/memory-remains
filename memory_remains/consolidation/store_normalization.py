@@ -19,14 +19,12 @@ from memory_remains.consolidation.recall import (
     MAX_RECALL_DAYS,
     is_contaminated_dreaming_snippet,
     is_short_term_session_corpus_path,
+    normalize_iso_day,
     normalize_memory_path,
     normalize_project_key_list,
 )
 from memory_remains.consolidation.store import truncate_short_term_snippet
 from memory_remains.session_entry import js_date_parse
-
-
-_ISO_DAY = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})")
 
 
 def _record(value: Any) -> dict[str, Any]:
@@ -131,8 +129,8 @@ def normalize_short_term_recall_store(
         query_hashes = _strings(entry.get("queryHashes"))[:MAX_QUERY_HASHES]
         user_hashes = (_strings(entry["userQueryHashes"])[:MAX_QUERY_HASHES] if isinstance(entry.get("userQueryHashes"), list)
                        else query_hashes.copy() if daily == 0 and grounded == 0 else None)
-        days = [match.group(1) for day in entry.get("recallDays", [])
-                if isinstance(day, str) and (match := _ISO_DAY.match(js_trim(day)))] if isinstance(entry.get("recallDays"), list) else []
+        raw_days = entry.get("recallDays")
+        days = [day for item in raw_days if (day := normalize_iso_day(item))] if isinstance(raw_days, list) else []
         concepts = (_strings([js_trim(tag).lower() if isinstance(tag, str) else tag for tag in entry["conceptTags"]])[:MAX_CONCEPT_TAGS]
                     if isinstance(entry.get("conceptTags"), list) else derive_concept_tags(path, snippet))
         provenance = _provenance(entry, last_at, now_iso, for_publication=for_publication)
@@ -149,7 +147,10 @@ def normalize_short_term_recall_store(
         daily_hash = entry.get("dailySourceHash")
         if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
             normalized["dailySourceHash"] = daily_hash
-        entries[key] = normalized
+        # An empty map key acquires a derived identity. It cannot displace a
+        # valid explicit owner of that identity, regardless of insertion order.
+        if map_key or key not in entries:
+            entries[key] = normalized
     return {"version": 1, "updatedAt": record["updatedAt"] if isinstance(record.get("updatedAt"), str) else now_iso, "entries": entries}
 
 
@@ -158,15 +159,20 @@ def phase_signal_key(map_key: str, value: Any) -> str:
     return _nonblank(_record(value).get("key")) or map_key
 
 
-def phase_signal_rows(entries: dict):
+def phase_signal_items(entries: dict):
     """Use the same property order, key and counts for ranking and persisted updates."""
     for map_key, value in _entries(entries):
         if isinstance(value, dict):
-            yield phase_signal_key(map_key, value), {
+            yield map_key, phase_signal_key(map_key, value), {
                 **value,
                 "lightHits": _finite_count(value.get("lightHits", _UNDEFINED)),
                 "remHits": _finite_count(value.get("remHits", _UNDEFINED)),
             }
+
+
+def phase_signal_rows(entries: dict):
+    for _, key, value in phase_signal_items(entries):
+        yield key, value
 
 
 def normalize_short_term_phase_signal_store(raw: Any, now_ms: int) -> dict[str, Any]:
