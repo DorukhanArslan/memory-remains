@@ -184,3 +184,30 @@ def test_assistant_visibility_uses_persisted_metadata_before_rendering(extra, ex
     else:
         assert result.content == "assistant: " + json.dumps(expected)
     assert count_session_memory_messages(_rows({**event, "display": False})) == 0
+
+@pytest.mark.parametrize("invalid", ["NaN", "Infinity", "-Infinity"])
+def test_invalid_signature_cannot_reassign_a_final_phase(invalid):
+    block = _block("NO_REPLY")
+    block["textSignature"] = '{"v":1,"phase":"final_answer","x":' + invalid + "}"
+    events = _rows({"role": "assistant", "content": [_block("Keep"), block]})
+    assert get_recent_session_projection_from_events(events).content == 'assistant: "Keep\\nNO_REPLY"'
+
+
+@pytest.mark.parametrize("kind", [[], {}])
+def test_stored_media_uses_host_truth_values(kind):
+    row = {"role": "assistant", "content": "NO_REPLY", "__openclaw": {"media": [{"kind": kind}]}}
+    assert get_recent_session_projection_from_events(_rows(row)).content == 'assistant: "NO_REPLY"'
+
+
+@pytest.mark.parametrize("sample", [
+    r"<think>\` sample `</think>`</think>",
+    "<think>``` xx `</think>`</think>",
+    "<think>``` xx ``</think>``</think>",
+    "<think>``nested `</think>` ``</think>",
+    "<think>\r\n```\r\n</think>\r\n```\r\n</think>",
+    "<think>\n\n    </think>\n\n</think>",
+    "<think>`first\n</think>`</think>",
+])
+def test_reasoning_uses_actual_markdown_code_boundaries(sample):
+    row = {"role": "assistant", "content": sample + "<final>NO_REPLY</final>"}
+    assert get_recent_session_projection_from_events(_rows(row)) is None

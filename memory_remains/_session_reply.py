@@ -1,11 +1,12 @@
 """Apply persisted assistant visibility before saving a reset excerpt."""
 
+from bisect import bisect_right
 from collections.abc import Mapping
 import json
 import re
 
 from memory_remains._heartbeat_constants import SILENT_REPLY_TOKEN
-from memory_remains.bootstrap._js import JS_SPACE, js_trim
+from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_truthy, reject_json_constant
 
 _LINE = SILENT_REPLY_TOKEN + "\n"
 _FINAL_END = re.compile(rf"</final>{JS_SPACE}*\Z", re.ASCII | re.IGNORECASE)
@@ -19,32 +20,51 @@ _REASONING = re.compile(
 
 
 def _code_spans(text: str) -> list[tuple[int, int]]:
-    """Exclude ordinary Markdown code from reasoning and final control tags."""
+    """Obtain source offsets before Markdown normalizes code content."""
     if not any(marker in text for marker in ("\x60", "~", "\t", "    ")):
         return []
     from markdown_it import MarkdownIt
+    from markdown_it.rules_inline.backticks import backtick
 
+    def capture(state, silent):
+        start = state.pos
+        size = len(state.tokens)
+        matched = backtick(state, silent)
+        if matched and not silent and len(state.tokens) > size and state.tokens[-1].type == "code_inline":
+            state.tokens[-1].meta["source"] = (start, state.pos)
+        return matched
+
+    parser = MarkdownIt("commonmark", {"html": False})
+    parser.inline.ruler.at("backticks", capture)
     offsets = [0] + [m.end() for m in re.finditer(r"\r\n?|\n", text)] + [len(text)]
     spans = []
-    for token in MarkdownIt("commonmark", {"html": False}).parse(text):
+    for token in parser.parse(text):
         if not token.map:
             continue
         start, end = (offsets[line] for line in token.map)
         if token.type in ("code_block", "fence"):
             spans.append((start, end))
-        if token.type == "inline":
-            for child in token.children or ():
-                if child.type != "code_inline":
-                    continue
-                # Only inline code containing markup can mask a candidate tag.
-                index = text.find(child.markup, start, end)
-                if index == -1:
-                    break
-                closing = text.find(child.markup, index + len(child.markup), end)
-                if closing == -1:
-                    break
-                start = closing + len(child.markup)
-                spans.append((index, start))
+        if token.type != "inline":
+            continue
+        # Reconstruct original line coordinates after block prefixes and CRLF
+        # were removed. Image labels are nested children and remain visible.
+        relative = []
+        delta = []
+        cursor = 0
+        for i, line in enumerate(token.content.split("\n"), token.map[0]):
+            if i >= token.map[1]:
+                break
+            origin = text.find(line, offsets[i], offsets[i + 1])
+            relative.append(cursor)
+            delta.append(max(offsets[i], origin) - cursor)
+            cursor += len(line) + 1
+        for child in token.children or ():
+            if child.type == "code_inline" and relative:
+                lo, hi = child.meta["source"]
+                spans.append((
+                    lo + delta[bisect_right(relative, lo) - 1],
+                    hi + delta[bisect_right(relative, hi - 1) - 1],
+                ))
     return spans
 
 
@@ -87,7 +107,7 @@ def _phase(signature: object) -> str | None:
     if not isinstance(signature, str) or not signature.startswith("{"):
         return None
     try:
-        data = json.loads(signature)
+        data = json.loads(signature, parse_constant=reject_json_constant)
     except (ValueError, RecursionError):
         return None
     if data.get("v") != 1 or isinstance(data["v"], bool):
@@ -142,7 +162,7 @@ def _has_media(message: Mapping) -> bool:
     return isinstance(media, list | tuple) and any(
         isinstance(entry, Mapping) and (
             any(_nonempty(entry.get(field)) for field in ("path", "url", "contentType"))
-            or (entry.get("kind") and entry["kind"] != "unknown")
+            or (js_truthy(entry.get("kind")) and entry["kind"] != "unknown")
         )
         for entry in media
     )
