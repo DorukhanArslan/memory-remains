@@ -26,7 +26,11 @@ from memory_remains.cancellation import CancellationSignal
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.origins import IndexRevisionFence, MemoryIndexRevisionConflictError
-from memory_remains.index.sqlite_store import MemoryIndexRequiresFullReindexError, SQLiteMemoryStore
+from memory_remains.index.sqlite_store import (
+    MemoryIndexRequiresFullReindexError,
+    MemoryIndexSourceChangedError,
+    SQLiteMemoryStore,
+)
 from memory_remains.index.identity import INDEX_SOURCES_TABLE, INDEX_SYNC_TABLE
 from memory_remains.index.hybrid import HybridResult
 from memory_remains.host.reindex_lease import memory_index_producer_guard
@@ -249,7 +253,16 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         with self._condition:
             observed_watch_generation = self._memory_watch_generation
         selection = self._validated_source_selection(self._workspace, ("memory",), None, False)
-        sources = self._read_source_snapshots(self._workspace, selection=selection)
+        try:
+            sources = self._read_source_snapshots(self._workspace, selection=selection)
+        except MemoryIndexSourceChangedError:
+            if not acknowledge_watch:
+                raise
+            # The publisher already succeeded. A concurrent edit during this
+            # comparison leaves work pending and cannot certify any watch event.
+            with self._condition:
+                self._memory_dirty = True
+            return
         current = {path: (entry.hash, entry.mtime, entry.size)
                    for (_, path), entry in sources.items()}
         with (nullcontext(db) if db is not None else closing(self.connect())) as connection:
