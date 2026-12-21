@@ -1,0 +1,61 @@
+# Backfill trusted session history
+
+Use `memory_remains.consolidation.execute_session_backfill_batch` to preview or import one bounded slice of history for a single agent. Existing installations keep their scheduler and retention settings. Upgrading performs no migration and starts no import.
+
+Session ingestion and backfill now check each message for pasted transcript turns before joining lines or wrapping long text. A message containing a separate line such as `> User: quoted text` is skipped as a whole, including in diary previews and grounded recall. Ordinary inline mentions remain eligible. This filter leaves the original transcript and ordinary session search unchanged. It does not remove older imports.
+
+## Connect the host catalog
+
+Use the workspace's existing `MemoryConfig` and `MemoryEntryOriginLedger` so the operation can honor Forget. Supply a trusted host provider. Only the host can authenticate session ownership and the sender of each turn. Keep this API out of model-facing tools.
+
+* `sessions(agent_id)` returns `SessionHistorySource(entry, private, deleted, metadata)` rows. Each `SessionCorpusEntry` must identify the agent, session ID, session key, interactive kind, active or retained status and canonical file or SQLite source. Supply explicit visibility facts and the metadata needed by the optional `SessionAdmissionPolicy`.
+* `read(entry)` returns `SessionHistoryTranscript(events, mtime_ms, size)` with authenticated event records in original order. File entries require a direct absolute path ending in the canonical `agents/<agent>/sessions/<session-id>.jsonl` path. The SDK reads only through this callback. It does not open host path strings or confer trust on arbitrary exported JSONL.
+* Keep callbacks read-only and provide a stable snapshot throughout the operation. The SDK can enumerate the catalog repeatedly, including under the workspace lock. Update the catalog revision in `entry.updated_at_ms` when a transcript changes. Resolve reset boundaries in the host before returning a snapshot. An unresolved reset stops publication.
+* Private, deleted, forgotten, incognito, generated, foreign and noninteractive sessions are excluded before transcript reads. Only owner messages and replies in trusted turns qualify. The normal SDK redaction runs before any optional `redact_text` callback.
+
+## Preview and apply
+
+For a host that supplies `list_authorized_sessions` and `read_authorized_snapshot`, start with a preview.
+
+```python
+from memory_remains.consolidation import (
+    SessionBackfillProvider,
+    execute_session_backfill_batch,
+    rollback_session_backfill_batch,
+)
+
+request = dict(
+    config=config,
+    ledger=ledger,
+    provider=SessionBackfillProvider(list_authorized_sessions, read_authorized_snapshot),
+    now_ms=now_ms,
+    timezone="UTC",
+    from_day="2026-01-01",
+    to_day="2026-01-31",
+    limit_days=7,
+)
+preview = execute_session_backfill_batch(**request)
+print(preview.days, preview.candidate_count, preview.has_more)
+```
+
+Dates are inclusive calendar days in the selected timezone. The optional positive integer day limit defaults to 92. Each call selects at most 240 messages, with a per-source allowance of 12 to 80 depending on the number of sources. The host should bound the source catalog and transcript sizes. Ordering by observation time requires scanning each supplied snapshot, even for a small output batch.
+
+A preview returns day counts without excerpts or session identifiers and writes no workspace state. It reserves no future work. Applying scans the current sources again and checks shared state before writing.
+
+```python
+result = execute_session_backfill_batch(**request, apply=True)
+if result.batch_id:
+    save_batch_id(result.batch_id)  # Host-owned operation log
+```
+
+Use `has_more` to decide whether to request another batch. Repeating an import after the range is exhausted writes nothing. A committed batch stores marker-linked diary blocks, dated corpus lines, grounded claims, their session origins and the ingestion cursor. A shared claim may represent several source sessions. The SDK refuses to evict other history, merge into an existing daily claim or silently reset legacy state.
+
+## Recover a batch
+
+To undo a completed import, pass its recorded ID to `rollback_session_backfill_batch(config=config, ledger=ledger, batch_id=result.batch_id)`. Undo dependent batches newest first. Repeating a completed rollback returns `False`. The same interval can then be imported again.
+
+A write can be interrupted after some files have changed. Keep the workspace and ledger together. The next batch attempt raises `SessionBackfillConflict` with a `batch_id` when an interrupted receipt is present. After the workspace lease is released or expires, use that ID for explicit rollback. An interrupted rollback can be repeated. Its pending receipt also records digests of host edits that will survive removal of the imported text. The receipt directory under `memory/.dreams/session-backfill/` contains ownership digests, ranges and cursor metadata. It contains no transcript backup.
+
+Rollback checks all targets before changing any. The SDK checks retained promotion markers in live Markdown, the surviving diary and consolidation backups before releasing lineage. Shared JSON numbers that cannot round-trip without precision loss stop the operation before publication. If someone edited the owned text, added a dependent citation or phase signal, promoted a claim or changed the affected cursor, preserve the files and reconcile the conflict before retrying. Keep custom indexes consistent with the host's source policy. Default workspace discovery excludes the root dream diary and the internal text and JSON stores. Indexed promotion markers prevent removal of their lineage.
+
+This API leaves legacy cleanup, automatic draining, cross-agent imports, arbitrary archives and model-generated REM previews outside its scope.

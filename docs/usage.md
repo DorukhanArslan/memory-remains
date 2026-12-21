@@ -105,6 +105,14 @@ Dreaming uses saved evidence without calling a chat model. Your app still decide
 
 If your host imports an OpenClaw configuration, see [Dreaming settings for a scheduled host](dreaming_plugin_settings.md) for plugin selection and opt-out behavior.
 
+### Which files count as evidence?
+
+For a search hit to count as a short-term recall, its final filename must match a daily note or a session corpus file. Daily notes use ASCII digits in `YYYY-MM-DD.md` or `YYYY-MM-DD-label.md`. Pass the filename alone or a path under `memory/`, including nested folders. Dreaming reports under `memory/dreaming/` are excluded. A directory named `2026-12-04.md` does not qualify a file named `other.md` inside it.
+
+Only dated `.md` and `.txt` files directly under `memory/.dreams/session-corpus/` can supply user and assistant turns. An extra extension such as `.txt.bak` disqualifies the file. Grounded signals always exclude raw turns. Existing rows remain on disk and earlier session sources still require interactive provenance and live evidence for model consolidation.
+
+Light and REM group similar entries from the same path. The first entry keeps its peak score and query history. The group records all contributing keys and combines tags and recall days. Only the first key receives the Light signal. Grouping leaves the individual recall records intact.
+
 ### Claim text and upgrades
 
 Dreaming uses OpenClaw’s whitespace rules for new claim identifiers and promoted text. A byte order mark (U+FEFF) acts as whitespace. NEXT LINE (U+0085) remains part of the claim. A leading byte order mark cannot hide a user or assistant turn from the daily note filter. The SDK also keeps its existing filter for turns preceded by control characters such as NEXT LINE.
