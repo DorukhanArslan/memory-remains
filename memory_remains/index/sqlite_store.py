@@ -992,7 +992,9 @@ class SQLiteMemoryStore:
             if note.content is None or _text_hash(note.content) != source[0]:
                 return []
             if self.artifact_provenance is not None:
-                recorded = self.artifact_provenance.read(workspace_dir=root, relative_path="MEMORY.md")
+                recorded = self.artifact_provenance.read(
+                    workspace_dir=root, relative_path="MEMORY.md", require_valid=True,
+                )
                 if recorded is not None and recorded.origin_class == "untrusted":
                     return []
             rows = db.execute(

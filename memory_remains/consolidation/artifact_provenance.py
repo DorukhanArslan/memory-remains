@@ -9,8 +9,8 @@ import re
 import sqlite3
 import sys
 import uuid
-from collections.abc import Callable
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -83,6 +83,38 @@ def _reject_non_json_number(token: str) -> None:
     raise ValueError("Non-JSON numeric constant.")
 
 
+def _decode_text(raw: bytes) -> str:
+    # SQLite can contain invalid UTF-8 in a TEXT value. Keep the bytes out of
+    # diagnostics, including callers that log a bootstrap failure.
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("Invalid memory artifact provenance.") from None
+
+
+def _observation_time(value: object) -> int | None:
+    # JSON.parse treats integral decimals as numbers including -0.0.
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return value if type(value) is int and abs(value) <= 2**53 - 1 else None
+
+
+def _valid_session(session_id: object, session_key: object) -> bool:
+    return all(part is None or isinstance(part, str) for part in (session_id, session_key))
+
+
+def _has_provenance_table(db: sqlite3.Connection) -> bool:
+    row = db.execute(
+        "SELECT type FROM sqlite_schema WHERE type IN ('table','view') "
+        "AND name='memory_artifact_provenance' COLLATE NOCASE"
+    ).fetchone()
+    if row is None:
+        return False
+    if row[0] != "table":
+        raise ValueError("Invalid memory artifact provenance.")
+    return True
+
+
 class MemoryArtifactProvenanceStore:
     """The trust records of every workspace of a host, in one SQLite file."""
 
@@ -95,11 +127,30 @@ class MemoryArtifactProvenanceStore:
     def _connect(self) -> sqlite3.Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS memory_artifact_provenance "
-            "(store_key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT"
-        )
-        return db
+        db.text_factory = _decode_text
+        try:
+            if not _has_provenance_table(db):
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS memory_artifact_provenance "
+                    "(store_key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT"
+                )
+            return db
+        except BaseException:
+            db.close()
+            raise
+
+    @contextmanager
+    def _existing(self, *, write: bool = False) -> Iterator[sqlite3.Connection | None]:
+        """Validation and cleanup never create a missing database or table."""
+        try:
+            self.path.stat()
+        except FileNotFoundError:
+            yield None
+            return
+        uri = self.path.absolute().as_uri() + ("?mode=rw" if write else "?mode=ro")
+        with closing(sqlite3.connect(uri, uri=True, isolation_level=None, timeout=30)) as db:
+            db.text_factory = _decode_text
+            yield db if _has_provenance_table(db) else None
 
     @staticmethod
     def _address(workspace_dir: str | Path, relative_path: str) -> tuple[str, str, str] | None:
@@ -110,41 +161,50 @@ class MemoryArtifactProvenanceStore:
         return workspace_key, relative, f"{workspace_key}:{_sha256(relative)}"
 
     @staticmethod
-    def _normalize(
-        raw: str | None, workspace_key: str, relative: str, *, require_valid: bool = False,
+    def _stored(
+        raw: str,
+        workspace_key: str,
+        relative: str | None = None,
+        *,
+        store_key: str | None = None,
+        require_valid: bool = True,
     ) -> dict[str, Any] | None:
-        """``normalizeStoredProvenance``: a record that does not describe this address reads as absent."""
-        if raw is None:
-            return None
+        """Read a selected value. Only a missing row is absent for trust decisions."""
         try:
-            value = json.loads(raw, parse_constant=_reject_non_json_number if require_valid else None)
-        except ValueError:
+            if not isinstance(raw, str):
+                raise ValueError("Invalid memory artifact provenance.")
+            value = json.loads(raw, parse_constant=_reject_non_json_number)
+        except (ValueError, RecursionError):
+            # Legacy point reads are permissive. Listing corrupt JSON must
+            # surface the storage failure even outside a trust decision.
+            if require_valid or store_key is not None:
+                raise ValueError("Invalid memory artifact provenance.") from None
             return None
-        if require_valid and isinstance(value, dict):
-            # JSON.parse represents integral decimal literals as numbers, including
-            # negative zero. The reference requires Number.isSafeInteger for time.
-            time = value.get("observedAt")
-            if isinstance(time, float) and time.is_integer():
-                time = value["observedAt"] = int(time)
-            if (isinstance(value.get("version"), bool) or type(time) is not int
-                    or abs(time) > 2**53 - 1 or not isinstance(value.get("fileHash"), str)
-                    or not _HASH_RE.fullmatch(value["fileHash"])):
-                return None
-        if (
-            not isinstance(value, dict)
-            or value.get("version") != 1
-            or value.get("workspaceKey") != workspace_key
-            or value.get("relativePath") != relative
-            or not isinstance(value.get("fileHash"), str)
-            or not _HASH_RE.match(value["fileHash"])
-            or value.get("originClass") not in ("agent", "untrusted")
-            or not isinstance(value.get("observedAt"), int)
-            or isinstance(value.get("observedAt"), bool)
-            or not isinstance(value.get("reservationId"), str)
-            or not value["reservationId"]
-        ):
-            return None
-        return value
+        if isinstance(value, dict):
+            if store_key is not None:
+                # A list obtains the address from the record itself. Check
+                # its physical key and preserve legacy profile spellings.
+                path = value.get("relativePath")
+                if (isinstance(path, str) and _provenance_relative_path(path) == path
+                        and store_key == f"{workspace_key}:{_sha256(path)}"):
+                    relative = path
+            time = _observation_time(value.get("observedAt"))
+            if (
+                relative is not None
+                and value.get("version") == 1 and not isinstance(value.get("version"), bool)
+                and value.get("workspaceKey") == workspace_key
+                and value.get("relativePath") == relative
+                and isinstance(value.get("fileHash"), str) and _HASH_RE.fullmatch(value["fileHash"])
+                and value.get("originClass") in ("agent", "untrusted")
+                and time is not None
+                and isinstance(value.get("reservationId"), str) and value["reservationId"]
+                and _valid_session(value.get("sessionId"), value.get("sessionKey"))
+            ):
+                value["observedAt"] = time
+                return value
+        if require_valid:
+            raise ValueError("Invalid memory artifact provenance.")
+        return None
 
     @staticmethod
     def _public(stored: dict[str, Any]) -> MemoryArtifactProvenance:
@@ -179,15 +239,19 @@ class MemoryArtifactProvenanceStore:
         if address is None:
             return None
         workspace_key, relative, store_key = address
+        stamp = _observation_time(observed_at)
+        if stamp is None or not _valid_session(session_id, session_key):
+            raise ValueError("Invalid memory artifact provenance.")
         reservation_id = str(uuid.uuid4())
         with closing(self._connect()) as db:
+            identity = self.path.stat()
             db.execute("BEGIN IMMEDIATE")
             try:
                 row = db.execute(
                     "SELECT value FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
                 ).fetchone()
                 raw_previous = row[0] if row else None
-                previous = self._normalize(raw_previous, workspace_key, relative)
+                previous = self._stored(row[0], workspace_key, relative) if row else None
                 trusted = origin_class == "agent" and (
                     previous is None
                     or (previous["originClass"] == "agent" and previous["fileHash"] == _sha256(content_before))
@@ -198,7 +262,7 @@ class MemoryArtifactProvenanceStore:
                     "relativePath": relative,
                     "fileHash": _sha256(content_after),
                     "originClass": "agent" if trusted else "untrusted",
-                    "observedAt": observed_at,
+                    "observedAt": stamp,
                     **({"sessionId": session_id} if session_id else {}),
                     **({"sessionKey": session_key} if session_key else {}),
                     "reservationId": reservation_id,
@@ -209,31 +273,39 @@ class MemoryArtifactProvenanceStore:
                         raise MemoryArtifactProvenanceFullError(
                             "memory artifact provenance store is full"
                         )
+                reserved = json.dumps(record)
                 db.execute(
                     "INSERT INTO memory_artifact_provenance (store_key, value) VALUES (?, ?) "
                     "ON CONFLICT (store_key) DO UPDATE SET value = excluded.value",
-                    (store_key, json.dumps(record)),
+                    (store_key, reserved),
                 )
+                if not os.path.samestat(identity, self.path.stat()):
+                    raise RuntimeError("Memory artifact provenance database changed during publication.")
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
 
         def rollback() -> None:
-            with closing(self._connect()) as rollback_db:
+            # A database copied to the same pathname contains the same UUID.
+            # Do not compensate a different file or an edited reservation.
+            try:
+                if not os.path.samestat(identity, self.path.stat()):
+                    return
+            except FileNotFoundError:
+                return
+            with self._existing(write=True) as rollback_db:
+                if rollback_db is None or not os.path.samestat(identity, self.path.stat()):
+                    return
                 rollback_db.execute("BEGIN IMMEDIATE")
                 try:
                     current = rollback_db.execute(
                         "SELECT value FROM memory_artifact_provenance WHERE store_key = ?",
                         (store_key,),
                     ).fetchone()
-                    current_value = None
                     if current is not None:
-                        try:
-                            current_value = json.loads(current[0])
-                        except ValueError:
-                            current_value = None
-                    owned = isinstance(current_value, dict) and current_value.get("reservationId") == reservation_id
+                        self._stored(current[0], workspace_key, relative)
+                    owned = current is not None and current[0] == reserved
                     if owned and previous is not None:
                         rollback_db.execute(
                             "UPDATE memory_artifact_provenance SET value = ? WHERE store_key = ?",
@@ -243,6 +315,8 @@ class MemoryArtifactProvenanceStore:
                         rollback_db.execute(
                             "DELETE FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
                         )
+                    if not os.path.samestat(identity, self.path.stat()):
+                        raise RuntimeError("Memory artifact provenance database changed during rollback.")
                     rollback_db.execute("COMMIT")
                 except BaseException:
                     rollback_db.execute("ROLLBACK")
@@ -255,23 +329,19 @@ class MemoryArtifactProvenanceStore:
         address = self._address(workspace_dir, relative_path)
         if address is None:
             return
-        _workspace_key, _relative, store_key = address
+        workspace_key, relative, store_key = address
         expected = _sha256(content_before)
-        with closing(self._connect()) as db:
+        with self._existing(write=True) as db:
+            if db is None:
+                return
             db.execute("BEGIN IMMEDIATE")
             try:
                 row = db.execute(
                     "SELECT value FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
                 ).fetchone()
-                if row is not None:
-                    try:
-                        value = json.loads(row[0])
-                    except ValueError:
-                        value = None
-                    if isinstance(value, dict) and value.get("fileHash") == expected:
-                        db.execute(
-                            "DELETE FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
-                        )
+                value = self._stored(row[0], workspace_key, relative) if row else None
+                if value is not None and value["fileHash"] == expected:
+                    db.execute("DELETE FROM memory_artifact_provenance WHERE store_key = ?", (store_key,))
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
@@ -285,38 +355,42 @@ class MemoryArtifactProvenanceStore:
         if address is None:
             return None
         workspace_key, relative, store_key = address
-        with closing(self._connect()) as db:
+        # Ordinary index publication retains its lazy table initialization.
+        with (self._existing() if require_valid else closing(self._connect())) as db:
+            if db is None:
+                return None
             row = db.execute(
                 "SELECT value FROM memory_artifact_provenance WHERE store_key = ?", (store_key,)
             ).fetchone()
-        stored = self._normalize(
-            row[0] if row else None, workspace_key, relative, require_valid=require_valid,
-        )
-        if require_valid and row is not None and stored is None:
-            raise ValueError("Invalid memory artifact provenance.")
+        if row is None:
+            return None
+        stored = self._stored(row[0], workspace_key, relative, require_valid=require_valid)
         return self._public(stored) if stored else None
 
-    def list(self, workspace_dir: str | Path) -> list[tuple[str, MemoryArtifactProvenance]]:
-        """``listMemoryArtifactProvenance``: ``(relative path, record)`` of every readable record of the workspace."""
+    def list(
+        self, workspace_dir: str | Path, *, require_valid: bool = False,
+    ) -> list[tuple[str, MemoryArtifactProvenance]]:
+        """List the physical workspace in key order. Reject malformed JSON in this range only.
+
+        Trust decisions also require a valid record for every selected key.
+        Ordinary listings still skip unsupported record formats.
+        """
         workspace_key = _sha256(normalize_workspace_key(workspace_dir))
-        prefix = f"{workspace_key}:"
-        with closing(self._connect()) as db:
-            rows = db.execute(
-                "SELECT store_key, value FROM memory_artifact_provenance ORDER BY store_key"
-            ).fetchall()
         records: list[tuple[str, MemoryArtifactProvenance]] = []
-        for store_key, raw in rows:
-            if not store_key.startswith(prefix):
-                continue
-            try:
-                relative = json.loads(raw).get("relativePath")
-            except (ValueError, AttributeError):
-                continue
-            if not isinstance(relative, str):
-                continue
-            stored = self._normalize(raw, workspace_key, relative)
-            if stored is not None:
-                records.append((relative, self._public(stored)))
+        with self._existing() as db:
+            if db is None:
+                return []
+            # Adjacent ASCII separators bound the prefix before SQLite decodes
+            # any values, including unreadable text in other workspaces.
+            rows = db.execute(
+                "SELECT store_key, value FROM memory_artifact_provenance "
+                "WHERE store_key >= ? AND store_key < ? ORDER BY store_key",
+                (f"{workspace_key}:", f"{workspace_key};"),
+            )
+            for store_key, raw in rows:
+                stored = self._stored(raw, workspace_key, store_key=store_key, require_valid=require_valid)
+                if stored is not None:
+                    records.append((stored["relativePath"], self._public(stored)))
         return records
 
 

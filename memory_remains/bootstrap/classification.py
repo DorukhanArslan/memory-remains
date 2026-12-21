@@ -95,7 +95,9 @@ def classify_workspace_memory_paths(
             continue
         classification = classify_memory_path(canonical)
         if classification["originClass"] == "agent" and artifact_provenance is not None:
-            recorded = artifact_provenance.read(workspace_dir=root, relative_path=canonical)
+            recorded = artifact_provenance.read(
+                workspace_dir=root, relative_path=canonical, require_valid=True,
+            )
             if recorded is not None:
                 classification = classify_memory_path(canonical, recorded_origin=recorded.origin_class)
         classifications.append({"relativePath": relative, "originClass": classification["originClass"]})
