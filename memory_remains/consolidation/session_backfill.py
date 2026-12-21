@@ -14,7 +14,8 @@ Ported here are exactly those pieces, with the host owning the transcript scan t
   signals of ``applySessionBackfillDays``, whose origins ledger writes are the ones of
   ``recordShortTermRecalls``, see :func:`memory_remains.consolidation.recall.record_short_term_recalls`).
 
-Not ported: the transcript scan, the rewind journal and the CLI plumbing. ``--rem`` needs the REM
+For the opt-in batch API and scoped rewind, see :mod:`memory_remains.consolidation.history`.
+The CLI is outside this SDK. ``--rem`` needs the REM
 evidence preview (``previewGroundedRemForFile``), which memory-remains does not have; the host passes
 it as ``rem_preview``.
 """
@@ -32,13 +33,14 @@ from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.llm_consolidation import hash_memory_content
 from memory_remains.consolidation.markers import format_promotion_marker
 from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
-from memory_remains.consolidation.recall import record_grounded_short_term_candidates
+from memory_remains.consolidation.recall import contains_transcript_turn, record_grounded_short_term_candidates
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 
 SESSION_BACKFILL_QUERY_PREFIX = "__dreaming_session_backfill__"
 TOP_CANDIDATE_LIMIT = 5
 SESSION_INGESTION_SCORE = 0.58
 
+_SOURCE_PREFIX_RE = re.compile(r"^\[[^\]\r\n]*#L[0-9]+\][ \t]+")
 _ROLE_PREFIX_RE = re.compile(r"^(?:assistant|user):[" + JS_SPACE_CLASS + r"]*", re.IGNORECASE | re.ASCII)
 _WHITESPACE_RUN_RE = re.compile(f"[{JS_SPACE_CLASS}]+")
 _LONE_SURROGATE_RE = re.compile("[\ud800-\udfff]")
@@ -55,6 +57,13 @@ class SessionBackfillCandidate:
     provenance: Mapping[str, Any]
     # ``{"agentId", "sessionId", optional "sessionKey"}``.
     session_origin: Mapping[str, Any] | None = None
+
+
+def _contains_nested_turn(text: str, *, rendered: bool = False) -> bool:
+    """Ignore the source citation and one speaker label added by the session renderer."""
+    if rendered:
+        text = _SOURCE_PREFIX_RE.sub("", text, count=1)
+    return contains_transcript_turn(_ROLE_PREFIX_RE.sub("", text, count=1))
 
 
 def _json_stringify(value: Any) -> str:
@@ -89,6 +98,17 @@ def build_session_backfill_diary_entries(
     ``<rel_path>:<start>-<end>`` citations into ``content``). Without it, or when it finds nothing,
     a block is the count line plus the top five snippets.
     """
+    entries, origins = _plan_diary_entries(days, rem_preview, identity)
+    # Reserve lineage before publication, even when subsequent corpus/staging work fails.
+    ledger.record(agent_id, origins)
+    return entries
+
+
+def _plan_diary_entries(
+    days: Sequence[tuple[str, Sequence[SessionBackfillCandidate]]],
+    rem_preview: Callable[[str, str, Callable[[str, Sequence[str]], str]], str | None] | None = None,
+    identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
+) -> tuple[list[dict[str, Any]], list[MemoryEntryOrigin]]:
     origins: list[MemoryEntryOrigin] = []
 
     def mark_line(day: str, line: str, sources: Sequence[SessionBackfillCandidate]) -> str:
@@ -111,6 +131,12 @@ def build_session_backfill_diary_entries(
 
     entries: list[dict[str, Any]] = []
     for day, candidates in days:
+        candidates = [
+            candidate for candidate in candidates
+            if not _contains_nested_turn(candidate.snippet) and not _contains_nested_turn(candidate.rendered, rendered=True)
+        ]
+        if not candidates:
+            continue
         body_lines: list[str] | None = None
         if rem_preview is not None:
             rel_path = f"memory/{day}.md"
@@ -148,9 +174,7 @@ def build_session_backfill_diary_entries(
                 "bodyLines": body_lines,
             }
         )
-    # Reserve lineage before publication, even when subsequent corpus/staging work fails.
-    ledger.record(agent_id, origins)
-    return entries
+    return entries, origins
 
 
 def _js_number(text: str) -> float:
@@ -173,6 +197,10 @@ def coalesce_backfill_claims(results: Sequence[Mapping[str, Any]]) -> list[dict[
     coalesced: list[dict[str, Any]] = []
     for result in results:
         snippet = js_trim(_ROLE_PREFIX_RE.sub("", str(result["snippet"]), count=1))
+        # Check before coalescing. An inline mention can otherwise supply
+        # the citation and text for a pasted turn with the same flat key.
+        if contains_transcript_turn(snippet):
+            continue
         key = _WHITESPACE_RUN_RE.sub(" ", snippet).lower()
         if not key:
             continue
