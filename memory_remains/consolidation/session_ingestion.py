@@ -9,7 +9,7 @@ import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -26,6 +26,7 @@ from memory_remains.consolidation.origins import MemoryEntryOriginLedger, normal
 from memory_remains.consolidation.recall import contains_transcript_turn, record_short_term_recalls
 from memory_remains.consolidation.session_backfill import _contains_nested_turn
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
+from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
 from memory_remains.session_entry import (
     SessionEntry,
     _default_strip_runtime_context,
@@ -47,6 +48,8 @@ SESSION_INGESTION_MAX_TRACKED_MESSAGES_PER_SESSION = 4096
 
 _WHITESPACE_RUN_RE = re.compile(f"[{JS_SPACE_CLASS}]+")
 _CHECKPOINT_TRANSCRIPT_RE = re.compile(r"\.checkpoint\..+\.jsonl\Z", re.IGNORECASE | re.ASCII)
+# A live citation must identify exactly one session for both Forget parsers.
+_CITABLE_SESSION_ID = re.compile(rf"[^{JS_SPACE_CLASS}\[\]#;:/)]+")
 
 DayDisposition = Literal["include", "skip", "block"]
 ScanStatus = Literal["absent", "excluded", "unavailable", "unchanged", "scanned"]
@@ -95,6 +98,7 @@ class SessionIngestionSource:
     build_options: Mapping[str, Any]
     session_origin: Mapping[str, str] | None = None
     legacy_scope: str | None = None
+    citation: str | None = None
 
 
 @dataclass
@@ -197,18 +201,30 @@ def session_path_from_corpus(entry: SessionCorpusEntry) -> str:
     return session_path_for_file(entry.session_file)
 
 
+def _session_citation_path(entry: SessionCorpusEntry) -> str:
+    """Use the exact session ID in the existing Forget citation grammar."""
+    session = entry.session_id
+    filename = f"{session}.jsonl"
+    # Forget decodes recognized file and archive names once. An ID that
+    # already looks like one needs its own suffix, even for SQLite.
+    if parse_usage_counted_session_id_from_file_name(session) or (
+        entry.transcript_source != "sqlite" and parse_usage_counted_session_id_from_file_name(filename) == session
+    ):
+        session = filename
+    return f"sessions/{entry.agent_id}/{session}"
+
+
 def session_ingestion_state_key_from_corpus(entry: SessionCorpusEntry) -> str:
     path = session_path_from_corpus(entry)
-    # Keep the v3 key where the path identifies a canonical file or a
-    # logical SQLite session. A SQLite ID like "a.jsonl" can alias file "a".
-    sqlite = entry.transcript_source == "sqlite"
-    if (sqlite and not path.endswith(".jsonl")) or path == f"sessions/{entry.agent_id}/{entry.session_id}.jsonl":
-        return f"{entry.agent_id}:{path}"
+    citation = _session_citation_path(entry)
+    key = f"{entry.agent_id}:{citation}"
+    if path == citation:
+        return key
     # A host can supply messages.jsonl for many sessions. Never transfer a
     # complete or partial cursor by basename, even if size and mtime match.
     # Keep absolute host paths out of the checkpoint.
     identity = json.dumps([entry.transcript_source, entry.session_id, path], ensure_ascii=True).encode("ascii")
-    return f"{entry.agent_id}:session-export:{hashlib.sha256(identity).hexdigest()}"
+    return f"{key}#export-{hashlib.sha256(identity).hexdigest()}"
 
 
 def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIngestionSource | None:
@@ -244,6 +260,7 @@ def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIn
         session_origin=origin,
         build_options=options,
         legacy_scope=build_session_scope(entry.agent_id, entry.session_id) if sqlite else None,
+        citation=f"{entry.agent_id}/{_session_citation_path(entry)}",
     )
 
 
@@ -531,12 +548,13 @@ def _scan_session_entry(
         )
         if message_hash in seen or (legacy_hash and legacy_seen is not None and legacy_hash in legacy_seen):
             continue
+        citation = source.citation or f"{source.agent_id}/{source.session_path}"
         candidates.append(
             SessionIngestionCandidate(
                 day=day,
                 snippet=snippet,
                 rendered=truncate_utf16_safe(
-                    f"[{source.agent_id}/{source.session_path}#L{line_number}] {snippet}",
+                    f"[{citation}#L{line_number}] {snippet}",
                     SESSION_INGESTION_MAX_SNIPPET_CHARS + 64,
                 ),
                 provenance=provenance,
@@ -750,6 +768,8 @@ def _matches_live_owner(
     entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
 ) -> bool:
     """A host export may have an opaque name, but explicit owners must agree."""
+    if not _CITABLE_SESSION_ID.fullmatch(entry.session_id):
+        return False
     if not normalize_ledger_agent_id(agent_id) or not _same_live_owner(agent_id, entry.agent_id, origins):
         return False
     key = js_trim(entry.session_key or "")
@@ -853,10 +873,18 @@ def collect_session_ingestion_batches(
             if not _matches_live_owner(entry, agent_id, origins):
                 consistent = False
                 continue
+            # Cite the requesting workspace owner, retaining the host spelling
+            # for callbacks and ledger rows after verifying the shared mapping.
+            ledger_owner = entry.agent_id
+            if ledger_owner != agent_id:
+                entry = replace(entry, agent_id=agent_id)
             known_state_keys.add(session_ingestion_state_key_from_corpus(entry))
             source = session_ingestion_source_from_corpus(entry)
             if source is None:
                 continue
+            if ledger_owner != agent_id:
+                origin = {**(source.session_origin or {}), "agentId": ledger_owner}
+                source = replace(source, agent_id=ledger_owner, session_origin=origin)
             # Dreaming learns only from the live corpus; retained archives stay for memory_search.
             if entry.artifact_kind != "active-session" or _CHECKPOINT_TRANSCRIPT_RE.search(
                 os.path.basename(entry.session_file)
