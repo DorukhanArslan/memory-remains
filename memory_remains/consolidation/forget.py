@@ -1431,7 +1431,9 @@ def _forget_workspace_memory(
     short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
     phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
     ingestion_state = read_session_ingestion_state(workspace)
-    provenance_records = artifact_provenance.list(workspace) if artifact_provenance is not None else []
+    provenance_records = (
+        artifact_provenance.list(workspace, require_valid=True) if artifact_provenance is not None else []
+    )
     session_keys = {target.session_key for target in targets}
     curated_writes: dict[str, dict[str, Any]] = {}
     for relative_path, record in provenance_records:

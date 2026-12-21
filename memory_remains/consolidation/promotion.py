@@ -435,7 +435,8 @@ def run_short_term_promotion(
         now_ms=now_ms,
         consolidation=consolidation is not None,
         daily_provenance=daily_file_quarantine_by_path(
-            artifact_provenance.list(config.workspace_dir) if artifact_provenance is not None else []
+            artifact_provenance.list(config.workspace_dir, require_valid=True)
+            if artifact_provenance is not None else []
         ),
         **gates,
     )

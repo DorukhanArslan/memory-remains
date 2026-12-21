@@ -102,7 +102,11 @@ Send the system prompt that the SDK prepares for each turn. It selects files by 
 
 A session hit, a wiki supplement or a result filtered out by the search limit cannot establish file provenance. Search checks both the indexed provenance of each surfaced file and the current ledger. Either can mark the turn untrusted. A direct read checks the admitted file against the host's ledger. Changing a quarantined file outside the tracked writer does not remove its quarantine.
 
-A file with no record remains readable. If an existing record cannot be decoded or validated, the tool withholds the result and returns a fixed diagnostic. It leaves the damaged record unchanged. Repair the ledger and retry. The next explicit read checks the repaired record even if the index has not been refreshed. Ordinary ledger reads keep their existing behavior unless the caller requests `require_valid=True`.
+A file with no record remains readable. If an existing record cannot be decoded or validated, the tool withholds the result and returns a fixed diagnostic. It leaves the damaged record unchanged. Repair the ledger and retry. The next explicit read checks the repaired record even if the index has not been refreshed. Ordinary single-record reads and ordinary indexing remain permissive. Use `require_valid=True` for trust decisions.
+
+Workspace listings reject unreadable JSON and invalid text in the selected workspace. Records in other workspaces stay isolated. Strict listings also check the record format, file address and session metadata. Daily ingestion, promotion and Forget use strict listings before publication. A damaged record blocks the operation until repaired. An observed file write cannot replace a damaged record, and cleanup preserves records owned by a later writer.
+
+Strict reads, listings and cleanup leave missing databases and tables absent. An ordinary index read can still initialize the table in a shared catalog. A genuinely untracked note keeps its existing treatment.
 
 Combined reads and searches include the ledger lookup in their existing time budget. A late lookup cannot mark the next write. A completed primary read can still carry its classification when only a supplement times out.
 
