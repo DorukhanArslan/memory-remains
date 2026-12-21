@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Opening a retired OpenClaw SQLite index now stops before the SDK adds tables or rebuilds its chunks. The error identifies the migration version. Earlier seven-column Python SDK indexes remain supported.
 - After an interrupted session archive, a new session can reuse the same file path without inheriting the old recall counts or dreaming signals. Repair preserves the new session and unrelated notes.
 - Repeating a completed Forget leaves the index revisions, rebuild flag and retained embedding cache unchanged. After an interruption, a retry keeps clean search results published when the workspace reopened. Indented examples following nested lists and HTML blocks stay intact in notes and backups.
 - Forgotten sessions stay out of search when the SDK reopens or rebuilds an index from a host catalog. The index records the session that owns each archive so a concurrent refresh or restart preserves the right rows. Forget accepts retries with a different capitalization of the same agent name. The original transcripts stay in the catalog. If your origins ledger uses a separate database, pass its `revision_fence` whenever you open the reader.
@@ -22,6 +21,7 @@
 - [Private sessions](docs/private_sessions.md) stay out of durable host runners. Incognito searches skip recall recording and observer events with either Dreaming option.
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
 - Hosts that supply a model for managed Dreaming can set the diary request timeout with `ManagedDreamingOptions(narrative_timeout_seconds=180)`. The default stays at 60 seconds.
+- Opening a retired OpenClaw SQLite index now stops before the SDK adds tables or rebuilds its chunks. The error identifies the migration version. Earlier seven-column Python SDK indexes remain supported.
 - A watched keyword index finishes settled renames and deletions queued behind an active publication during shutdown. [Watcher lifecycle](docs/host_kit.md#close-a-watched-index)
 - Schedule session checks with `HostKit.heartbeat_scheduler()`. By default, checks wait for the agent to be idle. Set `active_hours` to limit when they run.
 - Keep pending checks across restarts and record each result in the session job history. Scheduled checks can deliver the same alert again. Return `NO_REPLY` to stay silent.
