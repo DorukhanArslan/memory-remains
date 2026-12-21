@@ -7,7 +7,7 @@ import pytest
 
 from memory_remains import MemoryConfig
 from memory_remains.index.embedding_cache import encode_memory_embedding
-from memory_remains.index.identity import MEMORY_INDEX_META_KEY
+from memory_remains.index.identity import MEMORY_INDEX_META_KEY, resolve_memory_index_identity_state
 from memory_remains.index.sqlite_store import (
     MemoryIndexRequiresFullReindexError,
     MemoryIndexSourceChangedError,
@@ -296,3 +296,16 @@ def test_force_rebuild_replaces_only_wrong_width_cached_vectors_under_the_same_k
     with closing(reopened.connect()) as db:
         assert db.execute("SELECT provider_key,dims FROM memory_embedding_cache").fetchall() == [(key, 2)] * 2
     assert reopened.search("signal", max_results=1)[0].start_line == 1
+
+
+def test_pinned_identity_call_does_not_infer_a_declaration_from_extra_fields(source):
+    store, _ = source
+    meta = store.read_index_meta()
+    assert meta["vectorDims"] == 2
+    assert resolve_memory_index_identity_state(
+        meta=meta, provider={"id": meta["provider"], "model": meta["model"], "dimensions": 3},
+        provider_key=meta["providerKey"], configured_sources=meta["sources"],
+        configured_scope_hash=meta["scopeHash"], chunk_tokens=meta["chunkTokens"],
+        chunk_overlap=meta["chunkOverlap"], vector_ready=True, has_indexed_chunks=True,
+        fts_tokenizer=meta["ftsTokenizer"],
+    ) == {"status": "valid"}
