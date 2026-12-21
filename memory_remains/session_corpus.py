@@ -575,36 +575,31 @@ def _session_file_names(store: dict[str, Any]) -> list[str]:
 
 
 def _cron_generated_session_keys(store: dict[str, Any]) -> set[str]:
-    """Native corpus cron lineage, including pruned parents and cycle guards."""
+    """Propagate cron ancestry to descendants, including through cycles."""
+    children: dict[str, list[str]] = {}
     generated: set[str] = set()
-    cache: dict[str, bool] = {}
-    resolving: set[str] = set()
-
-    def resolve(key: str) -> bool:
-        if is_cron_run_session_key(key):
-            cache[key] = True
-            generated.add(key)
-            return True
-        if key in cache:
-            return cache[key]
-        if key in resolving:
-            return False
-        resolving.add(key)
-        entry = store.get(key)
-        parents = dict.fromkeys(
-            js_trim(value) for name in ("parentSessionKey", "spawnedBy")
-            if isinstance(entry, dict) and isinstance(value := entry.get(name), str) and js_trim(value)
-        )
-        result = any(is_cron_run_session_key(parent) or resolve(parent) for parent in parents)
-        resolving.remove(key)
-        cache[key] = result
-        if result:
-            generated.add(key)
-        return result
-
     for key, entry in store.items():
-        if isinstance(entry, dict):
-            resolve(key)
+        if not isinstance(entry, dict):
+            continue
+        if is_cron_run_session_key(key):
+            generated.add(key)
+        for field in ("parentSessionKey", "spawnedBy"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not (parent := js_trim(value)):
+                continue
+            children.setdefault(parent, []).append(key)
+            # A run can outlive its parent row in the session store.
+            if is_cron_run_session_key(parent):
+                generated.add(parent)
+
+    # A cycle may reach a run via its second parent. Follow the reverse edges
+    # from known runs so a first visit cannot prematurely rule out ancestry.
+    pending = list(generated)
+    while pending:
+        for child in children.get(pending.pop(), ()):
+            if child not in generated:
+                generated.add(child)
+                pending.append(child)
     return generated
 
 
