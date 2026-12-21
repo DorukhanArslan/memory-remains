@@ -55,7 +55,6 @@ from memory_remains.consolidation.promotion import (
     format_memory_dreaming_day,
     group_promotion_candidates_by_project_key,
 )
-from memory_remains.consolidation.recall import is_short_term_session_corpus_path
 from memory_remains.consolidation.store import (
     memory_workspace_lock,
     read_canonical_recall_store,
@@ -131,13 +130,22 @@ class MemoryConsolidationResult:
 # --- candidates ------------------------------------------------------------------------
 
 
+# Direct callers can pass candidates admitted by older SDKs. Keep the
+# legacy prefix and Unicode digit checks here so a stale backup still needs
+# interactive provenance and live evidence before it can reach the model.
+_CORPUS_SOURCE_PREFIX = re.compile(r"(?:^|/)memory/\.dreams/session-corpus/\d{4}-\d{2}-\d{2}\.(?:md|txt)")
+
+
+def _requires_corpus_evidence(path: str) -> bool:
+    return _CORPUS_SOURCE_PREFIX.search(path.replace("\\", "/")) is not None
+
+
 def is_consolidation_candidate_eligible(candidate: PromotionCandidate) -> bool:
     """``isConsolidationCandidateEligible``: trusted origin, interactive when session-derived."""
     provenance = candidate.provenance or {}
     trusted = provenance.get("originClass") in ("owner", "agent")
-    normalized = candidate.path.replace("\\", "/")
-    session_derived = is_short_term_session_corpus_path(normalized) or normalized.startswith(
-        "sessions/"
+    session_derived = _requires_corpus_evidence(candidate.path) or candidate.path.startswith(
+        ("sessions/", "sessions\\")
     )
     return trusted and (not session_derived or provenance.get("sessionKind") == "interactive")
 
@@ -639,7 +647,7 @@ def _corpus_snapshot(
     workspace: Path, candidates: Sequence[PromotionCandidate], now_ms: int
 ) -> dict[str, tuple[str, str]] | None:
     """Require live evidence for managed session candidates before and after the model."""
-    managed = [c for c in candidates if is_short_term_session_corpus_path(c.path)]
+    managed = [c for c in candidates if _requires_corpus_evidence(c.path)]
     if not managed:
         return {}
     entries = read_canonical_recall_store(
