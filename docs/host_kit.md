@@ -136,6 +136,8 @@ With `HostKit`, pass the same audience to `before_turn()` and `dispatcher()`. Su
 
 **Session jobs.** Reserve the due slot with `FileAutomationStore.claim_session_job()` from `memory_remains.automation`. Pass the terminal text, recorded result and turn status to `resolve_automation_reply()` in `memory_remains.automation_reply`. Check `skip_delivery` before sending. Call `store.complete_session_job()` with the claim, reply and confirmed delivery outcome.
 
+Changing a job's title or description while it runs preserves the edit and consumes the scheduled occurrence when the receipt is saved. Pausing the job or explicitly rescheduling it keeps the new schedule in effect. A concurrent edit can make completion return `False` even when the receipt was saved. Check the run history before retrying a delivery.
+
 ## Run heartbeat checks
 
 Use the current checkout. PyPI 0.2.0 requires an external timer. Run the [local demo](../examples/heartbeat_scheduler.py) with `uv run --frozen python examples/heartbeat_scheduler.py`. It needs no API key.
