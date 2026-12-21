@@ -518,7 +518,7 @@ def _fingerprint(path: Path) -> tuple[int, int] | None:
 
 def _read_text(path: Path) -> str:
     try:
-        return path.read_bytes().decode("utf-8", errors="replace")
+        return path.read_bytes().decode("utf-8")
     except FileNotFoundError:
         return ""
 
@@ -719,7 +719,7 @@ def seed_historical_daily_memory_signals(
             assert file is not None
             absolute = Path(file_path) if os.path.isabs(file_path) else Path(os.path.abspath(file_path))
             try:
-                raw = absolute.read_bytes().decode("utf-8", errors="replace")
+                raw = absolute.read_bytes().decode("utf-8")
             except FileNotFoundError:
                 skipped.append(file_path)
                 continue

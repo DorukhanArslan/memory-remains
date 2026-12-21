@@ -163,7 +163,7 @@ def publish_daily_dreaming_phase_block(
         relative = f"memory/{day}.md"
         check_writable_memory_file(workspace, relative)
         try:
-            original = (workspace / relative).read_bytes().decode("utf-8", errors="replace")
+            original = (workspace / relative).read_bytes().decode("utf-8")
         except FileNotFoundError:
             original = None
         if has_content or original is not None:
