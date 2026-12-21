@@ -505,3 +505,32 @@ def test_worker_dispatch_survives_parent_scope_exit(tmp_path, monkeypatch):
     assert selected == [second]
     assert _fixed(parent).list("main") == [_row()]
     assert _fixed(child).list("main") == []
+
+
+def test_forked_process_resolves_its_own_ledger_even_with_the_same_thread_id(tmp_path):
+    import multiprocessing
+    import os
+
+    if "fork" not in multiprocessing.get_all_start_methods():
+        pytest.skip("This platform does not support fork")
+    parent = os.getpid()
+    first, second = tmp_path / "first", tmp_path / "second"
+    for path in (first, second):
+        _fixed(path).record("main", [_row()])
+    ledger = MemoryEntryOriginLedger(lambda _: first if os.getpid() == parent else second)
+
+    def remove_in_child():
+        assert ledger.delete("main", ["prior"]) == 1
+
+    # No SQLite handle is open at fork. The child inherits the context only.
+    with ledger.guard_session_publication(["main"]):
+        process = multiprocessing.get_context("fork").Process(target=remove_in_child)
+        process.start()
+        process.join(15)
+        if process.is_alive():
+            process.kill()
+            process.join(5)
+            pytest.fail("Child could not settle its own database operation")
+        assert process.exitcode == 0
+    assert _fixed(first).list("main") == [_row()]
+    assert _fixed(second).list("main") == []

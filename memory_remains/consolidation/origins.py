@@ -243,19 +243,19 @@ class _OriginRoute:
         return self.path
 
 
-def _execution_owner() -> tuple[int, int | None]:
-    # Contexts propagate into asyncio tasks and can be copied to other threads.
-    # Neither should inherit a live parent operation's database choice.
+def _execution_owner() -> tuple[int, int, int | None]:
+    # A copied context must not carry the caller's database into another
+    # thread, asyncio task or forked process (which can reuse the thread ID).
     try:
         task = asyncio.current_task()
     except RuntimeError:
         task = None
-    return get_ident(), id(task) if task is not None else None
+    return os.getpid(), get_ident(), id(task) if task is not None else None
 
 
 @dataclass
 class _DispatchedOrigins:
-    owner: tuple[int, int | None]
+    owner: tuple[int, int, int | None]
     routes: dict[str, _OriginRoute]
 
 
