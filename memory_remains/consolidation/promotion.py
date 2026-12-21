@@ -34,9 +34,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from memory_remains.atomic_publication import hash_memory_content
 from memory_remains.bootstrap._js import (
     js_json_stringify,
     js_to_well_formed,
+    js_trim,
     js_trim_end,
     locale_sort_key,
     utf16_len,
@@ -90,6 +92,8 @@ from memory_remains.consolidation.policy import (
     DEFAULT_RECENCY_HALF_LIFE_DAYS,
 )
 from memory_remains.consolidation.recall import (
+    build_claim_hash,
+    contains_transcript_turn,
     is_contaminated_dreaming_snippet,
     is_short_term_memory_path,
     is_short_term_session_corpus_path,
@@ -97,12 +101,15 @@ from memory_remains.consolidation.recall import (
     normalize_memory_path,
 )
 from memory_remains.consolidation.store import (
+    SHORT_TERM_RECALL_MAX_SNIPPET_CHARS,
     acquire_short_term_promotion_lock,
     hold_workspace_lock_marker,
     phase_signal_store_path,
     read_canonical_phase_signal_store as read_phase_signal_store,
     read_canonical_recall_store as read_recall_store,
+    read_store_entries,
     recall_store_path,
+    truncate_short_term_snippet,
     write_recall_store,
 )
 from memory_remains.memory_budget import DEFAULT_MEMORY_FILE_MAX_CHARS, build_budgeted_memory_append
@@ -600,7 +607,7 @@ def _readable_store_entries(store: dict[str, Any]) -> dict[str, Any]:
         )
         if not path or not lines_ok or entry.get("source") != "memory":
             continue
-        snippet = normalize_snippet(str(entry.get("snippet") or ""))
+        snippet = str(entry.get("snippet") or "")
         if snippet and is_contaminated_dreaming_snippet(
             snippet, allow_transcript_turn_snippet=is_short_term_session_corpus_path(path)):
             continue
@@ -727,10 +734,10 @@ def _plan_apply_stage(
 
     for candidate in selected:
         before = _promotion_source_fingerprint(workspace_dir, candidate)
-        item = _rehydrate_promotion_candidate(workspace_dir, candidate)
+        item = _rehydrate_promotion_candidate(workspace_dir, candidate, entries.get(candidate.key))
         after = _promotion_source_fingerprint(workspace_dir, candidate)
         if before == after and item is not None and not is_contaminated_dreaming_snippet(item.snippet):
-            plan.rehydrated.append(item)
+            plan.rehydrated.append(replace(item, snippet=normalize_snippet(item.snippet)))
             plan.source_fingerprints[candidate.key] = after
         elif item is None:
             plan.reject(candidate.key, "source rehydration", "source rehydration failed")
@@ -1570,9 +1577,8 @@ def _utf16_last_index_of(value: str, needle: str) -> int:
 
 
 def _format_promoted_snippet_for_memory(raw_snippet: str, max_tokens: int) -> str:
-    normalized = re.sub(
-        r"^[-*+] +", "", normalize_snippet(raw_snippet or "(no snippet captured)")
-    ).strip()
+    snippet = normalize_snippet(raw_snippet or "(no snippet captured)")
+    normalized = js_trim(re.sub(r"^[-*+] +", "", snippet))
     truncated = _truncate_promoted_snippet(normalized or "(no snippet captured)", max_tokens)
     # A hard cut inside a surrogate pair leaves a lone surrogate; Node's UTF-8 write
     # of MEMORY.md turns it into U+FFFD (same UTF-16 length, same bytes).
@@ -1592,6 +1598,13 @@ def _mark_promoted(path: Path, candidates: list[PromotionCandidate], now_ms: int
             entry["endLine"] = candidate.end_line
             entry["snippet"] = candidate.snippet
             entry["promotedAt"] = now_iso
+    # A stricter admission rule can hide a legacy transcript from ranking.
+    # Publishing a different candidate must not delete that session's row.
+    for key, row in read_store_entries(path, "recall")["entries"].items():
+        if key not in store["entries"] and isinstance(row, dict):
+            text = row.get("snippet")
+            if isinstance(text, str) and contains_transcript_turn(text):
+                store["entries"][key] = row
     # ``updatedAt`` never moves backwards (upstream: the later of now and the stored value).
     store["updatedAt"] = iso_ms(max(now_ms, parse_ms(str(store.get("updatedAt") or ""), 0)))
     write_recall_store(path, store)
@@ -1630,7 +1643,7 @@ def _append_to_memory(
     )
     if budget_chars > 0 and utf16_len(content) > budget_chars:
         return (), f"MEMORY.md budget exceeded ({utf16_len(content)} > {budget_chars} chars)"
-    from memory_remains.atomic_publication import commit_memory_content, hash_memory_content
+    from memory_remains.atomic_publication import commit_memory_content
 
     target = path.resolve() if path.is_symlink() else path
     commit_memory_content(target, content=content, expected_content=existing,
@@ -1704,21 +1717,21 @@ def _utf16_unit_text(value: str) -> str:
 
 def _relocate_candidate_range(
     lines: list[str], candidate: PromotionCandidate
-) -> tuple[int, int, str] | None:
+) -> tuple[int, int] | None:
     target_snippet = normalize_snippet(candidate.snippet)
     preferred_span = max(1, candidate.end_line - candidate.start_line + 1)
     if not target_snippet:
         fallback_snippet = _normalize_range_snippet(lines, candidate.start_line, candidate.end_line)
         if not fallback_snippet:
             return None
-        return candidate.start_line, candidate.end_line, fallback_snippet
+        return candidate.start_line, candidate.end_line
 
     exact_snippet = _normalize_range_snippet(lines, candidate.start_line, candidate.end_line)
     if exact_snippet == target_snippet:
-        return candidate.start_line, candidate.end_line, exact_snippet
+        return candidate.start_line, candidate.end_line
 
     max_span = min(len(lines), max(preferred_span + 3, 8))
-    best_match: tuple[int, int, str, int, int] | None = None
+    best_match: tuple[int, int, int, int] | None = None
     for start_index in range(len(lines)):
         for span in range(1, max_span + 1):
             if start_index + span > len(lines):
@@ -1731,9 +1744,9 @@ def _relocate_candidate_range(
                 continue
             distance = abs(start_line - candidate.start_line)
             if best_match is None:
-                best_match = (start_line, end_line, snippet, quality, distance)
+                best_match = (start_line, end_line, quality, distance)
                 continue
-            best_start, best_end, _, best_quality, best_distance = best_match
+            best_start, best_end, best_quality, best_distance = best_match
             best_span_delta = abs(best_end - best_start + 1 - preferred_span)
             span_delta = abs(span - preferred_span)
             if (
@@ -1745,33 +1758,86 @@ def _relocate_candidate_range(
                     and span_delta < best_span_delta
                 )
             ):
-                best_match = (start_line, end_line, snippet, quality, distance)
+                best_match = (start_line, end_line, quality, distance)
 
-    if best_match is None:
-        return None
-    start_line, end_line, snippet, _, _ = best_match
-    return start_line, end_line, snippet
+    return best_match[:2] if best_match is not None else None
+
+
+def _covers_source_text(
+    raw: str, snippet: str, entry: Mapping[str, Any] | None
+) -> bool:
+    """A matching prefix alone cannot prove that the unseen text was present."""
+    observed = normalize_snippet(raw)
+    expected = normalize_snippet(snippet)
+    # Daily claims and search hits can omit the leading Markdown marker.
+    body = re.sub(r"^(?:[-*+]|[0-9]+\.) ", "", observed)
+    if body in expected:
+        return True
+    if not entry:
+        return False
+    # Recall and grounded hits hash the complete claim before the store
+    # trims it to 800 UTF-16 units. Only trust the current stored identity.
+    return any(
+        truncate_short_term_snippet(text) == expected
+        and build_claim_hash(text) == entry.get("claimHash")
+        for text in (observed, body)
+    )
 
 
 def _rehydrate_promotion_candidate(
-    workspace_dir: Path, candidate: PromotionCandidate
+    workspace_dir: Path, candidate: PromotionCandidate, entry: Mapping[str, Any] | None = None
 ) -> PromotionCandidate | None:
     for source_path in _resolve_short_term_source_path_candidates(workspace_dir, candidate.path):
         try:
-            raw_source = source_path.read_text(encoding="utf-8")
+            with source_path.open(encoding="utf-8", newline="") as source:
+                raw_source = source.read()
         except FileNotFoundError:
             continue
-        lines = raw_source.splitlines()
-        relocated = _relocate_candidate_range(lines, candidate)
+        # Use the same physical lines as daily ingestion. Unicode separators
+        # inside a claim must not move its citation or change its text.
+        lines = re.split(r"\r?\n", raw_source)
+        daily_hash = entry.get("dailySourceHash") if entry else None
+        # Daily snippets may include a contextual heading or list parent
+        # that is not in the cited span. Match the recorded range directly
+        # when its complete source is verified.
+        original = lines[max(0, candidate.start_line - 1) : candidate.end_line]
+        if daily_hash and daily_hash == hash_memory_content("\n".join(original)):
+            relocated = candidate.start_line, candidate.end_line
+        else:
+            relocated = _relocate_candidate_range(lines, candidate)
         if relocated is None:
             continue
-        start_line, end_line, snippet = relocated
+        start_line, end_line = relocated
         if line_range_overlaps_dreaming_fence(lines, start_line, end_line):
             continue
+        selected = lines[max(0, start_line - 1) : end_line]
+        raw_snippet = "\n".join(selected)
+        # A later edit can remove the original logical break. Check every
+        # capped span even if it now looks like an ordinary single line.
+        if daily_hash:
+            if daily_hash != hash_memory_content(raw_snippet):
+                return None
+        else:
+            # A replacement tail can be shorter than the original cut.
+            # Daily keys identify only the prefix. For direct hits the
+            # stored claim identifies whether the original text was cut.
+            possibly_capped = entry and (
+                entry.get("dailyCount")
+                or entry.get("claimHash") != build_claim_hash(candidate.snippet)
+            )
+            needs_check = (
+                possibly_capped
+                or utf16_len(raw_snippet) > SHORT_TERM_RECALL_MAX_SNIPPET_CHARS
+                or any(len(line.splitlines()) > 1 for line in selected)
+            )
+            if needs_check and not _covers_source_text(raw_snippet, candidate.snippet, entry):
+                return None
+        # The apply gate checks the selected source before normalizing it
+        # for persistence or passing the candidate to a consolidation model.
         return replace(
             candidate,
             start_line=start_line,
             end_line=end_line,
-            snippet=snippet,
+            snippet=raw_snippet,
         )
     return None

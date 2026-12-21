@@ -91,7 +91,11 @@ from memory_remains.session_visibility import (
     SessionVisibilityContext, is_incognito_session_key, normalize_session_agent_id, resolve_session_agent_id,
 )
 from memory_remains.tools.common import MemoryToolError, format_error_message, to_tool_error
-from memory_remains.tools.search_factory import create_memory_search_tool, prepare_memory_search_arguments
+from memory_remains.tools.search_factory import (
+    _configured_search_definition,
+    create_memory_search_tool,
+    prepare_memory_search_arguments,
+)
 from memory_remains.tools.memory_get import (
     MEMORY_GET_TOOL_NAME,
     execute_memory_get_tool,
@@ -100,7 +104,6 @@ from memory_remains.tools.memory_get import (
 from memory_remains.tools.memory_search import (
     MEMORY_SEARCH_TOOL_NAME,
     MemorySearchToolContext,
-    memory_search_tool_definition,
 )
 
 # Session kinds that get upstream's minimal system prompt, which has no Memory Recall section
@@ -428,7 +431,7 @@ class HostKit:
         List the read and curation tools. Offer standing intents when the host supplies the current audience.
         """
         return [
-            memory_search_tool_definition(),
+            _configured_search_definition(self._memory.config, self._source_policy),
             memory_get_tool_definition(),
             *([intent_tool_definition()] if intent_audience is not None else []),
             *self._curator.tool_definitions(dated_daily_notes=dated_daily_notes),
