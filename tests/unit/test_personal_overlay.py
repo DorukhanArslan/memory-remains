@@ -6,6 +6,7 @@ import os
 import pytest
 
 from memory_remains import bootstrap
+from memory_remains.runtime_identity import OPENCLAW_COMPAT_RUNTIME_IDENTITY
 
 SHARED = "Answer in plain language."
 PERSONAL = "Use the blue project template."
@@ -270,3 +271,58 @@ def test_sharing_refresh_can_retire_the_selected_identity(workspace, replacement
     assert [f.content for f in users(ctx)] == [SHARED]
     assert PERSONAL not in ctx.prompt_text and "Bob preferences" not in ctx.prompt_text
     assert catalog.released == 1
+
+
+# Pinned system-prompt-context-files.ts, PERSONAL_USER_CONTEXT_INSTRUCTIONS.
+PROFILE_GUIDANCE = (
+    "The personal users/<profile-id>/USER.md belongs to this session's selected person "
+    "(assigned human owner, otherwise human creator). It supplements shared USER.md and "
+    "overrides conflicting shared preferences, not higher-priority rules. Other participants "
+    "do not change this personal context."
+)
+
+
+@pytest.mark.parametrize("kind", ["main", "direct"])
+@pytest.mark.parametrize("compat", [False, True])
+def test_profile_guidance_precedes_the_shared_and_personal_bodies(workspace, kind, compat):
+    options = {}
+    if compat:
+        options.update(layout=bootstrap.OPENCLAW_COMPAT_LAYOUT, identity=OPENCLAW_COMPAT_RUNTIME_IDENTITY)
+    catalog = Catalog()
+    ctx = build(workspace, catalog, session_kind=kind, **options)
+    for prompt in (ctx.stable_text, ctx.prompt_text, bootstrap.render_project_context(ctx.files)):
+        assert prompt.count(PROFILE_GUIDANCE) == 1
+        assert prompt.index("USER.md: durable") < prompt.index(PROFILE_GUIDANCE)
+        assert prompt.index(PROFILE_GUIDANCE) < prompt.index(SHARED) < prompt.index(PERSONAL)
+    catalog.identity = None
+    revoked = build(workspace, catalog, session_kind=kind, **options)
+    assert SHARED in revoked.prompt_text
+    assert PROFILE_GUIDANCE not in revoked.prompt_text and PERSONAL not in revoked.prompt_text
+
+
+@pytest.mark.parametrize("params", [
+    {"session_kind": "group"},
+    {"exclude_files": ["USER.md"]},
+    {"session_kind": "channel"},
+    {"context_injection": "continuation-skip", "has_completed_bootstrap_turn": True, "bootstrap_mode": "none"},
+])
+def test_profile_guidance_is_absent_when_the_file_is_excluded(workspace, params):
+    ctx = build(workspace, Catalog(), **params)
+    assert PROFILE_GUIDANCE not in ctx.prompt_text and PERSONAL not in ctx.prompt_text
+
+
+def test_profile_guidance_is_absent_when_the_overlay_does_not_fit(workspace):
+    (workspace / "users/alice/USER.md").write_text(PERSONAL + "x" * 4001)
+    ctx = build(workspace, Catalog())
+    assert SHARED in ctx.prompt_text
+    assert PROFILE_GUIDANCE not in ctx.prompt_text and PERSONAL not in ctx.prompt_text
+
+
+def test_profile_guidance_requires_a_prepared_marker_and_appears_only_once():
+    unmarked = bootstrap.ContextFile("users/alice/USER.md", "Unmarked")
+    blank = bootstrap.ContextFile("  ", "Omitted", personal_user=True)
+    marked = bootstrap.ContextFile("USER.md", PERSONAL, personal_user=True)
+    assert PROFILE_GUIDANCE not in bootstrap.render_project_context([unmarked, blank])
+    text = bootstrap.render_project_context([marked, marked])
+    assert text.count(PROFILE_GUIDANCE) == 1
+    assert text.index(PROFILE_GUIDANCE) < text.index("## USER.md")
