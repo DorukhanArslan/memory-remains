@@ -1015,7 +1015,13 @@ def prune_memory_entry_origins(
         return
     diary_keys: set[str] = set()
     for name in DREAMS_FILENAMES:
-        diary_keys.update(extract_promotion_markers(read_dreams_file(Path(workspace_dir) / name), identity=identity))
+        try:
+            diary = read_dreams_file(Path(workspace_dir) / name)
+        except (OSError, UnicodeDecodeError):
+            # Either diary could still reference any of the expired keys. Keep
+            # all origins without interrupting an already published rotation.
+            return
+        diary_keys.update(extract_promotion_markers(diary, identity=identity))
     for agent_id in agents:
         with ledger._dispatch([agent_id]):
             indexed = (ledger.indexed_promotion_keys(agent_id) if identity is None

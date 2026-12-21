@@ -12,7 +12,9 @@ import re
 import stat
 from typing import Any, Literal
 
-from memory_remains.atomic_publication import commit_memory_content
+from memory_remains.atomic_publication import (
+    MemoryWriteConflictError, commit_memory_content, hash_memory_content,
+)
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation._phase_signals import record_phase_signals
@@ -32,7 +34,10 @@ from memory_remains.consolidation.store import (
     recall_store_path,
 )
 from memory_remains.index.mmr import jaccard_similarity, tokenize
-from memory_remains.workspace import check_writable_memory_file
+from memory_remains.memory_paths import validate_daily_memory_path
+from memory_remains.memory_read import read_memory_file_bytes
+from memory_remains.tools.get_paths import MemoryGetReadPath
+from memory_remains.workspace import check_writable_memory_file, workspace_file_lock
 
 
 @dataclass(frozen=True)
@@ -174,6 +179,66 @@ def _publish(workspace, relative, content):
     commit_memory_content(target, content=content, temp_prefix=target.name + ".dreaming")
 
 
+def _publish_inline_phase(workspace: Path, relative: str, heading: str, phase: str, body: str,
+                          has_content: bool) -> bool:
+    """Update a daily file only while the exact handwritten preimage remains current."""
+    validate_daily_memory_path(relative)
+    root = workspace.resolve()
+    target = root / relative
+    conflict = "Daily memory changed before the dreaming write could commit"
+    # A caller may already hold the workspace lease. Never wait on a flush or
+    # curated append that may need that lease while it owns the daily file.
+    lock = workspace_file_lock(root, relative)
+    if not lock.acquire(blocking=False):
+        raise MemoryWriteConflictError(conflict)
+    try:
+        check_writable_memory_file(root, relative)
+        if not has_content and not target.parent.exists():
+            return False
+        if has_content:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        admitted = MemoryGetReadPath(relative, target, root, suggest_read_fallback=False,
+                                     follow_parent_symlinks=False)
+
+        def generation():
+            check_writable_memory_file(root, relative)
+            directory = target.parent.lstat()
+            try:
+                info = target.lstat()
+            except FileNotFoundError:
+                current = None
+            else:
+                current = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            return directory.st_dev, directory.st_ino, current
+
+        initial = generation()
+        missing = initial[2] is None
+
+        def verify():
+            if generation() != initial:
+                raise MemoryWriteConflictError(conflict)
+
+        def read_preimage():
+            raw = read_memory_file_bytes(admitted)
+            verify()
+            if (raw is None) != missing:
+                raise MemoryWriteConflictError(conflict)
+            return raw or b""
+
+        original = read_preimage()
+        if not has_content and missing:
+            return False
+        content = _managed_phase_block(original.decode("utf-8"), heading, phase, body)
+        commit_memory_content(
+            target, content=content, expected_content=original, expected_hash=hash_memory_content(original),
+            conflict_message=conflict, before_publish=verify, read_preimage=read_preimage,
+            temp_prefix=target.name + ".dreaming",
+        )
+        return True
+    finally:
+        lock.release()
+
+
 def publish_daily_dreaming_phase_block(
     *,
     workspace: Path,
@@ -200,17 +265,7 @@ def publish_daily_dreaming_phase_block(
     }
     if storage_mode in {"inline", "both"}:
         relative = f"memory/{day}.md"
-        check_writable_memory_file(workspace, relative)
-        try:
-            original = (workspace / relative).read_bytes().decode("utf-8", errors="replace")
-        except FileNotFoundError:
-            original = None
-        if has_content or original is not None:
-            _publish(
-                workspace,
-                relative,
-                _managed_phase_block(original or "", f"## {title}", phase, body),
-            )
+        if _publish_inline_phase(workspace, relative, f"## {title}", phase, body, has_content):
             changed.append(relative)
             event["inlinePath"] = str(workspace / relative)
     if has_content and (storage_mode in {"separate", "both"} or separate_reports):
