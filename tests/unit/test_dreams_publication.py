@@ -42,7 +42,9 @@ def test_reentrant_publication_retains_inner_update(tmp_path, name, skip):
 
 @pytest.mark.parametrize("name", ["DREAMS.md", "dreams.md"])
 @pytest.mark.parametrize("writer", ["diary", "summary", "deep"])
-@pytest.mark.parametrize("change", ["edit", "replace", "missing", "create", "truncate", "malformed"])
+@pytest.mark.parametrize(
+    "change", ["edit", "edit-old-atime", "replace", "missing", "create", "truncate", "malformed"]
+)
 def test_diary_refuses_concurrent_target_changes(tmp_path, monkeypatch, name, writer, change):
     note = tmp_path / name
     if change != "create":
@@ -50,6 +52,24 @@ def test_diary_refuses_concurrent_target_changes(tmp_path, monkeypatch, name, wr
     write = artifacts.write_dreams_file_atomic
     captured = []
     events = []
+
+    def snapshot():
+        if not note.exists():
+            return None
+        # Reading the diary can advance atime even when publication is refused.
+        info = note.stat()
+        return (
+            info.st_dev,
+            info.st_ino,
+            info.st_mode,
+            info.st_nlink,
+            info.st_uid,
+            info.st_gid,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+            note.read_bytes(),
+        )
 
     def intervene(path, content, **kwargs):
         assert path == (tmp_path / "DREAMS.md" if change == "create" else note)
@@ -63,13 +83,15 @@ def test_diary_refuses_concurrent_target_changes(tmp_path, monkeypatch, name, wr
             note.write_bytes(b"")
         elif change == "malformed":
             note.write_bytes(b"New owner\xff")
-        elif change == "edit":
+        elif change in ("edit", "edit-old-atime"):
             info = note.stat()
             note.write_bytes(EDIT)
-            os.utime(note, ns=(info.st_atime_ns, info.st_mtime_ns))
+            # A stale access time lets a read cross a whole second without sleeping.
+            atime = 0 if change == "edit-old-atime" else info.st_atime_ns
+            os.utime(note, ns=(atime, info.st_mtime_ns))
         else:
             note.write_bytes(b"")
-        captured.append((note.stat(), note.read_bytes()) if note.exists() else None)
+        captured.append(snapshot())
         return write(path, content, **kwargs)
 
     monkeypatch.setattr(artifacts, "write_dreams_file_atomic", intervene)
@@ -84,7 +106,7 @@ def test_diary_refuses_concurrent_target_changes(tmp_path, monkeypatch, name, wr
             managed_dreaming._write_deep_report(
                 tmp_path, ["- Fact."], True, managed_dreaming.ManagedDreamingOptions(), NOW, events.append
             )
-    assert captured == [(note.stat(), note.read_bytes()) if note.exists() else None]
+    assert captured == [snapshot()]
     assert events == []
     if name == "dreams.md":
         assert not (tmp_path / "DREAMS.md").exists()
