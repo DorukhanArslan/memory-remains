@@ -1,6 +1,6 @@
 # SDK responsibilities at 168ac0b4
 
-This supplement records the primary responsibility of all 3,565 Python implementation units in the [measured SDK](https://github.com/DorukhanArslan/memory-remains/blob/168ac0b4ca5c49def15911ed332fc4e075c32ba6) against [OpenClaw v2026.12.4](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0). Use it to locate a comparison or decide where an SDK feature needs its own contract. Keep this historical snapshot intact when a later revision adds or removes an endpoint.
+This supplement records the primary responsibility of all 3,565 Python implementation units in the [measured SDK](https://github.com/DorukhanArslan/memory-remains/tree/168ac0b4ca5c49def15911ed332fc4e075c32ba6) against [OpenClaw v2026.12.4](https://github.com/openclaw/openclaw/tree/ba32dcf00fb71074f3e8bac94d14c1cb009430a0). Use it to locate a comparison or decide where an SDK feature needs its own contract. Keep this historical snapshot intact when a later revision adds or removes an endpoint.
 
 The counts are definitions. Several definitions can implement one feature. A shared operation may have different defaults, state transitions or failure behavior. These assignments leave all formal audit decisions and the accepted reference unchanged.
 
