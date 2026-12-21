@@ -49,6 +49,7 @@ from memory_remains.project_name import DISPLAY_NAME
 from memory_remains.index.cjk_chars import truncate_utf16_safe
 from memory_remains.index._js_exp import exp as _js_exp
 from memory_remains.index._js_log1p import log1p as _js_log1p
+from memory_remains.consolidation._promotion_file import PromotionFile, read_promotion_file
 from memory_remains.consolidation._util import (
     DAY_MS,
     clamp_score,
@@ -58,7 +59,6 @@ from memory_remains.consolidation._util import (
     normalize_snippet,
     parse_day_ms,
     parse_ms,
-    read_text_if_exists,
     to_int,
     unified_diff,
 )
@@ -527,7 +527,7 @@ class _PrePlan:
     """A rewrite planned before the lock, with what the lock-time re-check compares against."""
 
     plan: Any
-    base_hash: str
+    note: PromotionFile
     fingerprints: dict[str, str]
 
 
@@ -766,13 +766,10 @@ def _plan_before_lock(
     identity: RuntimeIdentity,
     plan_fn: Any,
 ) -> _PrePlan | None:
-    from memory_remains.consolidation.llm_consolidation import (
-        consolidation_candidate_fingerprint,
-        hash_memory_content,
-    )
+    from memory_remains.consolidation.llm_consolidation import consolidation_candidate_fingerprint
 
-    memory_path = MemoryWorkspace(config.workspace_dir).resolve_memory_path(PROMOTION_TARGET)
-    existing = read_text_if_exists(memory_path, preserve_newlines=True)
+    note = read_promotion_file(config.workspace_dir)
+    existing = note.text
     markers = set(extract_promotion_markers(existing, identity=promotion_marker_reader_identity(identity)))
     to_append = [candidate for candidate in plan.rehydrated if candidate.key not in markers]
     if not to_append:
@@ -791,7 +788,7 @@ def _plan_before_lock(
         return None
     return _PrePlan(
         plan=model_plan,
-        base_hash=hash_memory_content(existing),
+        note=note,
         fingerprints={c.key: consolidation_candidate_fingerprint(c) for c in to_append},
     )
 
@@ -1042,8 +1039,8 @@ def _commit_promotion(
     reader_identity = promotion_marker_reader_identity(identity)
     workspace_dir = Path(config.workspace_dir)
     target = PROMOTION_TARGET
-    target_path = workspace.resolve_memory_path(target)
-    before = read_text_if_exists(target_path, preserve_newlines=True)
+    target_path = workspace.root / target
+    before = read_promotion_file(workspace_dir, target_path).text
     recall_path = recall_store_path(workspace_dir)
     summary = (
         f"ranked {len(ranked)} short-term promotion candidate(s); "
@@ -1091,7 +1088,7 @@ def _commit_promotion(
         if not is_contaminated_dreaming_snippet(current.snippet):
             authoritative.append(current)
 
-    existing = read_text_if_exists(target_path, preserve_newlines=True)
+    existing = read_promotion_file(workspace_dir, target_path).text
     markers = set(extract_promotion_markers(existing, identity=reader_identity))
     to_append = [c for c in authoritative if c.key not in markers]
     commit: DeepConsolidationCommit | None = None
@@ -1101,7 +1098,8 @@ def _commit_promotion(
             memory_path=target_path,
             workspace=workspace_dir,
             plan=preplan.plan,
-            base_hash=preplan.base_hash,
+            base_hash=hash_memory_content(preplan.note.text),
+            planned_note=preplan.note,
             to_append=to_append,
             planned_fingerprints=preplan.fingerprints,
             max_prior_entry_loss_fraction=max_prior_entry_loss_fraction,
@@ -1124,7 +1122,7 @@ def _commit_promotion(
                 f"{DISPLAY_NAME}: {commit.skipped_reason}; using append-only fallback."
             )
         # A failed rename or an outside edit leaves MEMORY.md as it is now.
-        existing = read_text_if_exists(target_path, preserve_newlines=True)
+        existing = read_promotion_file(workspace_dir, target_path).text
         markers = set(extract_promotion_markers(existing, identity=reader_identity))
         to_append = [c for c in authoritative if c.key not in markers]
     to_append_keys = {c.key for c in to_append}
@@ -1156,7 +1154,7 @@ def _commit_promotion(
                     f"because {deferred_reason}."
                 )
         else:
-            committed_content = read_text_if_exists(target_path, preserve_newlines=True)
+            committed_content = read_promotion_file(workspace_dir, target_path).text
     appended = to_append if committed_content is not None and not consolidated else []
     committed = [*already_written, *(to_append if consolidated else appended)]
 
@@ -1198,7 +1196,7 @@ def _commit_promotion(
         # Published before the locks are released; the skip note is written after they are.
         record_deep_consolidation_history(consolidation, workspace_dir, commit, now_ms=now_ms)
 
-    after = read_text_if_exists(target_path, preserve_newlines=True)
+    after = read_promotion_file(workspace_dir, target_path).text
     committed_keys = {c.key for c in committed}
     deferred = tuple(to_append) if deferred_reason else ()
     outcome = PromotionWriteOutcome(
@@ -1628,7 +1626,8 @@ def _append_to_memory(
     nothing is written and the reason is returned (the "memory budget" rejection).
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    existing = read_text_if_exists(path, preserve_newlines=True)
+    note = read_promotion_file(path.parent, path)
+    existing = note.text
     budget_chars = (
         max(0, math.floor(memory_file_max_chars))
         if isinstance(memory_file_max_chars, int | float) and math.isfinite(memory_file_max_chars)
@@ -1643,12 +1642,7 @@ def _append_to_memory(
     )
     if budget_chars > 0 and utf16_len(content) > budget_chars:
         return (), f"MEMORY.md budget exceeded ({utf16_len(content)} > {budget_chars} chars)"
-    from memory_remains.atomic_publication import commit_memory_content
-
-    target = path.resolve() if path.is_symlink() else path
-    commit_memory_content(target, content=content, expected_content=existing,
-                          expected_hash=hash_memory_content(existing), temp_prefix=f"{path.name}.promotion",
-                          allow_in_place_fallback=True)
+    note.publish(content, allow_in_place=True)
     return dropped_dates, None
 
 
