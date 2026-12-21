@@ -14,6 +14,7 @@ import sqlite3
 
 from memory_remains.bootstrap._js import js_utf8_encode
 from memory_remains.index.identity import INDEX_ARCHIVE_OWNERS_TABLE, INDEX_SOURCES_TABLE, MEMORY_INDEX_META_KEY
+from memory_remains.index.source_schema import check_source_schema
 
 
 CHUNK_DETAILS_TABLE = "memory_index_chunk_details"
@@ -207,6 +208,7 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
                 for entry in prepared.sources}
     if prepared.replace_all and any(retained.values()):
         raise ValueError("Full index replacement cannot retain rows from the previous index")
+    check_source_schema(db)
     if prepared.replace_all:
         db.execute("DELETE FROM chunks")
         db.execute("DELETE FROM chunks_fts")
@@ -283,7 +285,8 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
                        (chunk.id, r.importance, r.triggers, r.project_key))
         chunk_count = db.execute("SELECT COUNT(*) FROM chunks WHERE source=? AND path=?",
                                  (entry.source, entry.path)).fetchone()[0]
-        db.execute(f"INSERT INTO {INDEX_SOURCES_TABLE} VALUES (?, ?, ?, ?, ?, ?)",
+        db.execute(f"INSERT INTO {INDEX_SOURCES_TABLE} (source, path, hash, mtime, size, chunk_count) "
+                   "VALUES (?, ?, ?, ?, ?, ?)",
                    (entry.source, entry.path, entry.hash, entry.mtime, entry.size, chunk_count))
         if entry.archive_session_id is not None:
             db.execute(f"INSERT INTO {INDEX_ARCHIVE_OWNERS_TABLE} (source, path, session_id) VALUES (?, ?, ?)",

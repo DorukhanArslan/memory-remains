@@ -115,6 +115,7 @@ from memory_remains.index.preparation import (
     resolve_chunk_provenance,
     strip_memory_annotation_carriers,
 )
+from memory_remains.index.source_schema import check_source_schema
 from memory_remains.index.temporal_decay import (
     TemporalDecayConfig,
     apply_temporal_decay_to_hybrid_results,
@@ -518,11 +519,13 @@ class SQLiteMemoryStore:
                 reader.execute("BEGIN")
                 reject_retired_memory_index(reader)
                 check_fts_ownership(reader, initializing=True)
+                check_source_schema(reader, allow_missing=True)
         with closing(self.connect()) as db, db:
             # The cache checks the host layout before the first schema write.
             # Keep that decision and all initialization under one writer lock.
             db.execute("BEGIN IMMEDIATE")
             check_fts_ownership(db, initializing=True)
+            check_source_schema(db, allow_missing=True)
             ensure_embedding_cache_schema(db)
             db.execute(
                 """
@@ -1180,6 +1183,7 @@ class SQLiteMemoryStore:
                 if (previous_workspace != workspace_root or agent is None
                         or agent[0] != normalize_session_agent_id(self.config.agent_id)):
                     raise MemoryIndexRequiresFullReindexError("This index has a different or unknown owner.")
+            check_source_schema(db)
             previous_source_rows = db.execute(
                 f"SELECT source, path, hash, chunk_count, mtime, size FROM {INDEX_SOURCES_TABLE}"
             ).fetchall()
@@ -1343,6 +1347,8 @@ class SQLiteMemoryStore:
                             (snapshots[key].hash, snapshots[key].mtime, snapshots[key].size)}
 
         def refresh_source_metadata(db):
+            if metadata_updates:
+                check_source_schema(db)
             for key in metadata_updates:
                 entry = snapshots[key]
                 updated = db.execute(
