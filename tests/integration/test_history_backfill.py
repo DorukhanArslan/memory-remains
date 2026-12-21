@@ -802,3 +802,15 @@ def test_interrupted_rewind_retains_the_actual_host_preimage(tmp_path, stage, ed
     assert not _undo(tmp_path, result.batch_id)
     assert diary.read_bytes() == expected_diary and corpus.read_bytes() == expected_corpus
     assert _run(tmp_path).candidate_count == 1
+
+
+def test_private_alias_cannot_share_an_admitted_path_even_with_an_independent_live_cursor(tmp_path):
+    active = _source("first", transcript_source="file")
+    private = _source("second", transcript_source="file", session_file=active.entry.session_file, private=True)
+
+    def unexpected_read(_):
+        pytest.fail("Ambiguous history rows must stop before any transcript read")
+
+    with pytest.raises(sdk.SessionBackfillConflict, match="Ambiguous"):
+        _run(tmp_path, [active, private], read=unexpected_read, apply=True)
+    assert not list(tmp_path.iterdir())

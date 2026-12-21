@@ -8,12 +8,13 @@ import math
 import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from contextlib import nullcontext
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_utf8_encode, truncate_utf16_safe, utf16_len
-from memory_remains.config import MemoryConfig
+from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
 from memory_remains.consolidation.corpus_archive import SESSION_CORPUS_RELATIVE_DIR
 from memory_remains.consolidation.daily_ingestion import (
@@ -21,10 +22,11 @@ from memory_remains.consolidation.daily_ingestion import (
     is_day_within_lookback,
     normalize_memory_day,
 )
-from memory_remains.consolidation.origins import MemoryEntryOriginLedger
+from memory_remains.consolidation.origins import MemoryEntryOriginLedger, normalize_ledger_agent_id
 from memory_remains.consolidation.recall import contains_transcript_turn, record_short_term_recalls
 from memory_remains.consolidation.session_backfill import _contains_nested_turn
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
+from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
 from memory_remains.session_entry import (
     SessionEntry,
     _default_strip_runtime_context,
@@ -46,6 +48,8 @@ SESSION_INGESTION_MAX_TRACKED_MESSAGES_PER_SESSION = 4096
 
 _WHITESPACE_RUN_RE = re.compile(f"[{JS_SPACE_CLASS}]+")
 _CHECKPOINT_TRANSCRIPT_RE = re.compile(r"\.checkpoint\..+\.jsonl\Z", re.IGNORECASE | re.ASCII)
+# A live citation must identify exactly one session for both Forget parsers.
+_CITABLE_SESSION_ID = re.compile(rf"[^{JS_SPACE_CLASS}\[\]#;:/)]+")
 
 DayDisposition = Literal["include", "skip", "block"]
 ScanStatus = Literal["absent", "excluded", "unavailable", "unchanged", "scanned"]
@@ -94,6 +98,7 @@ class SessionIngestionSource:
     build_options: Mapping[str, Any]
     session_origin: Mapping[str, str] | None = None
     legacy_scope: str | None = None
+    citation: str | None = None
 
 
 @dataclass
@@ -196,8 +201,30 @@ def session_path_from_corpus(entry: SessionCorpusEntry) -> str:
     return session_path_for_file(entry.session_file)
 
 
+def _session_citation_path(entry: SessionCorpusEntry) -> str:
+    """Use the exact session ID in the existing Forget citation grammar."""
+    session = entry.session_id
+    filename = f"{session}.jsonl"
+    # Forget decodes recognized file and archive names once. An ID that
+    # already looks like one needs its own suffix, even for SQLite.
+    if parse_usage_counted_session_id_from_file_name(session) or (
+        entry.transcript_source != "sqlite" and parse_usage_counted_session_id_from_file_name(filename) == session
+    ):
+        session = filename
+    return f"sessions/{entry.agent_id}/{session}"
+
+
 def session_ingestion_state_key_from_corpus(entry: SessionCorpusEntry) -> str:
-    return f"{entry.agent_id}:{session_path_from_corpus(entry)}"
+    path = session_path_from_corpus(entry)
+    citation = _session_citation_path(entry)
+    key = f"{entry.agent_id}:{citation}"
+    if path == citation:
+        return key
+    # A host can supply messages.jsonl for many sessions. Never transfer a
+    # complete or partial cursor by basename, even if size and mtime match.
+    # Keep absolute host paths out of the checkpoint.
+    identity = json.dumps([entry.transcript_source, entry.session_id, path], ensure_ascii=True).encode("ascii")
+    return f"{key}#export-{hashlib.sha256(identity).hexdigest()}"
 
 
 def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIngestionSource | None:
@@ -228,11 +255,12 @@ def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIn
         absolute_path=entry.session_file,
         foreign=False,
         session_path=session_path,
-        state_key=f"{entry.agent_id}:{session_path}",
+        state_key=session_ingestion_state_key_from_corpus(entry),
         scope=f"{entry.agent_id}:{session_path}" if sqlite else build_session_scope(entry.agent_id, entry.session_id),
         session_origin=origin,
         build_options=options,
         legacy_scope=build_session_scope(entry.agent_id, entry.session_id) if sqlite else None,
+        citation=f"{entry.agent_id}/{_session_citation_path(entry)}",
     )
 
 
@@ -299,7 +327,7 @@ def session_exclusion_reason(
         return "forgotten"
     if policy is None or load_session_metadata is None:
         return None
-    metadata = load_session_metadata(source.session_origin, source.build_options.get("storePath"))
+    metadata = load_session_metadata(dict(source.session_origin), source.build_options.get("storePath"))
     if not metadata:
         return None
     hook_source = metadata.get("hookExternalContentSource")
@@ -368,11 +396,16 @@ def build_session_file_entry(
     *,
     redact_text: Callable[[str], str] | None = None,
     runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
+    origins: MemoryEntryOriginLedger | None = None,
 ) -> SessionFileEntry | None:
     """``buildSessionEntry`` of a JSONL transcript file (``None`` when it cannot be read)."""
     try:
-        info = os.stat(source.absolute_path)
-        text = Path(source.absolute_path).read_bytes().decode("utf-8", errors="replace")
+        with Path(source.absolute_path).open("rb") as handle:
+            info = os.fstat(handle.fileno())
+            # A host alias can move after discovery or the checkpoint stat.
+            if not source.foreign and not _matches_live_source(source, origins, opened=info):
+                return None
+            text = handle.read().decode("utf-8", errors="replace")
     except OSError:
         return None
     seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
@@ -515,14 +548,17 @@ def _scan_session_entry(
         )
         if message_hash in seen or (legacy_hash and legacy_seen is not None and legacy_hash in legacy_seen):
             continue
+        citation = source.citation or f"{source.agent_id}/{source.session_path}"
+        # The snippet is already bounded. Clipping a trusted citation can
+        # change the session ID or consume the entire message.
+        rendered = f"[{citation}#L{line_number}] {snippet}"
+        if source.citation is None:
+            rendered = truncate_utf16_safe(rendered, SESSION_INGESTION_MAX_SNIPPET_CHARS + 64)
         candidates.append(
             SessionIngestionCandidate(
                 day=day,
                 snippet=snippet,
-                rendered=truncate_utf16_safe(
-                    f"[{source.agent_id}/{source.session_path}#L{line_number}] {snippet}",
-                    SESSION_INGESTION_MAX_SNIPPET_CHARS + 64,
-                ),
+                rendered=rendered,
                 provenance=provenance,
                 content_index=index,
                 hash=message_hash,
@@ -717,6 +753,94 @@ def _session_file_cap(source_count: int) -> int:
     )
 
 
+def _same_live_owner(owner: str, candidate: str, origins: MemoryEntryOriginLedger | None) -> bool:
+    """Case and whitespace aliases require evidence of one shared ledger."""
+    if owner == candidate:
+        return True
+    if origins is None or normalize_ledger_agent_id(candidate) != normalize_ledger_agent_id(owner):
+        return False
+    try:
+        return origins.database_path(owner).resolve() == origins.database_path(candidate).resolve()
+    except (LookupError, OSError, RuntimeError, ValueError):
+        # A host may only expose a mapping for the requested spelling.
+        return False
+
+
+def live_citation_owner(agent_id: str, origins: MemoryEntryOriginLedger | None) -> str:
+    """Use a stable spelling only where the host confirms the same ledger."""
+    normalized = normalize_ledger_agent_id(agent_id)
+    return normalized if _same_live_owner(agent_id, normalized, origins) else agent_id
+
+
+def _matches_live_owner(
+    entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
+) -> bool:
+    """A host export may have an opaque name, but explicit owners must agree."""
+    if not _CITABLE_SESSION_ID.fullmatch(entry.session_id):
+        return False
+    if not normalize_ledger_agent_id(agent_id) or not _same_live_owner(agent_id, entry.agent_id, origins):
+        return False
+    key = js_trim(entry.session_key or "")
+    if key[:6].lower() == "agent:":
+        keyed, _, tail = key[6:].partition(":")
+        if not _same_live_owner(agent_id, keyed, origins) or not js_trim(tail) or tail.startswith(":"):
+            return False
+    return all(_matches_live_path(path, agent_id, origins) for path in (entry.session_file, entry.store_path) if path)
+
+
+def _matches_live_path(
+    path: str, owner: str, origins: MemoryEntryOriginLedger | None, *, opened: os.stat_result | None = None,
+) -> bool:
+    # Check both a host alias and the directory containing its destination.
+    try:
+        resolved = Path(path).resolve()
+        for name in (path, str(resolved)):
+            agent = extract_agent_id_from_session_path(name)
+            if agent is not None and not _same_live_owner(owner, agent, origins):
+                return False
+        return opened is None or os.path.samestat(opened, resolved.stat())
+    except (OSError, RuntimeError):
+        return False
+
+
+def _matches_live_source(
+    source: SessionIngestionSource, origins: MemoryEntryOriginLedger | None, *, opened: os.stat_result | None = None,
+) -> bool:
+    store_path = source.build_options.get("storePath")
+    if store_path and not _matches_live_path(store_path, source.agent_id, origins):
+        return False
+    return _matches_live_path(source.absolute_path, source.agent_id, origins, opened=opened)
+
+
+def _live_session_key(source: SessionIngestionSource | SessionIngestionCandidate) -> tuple[str, str] | None:
+    # Forget follows the session across host exports and file names.
+    origin = source.session_origin
+    return (origin["agentId"], origin["sessionId"]) if origin else None
+
+
+def _mark_forgotten_sources(
+    sources: Sequence[SessionIngestionSource],
+    origins: MemoryEntryOriginLedger | None,
+    files: dict[str, SessionIngestionFileState],
+) -> set[tuple[str, str]]:
+    """Check exact session IDs again after host callbacks, once per owner."""
+    if origins is None:
+        return set()
+    blocked = {
+        (agent, row.session_id)
+        for agent in {source.agent_id for source in sources}
+        for row in origins.list_session_tombstones(agent)
+    }
+    if not blocked:
+        return set()
+    retained = {source.state_key for source in sources if _live_session_key(source) not in blocked}
+    for source in sources:
+        if source.state_key not in retained:
+            updated = math.floor(source.build_options.get("updatedAtMs") or 0)
+            files[source.state_key] = SessionIngestionFileState(updated, 0, "", 0, 0, "forgotten")
+    return blocked
+
+
 def collect_session_ingestion_batches(
     *,
     workspace_dir: str | Path,
@@ -746,17 +870,32 @@ def collect_session_ingestion_batches(
     next_seen: dict[str, list[str]] = {scope: list(hashes) for scope, hashes in state.seen_messages.items()}
     sources: list[SessionIngestionSource] = []
     for agent_id in agent_ids:
+        owner = live_citation_owner(agent_id, origins)
+        if not SAFE_AGENT_ID_RE.fullmatch(owner):
+            continue
         known_state_keys: set[str] = set()
         forgotten = (
             {tombstone.session_id for tombstone in origins.list_session_tombstones(agent_id)}
             if origins is not None
             else set()
         )
+        consistent = True
         for entry in corpus_entries(agent_id):
+            if not _matches_live_owner(entry, agent_id, origins):
+                consistent = False
+                continue
+            # Cite the requesting workspace owner, retaining the host spelling
+            # for callbacks and ledger rows after verifying the shared mapping.
+            ledger_owner = entry.agent_id
+            if ledger_owner != owner:
+                entry = replace(entry, agent_id=owner)
             known_state_keys.add(session_ingestion_state_key_from_corpus(entry))
             source = session_ingestion_source_from_corpus(entry)
             if source is None:
                 continue
+            if ledger_owner != owner:
+                origin = {**(source.session_origin or {}), "agentId": ledger_owner}
+                source = replace(source, agent_id=ledger_owner, session_origin=origin)
             # Dreaming learns only from the live corpus; retained archives stay for memory_search.
             if entry.artifact_kind != "active-session" or _CHECKPOINT_TRANSCRIPT_RE.search(
                 os.path.basename(entry.session_file)
@@ -778,8 +917,10 @@ def collect_session_ingestion_batches(
             sources.append(source)
         # A complete enumeration proves which owned checkpoints are stale; foreign backfill
         # checkpoints belong to a separate lifecycle.
+        if not consistent:
+            continue
         for state_key in list(next_files):
-            if state_key.startswith(f"{agent_id}:") and state_key not in known_state_keys:
+            if state_key.startswith(f"{owner}:") and state_key not in known_state_keys:
                 del next_files[state_key]
     from functools import cmp_to_key
 
@@ -790,13 +931,18 @@ def collect_session_ingestion_batches(
             return locale_compare(left.agent_id, right.agent_id)
         return locale_compare(left.session_path, right.session_path)
 
-    sorted_sources = sorted(sources, key=cmp_to_key(compare))
+    # A provider or metadata callback can record a deletion during enumeration.
+    blocked = _mark_forgotten_sources(sources, origins, next_files)
+    sorted_sources = sorted((s for s in sources if _live_session_key(s) not in blocked), key=cmp_to_key(compare))
+    contributors = []
     total_cap = SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP
     remaining = total_cap
     per_file_cap = _session_file_cap(len(sorted_sources))
     for source in sorted_sources:
         if remaining <= 0:
             break
+        if not _matches_live_source(source, origins):
+            continue
         file_cap = max(1, min(per_file_cap, remaining))
         scan = scan_session_ingestion_source(
             source=source,
@@ -806,7 +952,7 @@ def collect_session_ingestion_batches(
             max_candidates=file_cap,
             classify_day=lambda day: "include" if is_day_within_lookback(day, cutoff) else "skip",
             build_entry=lambda src: build_session_file_entry(
-                src, redact_text=redact_text, runtime_identity=runtime_identity
+                src, redact_text=redact_text, runtime_identity=runtime_identity, origins=origins
             ),
         )
         if scan.status == "absent":
@@ -819,20 +965,34 @@ def collect_session_ingestion_batches(
         for candidate in scan.candidates:
             batch_by_day.setdefault(candidate.day, []).append(candidate)
         if scan.candidates:
+            contributors.append(source)
             next_seen[source.scope] = merge_tracked_message_hashes(
                 next_seen.get(source.scope, []), [candidate.hash for candidate in scan.candidates]
             )
             remaining -= len(scan.candidates)
-    trimmed_seen = trim_tracked_session_scopes(next_seen)
     batches: list[SessionIngestionBatch] = []
-    for day in sorted(batch_by_day):
-        day_lines = batch_by_day[day]
-        if not day_lines:
-            continue
-        results = append_session_corpus_lines(workspace_dir=workspace_dir, day=day, lines=day_lines)
-        if results:
-            batches.append(SessionIngestionBatch(day, results))
-    next_state = SessionIngestionState(next_files, trimmed_seen)
+    # The recorder rechecks tombstones after this step. Protect the earlier
+    # corpus append too, without holding ledger locks across host callbacks.
+    guard = (
+        origins.guard_session_publication(s.agent_id for s in contributors)
+        if origins is not None and contributors else nullcontext()
+    )
+    with guard:
+        blocked = _mark_forgotten_sources(contributors, origins, next_files)
+        for source in contributors:
+            if _live_session_key(source) in blocked:
+                if source.scope in state.seen_messages:
+                    next_seen[source.scope] = state.seen_messages[source.scope]
+                else:
+                    next_seen.pop(source.scope, None)
+        for day in sorted(batch_by_day):
+            day_lines = [line for line in batch_by_day[day] if _live_session_key(line) not in blocked]
+            if not day_lines:
+                continue
+            results = append_session_corpus_lines(workspace_dir=workspace_dir, day=day, lines=day_lines)
+            if results:
+                batches.append(SessionIngestionBatch(day, results))
+    next_state = SessionIngestionState(next_files, trim_tracked_session_scopes(next_seen))
     return SessionIngestionCollection(
         batches, next_state, json.dumps(next_state.to_json()) != json.dumps(state.to_json())
     )
