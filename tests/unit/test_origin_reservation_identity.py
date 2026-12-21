@@ -205,3 +205,190 @@ def test_replacement_after_delete_prevents_the_original_commit(tmp_path, monkeyp
         reservation()
     assert ledger.list("main") == [_row("candidate"), _row()]
     assert MemoryEntryOriginLedger(lambda _: retired[0]).list("main") == ledger.list("main")
+
+
+def _adopt(path, call):
+    ledger = MemoryEntryOriginLedger(lambda _: path)
+    if call == "reserve":
+        _reserve(ledger).close()
+    else:
+        assert ledger.record("main", [_row("candidate")]) == []
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+@pytest.mark.parametrize("call", ["reserve", "record"])
+@pytest.mark.parametrize("other_process", [True, False])
+def test_duplicate_claim_protects_existing_lineage(tmp_path, journal, call, other_process):
+    import multiprocessing
+
+    db = tmp_path / "ledger.sqlite"
+    _sql(db, f"PRAGMA journal_mode={journal}", "PRAGMA user_version=-19")
+    ledger = MemoryEntryOriginLedger(lambda _: db)
+    ledger.record("main", [_row()])
+    _sql(db, """
+    CREATE TRIGGER forbid_origin_update BEFORE UPDATE ON memory_entry_origins
+    BEGIN SELECT RAISE(ABORT,'unexpected row update'); END""")
+    undo = _reserve(ledger)
+    with closing(sqlite3.connect(db)) as conn:
+        schema = conn.execute("SELECT * FROM sqlite_schema").fetchall()
+        original = conn.execute("SELECT rowid, * FROM memory_entry_origins").fetchall()
+    if other_process:
+        child = multiprocessing.get_context("spawn").Process(target=_adopt, args=(db, call))
+        child.start()
+        child.join(20)
+        if child.is_alive():
+            child.kill()
+            child.join(5)
+            pytest.fail("A second publisher could not adopt the lineage")
+        assert child.exitcode == 0
+    else:
+        _adopt(db, call)
+    with pytest.raises(RuntimeError, match="origin.*changed"):
+        undo()
+    assert ledger.list("main") == [_row("candidate"), _row()]
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone() == (-19,)
+        assert conn.execute("SELECT * FROM sqlite_schema").fetchall() == schema
+        assert conn.execute("SELECT rowid, * FROM memory_entry_origins").fetchall() == original
+
+
+def test_owners_sharing_one_file_via_hardlinks_commit_and_undo_together(tmp_path):
+    first = tmp_path / "main"
+    second = tmp_path / "secondary"
+    ledger = MemoryEntryOriginLedger(lambda agent: tmp_path / agent)
+    _sql(first, "PRAGMA journal_mode=DELETE")
+    for agent in ("main", "secondary"):
+        MemoryEntryOriginLedger(lambda _: first).record(agent, [_row(agent=agent)])
+    second.hardlink_to(first)
+    rollback = _reserve(ledger, ["secondary", "main"])
+    for agent in ("main", "secondary"):
+        assert ledger.list(agent) == [_row("candidate", agent), _row(agent=agent)]
+    rollback()
+    for agent in ("main", "secondary"):
+        assert ledger.list(agent) == [_row(agent=agent)]
+
+
+@pytest.mark.parametrize("include_sidecars", [True, False])
+@pytest.mark.parametrize("other_journal", ["DELETE", "WAL"])
+@pytest.mark.parametrize("publication", ["idle", "reserve", "record", "independent"])
+def test_idle_wal_does_not_replay_a_reservation_over_a_replacement(
+    tmp_path, include_sidecars, other_journal, publication,
+):
+    db = tmp_path / "ledger.sqlite"
+    other = tmp_path / "other.sqlite"
+    retired = tmp_path / "retired.sqlite"
+    ledger = MemoryEntryOriginLedger(lambda _: db)
+    _sql(db, "PRAGMA journal_mode=WAL", "PRAGMA user_version=19")
+    _sql(other, f"PRAGMA journal_mode={other_journal}", "PRAGMA user_version=921")
+    ledger.record("main", [_row()])
+    MemoryEntryOriginLedger(lambda _: other).record("main", [_row("survivor")])
+    undo = _reserve(ledger)
+    if publication == "independent":
+        ledger.record("main", [_row("independent")])
+    elif publication != "idle":
+        _adopt(db, publication)
+    initial = ledger.list("main")
+    db.rename(retired)
+    if include_sidecars:
+        for suffix in ("-shm", "-wal"):
+            previous = tmp_path / f"{db.name}{suffix}"
+            if previous.exists():
+                previous.rename(tmp_path / f"{retired.name}{suffix}")
+    other.rename(db)
+    ledger.record("main", [_row("newer")])
+    with pytest.raises(RuntimeError, match="origin.*changed"):
+        undo()
+    assert ledger.list("main") == [_row("newer"), _row("survivor")]
+    prior = MemoryEntryOriginLedger(lambda _: retired)
+    assert prior.list("main") == initial
+    for path, version in ((db, 921), (retired, 19)):
+        with closing(sqlite3.connect(path)) as conn:
+            assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            assert conn.execute("PRAGMA user_version").fetchone() == (version,)
+
+
+def test_wal_reader_can_hold_an_older_snapshot_while_publication_settles(tmp_path):
+    db = tmp_path / "ledger.sqlite"
+    ledger = MemoryEntryOriginLedger(lambda _: db)
+    _sql(db, "PRAGMA journal_mode=WAL")
+    ledger.record("main", [_row()])
+    with closing(sqlite3.connect(db, isolation_level=None)) as reader:
+        reader.execute("BEGIN")
+        sql = "SELECT entry_key FROM memory_entry_origins ORDER BY entry_key"
+        assert reader.execute(sql).fetchall() == [("prior",)]
+        undo = _reserve(ledger)
+        assert ledger.list("main") == [_row("candidate"), _row()]
+        assert reader.execute(sql).fetchall() == [("prior",)]
+        undo()
+        assert ledger.list("main") == [_row()]
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_wal_hardlink_refuses_before_attaching_sidecars_or_writing(tmp_path, active):
+    original = tmp_path / "source"
+    alias = tmp_path / "alias"
+    ledger = MemoryEntryOriginLedger(lambda _: original)
+    _sql(original, "PRAGMA journal_mode=WAL")
+    ledger.record("main", [_row()])
+    alias.hardlink_to(original)
+    with closing(sqlite3.connect(original, isolation_level=None)) as writer:
+        if active:
+            writer.execute("UPDATE memory_entry_origins SET observed_at=2000")
+        before = {p.name: p.stat().st_size for p in tmp_path.iterdir()}
+        with pytest.raises(RuntimeError, match="hardlinked.*WAL"):
+            _reserve(MemoryEntryOriginLedger(lambda _: alias))
+        assert {p.name: p.stat().st_size for p in tmp_path.iterdir()} == before
+        assert writer.execute("SELECT entry_key, observed_at FROM memory_entry_origins").fetchall() == [
+            ("prior", 2000 if active else 1000),
+        ]
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+def test_new_hardlink_invalidates_pending_ownership(tmp_path, journal):
+    path = tmp_path / "source"
+    ledger = MemoryEntryOriginLedger(lambda _: path)
+    _sql(path, f"PRAGMA journal_mode={journal}")
+    ledger.record("main", [_row()])
+    undo = _reserve(ledger)
+    (tmp_path / "new-link").hardlink_to(path)
+    with pytest.raises(RuntimeError, match="origin.*changed"):
+        undo()
+    assert ledger.list("main") == [_row("candidate"), _row()]
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+def test_unrelated_duplicate_preserves_data_and_other_ledgers_still_settle(tmp_path, journal):
+    ledger = MemoryEntryOriginLedger(lambda agent: tmp_path / agent)
+    agents = ["main", "second"]
+    for agent in agents:
+        _sql(ledger.database_path(agent), f"PRAGMA journal_mode={journal}")
+        ledger.record(agent, [_row(agent=agent), _row("other", agent)])
+    undo = _reserve(ledger, agents)
+    assert ledger.record("main", [_row("other")]) == []
+    with pytest.raises(RuntimeError, match="origin.*changed"):
+        undo()
+    assert ledger.list("main") == [_row("candidate"), _row("other"), _row()]
+    assert ledger.list("second") == [_row("other", "second"), _row(agent="second")]
+
+
+def test_large_wal_is_left_to_its_own_checkpoint_policy(tmp_path, monkeypatch):
+    path = tmp_path / "origins"
+    _sql(path, "PRAGMA journal_mode=WAL")
+    ledger = MemoryEntryOriginLedger(lambda agent: path)
+    ledger.record("main", [_row()])
+    connect = sqlite3.connect
+    trace = []
+
+    def traced(*args, **kwargs):
+        db = connect(*args, **kwargs)
+        db.set_trace_callback(trace.append)
+        return db
+
+    with closing(connect(path, isolation_level=None)) as writer:
+        writer.execute("CREATE TABLE shared(data BLOB)")
+        writer.execute("INSERT INTO shared VALUES(zeroblob(1500000))")
+        monkeypatch.setattr(sqlite3, "connect", traced)
+        undo = _reserve(ledger)
+        assert not any("wal_checkpoint" in query for query in trace)
+        undo()
+        assert writer.execute("SELECT length(data) FROM shared").fetchone() == (1500000,)
