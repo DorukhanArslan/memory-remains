@@ -149,7 +149,10 @@ def normalize_short_term_recall_store(
         daily_hash = entry.get("dailySourceHash")
         if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
             normalized["dailySourceHash"] = daily_hash
-        entries[key] = normalized
+        # An empty map key acquires a derived identity. It cannot displace a
+        # valid explicit owner of that identity, regardless of insertion order.
+        if map_key or key not in entries:
+            entries[key] = normalized
     return {"version": 1, "updatedAt": record["updatedAt"] if isinstance(record.get("updatedAt"), str) else now_iso, "entries": entries}
 
 
