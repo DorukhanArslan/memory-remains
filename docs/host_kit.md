@@ -80,6 +80,18 @@ If SQLite rejects a full-text query expression, the SDK can retry with normalize
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
 
+## Trust after explicit recall
+
+`HostSessionRunner` carries file trust into later writes on the same turn. If `memory_get` reads a quarantined file, or `memory_search` returns a tracked file hit with untrusted provenance, subsequent tracked writes inherit that status. A later miss cannot clear it. The next user turn starts with its own trust state. Both tools keep their usual result format.
+
+A session hit, a wiki supplement or a result filtered out by the search limit cannot establish file provenance. Search checks both the indexed provenance of each surfaced file and the current ledger. Either can mark the turn untrusted. A direct read checks the admitted file against the host's ledger. Changing a quarantined file outside the tracked writer does not remove its quarantine.
+
+A file with no record remains readable. If an existing record cannot be decoded or validated, the tool withholds the result and returns a fixed diagnostic. It leaves the damaged record unchanged. Repair the ledger and retry. The next explicit read checks the repaired record even if the index has not been refreshed. Ordinary ledger reads keep their existing behavior unless the caller requests `require_valid=True`.
+
+Combined reads and searches include the ledger lookup in their existing time budget. A late lookup cannot mark the next write. A completed primary read can still carry its classification when only a supplement times out.
+
+For direct `HostKit` calls, bind the same `TurnTrust.write_observer(...)` to reads and writes through `kit.dispatcher(session, write_provenance=observer)`. Create a fresh trust owner for each new user turn. This protection works with either Dreaming option and when both are off.
+
 ## Project memory
 
 Pass trusted project IDs in `active_project_keys` when you open the kit. A tagged entry in `MEMORY.md` or `USER.md` reaches the prompt only when all its keys are active. Untagged entries remain visible.
