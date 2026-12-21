@@ -10,6 +10,9 @@ class EmbeddingProvider(Protocol):
     Without that metadata, pre-embedding splitting uses the pinned local/remote
     defaults and batch ceiling. An optional positive integer
     ``max_inputs_per_request`` limits the number of documents per index request.
+    Providers with a fixed width can declare ``output_dimensions`` as a positive
+    integer for both document and query vectors. Include any model weights or
+    other document-affecting settings in ``cache_key_data`` when applicable.
     """
     provider_id: str
     model: str
