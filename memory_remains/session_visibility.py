@@ -135,23 +135,10 @@ class SessionVisibilityContext:
 
         def spawned(requester: str) -> SessionOwnershipLookup:
             now = catalog.now_ms()
-            keys = []
-            for key, entry in catalog.snapshot().entries.items():
-                if key in {"unknown", "global"} or is_incognito_session_key(key):
-                    continue
-                owner = _child_owner(entry, requester)
-                if owner is not None:
-                    if owner:
-                        keys.append(key)
-                    continue
-                if _retained_child_link(entry, now) and requester in {
-                    _text(entry.get("spawnedBy")), _text(entry.get("parentSessionKey")),
-                }:
-                    keys.append(key)
-                elif (_agent_parts(key) and _agent_parts(key)[1].startswith("dashboard:")
-                      and _text(entry.get("parentSessionKey")) == requester):
-                    keys.append(key)
-            return SessionOwnershipLookup(tuple(keys))
+            return SessionOwnershipLookup(tuple(
+                key for key, entry in catalog.snapshot().entries.items()
+                if _catalog_child_owner(entry, key, requester, now, catalog.agent_id)
+            ))
 
         def entries():
             return catalog.snapshot().entries
@@ -186,6 +173,46 @@ def _child_owner(entry: Mapping[str, Any], requester: str) -> bool | None:
         return None
     owners = entry["childOwnerSessionKeys"]
     return isinstance(owners, (list, tuple)) and requester in owners
+
+
+def _matches_target(entry: Mapping[str, Any], key: str, agent: str) -> bool:
+    """A described row cannot grant ownership of another key or agent."""
+    return (("key" not in entry or _text(entry["key"]) == key)
+            and ("agentId" not in entry or _text(entry["agentId"]).lower() == agent.lower()))
+
+
+def _catalog_child_owner(
+    entry: Mapping[str, Any], key: str, requester: str, now: float, default_agent: str,
+) -> bool:
+    parts = _agent_parts(key)
+    if (key in {"unknown", "global"} or is_incognito_session_key(key)
+            or not _matches_target(entry, key, parts[0] if parts else default_agent)):
+        return False
+    owner = _child_owner(entry, requester)
+    if owner is not None:
+        return owner
+    parent = _text(entry.get("parentSessionKey"))
+    if parts and parts[1].startswith("dashboard:") and parent == requester:
+        return True
+    return _retained_child_link(entry, now) and requester in {parent, _text(entry.get("spawnedBy"))}
+
+
+def _current_child_owner(
+    context: SessionVisibilityContext, entry: Mapping[str, Any], key: str, requester: str, listed: bool,
+) -> bool:
+    """A prior catalog lookup is a candidate, never a durable ownership grant."""
+    if context._privacy_source is not None:
+        _, catalog = context._privacy_source()
+        return (listed or "childOwnerSessionKeys" in entry) and _catalog_child_owner(
+            entry, key, requester, catalog.now_ms(), catalog.agent_id,
+        )
+    # A host with no bound catalog can supply an independent ownership lookup.
+    parts = _agent_parts(key)
+    if _matches_target(entry, key, parts[0] if parts else context.policy.default_agent_id):
+        owner = _child_owner(entry, requester)
+        if owner is not None:
+            return owner
+    return listed
 
 
 def _history_row(entry: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -396,11 +423,12 @@ def _access_checker(
                         return {"allowed": True, "expectedSessionId": expected}
                 except Exception:
                     pass
-            owner = _child_owner(entry, requester)
-            decision = decide(target, owned=owner if owner is not None else bool(spawned and target in spawned.keys))
+            listed = bool(spawned and target in spawned.keys)
+            decision = decide(target, owned=_current_child_owner(context, entry, target, requester, listed))
             if context.scoped_access and decision["allowed"] and not decide(target)["allowed"]:
-                return {"allowed": True, "requiresOwner": True}
-            if (owner is None and not decision["allowed"] and spawned is not None and spawned.failure_kind
+                return {"allowed": True, "requiresOwner": True, "listed": listed}
+            if ("childOwnerSessionKeys" not in entry and not decision["allowed"]
+                    and spawned is not None and spawned.failure_kind
                     and target not in {requester, "current"} and decide(target, owned=True)["allowed"]):
                 kind = spawned.failure_kind if spawned.failure_kind in {"transient", "credentials"} else "unknown"
                 decision = _denied(f"session_ownership_lookup_failed_{kind}", ["tools.sessions.visibility"],
@@ -473,7 +501,8 @@ def _resolve_session_access(
     if not owned["allowed"]:
         return initial, False
     entry = context.load_catalog().get(target_session_key)
-    if entry is not None and (action == "history" or "childOwnerSessionKeys" in entry):
+    if (entry is not None and _matches_target(entry, target_session_key, target_agent)
+            and (action == "history" or "childOwnerSessionKeys" in entry)):
         row = _history_row(entry) if action == "history" else entry
         described = decide({**row, **target})
         if not described["allowed"]:
@@ -486,7 +515,18 @@ def _resolve_session_access(
         kind = lookup.failure_kind if lookup.failure_kind in {"transient", "credentials"} else "unknown"
         return _denied(f"session_ownership_lookup_failed_{kind}", ["tools.sessions.visibility"],
                        ["requesterSessionKey", "targetSessionKey"], ["session.owner"]), False
-    return (owned if lookup is not None and target_session_key in lookup.keys else initial), False
+    if lookup is None or target_session_key not in lookup.keys:
+        return initial, False
+    current = context.load_catalog().get(target_session_key, {})
+    if not _current_child_owner(context, current, target_session_key, requester_session_key, listed=True):
+        return initial, False
+    if context._privacy_source is not None:
+        if not _matches_target(current, target_session_key, target_agent):
+            return initial, False
+        expected = _text(current.get("sessionId"))
+        if action == "history" and expected:
+            return {"allowed": True, "expectedSessionId": expected}, True
+    return owned, False
 
 
 def read_visible_session_source(
@@ -510,7 +550,8 @@ def read_visible_session_source(
         entry = catalog.snapshot().entries.get(target_session_key)
         expected = _text(access.get("expectedSessionId"))
         if expected and (entry is None or entry.get("sessionId") != expected or "archivedAt" in entry
-                         or (requires_owner and not _row_owned(_history_row(entry), requester_session_key))):
+                         or (requires_owner and (not _matches_target(entry, target_session_key, target_agent)
+                             or not _row_owned(_history_row(entry), requester_session_key)))):
             raise MemoryToolError(f'Session "{target_session_key}" changed after access was granted.')
         return _text(entry.get("sessionId")) if entry else ""
 
@@ -703,7 +744,7 @@ def filter_memory_search_hits_by_session_visibility(
         return [hit for hit in hits if hit.get("source") != "sessions"] if recall.get("corpus") == "configured" else []
 
     scoped_hits: dict[str, tuple[str, str]] = {}
-    child_hits: dict[str, str] = {}
+    child_hits: dict[str, tuple[str, bool]] = {}
 
     def allowed(
         key: str, allow_anchor: bool, path: str, archive: Mapping[str, Any] | None = None
@@ -716,7 +757,7 @@ def filter_memory_search_hits_by_session_visibility(
             if not decision or not decision["allowed"]:
                 return False
             if decision.get("requiresOwner"):
-                child_hits[path] = key
+                child_hits[path] = (key, decision["listed"])
             # A scoped grant names one transcript. A reused key or a filename
             # alone cannot establish the identity of an archived generation.
             expected = decision.get("expectedSessionId")
@@ -805,18 +846,14 @@ def filter_memory_search_hits_by_session_visibility(
         name = row["path"].replace("\\", "/").rsplit("/", 1)[-1]
         if name in changed:
             return False
-        if key := child_hits.get(row["path"]):
+        if child := child_hits.get(row["path"]):
             # A callback can revoke the relationship without rotating the ID.
+            key, listed = child
             current = latest.get(key)
             previous = store.get(key)
             if current is None or previous is None or current.get("sessionId") != previous.get("sessionId"):
                 return False
-            owner = _child_owner(current, requester_session_key)
-            if owner is None:
-                return all(current.get(field) == previous.get(field) for field in (
-                    "childOwnerSessionKeys", "parentSessionKey", "spawnedBy",
-                ))
-            return owner
+            return _current_child_owner(context, current, key, requester_session_key or "", listed)
         grant = scoped_hits.get(row["path"])
         if not grant or name in archive_by_name:
             return True
