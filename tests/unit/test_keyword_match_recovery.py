@@ -21,7 +21,7 @@ def _store(root, *, vector=False):
         ("notes", "A cedar compass in the garden."),
         ("other", "The cedar is a tree."),
         ("cedar", "Garden supplies."),
-        ("marks", "Cafe\u0301 and ς."),
+        ("marks", "Cafe\u0301 and \u03c2."),
         ("term", "A microcedar comparison."),
     ):
         (directory / f"{name}.md").write_text(text + "\n", encoding="utf-8")
@@ -62,7 +62,7 @@ def _inject(store, monkeypatch, fail):
 @pytest.mark.parametrize(("query", "expected", "attempts"), [
     ("cedar compass", {"notes"}, 1),
     ("microce", {"term"}, 1),
-    ("Café Σ", {"marks"}, 1),
+    ("Caf\u00e9 \u03a3", {"marks"}, 1),
     ("cedar cedar", {"notes", "other", "term", "cedar"}, 1),
     ("maple compass", {"notes"}, 2),
     ("tulip", set(), 2),
