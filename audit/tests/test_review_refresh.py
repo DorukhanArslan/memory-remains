@@ -20,7 +20,8 @@ def test_reviewed_source_pair_keeps_original_behavioral_inputs_and_decisions():
         "corrected": 23,
         "aligned": 15,
         "decision": 14,
-        "partial": 7,
+        "partial": 6,
+        "approved": 1,
         "safeguard": 5,
         "optional": 5,
         "extension": 2,
@@ -40,6 +41,7 @@ def test_reviewed_source_pair_keeps_original_behavioral_inputs_and_decisions():
         "DEV-HOST-010": "NEEDS_REVIEW",
         "DEV-LIFE-008": "PROPOSED",
         "DEV-HOST-011": "PROPOSED",
+        "DEV-SEARCH-007": "APPROVED",
     }
     for row in deviations:
         assert row["pythonCommit"] == row["lastVerified"]["reviewedAt"] == register["sdkCommit"]

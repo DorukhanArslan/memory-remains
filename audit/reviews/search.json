@@ -238,10 +238,10 @@
   {
     "id": "SEARCH-007",
     "domain": "tools",
-    "title": "Closed-worker diagnosis matches but the default recovery action differs",
+    "title": "Closed storage workers receive host-specific recovery instructions",
     "severity": "P3",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "incomplete",
+    "status": "INTENTIONAL_DEVIATION",
+    "category": "approved",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/tools.shared.ts#buildMemorySearchUnavailableResult:69",
@@ -256,7 +256,8 @@
       "upstream:extensions/memory-core/src/tools.test.ts",
       "tests/unit/test_search_contract.py",
       "tests/unit/test_search_deadline_contract.py",
-      "tests/integration/test_search_unavailable_diagnostics.py"
+      "tests/integration/test_search_unavailable_diagnostics.py",
+      "audit/tests/test_worker_decision.py"
     ],
     "expected": "A trusted SQLITE_READONLY_WORKER_SCOPE_CLOSED code produces a storage warning and reload or restart guidance. A similar message alone carries no such authority.",
     "actual": "Both hosts identify a closed storage scope. The SDK default advises reopening the store or restarting the host and mentions the one-minute cache. Only the OpenClaw runtime identity gives the pin's plugin reload or Gateway restart action.",
@@ -264,12 +265,13 @@
     "cause": "The trusted code selects the storage warning. RuntimeIdentity supplies the action to the public result and debug copy.",
     "origin": "Commit 500a7218 (#151) corrected the provider diagnosis. Commit 9b606d61 (#234) tests both identities and preserves host-specific guidance.",
     "reproduction": "Compare search-unavailable/worker with the default identity and with OPENCLAW_COMPAT_RUNTIME_IDENTITY. Inspect both action fields and repeat with a message-only lookalike.",
-    "impact": "The default action remains observably different. A host comparing exact OpenClaw diagnostics must select the corresponding runtime identity.",
-    "recommendation": "Keep the default discrepancy visible and use the OpenClaw identity for Gateway integrations. Review any proposed change to the ordinary SDK guidance separately.",
+    "impact": "Python operators get a recovery path for their own host. A caller comparing the default response with the Gateway text will still observe an OPEN mismatch.",
+    "recommendation": "Keep the Python advice for the default host and the Gateway action for OPENCLAW_COMPAT_RUNTIME_IDENTITY. Recheck either action field, the diagnosis and the cache behavior on change.",
     "complexity": "S",
     "regression": "Check exact code, text-only lookalikes, override precedence and host reopen outcomes.",
-    "reviewOutcome": "partial",
-    "verification": "Compared buildMemorySearchUnavailableResult and the SDK code branch. The default worker probe still differs in action and debug.action. The explicit compatibility identity matches. Host tests cover overrides, message lookalikes and cooldown."
+    "reviewOutcome": "approved",
+    "verification": "On the pinned worker input only action and debug.action differ. The explicit OpenClaw identity matches the entire upstream result. The original provider diagnosis now triggers a regression. See DEV-SEARCH-007 for the approved scope.",
+    "decision": "APPROVED"
   },
   {
     "id": "SEARCH-008",

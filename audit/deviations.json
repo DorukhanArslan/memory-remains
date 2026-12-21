@@ -189,5 +189,55 @@
       "method": "Source and decision review against the pinned contract"
     },
     "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
+  },
+  {
+    "id": "DEV-SEARCH-007",
+    "domain": "tools",
+    "description": "Closed storage workers receive host-specific recovery instructions",
+    "rationale": "Python operators can reopen their memory store or restart the host. The Gateway reload command applies to OpenClaw. Keep the storage diagnosis identical.",
+    "upstream": "Run openclaw plugins reload memory-core, or restart the Gateway, then retry memory_search.",
+    "python": "Reopen the memory store or restart the host, then retry memory_search. A failed search can stay cached for up to one minute in the same process.",
+    "mappings": [
+      "SEARCH-007"
+    ],
+    "symbols": [
+      "extensions/memory-core/src/tools.shared.ts#buildMemorySearchUnavailableResult:69",
+      "extensions/memory-core/src/tools.ts#createMemorySearchTool:215",
+      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:198",
+      "memory_remains/tools/memory_search.py#_is_closed_store_error:898",
+      "memory_remains/runtime_identity.py#RuntimeIdentity:14"
+    ],
+    "contracts": [
+      "search-unavailable"
+    ],
+    "scope": {
+      "case": "search-unavailable/worker",
+      "fields": [
+        "action",
+        "debug.action"
+      ]
+    },
+    "tests": [
+      "upstream:extensions/memory-core/src/tools.test.ts",
+      "tests/unit/test_search_contract.py",
+      "tests/unit/test_search_deadline_contract.py",
+      "tests/integration/test_search_unavailable_diagnostics.py",
+      "audit/tests/test_worker_decision.py"
+    ],
+    "evidence": [
+      "The pinned and default responses differ only in the two action fields. The explicit OpenClaw identity matches the full pinned response.",
+      "The original provider diagnosis is preserved in audit/baseline/initial/evidence.json.gz."
+    ],
+    "reference": "v2026.12.4",
+    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "decision": "APPROVED",
+    "source": "audit/reviews/search-007.md",
+    "lastVerified": {
+      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "method": "Source review and paired replay with both runtime identities",
+      "replayCommit": "e8fbbb5d584f46af8d7d045f88205b5e34ce2e3e"
+    },
+    "review": "Reassess on changes to the input, either runtime, the recovery wording or the pinned reference. The exact default mismatch stays OPEN."
   }
 ]
