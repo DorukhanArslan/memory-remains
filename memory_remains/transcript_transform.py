@@ -236,6 +236,15 @@ def _replay_model_identity(ref: Mapping[str, Any]) -> str:
     return resolve_claude_model_identity(model_ref)
 
 
+def _same_replay_route(source: Mapping[str, Any], target: Mapping[str, Any]) -> bool:
+    return (
+        _lower_or_empty(source.get("provider")) == _lower_or_empty(target.get("provider"))
+        and _normalize_api(source.get("api")) == _normalize_api(target.get("api"))
+        and _normalize_claude_model_id(source.get("modelId"))
+        == _normalize_claude_model_id(target.get("modelId"))
+    )
+
+
 def resolve_model_bound_thinking_replay_mode(
     source: Mapping[str, Any], target: Mapping[str, Any]
 ) -> str:
@@ -248,6 +257,14 @@ def resolve_model_bound_thinking_replay_mode(
     source_id = _replay_model_identity(source)
     target_id = _replay_model_identity(target)
     if source_id.startswith("claude-"):
+        # An Opus alias can report its canonical name on the same route. Compare
+        # exact identities here so an unbound fallback cannot bypass a mismatch.
+        if (
+            target_id in _BARE_OPUS_ALIASES
+            and _same_replay_route(source, target)
+            and source_id == resolve_claude_opus5_model_identity({"id": target_id})
+        ):
+            return "preserve"
         if target_id.startswith("claude-") and (
             source_id == target_id or _UNBOUND_THINKING.search(source_id)
         ):
@@ -256,13 +273,7 @@ def resolve_model_bound_thinking_replay_mode(
     if target_id.startswith("claude-"):
         # An echoed deployment alias can rely on the target's canonical model
         # only on its original route. A concrete fallback owns its own identity.
-        if (
-            not _has_concrete_response_model(source)
-            and _lower_or_empty(source.get("provider")) == _lower_or_empty(target.get("provider"))
-            and _normalize_api(source.get("api")) == _normalize_api(target.get("api"))
-            and _normalize_claude_model_id(source.get("modelId"))
-            == _normalize_claude_model_id(target.get("modelId"))
-        ):
+        if not _has_concrete_response_model(source) and _same_replay_route(source, target):
             return "preserve"
         return "drop"
     # Keep the SDK's existing protection for bare Opus aliases. Falling through
