@@ -672,6 +672,15 @@ def build_session_entry(
             continue
         if inside_heartbeat or inside_recalled or dreaming or cron:
             continue
+        # Hidden rows still inform observers and turn origin. An exec wake excludes
+        # only the internal user message, keeping its assistant reply eligible.
+        if message.get("display") is False or (
+            role == "user"
+            and input_provenance is not None
+            and input_provenance.get("kind") == "internal_system"
+            and input_provenance.get("sourceTool") == "exec"
+        ):
+            continue
         raw_text = _collect_raw_session_text(message.get("content"))
         if raw_text is None:
             continue
