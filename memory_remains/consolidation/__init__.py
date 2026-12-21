@@ -59,11 +59,14 @@ from memory_remains.consolidation.session_ingestion import (
     scan_session_ingestion_source,
 )
 from memory_remains.consolidation.history import (
+    SessionBackfillInterrupted,
+    SessionBackfillRun,
     SessionBackfillProvider,
     SessionBackfillResult,
     SessionHistorySource,
     SessionHistoryTranscript,
     execute_session_backfill_batch,
+    run_session_backfill,
 )
 from memory_remains.consolidation._history_batch import (
     SessionBackfillConflict,
@@ -172,11 +175,14 @@ __all__ = [
     "MemorySessionTarget",
     "SessionAdmissionPolicy",
     "SessionBackfillConflict",
+    "SessionBackfillInterrupted",
+    "SessionBackfillRun",
     "SessionBackfillProvider",
     "SessionBackfillResult",
     "SessionHistorySource",
     "SessionHistoryTranscript",
     "execute_session_backfill_batch",
+    "run_session_backfill",
     "rollback_session_backfill_batch",
     "SessionArchive",
     "SessionCorpusEntry",

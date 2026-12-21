@@ -21,6 +21,7 @@ from memory_remains.atomic_publication import commit_memory_content
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation import session_ingestion as ingestion
 from memory_remains.consolidation import store
+from memory_remains.consolidation._session_rem import render_session_rem
 from memory_remains.consolidation._util import iso_ms
 from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, preimage_path, resolve_dreams_path
 from memory_remains.consolidation.markers import contains_promotion_marker, extract_promotion_markers
@@ -170,14 +171,21 @@ def _receipt(data: bytes) -> dict:
     return raw
 
 
-def check_pending(root: Path) -> None:
-    data = _read(root, root / _PENDING)
-    if data is not None:
-        batch_id = _receipt(data)["id"]
-        raise SessionBackfillConflict(
+class PendingSessionBackfill(SessionBackfillConflict):
+    """The workspace journal identifies an interrupted publication."""
+
+    def __init__(self, root: Path, batch_id: str):
+        super().__init__(
             f"Interrupted session backfill requires rollback of batch {batch_id}",
             batch_id=batch_id,
         )
+        self.root = root
+
+
+def check_pending(root: Path) -> None:
+    data = _read(root, root / _PENDING)
+    if data is not None:
+        raise PendingSessionBackfill(root, _receipt(data)["id"])
 
 
 def _diary_insert(existing: bytes, entries: list[dict]) -> tuple[int, bytes, int]:
@@ -264,6 +272,9 @@ def _checkpoint_change(
                 "before": _digest(prior),
                 "restore": prior if group == "files" else len(prior or []),
             }
+    # A date boundary can pin the line cursor. New message hashes are the
+    # durable progress in that case, and are required for every applied batch.
+    _require(bool(proof["seenMessages"]), "Backfill did not advance ingestion history")
     receipt["checkpoint"] = proof
     return _Change(root / ingestion.SESSION_INGESTION_STATE_RELATIVE_PATH, before, _encode(new))
 
@@ -341,7 +352,9 @@ def apply_batch(
     now_ms: int,
     checkpoint: bytes | None,
     state: ingestion.SessionIngestionState,
-) -> tuple[str, int, int]:
+    *,
+    rem: bool = False,
+) -> tuple[str | None, int, int]:
     """Preflight the entire batch under the workspace lock and ledger guard."""
     batch_id = uuid4().hex
     agent = config.agent_id
@@ -355,7 +368,6 @@ def apply_batch(
             {_digest(c.session_origin["sessionId"]) for _, rows in days for c in rows if c.session_origin}
         ),
     }
-    cursor = _checkpoint_change(root, checkpoint, state, receipt)
     changes: list[_Change] = []
     _require(
         not any(contains_promotion_marker(c.snippet) for _, group in days for c in group),
@@ -371,7 +383,8 @@ def apply_batch(
                 ],
             )
             for day, group in days
-        ]
+        ],
+        rem_preview=render_session_rem if rem else None,
     )
     path = resolve_dreams_path(root)
     old = _read(root, path)
@@ -380,6 +393,15 @@ def apply_batch(
     if written:
         _insert(changes, receipt["insertions"], path, old, path.name, offset, body)
 
+    if rem:
+        _require(load_checkpoint(root)[0] == checkpoint, "Session checkpoint changed during scan")
+        if not written:
+            return None, 0, 0
+        receipt["mode"] = "rem"
+        _publish(root, ledger, receipt, changes, origins)
+        return batch_id, 0, written
+
+    cursor = _checkpoint_change(root, checkpoint, state, receipt)
     recall = store.recall_store_path(root)
     before, document = _store(root, recall)
     entries = document["entries"]
@@ -437,6 +459,18 @@ def apply_batch(
         "after": _digest(document),
     }
     changes.append(cursor)
+    _publish(root, ledger, receipt, changes, origins)
+    return batch_id, staged, written
+
+
+def _publish(
+    root: Path,
+    ledger: MemoryEntryOriginLedger,
+    receipt: dict,
+    changes: list[_Change],
+    origins: list[MemoryEntryOrigin],
+) -> None:
+    agent, batch_id = receipt["agent"], receipt["id"]
     unique = {}
     for row in origins:
         unique.setdefault((row.entry_key, row.session_id), row)
@@ -449,13 +483,22 @@ def apply_batch(
     _require(_read(root, complete) is None)
     encoded = _encode({**receipt, "checksum": _digest(receipt)})
     # Reserve recovery instructions before any persistent lineage or user data.
-    _Change(root / _PENDING, None, encoded).publish(root)
-    _require(_lineage(ledger.record(agent, rows)) == receipt["origins"])
-    for change in changes:
-        change.publish(root)
-    _Change(complete, None, encoded).publish(root)
-    _Change(root / _PENDING, encoded, None).publish(root)
-    return batch_id, staged, written
+    try:
+        _Change(root / _PENDING, None, encoded).publish(root)
+        _require(_lineage(ledger.record(agent, rows)) == receipt["origins"])
+        for change in changes:
+            change.publish(root)
+        _Change(complete, None, encoded).publish(root)
+        _Change(root / _PENDING, encoded, None).publish(root)
+    except Exception:
+        # Check the journal while we still hold the lease. A failed write can
+        # have reached disk even if publication did not return to the caller.
+        check_pending(root)
+        if _read(root, complete) == encoded:
+            # The final unlink completed. Return this batch's rollback ID even
+            # when its acknowledgement was lost.
+            return
+        raise
 
 
 def _undo_checkpoint(root: Path, proof: dict, interrupted: bool) -> _Change:
@@ -575,11 +618,19 @@ def rollback_session_backfill_batch(
             name: _undo_insert(root, name, proof, rewind.get(name, proof["before"]) if interrupted else None)
             for name, proof in receipt["insertions"].items()
         }
-        changes = [
-            _undo_checkpoint(root, receipt["checkpoint"], interrupted),
-            _undo_recall(root, receipt["recall"], receipt["insertions"], interrupted),
-            *insertions.values(),
-        ]
+        changes = list(insertions.values())
+        if receipt.get("mode") == "rem":
+            _require(
+                len(insertions) == 1 and next(iter(insertions)) in DREAMS_FILENAMES
+                and "checkpoint" not in receipt and "recall" not in receipt,
+                "Invalid REM receipt",
+            )
+        else:
+            _require("mode" not in receipt, "Unknown backfill receipt mode")
+            changes[:0] = [
+                _undo_checkpoint(root, receipt["checkpoint"], interrupted),
+                _undo_recall(root, receipt["recall"], receipt["insertions"], interrupted),
+            ]
         keys = list(receipt["origins"])
         _check_retained_markers(
             root, keys, remaining={change.path: change.after for change in insertions.values()}

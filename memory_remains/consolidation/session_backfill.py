@@ -14,10 +14,9 @@ Ported here are exactly those pieces, with the host owning the transcript scan t
   signals of ``applySessionBackfillDays``, whose origins ledger writes are the ones of
   ``recordShortTermRecalls``, see :func:`memory_remains.consolidation.recall.record_short_term_recalls`).
 
-For the opt-in batch API and scoped rewind, see :mod:`memory_remains.consolidation.history`.
-The CLI is outside this SDK. ``--rem`` needs the REM
-evidence preview (``previewGroundedRemForFile``), which memory-remains does not have; the host passes
-it as ``rem_preview``.
+For automatic continuation, built-in grounded REM and scoped batch recovery,
+see :mod:`memory_remains.consolidation.history`. The lower-level diary helper
+also accepts a host-supplied ``rem_preview`` renderer.
 """
 
 from __future__ import annotations

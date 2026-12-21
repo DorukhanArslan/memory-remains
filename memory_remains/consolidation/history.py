@@ -14,6 +14,7 @@ from memory_remains.bootstrap._js import js_trim, locale_sort_key
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation import session_ingestion as ingestion
 from memory_remains.consolidation._history_batch import (
+    PendingSessionBackfill,
     SessionBackfillConflict,
     apply_batch,
     check_pending,
@@ -179,6 +180,7 @@ def execute_session_backfill_batch(
     provider: SessionBackfillProvider,
     now_ms: int,
     apply: bool = False,
+    rem: bool = False,
     from_day: str | None = None,
     to_day: str | None = None,
     limit_days: int = 92,
@@ -186,7 +188,7 @@ def execute_session_backfill_batch(
     admission_policy: ingestion.SessionAdmissionPolicy | None = None,
     redact_text: Callable[[str], str] | None = None,
 ) -> SessionBackfillResult:
-    """Preview one batch or publish it with explicit apply=True.
+    """Preview one batch, apply it, or publish a diary-only REM preview.
 
     The host controls continuation and supplies authoritative catalog,
     visibility and provenance facts. A source error aborts the batch.
@@ -198,6 +200,10 @@ def execute_session_backfill_batch(
         raise ValueError("limit_days must be a positive integer")
     if type(apply) is not bool:
         raise ValueError("apply must be a boolean")
+    if type(rem) is not bool:
+        raise ValueError("rem must be a boolean")
+    if rem and apply:
+        raise ValueError("Cannot combine rem and apply")
 
     def classify(day: str) -> ingestion.DayDisposition:
         return "block" if (start and day < start) or (end and day > end) else "include"
@@ -265,23 +271,24 @@ def execute_session_backfill_batch(
             raise SessionBackfillConflict("Session eligibility changed during backfill")
 
     revalidate()
-    if not apply:
+    if not apply and not rem:
         return SessionBackfillResult(counts, has_more)
 
-    chosen = {c.hash for c in selected}
-    for state_key in {c.state_key for c in selected}:
-        scan = scans[state_key]
-        cursor = scan.file_state
-        assert cursor is not None
-        # An earlier line may be outside the date window or deferred by a cap.
-        cursor.last_content_line = min(
-            scan.scanned_end_index,
-            scan.progress_block_index if scan.progress_block_index is not None else scan.scanned_end_index,
-            next((c.content_index for c in scan.candidates if c.hash not in chosen), scan.scanned_end_index),
-        )
-        state.files[state_key] = cursor
-    for candidate in selected:
-        state.seen_messages.setdefault(candidate.scope, []).append(candidate.hash)
+    if apply:
+        chosen = {c.hash for c in selected}
+        for state_key in {c.state_key for c in selected}:
+            scan = scans[state_key]
+            cursor = scan.file_state
+            assert cursor is not None
+            # An earlier line may be outside the date window or deferred by a cap.
+            cursor.last_content_line = min(
+                scan.scanned_end_index,
+                scan.progress_block_index if scan.progress_block_index is not None else scan.scanned_end_index,
+                next((c.content_index for c in scan.candidates if c.hash not in chosen), scan.scanned_end_index),
+            )
+            state.files[state_key] = cursor
+        for candidate in selected:
+            state.seen_messages.setdefault(candidate.scope, []).append(candidate.hash)
 
     with memory_workspace_lock(root):
         check_pending(root)
@@ -290,5 +297,127 @@ def execute_session_backfill_batch(
         with ledger.guard_session_publication([agent]):
             if any(read_owned_session_tombstones(ledger.database_path(agent), agent, sorted(selected_ids))):
                 raise SessionBackfillConflict("Session forgotten during backfill")
-            batch_id, staged, written = apply_batch(config, ledger, root, days, now_ms, checkpoint, state)
+            batch_id, staged, written = apply_batch(
+                config, ledger, root, days, now_ms, checkpoint, state, rem=rem
+            )
     return SessionBackfillResult(counts, has_more, batch_id, staged, written)
+
+
+_MAX_BATCHES = 10_000
+
+
+@dataclass(frozen=True)
+class SessionBackfillRun:
+    """Ordered batch receipts and count-only totals for a single invocation."""
+
+    batches: tuple[SessionBackfillResult, ...]
+
+    @property
+    def batch_count(self) -> int:
+        return len(self.batches)
+
+    @property
+    def batch_ids(self) -> tuple[str, ...]:
+        return tuple(batch.batch_id for batch in self.batches if batch.batch_id is not None)
+
+    @property
+    def days(self) -> tuple[tuple[str, int], ...]:
+        counts: dict[str, int] = {}
+        for batch in self.batches:
+            for day, count in batch.days:
+                counts[day] = counts.get(day, 0) + count
+        return tuple(sorted(counts.items()))
+
+    @property
+    def candidate_count(self) -> int:
+        return sum(batch.candidate_count for batch in self.batches)
+
+    @property
+    def staged_entries(self) -> int:
+        return sum(batch.staged_entries for batch in self.batches)
+
+    @property
+    def written_diary_entries(self) -> int:
+        return sum(batch.written_diary_entries for batch in self.batches)
+
+    @property
+    def has_more(self) -> bool:
+        return bool(self.batches and self.batches[-1].has_more)
+
+
+class SessionBackfillInterrupted(SessionBackfillConflict):
+    """A run stopped after one or more batches. Earlier commits remain durable."""
+
+    def __init__(self, message: str, completed: SessionBackfillRun, *, batch_id: str | None = None):
+        super().__init__(message, batch_id=batch_id)
+        self.completed = completed
+
+
+def run_session_backfill(
+    *,
+    config: MemoryConfig,
+    ledger: MemoryEntryOriginLedger,
+    provider: SessionBackfillProvider,
+    now_ms: int,
+    apply: bool = False,
+    rem: bool = False,
+    from_day: str | None = None,
+    to_day: str | None = None,
+    limit_days: int = 92,
+    timezone: str | None = None,
+    admission_policy: ingestion.SessionAdmissionPolicy | None = None,
+    redact_text: Callable[[str], str] | None = None,
+    max_batches: int = _MAX_BATCHES,
+    on_batch: Callable[[SessionBackfillResult], None] | None = None,
+) -> SessionBackfillRun:
+    """Drain an explicit apply request, or run one bounded preview or REM batch.
+
+    Each round opens the current catalog and checkpoint. The optional host
+    callback receives each committed receipt after both locks are released.
+    """
+    if type(max_batches) is not int or not 1 <= max_batches <= _MAX_BATCHES:
+        raise ValueError(f"max_batches must be an integer from 1 to {_MAX_BATCHES}")
+    if on_batch is not None and not callable(on_batch):
+        raise TypeError("on_batch must be callable")
+    completed: list[SessionBackfillResult] = []
+    for _ in range(max_batches):
+        try:
+            result = execute_session_backfill_batch(
+                config=config,
+                ledger=ledger,
+                provider=provider,
+                now_ms=now_ms,
+                apply=apply,
+                rem=rem,
+                from_day=from_day,
+                to_day=to_day,
+                limit_days=limit_days,
+                timezone=timezone,
+                admission_policy=admission_policy,
+                redact_text=redact_text,
+            )
+            completed.append(result)
+            if result.batch_id is not None and on_batch is not None:
+                on_batch(result)
+        except Exception as error:
+            if not completed:
+                raise
+            raise SessionBackfillInterrupted(
+                "Session backfill interrupted after publication",
+                SessionBackfillRun(tuple(completed)),
+                batch_id=(
+                    error.batch_id
+                    if isinstance(error, PendingSessionBackfill)
+                    and error.root == Path(config.workspace_dir).resolve()
+                    else None
+                ),
+            ) from error
+        if not apply or not result.has_more:
+            return SessionBackfillRun(tuple(completed))
+        if not result.candidate_count or not result.batch_id:
+            raise SessionBackfillInterrupted(
+                "Session backfill did not advance", SessionBackfillRun(tuple(completed))
+            )
+    raise SessionBackfillInterrupted(
+        f"Session backfill reached its {max_batches}-batch safety limit", SessionBackfillRun(tuple(completed))
+    )
