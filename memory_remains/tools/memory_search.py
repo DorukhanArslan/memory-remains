@@ -840,6 +840,12 @@ def _resolve_search_staleness(
             "warning": f"Memory index is stale: {sync_error}. Search results may be incomplete.",
             "action": f"Run: {guidance}",
         }
+    if status.get("dirty") is True:
+        return {
+            "stale": True,
+            "warning": "Memory index has pending updates. Results use the last published index.",
+            "action": f"Retry after background indexing, or run: {guidance}",
+        }
     return None
 
 
