@@ -603,7 +603,7 @@ def provenance_by_path(
     """``listMemoryArtifactProvenance`` as the ``relativePath -> record`` map ingestion reads."""
     if store is None:
         return {}
-    return dict(store.list(workspace_dir))
+    return dict(store.list(workspace_dir, require_valid=True))
 
 
 def ingest_daily_memory_signals(
