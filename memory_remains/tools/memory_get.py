@@ -294,7 +294,14 @@ def memory_get(
 
     def observed(result: dict) -> dict:
         if primary and on_memory_read is not None and result.get("status") == "ok":
-            on_memory_read(primary[0])
+            try:
+                on_memory_read(primary[0])
+            except Exception:
+                # A ledger failure can name private paths outside the requested file.
+                return {
+                    "path": requested_path, "text": "", "status": "error", "code": "MEMORY_READ_FAILED",
+                    "error": "Memory file trust could not be verified.",
+                }
         return result
 
     if corpus not in {"all", "wiki"}:
@@ -351,10 +358,7 @@ def memory_get(
         return {**result, **compose_memory_corpus_metadata([memory, wiki])}
 
     result = run_memory_corpus_deadline("memory_get", guarded, context=execution)
-    try:
-        return observed(result) if selected_primary else result
-    except Exception as exc:
-        return _read_failure(requested_path, exc)
+    return observed(result) if selected_primary else result
 
 
 def _read_builtin(
