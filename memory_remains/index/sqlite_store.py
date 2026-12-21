@@ -736,12 +736,16 @@ class SQLiteMemoryStore:
                 raise
         return new_revision
 
-    def _index_provider(self) -> dict[str, str] | None:
+    def _index_provider(self) -> dict[str, Any] | None:
         # The embedder only counts while vector search is on; otherwise the
         # index is FTS-only (provider none / model fts-only).
         if not self.flags.vector_search or self.embeddings is None:
             return None
-        return {"id": self.embeddings.provider_id, "model": self.embeddings.model}
+        provider: dict[str, Any] = {"id": self.embeddings.provider_id, "model": self.embeddings.model}
+        dimensions = getattr(self.embeddings, "output_dimensions", None)
+        if dimensions is not None:
+            provider["dimensions"] = dimensions
+        return provider
 
     def _provider_identities(self) -> list[dict[str, str]]:
         cache_key_data = getattr(self.embeddings, "cache_key_data", None)
@@ -821,6 +825,7 @@ class SQLiteMemoryStore:
             provider_key=provider_key,
             provider_aliases=identities[1:],
             provider_key_known=provider_key_known,
+            declared_dimensions=provider.get("dimensions") if provider is not None else None,
             configured_sources=resolve_configured_sources_for_meta(CONFIGURED_SOURCES),
             configured_scope_hash=resolve_configured_scope_hash(),
             chunk_tokens=CHUNK_TOKENS,
@@ -831,7 +836,7 @@ class SQLiteMemoryStore:
             )
 
     def _build_index_meta(
-        self, vector_dims: int | None, *, provider: dict[str, str] | None, provider_key: str,
+        self, vector_dims: int | None, *, provider: dict[str, Any] | None, provider_key: str,
     ) -> dict:
         model = provider["model"] if provider is not None else FTS_ONLY_MODEL
         versions = {"chunkingVersion": MEMORY_CHUNKING_VERSION}
@@ -1111,7 +1116,7 @@ class SQLiteMemoryStore:
             meta.get("vectorDims") if provider is not None and isinstance(meta, dict)
             and any(previous_counts.get(key, 0) for key in remaining_old) else None
         )
-        declared_dimensions = getattr(embedding_provider, "output_dimensions", None) if provider else None
+        declared_dimensions = provider.get("dimensions") if provider else None
         if active_dimensions is not None and (
             isinstance(active_dimensions, bool) or not isinstance(active_dimensions, int)
             or active_dimensions <= 0
@@ -1259,7 +1264,10 @@ class SQLiteMemoryStore:
                         generated, len(batch), dimensions=active_dimensions,
                     )
                 except ValueError:
-                    if (active_dimensions is not None and isinstance(generated, list)
+                    # A declared width identifies exactly which response is
+                    # invalid. Only an inferred width can leave the space ambiguous.
+                    if (declared_dimensions is None and active_dimensions is not None
+                            and isinstance(generated, list)
                             and any(is_valid_memory_embedding(value)
                                     and len(value) != active_dimensions for value in generated)):
                         # Separate successful requests can disagree. Keep
@@ -1709,8 +1717,15 @@ class SQLiteMemoryStore:
         aliases = provider_model_aliases or ()
         models = list(dict.fromkeys([provider_model, *(alias for alias in aliases if alias)]))
 
+        dimensions = getattr(self.embeddings, "output_dimensions", None) if self.flags.vector_search else None
+        if dimensions is not None and len(query_vec) != dimensions:
+            return []
+
         def score_embedding(raw: str | bytes) -> float:
-            return cosine_similarity(query_vec, decode_memory_embedding(raw))
+            vector = decode_memory_embedding(raw)
+            if dimensions is not None and len(vector) != dimensions:
+                return math.nan
+            return cosine_similarity(query_vec, vector)
 
         try:
             if db is not None:
@@ -1830,6 +1845,12 @@ class SQLiteMemoryStore:
         query_embedding: list[float] = []
         provider_identity = self._provider_identities() if vector_ready else None
         query_provider = self.embeddings
+        query_dimensions = getattr(query_provider, "output_dimensions", None) if vector_ready else None
+
+        def provider_changed() -> bool:
+            return (self._provider_identities() != provider_identity
+                    or getattr(self.embeddings, "output_dimensions", None) != query_dimensions)
+
         prepared_keyword: list[KeywordHit] | None = None
         prepared_revision: int | None = None
         prepared_helpers: ActiveMemoryRecallSources | None = None
@@ -1838,8 +1859,7 @@ class SQLiteMemoryStore:
             # transaction while waiting so an uncooperative provider cannot
             # retain a read lock after the caller's deadline has elapsed.
             with self._search_connection(signal) as db:
-                if (self._provider_identities() != provider_identity
-                        or self.index_identity(db=db)["status"] != "valid"):
+                if provider_changed() or self.index_identity(db=db)["status"] != "valid":
                     on_partial_results(None)
                     return []
                 self._on_search_snapshot(db)
@@ -1870,13 +1890,13 @@ class SQLiteMemoryStore:
                 if on_partial_results is not None and not (signal is not None and signal.aborted):
                     on_partial_results(None)
                 raise
-            if self._provider_identities() != provider_identity:
+            if provider_changed() or (query_dimensions is not None and len(query_embedding) != query_dimensions):
                 if on_partial_results is not None:
                     on_partial_results(None)
                 return []
         prepared_db = self._prepared_search_db()
         with (nullcontext(prepared_db) if prepared_db is not None else self._search_connection(signal)) as db:
-            if vector_ready and self._provider_identities() != provider_identity:
+            if vector_ready and provider_changed():
                 if on_partial_results is not None:
                     on_partial_results(None)
                 return []
@@ -1917,7 +1937,8 @@ class SQLiteMemoryStore:
             if provider_identity and any(value != 0 for value in query_embedding):
                 models = list(dict.fromkeys(identity["model"] for identity in provider_identity))
                 vector_candidates = self._search_vector_candidates(
-                    db, sqlite_vec_scorer(query_embedding), candidates, models, source_filter, SNIPPET_MAX_CHARS, signal,
+                    db, sqlite_vec_scorer(query_embedding, strict_dimensions=query_dimensions is not None),
+                    candidates, models, source_filter, SNIPPET_MAX_CHARS, signal,
                 )
                 vector = vector_candidates
                 if keyword:
