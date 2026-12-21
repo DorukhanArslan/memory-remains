@@ -1483,6 +1483,16 @@ class MemorySessionCatalog:
         session_key = self._session_key(session_key)
         archive_path = Path(path).resolve() if path is not None else self.store_path.parent / archive_name
         with closing(self._connect()) as db, db:
+            # An older index can carry prompt chunks with only the archive name.
+            # Keep the last remaining ownership evidence through concurrent updates.
+            db.execute("BEGIN IMMEDIATE")
+            if not is_active_memory_recall_session(session_id, session_key):
+                previous = db.execute(
+                    "SELECT session_id,session_key FROM memory_session_archives WHERE agent=? AND archive_name=?",
+                    (self.agent_id, archive_name),
+                ).fetchone()
+                if previous and is_active_memory_recall_session(previous["session_id"], previous["session_key"]):
+                    raise ValueError("Use a distinct archive name to replace an Active Memory archive")
             db.execute("INSERT INTO memory_session_archives VALUES(?,?,?,?,?) ON CONFLICT(agent,archive_name) "
                        "DO UPDATE SET session_id=excluded.session_id,session_key=excluded.session_key,path=excluded.path",
                        (self.agent_id, archive_name, session_id, session_key, str(archive_path)))
