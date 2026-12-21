@@ -39,3 +39,9 @@ The SDK accepts an ASCII letter or digit followed by up to 127 ASCII letters, di
 The guarded reader keeps the directories and file open, refuses aliases and hard links, bounds the read at 2 MiB and verifies identity again. It omits an unavailable or changed overlay. This includes hosts without descriptor-relative filesystem support. The personal file must fit entirely within the remaining budget and the 4,000 UTF-16 unit USER limit. The shared file retains its existing budget and filtering rules.
 
 `load_personal_user_bootstrap_file` is the low-level reader for callers that enforce their own session, project, provenance and budget policies. Prefer the context builder for a prompt. Neither interface grants permission to read a transcript, to write a profile or to activate personal search.
+
+## Distinguish profile names from retained writes
+
+The profile reader and `normalize_memory_artifact_relative_path` require the exact filename `USER.md`. A filename ending in a line feed names a separate file. Never trim that character to select a profile.
+
+The SDK has historically recorded writes to `users/<id>/USER.md` followed by one line feed. Its write observer and provenance store keep tracking that exact path so the file retains its own trust record and remains visible in Forget’s list of retained writes. The pinned OpenClaw observer omits that path. This compatibility behavior grants no profile access and performs no migration or automatic cleanup.
