@@ -52,6 +52,10 @@ if result.batch_id:
 
 Use `has_more` to decide whether to request another batch. Repeating an import after the range is exhausted writes nothing. A committed batch stores marker-linked diary blocks, dated corpus lines, grounded claims, their session origins and the ingestion cursor. A shared claim may represent several source sessions. The SDK refuses to evict other history, merge into an existing daily claim or silently reset legacy state.
 
+## Reuse a day after Forget
+
+A selective Forget keeps surviving corpus citations aligned. A repeat import skips forgotten sessions and can append new records for that day. If no text remains, Forget removes the corpus file. An independent claim may still cite that date when its owner differs or cannot be established. In that case, reusing the absent or empty file could assign the old citation to a new session. The batch importer raises `SessionBackfillConflict` and live session ingestion raises `MemoryWriteConflictError`. Review that claim and its origin with the host before reusing the date. Forget does not grant permission to erase another owner's claim.
+
 ## Recover a batch
 
 To undo a completed import, pass its recorded ID to `rollback_session_backfill_batch(config=config, ledger=ledger, batch_id=result.batch_id)`. Undo dependent batches newest first. Repeating a completed rollback returns `False`. The same interval can then be imported again.

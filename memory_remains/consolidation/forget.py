@@ -50,7 +50,11 @@ from memory_remains.consolidation.origins import (
     normalize_ledger_agent_id,
     read_owned_session_tombstones,
 )
-from memory_remains.consolidation.recall import normalize_memory_path
+from memory_remains.consolidation.recall import (
+    build_claim_hash,
+    build_daily_claim_entry_key,
+    normalize_memory_path,
+)
 from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
@@ -63,7 +67,7 @@ from memory_remains.consolidation.store import (
     memory_workspace_lock,
     phase_signal_store_path,
     read_phase_signal_store,
-    read_recall_store,
+    read_store_entries,
     recall_store_path,
 )
 from memory_remains.index.identity import (
@@ -117,6 +121,10 @@ _THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \
 _LIST_ITEM = re.compile(r"^([ \t]*)(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|\r?\Z)")
 _CORPUS_SNIPPET_RE = re.compile(rf"^\[[^\]]+#L[0-9]+\][{_S}]*({_NOT_LINE_END}+)\Z")
 _CORPUS_FILE_RE = re.compile(r"\.(?:txt|md)\Z", re.IGNORECASE | re.ASCII)
+_CORPUS_REFERENCE = re.compile(
+    rf"(?P<path>{re.escape(SESSION_CORPUS_RELATIVE_DIR)}/[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}\.(?:txt|md))"
+    r"(?::[0-9]{1,15}-|#L[0-9]{1,15}-L)(?P<end>[0-9]{1,15})(?![0-9])"
+)
 _CONSOLIDATION_HISTORY_RE = re.compile(
     r"^## Memory Consolidation History\r?$[\s\S]*^ {2}- `[+-] ", re.MULTILINE
 )
@@ -484,34 +492,102 @@ def _list_item_column(line: str) -> int | None:
     return len(item.group(1).expandtabs(4)) if item else None
 
 
-def _retain_lines(lines: list[str], indices: list[int]) -> str:
+def _retain_lines(
+    lines: list[str], indices: list[int], replacements: dict[int, str] | None = None
+) -> str:
     # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
-    return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
+    inserted = replacements or {}
+    return "".join(
+        inserted.get(i, "") + lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices
+    ) + inserted.get(len(lines), "")
 
 
-def _retain_corpus_lines(
-    lines: list[str], retained: list[int], cited_through: int
-) -> tuple[str, dict[int, str]]:
-    """Preserve one-based corpus ranges without changing claim keys, signals or lineage."""
-    if not cited_through:
-        return _retain_lines(lines, retained), {}
-    parts = []
+_DailyClaims = dict[str, tuple[dict[str, Any], set[str]]]
+
+
+def _index_corpus_claims(
+    entries: list[tuple[str, dict[str, Any]]],
+    origins: Iterable[MemoryEntryOrigin],
+    cited_through: dict[str, int],
+) -> dict[str, _DailyClaims]:
+    """Group daily claims by file and snippet, keeping all other positions fixed."""
+    owner_ids: dict[str, set[str]] = {}
+    for origin in origins:
+        if origin.entry_key.startswith("memory:claim:"):
+            owner_ids.setdefault(origin.entry_key, set()).add(origin.session_id)
+    daily: dict[str, _DailyClaims] = {}
+    for key, row in entries:
+        path = row.get("path")
+        start, end = row.get("startLine"), row.get("endLine")
+        if not (isinstance(path, str) and type(start) is type(end) is int and 0 < start <= end):
+            continue
+        relative = Path(normalize_memory_path(path)).as_posix()
+        snippet = row.get("snippet")
+        if (
+            start == end and key == row.get("key")
+            and type(row.get("dailyCount")) is int and row["dailyCount"] > 0
+            and isinstance(snippet, str) and len(owner_ids.get(key, ())) == 1
+            and key == build_daily_claim_entry_key(build_claim_hash(snippet))
+        ):
+            daily.setdefault(relative, {})[snippet] = row, owner_ids[key]
+        else:
+            cited_through[relative] = max(cited_through.get(relative, 0), end)
+    return daily
+
+
+def _plan_corpus_lines(
+    lines: list[str],
+    retained: list[int],
+    through: int,
+    daily: _DailyClaims,
+    owners: set[str],
+) -> tuple[dict[int, str], bool]:
+    """Keep fixed source positions while compacting unambiguous live daily records."""
+    # Live ingestion uses a content key independent of physical line numbers.
+    # Locate it by the exact surviving text and source session. On retry the
+    # recall store may already have moved while the corpus still has its old rows.
+    if not daily and not through:
+        return {}, False
+    positions: dict[str, int | None] = {}
+    if daily:
+        for index in retained:
+            match = _CORPUS_SNIPPET_RE.match(js_trim_end(lines[index]))
+            if not match:
+                continue
+            snippet = js_trim(match[1])
+            if snippet in daily and any(
+                references_session(lines[index][:match.start(1)], owner, daily[snippet][1])
+                for owner in owners
+            ):
+                positions[snippet] = index if snippet not in positions else None
+    movable = {}
+    for snippet, (row, _) in daily.items():
+        index = positions.get(snippet)
+        if index is None:
+            through = max(through, row["endLine"])
+        else:
+            movable[index] = row
+
     replacements = {}
     previous = -1
-    for index in chain(retained, (len(lines),)):
-        # Leave an empty row through the last inclusive citation, including an
-        # unterminated selected tail. Otherwise the next append could inherit it.
-        stop = min(index, cited_through)
+    inserted = 0
+    shifted = False
+    for ordinal, index in enumerate(chain(retained, (len(lines),)), 1):
+        # Preserve the inclusive end of a retained range even when it was
+        # an unterminated tail. The next append must not inherit that range.
+        stop = min(index, through)
         if previous + 1 < stop:
-            separators = "".join(
+            replacements[index] = "".join(
                 "\r\n" if lines[i].endswith("\r") else "\n" for i in range(previous + 1, stop)
             )
-            replacements[index] = separators
-            parts.append(separators)
-        if index < len(lines):
-            parts.append(lines[index] + ("\n" if index + 1 < len(lines) else ""))
+            inserted += stop - previous - 1
+        if index in movable:
+            row = movable[index]
+            if row["startLine"] != ordinal + inserted:
+                row["startLine"] = row["endLine"] = ordinal + inserted
+                shifted = True
         previous = index
-    return "".join(parts), replacements
+    return replacements, shifted
 
 
 def _retain_markdown(
@@ -1361,35 +1437,9 @@ def _forget_workspace_memory(
     refusals: list[str] = []
     corpus_dir = workspace / SESSION_CORPUS_RELATIVE_DIR
 
-    recall_path = recall_store_path(workspace)
-    recall_store = read_recall_store(recall_path, now_ms, for_update=True)
-    short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
-
-    def reference_text(value: dict[str, Any]) -> str:
-        return f"{value.get('path')}\n{value.get('snippet')}"
-
-    cited_through: dict[str, int] = {}
-    retained_short_term = []
-    removed_short_term_keys: set[str] = set()
-    for key, value in short_term_entries:
-        if (
-            key not in entry_keys
-            and value.get("key") not in entry_keys
-            and not references_session(reference_text(value), agent_id, session_ids)
-        ):
-            retained_short_term.append((key, value))
-            path = value.get("path")
-            start, end = value.get("startLine"), value.get("endLine")
-            if isinstance(path, str) and type(start) is type(end) is int and 0 < start <= end:
-                relative = Path(normalize_memory_path(path)).as_posix()
-                cited_through[relative] = max(cited_through.get(relative, 0), end)
-        else:
-            removed_short_term_keys.add(key)
-            if isinstance(value.get("key"), str):
-                removed_short_term_keys.add(value["key"])
-
     byte_ranges: list[dict[str, Any]] = []
-    corpus_rewrites: list[_Rewrite] = []
+    corpus_plans: list[tuple[Path, str, list[int]]] = []
+    cited_through: dict[str, int] = {}
     corpus_snippets: set[str] = set()
     indexed_snippets: set[str] = set()
     removed_corpus_lines = 0
@@ -1426,20 +1476,12 @@ def _forget_workspace_memory(
                 indexed_snippets.add(indexed)
         if len(retained) != len(lines):
             removed_corpus_lines += len(lines) - len(retained)
-            relative = absolute.relative_to(workspace).as_posix()
-            rewritten, separators = _retain_corpus_lines(
-                lines, retained, cited_through.get(relative, 0)
-            )
-            remove = not js_trim(rewritten)
-            _RangeRecorder(byte_ranges, relative).record(
-                lines, retained, {} if remove else separators, remove_file=remove
-            )
-            corpus_rewrites.append(_Rewrite(absolute, relative, rewritten, remove, content))
+            corpus_plans.append((absolute, content, retained))
 
     def scrub(
         content: str, *, indexed: bool = False, ranges: _RangeRecorder | None = None
     ) -> _Scrubbed:
-        return scrub_memory_content(
+        result = scrub_memory_content(
             content=content,
             entry_keys=entry_keys,
             session_ids=session_ids,
@@ -1447,6 +1489,12 @@ def _forget_workspace_memory(
             agent_id=agent_id,
             _ranges=ranges,
         )
+        # Published reports and backups can outlive the bounded recall store.
+        if corpus_plans and not indexed:
+            for match in _CORPUS_REFERENCE.finditer(result.content):
+                path = match["path"]
+                cited_through[path] = max(cited_through.get(path, 0), int(match["end"]))
+        return result
 
     memory_rewrites: list[_Rewrite] = []
     removed_memory_entries = 0
@@ -1481,6 +1529,9 @@ def _forget_workspace_memory(
             removed_memory_lines += scrubbed.removed_lines
 
     now_iso = iso_ms(now_ms)
+    recall_path = recall_store_path(workspace)
+    recall_store = read_store_entries(recall_path, "recall")
+    short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
     phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
     ingestion_state = read_session_ingestion_state(workspace)
     provenance_records = (
@@ -1496,6 +1547,22 @@ def _forget_workspace_memory(
         ):
             curated_writes[relative_path] = {"relativePath": relative_path, "observedAt": record.observed_at}
 
+    def reference_text(value: dict[str, Any]) -> str:
+        return f"{value.get('path')}\n{value.get('snippet')}"
+
+    retained_short_term = []
+    removed_short_term_keys: set[str] = set()
+    for key, value in short_term_entries:
+        if (
+            key not in entry_keys
+            and value.get("key") not in entry_keys
+            and not references_session(reference_text(value), agent_id, session_ids)
+        ):
+            retained_short_term.append((key, value))
+        else:
+            removed_short_term_keys.add(key)
+            if isinstance(value.get("key"), str):
+                removed_short_term_keys.add(value["key"])
     removed_phase_signal_keys = [
         key
         for key in phase_signals["entries"]
@@ -1546,6 +1613,26 @@ def _forget_workspace_memory(
             **backup, "content": scrubbed.content, "contentHash": hash_memory_content(scrubbed.content)
         }
         backup_edits[slot] = recorder.line_edits
+
+    corpus_rewrites: list[_Rewrite] = []
+    moved_claims = False
+    if corpus_plans:
+        daily = _index_corpus_claims(retained_short_term, all_origins, cited_through)
+        corpus_ranges = []
+        for absolute, content, retained in corpus_plans:
+            relative = absolute.relative_to(workspace).as_posix()
+            lines = content.split("\n")
+            separators, shifted = _plan_corpus_lines(
+                lines, retained, cited_through.get(relative, 0), daily.get(relative, {}), live_owners,
+            )
+            moved_claims |= shifted
+            rewritten = _retain_lines(lines, retained, separators)
+            remove = not js_trim(rewritten)
+            _RangeRecorder(corpus_ranges, relative).record(
+                lines, retained, {} if remove else separators, remove_file=remove
+            )
+            corpus_rewrites.append(_Rewrite(absolute, relative, rewritten, remove, content))
+        byte_ranges[:0] = corpus_ranges
 
     excluded_session_ids: set[str] = set()
     for entry in corpus_entries(agent_id) if corpus_entries is not None else ():
@@ -1723,11 +1810,13 @@ def _forget_workspace_memory(
             del phase_signals["entries"][key]
         phase_signals["updatedAt"] = now_iso
         write_json_atomic(phase_signal_store_path(workspace), phase_signals)
-    if len(retained_short_term) != len(short_term_entries):
-        write_json_atomic(
-            recall_path,
-            {**recall_store, "entries": dict(retained_short_term)},
-        )
+    if moved_claims or len(retained_short_term) != len(short_term_entries):
+        # A retry can adjust only coordinates. Keep other entries and store metadata intact.
+        retained_keys = {key for key, _ in retained_short_term}
+        for key, _ in short_term_entries:
+            if key not in retained_keys:
+                del recall_store["entries"][key]
+        write_json_atomic(recall_path, recall_store)
     if ingestion_changed:
         write_session_ingestion_state(workspace, SessionIngestionState(retained_file_states, retained_seen))
     if backup_edits and backup_document is not None:
