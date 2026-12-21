@@ -20,24 +20,6 @@ The curator updates the index after each of these writes. If the result has an `
 
 With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can also call `memory.curator(layout=EXTENDED_WORKSPACE_LAYOUT).set_proactive_preferences(text)`. This replaces `PROACTIVE_PREFERENCES.md` without adding it to search.
 
-## Change a preference
-
-```python
-curator = memory.curator()
-curator.upsert_user_directive("Prefer brief summaries.")
-result = curator.upsert_user_directive(
-    "Prefer detailed summaries.", supersede="Prefer brief summaries."
-)
-```
-
-The curator keeps both entries and their dates in the root `USER.md`. The old entry is marked superseded. Automatic workspace prompts and refreshed search indexes omit superseded bullets and their status comments. They also omit status comments above current directives. Citations keep the original line numbers. Explicit reads through `memory.get("USER.md")` still include the stored history.
-
-The SDK recognizes a dated status comment above a top-level `- ` bullet. Plain bullets, examples in code blocks and unrelated text remain visible. Repeating an existing plain bullet leaves the file unchanged. Edit plain bullets or directives with continuation lines directly. The curator refuses ambiguous replacements.
-
-For a project-specific preference, include the same project keys in the replacement. The curator refuses edits that would change project visibility, match a malformed project annotation or move a project comment onto another entry. These annotations control inclusion in workspace prompts. The host remains responsible for authorizing direct searches and file reads.
-
-The full stored file counts toward the curator's 4,000 UTF-16 unit limit. The prompt budget applies to the current view. Opening with `reindex=False` can keep results from an older version. After a manual edit or a failed refresh, run `memory.store.reindex(memory.workspace)` before relying on the index.
-
 ## Diagnose missing bootstrap instructions
 
 `load_workspace_bootstrap_files()` omits absent optional files such as `USER.md` and `MEMORY.md`. If the workspace denies directory listing, the loader still tries a guarded read of each requested name. Check `unreadable_reason` for a denied or refused file. A missing required file has `missing=True`.
@@ -61,6 +43,24 @@ for hit in result["results"]:
 ```
 
 For vector search, see [hybrid search](feature_flags.md#hybrid-search).
+
+## Change a preference
+
+```python
+curator = memory.curator()
+curator.upsert_user_directive("Prefer brief summaries.")
+update = curator.upsert_user_directive(
+    "Prefer detailed summaries.", supersede="Prefer brief summaries."
+)
+```
+
+The curator keeps both entries and their dates in the root `USER.md`. The old entry is marked superseded. Automatic workspace prompts and refreshed search indexes omit superseded bullets and their status comments. They also omit status comments above current directives. Citations keep the original line numbers. Explicit reads through `memory.get("USER.md")` still include the stored history.
+
+The SDK recognizes a dated status comment above a top-level `- ` bullet. Plain bullets, examples in code blocks and unrelated text remain visible. Repeating an existing plain bullet leaves the file unchanged. Edit plain bullets or directives with continuation lines directly. The curator refuses ambiguous replacements.
+
+For a project-specific preference, include the same project keys in the replacement. The curator refuses edits that would change project visibility, match a malformed project annotation or move a project comment onto another entry. These annotations control inclusion in workspace prompts. The host remains responsible for authorizing direct searches and file reads.
+
+The full stored file counts toward the curator's 4,000 UTF-16 unit limit. The prompt budget applies to the current view. Opening with `reindex=False` can keep results from an older version. After a manual edit or a failed refresh, run `memory.store.reindex(memory.workspace)` before relying on the index.
 
 ## Preview a session deletion
 

@@ -232,6 +232,26 @@ def test_readme_quickstart_saves_and_recalls_without_a_provider(tmp_path: Path, 
     assert namespace["preview"].to_json(include_byte_ranges=True)["byteRanges"] == []
 
 
+def test_usage_preference_example_preserves_the_quickstart_result_and_history(tmp_path: Path):
+    from memory_remains import Memory
+
+    usage = (Path(quickstart.__file__).parents[1] / "docs/usage.md").read_text(encoding="utf-8")
+    section = usage.split("\n## Change a preference\n", 1)[1].split("\n## ", 1)[0]
+    with Memory.from_workspace(tmp_path) as memory:
+        result = memory.search("mornings")
+        namespace = {"memory": memory, "result": result}
+        exec(section.split("```python\n", 1)[1].split("\n```\n", 1)[0], namespace)
+        assert namespace["result"] is result
+        assert namespace["update"].action == "superseded"
+        assert not namespace["update"].after_write_error
+    with Memory.from_workspace(tmp_path) as reopened:
+        assert not reopened.search("brief")["results"]
+        # The default MEMORY.md also contains the word "detailed".
+        (preference,) = [hit for hit in reopened.search("detailed")["results"] if hit["path"] == "USER.md"]
+        assert "Prefer detailed summaries." in preference["snippet"]
+        assert "Prefer brief summaries." in reopened.get("USER.md")["text"]
+
+
 def test_offline_chat_routes_one_message_to_three_files_and_recalls_the_decision(tmp_path: Path):
     demo = asyncio.run(host_session_lifecycle.demonstrate(tmp_path))
     first = demo["firstTurn"]
