@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from memory_remains._session_reply import prepare_assistant_text
 from memory_remains.bootstrap._js import (
     JS_SPACE_CLASS,
     js_trim,
@@ -118,20 +119,23 @@ def _is_no_reply_marker(text: str) -> bool:
 
 
 def sanitize_session_memory_transcript_text(text: str) -> str | None:
-    """Port of ``sanitizeSessionMemoryTranscriptText`` (transcript.ts:25-38).
+    """Legacy text-only cleanup for direct callers.
 
-    Drops a bare ``NO_REPLY`` marker, replaces model special tokens, removes
+    Reset excerpts use the stored role and visibility before removing directives.
+    This helper drops a bare ``NO_REPLY`` marker, replaces model special tokens, removes
     tool-call blocks, role directive blocks and tags and a
     trailing ``NO_REPLY`` line; returns ``None`` when nothing visible is left.
     """
     if _is_no_reply_marker(text):
         return None
+    return js_trim(_TRAILING_NO_REPLY_RE.sub("", _strip_directives(text), count=1)) or None
+
+
+def _strip_directives(text: str) -> str:
     without_artifacts = sanitize_model_special_tokens(text)
     without_artifacts = _DROP_BLOCK_RE.sub("", without_artifacts)
     without_artifacts = _ROLE_DIRECTIVE_BLOCK_RE.sub("", without_artifacts)
-    without_artifacts = _ROLE_DIRECTIVE_TAG_RE.sub("", without_artifacts)
-    without_artifacts = _TRAILING_NO_REPLY_RE.sub("", without_artifacts, count=1)
-    return js_trim(without_artifacts) or None
+    return _ROLE_DIRECTIVE_TAG_RE.sub("", without_artifacts)
 
 
 def _extract_text_message_content(content: object) -> str | None:
@@ -140,12 +144,14 @@ def _extract_text_message_content(content: object) -> str | None:
         return content
     if not isinstance(content, list | tuple):
         return None
-    for block in content:
-        if not isinstance(block, Mapping):
-            continue
-        if block.get("type") == "text" and isinstance(block.get("text"), str):
-            return block["text"]
-    return None
+    parts = [
+        block["text"]
+        for block in content
+        if isinstance(block, Mapping)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+    ]
+    return "\n".join(parts) if parts else None
 
 
 def _has_inter_session_user_provenance(message: Mapping[str, Any]) -> bool:
@@ -259,8 +265,14 @@ def _render_session_memory_message(
     origin_class = classify_session_message_origin(message, next_turn_origin)
     if role == "user" and _has_inter_session_user_provenance(message):
         return None, next_turn_origin
+    # A hidden user still sets the turn's trust level. It must not count,
+    # reset delivery-mirror deduplication or reach the slug prompt.
+    if message.get("display") is False:
+        return None, next_turn_origin
     text = _extract_text_message_content(message["content"])
-    sanitized = sanitize_session_memory_transcript_text(text) if text else None
+    if text and role == "assistant":
+        text = prepare_assistant_text(message, text)
+    sanitized = js_trim(_strip_directives(text)) if text else None
     if not sanitized:
         return None, next_turn_origin
     if sanitized.startswith("/"):
