@@ -56,6 +56,10 @@ With a declared width, both vector search paths skip stored vectors that cannot 
 
 For custom providers, include a stable identifier for model weights and document settings in `cache_key_data`. A dimension check alone cannot distinguish two different models of the same width. Omit secrets from the identifier. Providers without a declared width retain their existing scoring behavior.
 
+The SQLite store checks the provider identity and declared width before every query, document batch, retry and split request. It also checks each response. If either value changes during a request, search retracts any partial result and returns no hits. A refresh raises `MemoryIndexSourceChangedError` and keeps the previous publication. Equivalent adapters can complete the operation. Requests already sent may still incur charges.
+
+Custom providers should make `cache_key_data` and `index_identity_aliases` cheap, repeatable reads. The store checks the identity twice to detect a refresh that returns the previous key while changing the weights. These checks cannot make arbitrary provider callbacks atomic. Keep metadata consistent with the weights used for each request, and coordinate model updates with active searches and refreshes.
+
 ### OpenAI-compatible embedding batches
 
 The SDK accepts an ordered list of vectors without indices or a complete set of unique, zero-based indices. Indexed replies can arrive in any order. Both query and document responses must contain exactly one nonempty vector per input with finite coordinates and consistent dimensions. A malformed response raises a `ValueError` with code `INVALID_EMBEDDING_RESPONSE`. No vector from that response enters the cache or the published index.
