@@ -247,7 +247,10 @@ def _read_state_file(path: Path) -> WorkspaceSetupState | None:
 def _check_setup_root(root: Path, expected: os.stat_result) -> None:
     try:
         if os.path.samestat(root.stat(), expected):
-            return
+            active = getattr(_setup_writers, "active", {})
+            state = active.get((expected.st_dev, expected.st_ino))
+            if state is None or os.path.samestat(workspace_state_dir(root).lstat(), state):
+                return
     except OSError:
         pass
     raise WorkspaceBootstrapSeedConflictError("The workspace changed during setup")
@@ -260,16 +263,16 @@ _setup_writers = threading.local()
 def _setup_writer(root: Path) -> Iterator[os.stat_result]:
     """Queue cooperating setup and migration writers by physical workspace.
 
-    Use the directory itself on POSIX so locking never replaces a state file
-    or leaves a stale lock after an interruption. Reject recursive publication
-    through an alias before a thread can block on its own advisory lock.
+    Lock the setup state directory on POSIX. The root belongs to curation
+    and can be locked by a live publisher while a second host is opening
+    the workspace to check its recovery status.
     """
     expected = root.stat()
     key = expected.st_dev, expected.st_ino
-    active = getattr(_setup_writers, "active", frozenset())
+    active = getattr(_setup_writers, "active", {})
     if key in active:
         raise WorkspaceBootstrapSeedConflictError("Recursive workspace setup cannot publish state")
-    _setup_writers.active = active | {key}
+    _setup_writers.active = {**active, key: None}
     try:
         with ExitStack() as stack:
             try:
@@ -282,10 +285,13 @@ def _setup_writer(root: Path) -> Iterator[os.stat_result]:
                 handle = stack.enter_context(lock.open("a+b"))
                 stack.enter_context(exclusive_file_lock(handle))
             else:
-                fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                directory = workspace_state_dir(root)
+                _check_setup_root(root, expected)
+                directory.mkdir(exist_ok=True)
+                flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+                fd = os.open(directory, flags)
                 stack.callback(os.close, fd)
-                if not os.path.samestat(expected, os.fstat(fd)):
-                    raise WorkspaceBootstrapSeedConflictError("The workspace changed before setup")
+                _setup_writers.active[key] = os.fstat(fd)
                 fcntl.flock(fd, fcntl.LOCK_EX)
             _check_setup_root(root, expected)
             yield expected
