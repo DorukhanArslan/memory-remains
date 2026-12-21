@@ -52,6 +52,12 @@ Keyword ranking uses Unicode simple case folding for word and path matches. A se
 
 For vector search, see [hybrid search](feature_flags.md#hybrid-search).
 
+## Handle competing edits
+
+The curator uses an advisory workspace lock while editing `MEMORY.md`, `USER.md` or `PROACTIVE_PREFERENCES.md`. On systems with `fcntl`, an overlapping edit can receive `CurationConflictError` immediately. Other systems use the SDK workspace lock and may create its guard file under the workspace. Read the current file before retrying a conflict. A replacement with identical bytes also invalidates an edit. External writers must coordinate with the SDK because they can still change a file between the final check and the rename.
+
+A successful result with `after_write_error` means the file was saved. Retry the failed follow-up action separately. If an exception reports `publication` as `uncertain` or `committed`, inspect the file before attempting another edit.
+
 ## Change a preference
 
 ```python
