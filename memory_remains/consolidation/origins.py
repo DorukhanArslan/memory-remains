@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 import time
@@ -9,7 +10,9 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack, closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Literal, Protocol
+from weakref import finalize
 
 from memory_remains._file_lock import exclusive_file_lock
 from memory_remains.bootstrap._js import js_trim
@@ -254,40 +257,42 @@ class MemoryEntryOriginLedger:
             return []
         with closing(self._open_write(agent_id)) as db:
             db.execute("BEGIN IMMEDIATE")
-            try:
-                added: list[MemoryEntryOrigin] = []
-                for origin in origins:
-                    if origin.agent_id != agent_id:
-                        raise ValueError("memory entry origin belongs to another agent")
-                    key = entry_key if entry_key is not None else origin.entry_key
-                    cursor = db.execute(
-                        "INSERT INTO memory_entry_origins "
-                        "(entry_key, agent_id, session_id, session_key, origin_class, observed_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (entry_key, agent_id, session_id) DO NOTHING",
-                        (
-                            key,
-                            origin.agent_id,
-                            origin.session_id,
-                            origin.session_key,
-                            origin.origin_class,
-                            origin.observed_at,
-                        ),
+            with db:
+                return self._insert(db, agent_id, origins, entry_key)
+
+    @staticmethod
+    def _insert(
+        db: sqlite3.Connection, agent_id: str, origins: Iterable[MemoryEntryOrigin], entry_key: str | None,
+    ) -> list[MemoryEntryOrigin]:
+        added: list[MemoryEntryOrigin] = []
+        for origin in origins:
+            if origin.agent_id != agent_id:
+                raise ValueError("memory entry origin belongs to another agent")
+            key = entry_key if entry_key is not None else origin.entry_key
+            cursor = db.execute(
+                "INSERT INTO memory_entry_origins "
+                "(entry_key, agent_id, session_id, session_key, origin_class, observed_at) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (entry_key, agent_id, session_id) DO NOTHING",
+                (
+                    key,
+                    origin.agent_id,
+                    origin.session_id,
+                    origin.session_key,
+                    origin.origin_class,
+                    origin.observed_at,
+                ),
+            )
+            if cursor.rowcount == 1:
+                added.append(
+                    MemoryEntryOrigin(
+                        key,
+                        origin.agent_id,
+                        origin.session_id,
+                        origin.session_key,
+                        origin.origin_class,
+                        origin.observed_at,
                     )
-                    if cursor.rowcount == 1:
-                        added.append(
-                            MemoryEntryOrigin(
-                                key,
-                                origin.agent_id,
-                                origin.session_id,
-                                origin.session_key,
-                                origin.origin_class,
-                                origin.observed_at,
-                            )
-                        )
-                db.execute("COMMIT")
-            except BaseException:
-                db.execute("ROLLBACK")
-                raise
+                )
         return added
 
     def delete(
@@ -630,19 +635,84 @@ def _conflict_message(expected: int | None, live: int | None) -> str:
     )
 
 
+class _OriginRollback:
+    """Keep each reserved SQLite connection available until the caller settles once."""
+
+    def __init__(self) -> None:
+        self.connections = ExitStack()
+        self.undo = ExitStack()
+        self._lock = Lock()
+        # Public callers may still discard the callback after publication.
+        self._release = finalize(self, self.connections.close)
+
+    def close(self) -> None:
+        """Keep the committed rows and release all handles."""
+        with self._lock:
+            self._release()
+
+    def __call__(self) -> None:
+        with self._lock:
+            if self._release.alive:
+                try:
+                    # Attempt every independent database even if one has changed.
+                    self.undo.close()
+                finally:
+                    self._release()
+
+
+@dataclass
+class _ReservedOrigins:
+    ledger: MemoryEntryOriginLedger
+    agents: list[str]
+    identity: os.stat_result
+    db: sqlite3.Connection
+    version: int
+    batches: list[list[MemoryEntryOrigin]]
+
+    def check(self) -> None:
+        try:
+            same = all(
+                os.path.samestat(self.identity, self.ledger.database_path(agent).stat())
+                for agent in self.agents
+            )
+        except FileNotFoundError:
+            same = False
+        # data_version is meaningful only on the same open connection. A
+        # delete and reinsert can reproduce even the rowid and every value.
+        if not same or self.db.execute("PRAGMA data_version").fetchone()[0] != self.version:
+            raise RuntimeError("Memory origin database changed during reservation")
+
+    def rollback(self) -> None:
+        for rows in reversed(self.batches):
+            self.check()
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                self.check()
+                removed = self.db.executemany(
+                    "DELETE FROM memory_entry_origins WHERE entry_key = ? AND agent_id = ? "
+                    "AND session_id = ? AND session_key IS ? AND origin_class = ? AND observed_at = ?",
+                    ((r.entry_key, r.agent_id, r.session_id, r.session_key, r.origin_class, r.observed_at)
+                     for r in rows),
+                ).rowcount
+                if removed != len(rows):
+                    raise RuntimeError("Memory origin rows changed during reservation")
+                self.check()
+
+
 def reserve_memory_entry_origins(
     ledger: MemoryEntryOriginLedger,
     *,
     agent_ids: Iterable[str],
     previous_memory: str,
     operations: Sequence[ConsolidationOriginOperation],
-) -> Callable[[], None]:
+) -> _OriginRollback:
     """``reserveMemoryEntryOrigins``: give each candidate the sessions of its parents; return the rollback.
 
     The parents of an operation are its candidate key and the key of the marker line above each of
     its prior entries in ``previous_memory``. Agents are visited in sorted order. A failure rolls
     back what was reserved and re-raises; the returned callback rolls back a successful reserve
-    (newest first), removing only the rows this call added.
+    (newest first), removing only the rows this call added. Call its close() method after
+    publication to release the connections without undoing the reservation.
     """
     previous_lines = previous_memory.replace("\r\n", "\n").split("\n")
     operation_parents = []
@@ -660,25 +730,41 @@ def reserve_memory_entry_origins(
                 parent_keys.add(parent_key)
         operation_parents.append((operation, parent_keys))
     affected_keys = list(dict.fromkeys(key for _op, keys in operation_parents for key in keys))
-    reservations: list[tuple[str, list[str], list[str]]] = []
-
-    def rollback() -> None:
-        for agent_id, entry_keys, session_ids in reversed(reservations):
-            ledger.delete(agent_id, entry_keys, session_ids)
-
+    rollback = _OriginRollback()
+    if not affected_keys:
+        return rollback
+    # Bind aliases sharing one database to a single transaction and version.
+    owners: dict[Path, list[str]] = {}
+    for agent in sorted(set(agent_ids)):
+        path = ledger.database_path(agent).resolve()
+        if path.exists():
+            owners.setdefault(path, []).append(agent)
     try:
-        for agent_id in sorted(set(agent_ids)):
-            origins = ledger.list(agent_id, entry_keys=affected_keys)
-            for operation, parent_keys in operation_parents:
-                added = ledger.record(
-                    agent_id,
-                    [origin for origin in origins if origin.entry_key in parent_keys],
-                    entry_key=operation.candidate_key,
-                )
-                if added:
-                    reservations.append(
-                        (agent_id, [operation.candidate_key], [origin.session_id for origin in added])
-                    )
+        for path, agents in owners.items():
+            identity = path.stat()
+            db = rollback.connections.enter_context(closing(sqlite3.connect(
+                path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=30,
+                check_same_thread=False,
+            )))
+            if not ledger._table_exists(db, "memory_entry_origins"):
+                continue
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                version = db.execute("PRAGMA data_version").fetchone()[0]
+                reserved = _ReservedOrigins(ledger, agents, identity, db, version, [])
+                reserved.check()
+                for agent in agents:
+                    originals = ledger._read(db, agent, None, affected_keys)
+                    for operation, parent_keys in operation_parents:
+                        added = ledger._insert(
+                            db, agent, (row for row in originals if row.entry_key in parent_keys),
+                            operation.candidate_key,
+                        )
+                        if added:
+                            reserved.batches.append(added)
+                reserved.check()
+            if reserved.batches:
+                rollback.undo.callback(reserved.rollback)
     except BaseException:
         rollback()
         raise
