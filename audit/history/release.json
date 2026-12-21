@@ -1,0 +1,553 @@
+{
+  "sdk": {
+    "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "tree": "fe7c9774378de322eef4221e96c4cd3450100909",
+    "comparisonTree": "0fe5e269d83f68cc3760b5a5597a642cc6e548e7"
+  },
+  "releaseCoverage": {
+    "testTree": "4e6e7ce6cb47389fd626f89d8d40a425b7d1fcd0",
+    "groups": {
+      "session history, privacy and file selection": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "session_reset_prompt_source": [
+            {
+              "test": "test_base_reset_prompt_matches_upstream_source",
+              "status": "passed"
+            },
+            {
+              "test": "test_full_reset_prompt_matches_upstream_source",
+              "status": "passed"
+            },
+            {
+              "test": "test_limited_reset_prompt_matches_upstream_source",
+              "status": "passed"
+            }
+          ],
+          "session_memory_reset_source": [
+            {
+              "test": "test_reset_note_and_startup_prelude",
+              "status": "passed"
+            },
+            {
+              "test": "test_private_capture_never_opens_the_workspace_or_reads_messages[agent:main:dashboard:incognito-sample-False]",
+              "status": "passed"
+            },
+            {
+              "test": "test_private_capture_never_opens_the_workspace_or_reads_messages[agent:main:private-True]",
+              "status": "passed"
+            }
+          ],
+          "session_visibility_source": [
+            {
+              "test": "test_visibility_for_current_and_archived_hits",
+              "status": "passed"
+            }
+          ],
+          "private_index_source": [
+            {
+              "test": "test_private_sessions_stay_out_of_sqlite_on_reopen",
+              "status": "passed"
+            }
+          ],
+          "archive_read_source": [
+            {
+              "test": "test_archive_frames_match_on_repeated_read",
+              "status": "passed"
+            }
+          ],
+          "bootstrap_workspace_source": [
+            {
+              "test": "test_workspace_files_for_six_session_and_budget_cases",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "compaction and foreground admission": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "compaction_routes_source": [
+            {
+              "test": "test_compaction_tool_history_across_provider_routes[openai]",
+              "status": "passed"
+            },
+            {
+              "test": "test_compaction_tool_history_across_provider_routes[openrouter]",
+              "status": "passed"
+            },
+            {
+              "test": "test_compaction_tool_history_across_provider_routes[anthropic]",
+              "status": "passed"
+            },
+            {
+              "test": "test_compaction_tool_history_across_provider_routes[google]",
+              "status": "passed"
+            }
+          ],
+          "queued_checkpoint_recovery": [
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[queued]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[internal-restart]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[concurrent-writer]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[flush-first]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[direct]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[cancel-before-write]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[cancel-after-write]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[oversized-input]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[summary-failure]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[suppressed]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[suppressed-concurrent]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[suppressed-guarded]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[suppressed-guarded-write]",
+              "status": "passed"
+            },
+            {
+              "test": "test_queued_checkpoint_recovery_publishes_with_the_foreground_admission[suppressed-guarded-conflict]",
+              "status": "passed"
+            }
+          ],
+          "foreground_admission_source": [
+            {
+              "test": "test_foreground_queue_and_overflow",
+              "status": "passed"
+            }
+          ],
+          "overflow_limits_source": [
+            {
+              "test": "test_fixed_and_pending_limits",
+              "status": "passed"
+            },
+            {
+              "test": "test_provider_rejection_keeps_the_input_and_does_not_replay_it",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "flush admission, persistence and cancellation": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "flush_trigger_boundaries": [
+            {
+              "test": "test_flush_admission_at_boundaries[sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_flush_admission_at_boundaries[openclaw]",
+              "status": "passed"
+            }
+          ],
+          "flush_failure_source": [
+            {
+              "test": "test_flush_failure_budget_and_next_cycle_match_after_reopen",
+              "status": "passed"
+            }
+          ],
+          "flush_append_source": [
+            {
+              "test": "test_append_and_trust_match_tagged_daily_writer",
+              "status": "passed"
+            }
+          ],
+          "flush_cancel_reopen": [
+            {
+              "test": "test_cancelled_flush_survives_reopen[before-write-sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_cancelled_flush_survives_reopen[before-write-openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_cancelled_flush_survives_reopen[after-write-sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_cancelled_flush_survives_reopen[after-write-openclaw]",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "index publication, recovery and isolation": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "index_file_source": [
+            {
+              "test": "test_chunking_and_external_file_changes",
+              "status": "passed"
+            }
+          ],
+          "index_watch_source": [
+            {
+              "test": "test_watcher_publishes_without_search_and_keeps_reopened_rows",
+              "status": "passed"
+            }
+          ],
+          "index_rebuild_recovery_source": [
+            {
+              "test": "test_reopen_and_retry_after_revocation_and_before_commit_exit",
+              "status": "passed"
+            }
+          ],
+          "memory_safeguards": [
+            {
+              "test": "test_interrupted_promotion_restores_original_bytes_before_retry[sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_stale_writer_preserves_the_winning_edit[sdk-replace]",
+              "status": "passed"
+            },
+            {
+              "test": "test_stale_writer_preserves_the_winning_edit[sdk-delete]",
+              "status": "passed"
+            },
+            {
+              "test": "test_subject_search_and_excerpt_remain_isolated_after_update_and_reopen[sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_registered_values_are_masked_even_when_pattern_matching_is_off[sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_flush_retry_after_writer_exit_preserves_one_copy[sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_interrupted_promotion_restores_original_bytes_before_retry[openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_stale_writer_preserves_the_winning_edit[openclaw-replace]",
+              "status": "passed"
+            },
+            {
+              "test": "test_stale_writer_preserves_the_winning_edit[openclaw-delete]",
+              "status": "passed"
+            },
+            {
+              "test": "test_subject_search_and_excerpt_remain_isolated_after_update_and_reopen[openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_registered_values_are_masked_even_when_pattern_matching_is_off[openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_flush_retry_after_writer_exit_preserves_one_copy[openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_sdk_tool_result_stays_masked_after_writer_exits",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "search, citations, providers and rankings": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "memory_get_source": [
+            {
+              "test": "test_memory_get_handles_utf16_paging_and_read_scope",
+              "status": "passed"
+            }
+          ],
+          "search_deadline_source": [
+            {
+              "test": "test_deadline_and_retry_match_pinned_search",
+              "status": "passed"
+            }
+          ],
+          "hybrid_ranking_source": [
+            {
+              "test": "test_rank_and_select_on_shared_candidates",
+              "status": "passed"
+            }
+          ],
+          "embedding_cache_source": [
+            {
+              "test": "test_embedding_reuse_and_dimension_repair",
+              "status": "passed"
+            }
+          ],
+          "provider_selection_source": [
+            {
+              "test": "test_embedding_provider_selection",
+              "status": "passed"
+            }
+          ],
+          "cjk_retrieval_source": [
+            {
+              "test": "test_default_multilingual_search_and_optional_trigram",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "dreaming, recall and forget": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "recall_lifecycle_source": [
+            {
+              "test": "test_recorded_claim_events_trust_and_forgotten_lineage",
+              "status": "passed"
+            }
+          ],
+          "managed_dreaming_source": [
+            {
+              "test": "test_managed_turn_gates_and_published_phases",
+              "status": "passed"
+            },
+            {
+              "test": "test_cron_dispatch_rejection_is_local_to_each_workspace",
+              "status": "passed"
+            }
+          ],
+          "recall_concurrent_publication": [
+            {
+              "test": "test_two_processes_settle_recall_and_forget[record]",
+              "status": "passed"
+            },
+            {
+              "test": "test_two_processes_settle_recall_and_forget[forget]",
+              "status": "passed"
+            },
+            {
+              "test": "test_two_processes_settle_recall_and_forget[tombstone]",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "heartbeat jobs and settlement": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "heartbeat_migration_source": [
+            {
+              "test": "test_migrated_job_and_scratch[7-sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_migrated_job_and_scratch[7-openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_migrated_job_and_scratch[30-sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_migrated_job_and_scratch[30-openclaw]",
+              "status": "passed"
+            }
+          ],
+          "heartbeat_due_source": [
+            {
+              "test": "test_migrated_task_runs_once[sdk]",
+              "status": "passed"
+            },
+            {
+              "test": "test_migrated_task_runs_once[openclaw]",
+              "status": "passed"
+            },
+            {
+              "test": "test_only_the_registered_session_can_claim_and_settle",
+              "status": "passed"
+            }
+          ],
+          "heartbeat_policy_source": [
+            {
+              "test": "test_heartbeat_admission_policy",
+              "status": "passed"
+            }
+          ],
+          "automation_result_source": [
+            {
+              "test": "test_session_job_dispositions",
+              "status": "passed"
+            },
+            {
+              "test": "test_invalid_result_keeps_the_job_claim[bad0]",
+              "status": "passed"
+            },
+            {
+              "test": "test_invalid_result_keeps_the_job_claim[bad1]",
+              "status": "passed"
+            },
+            {
+              "test": "test_invalid_result_keeps_the_job_claim[bad2]",
+              "status": "passed"
+            },
+            {
+              "test": "test_invalid_result_keeps_the_job_claim[bad3]",
+              "status": "passed"
+            }
+          ],
+          "ordinary_job_history_source": [
+            {
+              "test": "test_retained_history_after_reopen",
+              "status": "passed"
+            },
+            {
+              "test": "test_ordinary_history_against_openclaw",
+              "status": "passed"
+            },
+            {
+              "test": "test_history_retention_is_per_job_and_preserves_damaged_data",
+              "status": "passed"
+            }
+          ],
+          "restart_recipient_source": [
+            {
+              "test": "test_restart_admits_only_the_original_recipient",
+              "status": "passed"
+            },
+            {
+              "test": "test_restart_cannot_recreate_a_removed_session",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "reminders and pre-reply project memory": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "standing_intents_source": [
+            {
+              "test": "test_ordinary_reminder_lifecycle",
+              "status": "passed"
+            },
+            {
+              "test": "test_agent_wide_management_and_sender_scoped_firing",
+              "status": "passed"
+            }
+          ],
+          "pre_reply_project_source": [
+            {
+              "test": "test_project_recall_model_request_and_deadline",
+              "status": "passed"
+            },
+            {
+              "test": "test_global_session_recall_uses_the_configured_agent",
+              "status": "passed"
+            },
+            {
+              "test": "test_pre_reply_project_against_openclaw",
+              "status": "passed"
+            }
+          ],
+          "optional_trigger_source": [
+            {
+              "test": "test_default_profile_and_opt_in_trigger_selection",
+              "status": "passed"
+            }
+          ]
+        }
+      },
+      "trust and pattern masking": {
+        "passed": true,
+        "missing": [],
+        "suites": {
+          "turn_trust_masking_source": [
+            {
+              "test": "test_pattern_masking_and_trusted_file_writes",
+              "status": "passed"
+            }
+          ]
+        }
+      }
+    },
+    "open": [],
+    "passed": true
+  },
+  "mode": "focusedReleaseSuites",
+  "target": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "focusedSha256": "349304de43665df8d6d3a6d9bb3477a20d7fc1e1fcd66ed15863eea42daea1ae",
+  "catalogSha256": "c09cb1f76dbe59a801953f85974b62fcebd1e81389fda5350d0d5824c2d72ec2",
+  "caseReview": {
+    "passed": true,
+    "totals": {
+      "passed": 92
+    },
+    "byKind": {
+      "both_runtimes": {
+        "passed": 32
+      },
+      "sdk_only": {
+        "passed": 32
+      },
+      "sdk_arm": {
+        "passed": 12
+      },
+      "upstream_arm": {
+        "passed": 12
+      },
+      "optional_contrast": {
+        "passed": 1
+      },
+      "source_literals": {
+        "passed": 3
+      }
+    },
+    "caseChanges": {
+      "removed": [],
+      "added": [],
+      "duplicate": []
+    },
+    "moduleChanges": {}
+  }
+}

@@ -1,0 +1,609 @@
+{
+  "sdk": {
+    "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "tree": "46ab073159d692831d61a316f249bf7175bf5cee",
+    "sdkTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+    "lockBlob": "349d499841eafde2022939a8eb9f53bd0ec86c38"
+  },
+  "driverSha256": "66b49a1f776301a66a6dce9b2575b8ec2e681b4cf7ffb0a2dd3b6f171a52d64b",
+  "started": "2026-12-19T22:10:00+00:00",
+  "python": "3.12.14",
+  "sqlite": "3.53.1",
+  "platform": "Linux",
+  "timezone": "UTC",
+  "input": {
+    "fact": "The Alder research team prefers copper notebooks for orchard field measurements.",
+    "queries": [
+      "Alder team",
+      "Alder research",
+      "orchard field",
+      "copper notebooks",
+      "prefers copper",
+      "field measurements",
+      "team prefers",
+      "notebooks orchard",
+      "copper field",
+      "Alder orchard",
+      "orchard measurements",
+      "research team"
+    ],
+    "wake": "Alder"
+  },
+  "traces": {
+    "close": [
+      {
+        "stage": "close",
+        "exit": 0,
+        "receipt": {
+          "action": "appended",
+          "afterWriteError": false
+        },
+        "phases": [
+          "light:completed",
+          "rem:completed",
+          "deep:completed"
+        ],
+        "promotionEvents": 1,
+        "recordedQueries": [
+          "Alder orchard",
+          "Alder research",
+          "Alder team",
+          "copper field",
+          "copper notebooks",
+          "field measurements",
+          "notebooks orchard",
+          "orchard field",
+          "orchard measurements",
+          "prefers copper",
+          "research team",
+          "team prefers"
+        ],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      },
+      {
+        "stage": "search",
+        "exit": 0,
+        "durableSearchHit": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      }
+    ],
+    "exit": [
+      {
+        "stage": "exit",
+        "exit": 23,
+        "receipt": {
+          "action": "appended",
+          "afterWriteError": false
+        },
+        "phases": [],
+        "promotionEvents": 0,
+        "recordedQueries": [
+          "Alder orchard",
+          "Alder research",
+          "Alder team",
+          "copper field",
+          "copper notebooks",
+          "field measurements",
+          "notebooks orchard",
+          "orchard field",
+          "orchard measurements",
+          "prefers copper",
+          "research team",
+          "team prefers"
+        ],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": 0,
+          "reports": {
+            "light": 0,
+            "rem": 0,
+            "deep": 0
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 0,
+          "queryDigests": 12,
+          "promotedRows": 0
+        }
+      },
+      {
+        "stage": "idle",
+        "exit": 0,
+        "phases": [],
+        "promotionEvents": 0,
+        "recordedQueries": [],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": 0,
+          "reports": {
+            "light": 0,
+            "rem": 0,
+            "deep": 0
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 0,
+          "queryDigests": 12,
+          "promotedRows": 0
+        }
+      },
+      {
+        "stage": "wake",
+        "exit": 0,
+        "phases": [
+          "light:completed",
+          "rem:completed",
+          "deep:completed"
+        ],
+        "promotionEvents": 1,
+        "recordedQueries": [
+          "Alder"
+        ],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 13,
+          "dailySignals": 1,
+          "queryDigests": 13,
+          "promotedRows": 1
+        }
+      },
+      {
+        "stage": "search",
+        "exit": 0,
+        "durableSearchHit": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 13,
+          "dailySignals": 1,
+          "queryDigests": 13,
+          "promotedRows": 1
+        }
+      }
+    ],
+    "rem-failure": [
+      {
+        "stage": "rem-failure",
+        "exit": 0,
+        "receipt": {
+          "action": "appended",
+          "afterWriteError": false
+        },
+        "phases": [
+          "light:completed",
+          "rem:failed"
+        ],
+        "promotionEvents": 0,
+        "recordedQueries": [
+          "Alder orchard",
+          "Alder research",
+          "Alder team",
+          "copper field",
+          "copper notebooks",
+          "field measurements",
+          "notebooks orchard",
+          "orchard field",
+          "orchard measurements",
+          "prefers copper",
+          "research team",
+          "team prefers"
+        ],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": 0,
+          "reports": {
+            "light": 1,
+            "rem": 0,
+            "deep": 0
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 0
+        }
+      },
+      {
+        "stage": "idle",
+        "exit": 0,
+        "phases": [],
+        "promotionEvents": 0,
+        "recordedQueries": [],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": 0,
+          "reports": {
+            "light": 1,
+            "rem": 0,
+            "deep": 0
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 0
+        }
+      },
+      {
+        "stage": "wake",
+        "exit": 0,
+        "phases": [
+          "light:completed",
+          "rem:completed",
+          "deep:completed"
+        ],
+        "promotionEvents": 1,
+        "recordedQueries": [
+          "Alder"
+        ],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 13,
+          "dailySignals": 1,
+          "queryDigests": 13,
+          "promotedRows": 1
+        }
+      },
+      {
+        "stage": "search",
+        "exit": 0,
+        "durableSearchHit": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 13,
+          "dailySignals": 1,
+          "queryDigests": 13,
+          "promotedRows": 1
+        }
+      }
+    ],
+    "index-failure": [
+      {
+        "stage": "index-failure",
+        "exit": 0,
+        "receipt": {
+          "action": "appended",
+          "afterWriteError": true
+        },
+        "phases": [],
+        "promotionEvents": 0,
+        "recordedQueries": [],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": null,
+          "reports": {
+            "light": 0,
+            "rem": 0,
+            "deep": 0
+          },
+          "recallRows": 0,
+          "recalls": 0,
+          "dailySignals": 0,
+          "queryDigests": 0,
+          "promotedRows": 0
+        }
+      },
+      {
+        "stage": "idle",
+        "exit": 0,
+        "phases": [],
+        "promotionEvents": 0,
+        "recordedQueries": [],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": 0,
+          "reports": {
+            "light": 0,
+            "rem": 0,
+            "deep": 0
+          },
+          "recallRows": 0,
+          "recalls": 0,
+          "dailySignals": 0,
+          "queryDigests": 0,
+          "promotedRows": 0
+        }
+      },
+      {
+        "stage": "wake",
+        "exit": 0,
+        "phases": [
+          "light:completed",
+          "rem:completed",
+          "deep:completed"
+        ],
+        "promotionEvents": 0,
+        "recordedQueries": [
+          "Alder"
+        ],
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 0,
+          "indexedDurableChunks": 0,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 0
+          },
+          "recallRows": 1,
+          "recalls": 1,
+          "dailySignals": 1,
+          "queryDigests": 1,
+          "promotedRows": 0
+        }
+      }
+    ],
+    "concurrent-1": [
+      {
+        "stage": "concurrent",
+        "exit": 0,
+        "phasesByHandle": [
+          [
+            "light:completed",
+            "rem:completed",
+            "deep:completed"
+          ],
+          [
+            "light:completed",
+            "rem:completed",
+            "deep:completed"
+          ]
+        ],
+        "promotionEvents": 1,
+        "recordedQueries": [
+          "Alder orchard",
+          "Alder research",
+          "Alder team",
+          "copper field",
+          "copper notebooks",
+          "field measurements",
+          "notebooks orchard",
+          "orchard field",
+          "orchard measurements",
+          "prefers copper",
+          "research team",
+          "team prefers"
+        ],
+        "observerWarning": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      },
+      {
+        "stage": "search",
+        "exit": 0,
+        "durableSearchHit": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      }
+    ],
+    "concurrent-2": [
+      {
+        "stage": "concurrent",
+        "exit": 0,
+        "phasesByHandle": [
+          [
+            "light:completed",
+            "rem:completed",
+            "deep:completed"
+          ],
+          [
+            "light:completed",
+            "rem:completed",
+            "deep:completed"
+          ]
+        ],
+        "promotionEvents": 1,
+        "recordedQueries": [
+          "Alder orchard",
+          "Alder research",
+          "Alder team",
+          "copper field",
+          "copper notebooks",
+          "field measurements",
+          "notebooks orchard",
+          "orchard field",
+          "orchard measurements",
+          "prefers copper",
+          "research team",
+          "team prefers"
+        ],
+        "observerWarning": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      },
+      {
+        "stage": "search",
+        "exit": 0,
+        "durableSearchHit": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      }
+    ],
+    "concurrent-3": [
+      {
+        "stage": "concurrent",
+        "exit": 0,
+        "phasesByHandle": [
+          [
+            "light:completed",
+            "rem:completed",
+            "deep:completed"
+          ],
+          [
+            "light:completed",
+            "rem:completed",
+            "deep:completed"
+          ]
+        ],
+        "promotionEvents": 1,
+        "recordedQueries": [
+          "Alder orchard",
+          "Alder research",
+          "Alder team",
+          "copper field",
+          "copper notebooks",
+          "field measurements",
+          "notebooks orchard",
+          "orchard field",
+          "orchard measurements",
+          "prefers copper",
+          "research team",
+          "team prefers"
+        ],
+        "observerWarning": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      },
+      {
+        "stage": "search",
+        "exit": 0,
+        "durableSearchHit": true,
+        "disk": {
+          "dailyCopies": 1,
+          "durableCopies": 1,
+          "indexedDurableChunks": 1,
+          "reports": {
+            "light": 1,
+            "rem": 1,
+            "deep": 1
+          },
+          "recallRows": 1,
+          "recalls": 12,
+          "dailySignals": 1,
+          "queryDigests": 12,
+          "promotedRows": 1
+        }
+      }
+    ]
+  }
+}

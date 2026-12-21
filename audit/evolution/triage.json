@@ -1,0 +1,953 @@
+{
+  "commits": {
+    "002e4b2ddf9d4f268b19e780b6ada5a985245c81": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-19"
+      ]
+    },
+    "0033b84da5f4b669672b4ccf04c54b269519d2ea": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-27"
+      ]
+    },
+    "038cd33bd5681a7cd646e16083e2bb9be7e891d1": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-23"
+      ]
+    },
+    "03e891dae20dfae9caf6f7c820e1ff1ac56a5fc4": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "07192783ce91a23995989ea00447fd86aa8f4fe2": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-15"
+      ]
+    },
+    "086c2d7acca4201c1400a8989011c893e53c4d11": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "08afa98b2a40f1013d830f70b784fb8290448242": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-36"
+      ]
+    },
+    "0a4051225ff294b3abf2b9dfe8f5fd638115a7bf": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-07"
+      ]
+    },
+    "0cf32465dd0a1a3aa29e4155f50ba5e0c5ab4639": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-08"
+      ]
+    },
+    "0d6e343000e83c3c864cd3d3819188541de62195": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "1120e3d441affc52825582aae7b84f74140497b9": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "12eb8c01fe4044a995e37d578e9454fbdc9b8c0b": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "13cbc7d2ac5f014eab2f74d7481d0aff94c81fef": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-17"
+      ]
+    },
+    "140855f54fd3ee3fae089078fb3fbc65acf0985a": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-18"
+      ]
+    },
+    "174330bc9dba1e26d7cd59db9e8ec87d80550f5d": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "1790ec33591fd89baf5b3f12242ad55b88c6f8f0": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "184992f7d7af03aa9c9c7d08ec2a6d90e2886ec6": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "1a768bed0dd55255e36ac61579c53cc329ee6ec5": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-10"
+      ]
+    },
+    "1aa6ad9fbba343166b6a7000fb465499c0bc6096": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "1c3236ce3085673118b81af0d04c5848e14ba981": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-41"
+      ]
+    },
+    "1cfe6f19ee4a03d33239ede790140a7aadd9c77e": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-44"
+      ]
+    },
+    "1d823ecb640480569c085fbe4706d194f4bd2001": {
+      "category": "lint and documentation comments inspected in the scanned paths",
+      "changes": []
+    },
+    "1da2a53c8384ca20a798eccc8aa66d9f4e0f0348": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-41"
+      ]
+    },
+    "1da5e625c7f02296a15bb92e422acb096f1c26d8": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-32"
+      ]
+    },
+    "1e42567f5976d9882be5a7e9db0be0fc05d57207": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "1ec721649575848b1f0924e3adf52fc7099fa623": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "2069352f4dce7a998d18087f20d2427296e98465": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "21642af3aa652a4036fb15bef754127f5cc2f5d4": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-30"
+      ]
+    },
+    "219b6b0f80250dca9b3d5bec9456243caad691a9": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-13"
+      ]
+    },
+    "2241e72c91ee76bb45a97fb384d0e3e43463c1f3": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "23c8e4fe0990ac2d11bf623b71c39daae78c3e4e": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-36"
+      ]
+    },
+    "23e397e19c40b25fc8e7fd07adee99d834260fda": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-05"
+      ]
+    },
+    "26f82dff20b82ba16315aad2fe27146e3134c9a3": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "27989e84cb0745effe19404e9b548dce127d7079": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-21"
+      ]
+    },
+    "28c317c4aa4634b37843d3c2f5e8a4cf4ebc29be": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "2940699d554ba3f0034f7fd367637a3943f883a7": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "2a03308f2bb9b9b4dc1dd2e14646b97b061e886c": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "2b91c7417b021d29081d567baf9f2165a8200815": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "2dd35e0e096e5e8813ea163b02302feef1333a3d": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-38"
+      ]
+    },
+    "2fd27eae7d0efa3ffbef1f3b3ca231dbc94862b7": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-25"
+      ]
+    },
+    "2ff32dbd6c1eacebdf93a6fc3c4921d6dc4e15ee": {
+      "category": "lint and documentation comments inspected in the scanned paths",
+      "changes": []
+    },
+    "31f43866c938785ebbd5b7fbcfc815fd6a6a4178": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-26"
+      ]
+    },
+    "3304a6c4bff2351093d991d2539a15bd055ce102": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-14"
+      ]
+    },
+    "3452f90bbd55d47a3cf79d76ac02cfb219907fba": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "363210e230ad1a771664c14b87b4d41f86a6547f": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-45"
+      ]
+    },
+    "36e8b4fb655dcd029ce175a8476141d5b4c77aaf": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "3766eb4f08428f3a6332073f09626bac5b98f56f": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "383a020ff11af9530b7d6a020c745a2ae2c53117": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "387d6d61a4b885c10a9a7afa81e7a15c51695f65": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "39ea610dbc3de073ecfb7c4694808c8ac8fd7c78": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-35"
+      ]
+    },
+    "3d71dfa9e0f32369bd89e7aa4a11b9af0b99ddb3": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "3e5736db3ad842f1134aad7680f98025927bf0ed": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-18"
+      ]
+    },
+    "4036b5f74806b8f3478d702024625bbeb5fab5cd": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "40cb752ca78699c9d3e1766cbc971a0360a4930a": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "40ed3546b1bebfe504e9224cdd4bac05ea01af13": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-20"
+      ]
+    },
+    "4327bce466fe904d342dca8fe8644ec861b5c7d2": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "44106ae080a55641c6bf75db12488f660e695eab": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "445cd3e249304271a4d41bf6c85eb220d1ade730": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "48f0976a12da74717e79f19c0696304600405db0": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "4962b332755aba32f820ab50c8901e682f3987df": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "49f0d91137647e2c70357937bd027b9709c49070": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "4ae1969649957ccd82cdaf51ff15fecef6e04d89": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "4d9825ce19e4eb7740b72d24bdd68ded409a161f": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-13"
+      ]
+    },
+    "4f079152e704681b772afad1ddcd78e606be316e": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-34"
+      ]
+    },
+    "5077f245c3edec70c9ab0c614e7588ac1cadafdd": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-07"
+      ]
+    },
+    "53e57cdf4e75be1c6094170eb6ea46aa94dea8ef": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-35"
+      ]
+    },
+    "55a9da1ea68e6ecec2f08d49b7ccd07b3686acdd": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-20"
+      ]
+    },
+    "55c641d0d2bc723e601c4d4e8311cf4a933d88f5": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-06"
+      ]
+    },
+    "57937d20f3f0b6b662f8ecfbc5a267e1accf4624": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "57e219e5019a83dca9f0be8c0a3f5bccc7e16e08": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-10"
+      ]
+    },
+    "584d773243efefda03026902638b263c889ac566": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-16"
+      ]
+    },
+    "58970425d8a2b72a66e5828a85a46b8e46ee72c3": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-46"
+      ]
+    },
+    "58a836a1178a8ca075e9989de22e01c2a2c3be7a": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-05"
+      ]
+    },
+    "5a1d0b6aef8c1b5be8d92ae7bea467093630c513": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-21"
+      ]
+    },
+    "5b33ee79d2a5a8fb1e4d00627d05f5f6cf78ca7e": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "5d7f5264a91b1267ec8148b4c5ffa2386c8c5fca": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "5df0dd1873be7fa520620ce7165dd5b0482fc7b0": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "5eb79547bfc7b053bd2def5d832ee19b9d92e3c6": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "5f191cd91b4090b3be535a5941b11ae69f34035b": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "6217e30bc104db259972c6380a946423e67170fd": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "627f700d0a0289826595661675a85f0a8a86203c": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-12"
+      ]
+    },
+    "628c1cdb92f107fa0971f6fb8f29030848ba9e3a": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-08"
+      ]
+    },
+    "6aad83cc91f07cb03c4e605e25f9ffd4ba4f6558": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "6be948762201192c43bd3bedce955ed84af26816": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-30",
+        "UP-42"
+      ]
+    },
+    "6e162d11fc78d9a0be6e4ec3575fdaa76c6c3eff": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "6ea7c7ee882f7674adfe6347b0c2135e43a6015c": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-25"
+      ]
+    },
+    "705c010cc9c528edf06b20cbd56b9c92cae152b9": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "74bfa3aaf00dfc9f9a8e9852b8351a6b58097d3e": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "763bc60e59d05786b214efe03c6b10e30a05c042": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-03"
+      ]
+    },
+    "76c0d75434157a10b734ce25c6513c19a8b26020": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-08"
+      ]
+    },
+    "77f1809f49c59e96a1721ad5fd765422b2387578": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-22"
+      ]
+    },
+    "78249eee1a078addf214f7b29e1f686f96d71ba3": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-41"
+      ]
+    },
+    "7ae1c1d998d61eca4ef9b459cedb1dd3fc0cf038": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-24"
+      ]
+    },
+    "7bc8bc441880d3c2511aa0ce261f9426201cea29": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "7ff72b54d93a2bd588548f43e717a39216b1c70f": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "816a267d577b9c58310340c5f66c22175fef0cb4": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "82731f1e390ad5250ab735c143035fe27e0b7c46": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-08"
+      ]
+    },
+    "83af2eff60193cd9e1c175b5d2e7ed13487ec799": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "86f8ab1d284bf5409ac534a4f0138d170eded4ac": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-44"
+      ]
+    },
+    "87da598b9172e5170fbb7c77018a900beb4580c2": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-18"
+      ]
+    },
+    "881b54bb913fd1bc8eb078e8bbe934dbf067fd1f": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-44"
+      ]
+    },
+    "888b6918710c8a1891b4f42792638423887371d6": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-11"
+      ]
+    },
+    "889d493a9fd04fb9b2941e9000be077ef7f5c896": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-43"
+      ]
+    },
+    "88c18b4d3724d7c25e4e253050c677599dbb6d89": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-32"
+      ]
+    },
+    "88e2e87289ea41667607c5d5ea7e5873972e9578": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-05"
+      ]
+    },
+    "8ab8bf3a676ab476ac028af33f1e4e5070a1d656": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-20"
+      ]
+    },
+    "8b78b4bb750223186d53f14d00d0e58837e3cf5b": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-28"
+      ]
+    },
+    "915262888f1eb999f9b855e14529beb4a86016a8": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "9286c053fda25ef91d7d335f749ee804ecdfa362": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "9289adad5c9d8955899e35374b401fae11e37b1c": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-17"
+      ]
+    },
+    "93da4c23ec7ea13c75027eef20fe68c4e9fd9ce7": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "94cac72ad3ba7a82d9e0654fe167893d47316304": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-15"
+      ]
+    },
+    "9564f5e277094a648660c1964b32cefb6937dec7": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "96321adfa73dfa867064d6e67cc6584b180f4300": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "986ad151d1231eb7e4c2512c55888c137fc2d3bb": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "9a67adf063de3ed8db763c420cc18dcd48b0db07": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-06"
+      ]
+    },
+    "9aea44a998fa889b333f548d5d7fd10406ea55f4": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "9b8f8e4ae7431729ab0ac991ec6353d0884e41c9": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-15"
+      ]
+    },
+    "9c6e3ad01cb2e56d1f6b729347c2c9cd4c1685c1": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "9cc8506614ef03e6031a5f7096c820e7b4c4c1b5": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "9dce7503a9fc11bfd35b5e2e304eb1a0481d623b": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "9e071be44e10610a6d97e77752726d6723743970": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "9e6a184badfb29be6966d67519a709599963b31f": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "9eef7b5d03c12ed6f9db234c9aae745fe79b60e6": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-05"
+      ]
+    },
+    "9fa1f51485df9318af1ecce01dc5f89ab4317b87": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-11"
+      ]
+    },
+    "9fc10b12c6ec93867300664c8926b389383a0026": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-18"
+      ]
+    },
+    "a502596768954b0f79b7cf64a32f23db0158bc46": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "a72752fc76d53eecbf30a6e016bd95a7e0696a0e": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-01"
+      ]
+    },
+    "a7b8454abf0d7f5e5061eef1205f6c54985d9e44": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "a8338747f86a9b8d286c980ca470313def221e1a": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-17"
+      ]
+    },
+    "a8aafa0f992d33a4bfa6f314e5c5204d71f843f4": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-06"
+      ]
+    },
+    "ab296c23d2c4b8e15a82ad56da8138e69930aff9": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-15"
+      ]
+    },
+    "b0eb2d4741cdcd3218365aac8843194796efac42": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-41"
+      ]
+    },
+    "b5023a7aaa85b8df05818b8ab69824cd375ac1d4": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "b80a6028a832816651826faf6e7c8f4741d2e6cd": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "beea0fc42546915cbb2d9e1a0871f4ea456991d2": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-16"
+      ]
+    },
+    "bfec61fe6b03f945d8c9722724edafdcf1cd0e8a": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "c1d07eaed115895dca04755f0efebd4ca3809ba4": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-23"
+      ]
+    },
+    "c2aa033e5be6cf4da67d745312a6d82f88326828": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-02",
+        "UP-32",
+        "UP-33",
+        "UP-42"
+      ]
+    },
+    "c2ac7407ebabf90aa6de9e04f39212a3790b604b": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "c4e7b8792f60039b5fcfffad1cb0870530ab8bd5": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-40"
+      ]
+    },
+    "c629704b30c137421f8e834966fdd6deb437b4f0": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "c759ecb160a6320c0bbe6c9e18aba3689d412c06": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "c8f846db87bea6926e97d940eb772b07e619e6da": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-25"
+      ]
+    },
+    "cfc0355d1cc75744d84226447ec752b45dc50ee9": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-27"
+      ]
+    },
+    "d07728a4cac2e3c0948c18f5e0e1e41e94e791b1": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "d166cffdd18903e9729e4f54f87209c852b4a939": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-07"
+      ]
+    },
+    "d7aa3b1a9834c5ab01fc6ceecb2675407cee453c": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-29"
+      ]
+    },
+    "d958155ca742cfe6f1adbeb15d65b6b6b96bf0f8": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "db99bf0bb6d1944c9622a50ac788045c64d5b663": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-04"
+      ]
+    },
+    "dcb07e484d96e07d27f665c725fa66f48579c233": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-26"
+      ]
+    },
+    "dcfac246f25af8d9d3f39c5a72ea7b453933bd8e": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-22"
+      ]
+    },
+    "dd49a666241c7276ef6483ccf4603d456d046efa": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-30"
+      ]
+    },
+    "df2ae8153cbfdf884f823267d82b30d2a229d6b7": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "df828a90c9bc6eb9f9fed898b1f6df5db8975200": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "e01789dc725090067dd246c2f561d322ffea2f44": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "e01abde4e28ba4997cc1578ce9a0e1f8e7108e4f": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-39"
+      ]
+    },
+    "e247d74d7a38797043ab47f938cef85b4ce85ad3": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-22"
+      ]
+    },
+    "e3bf9e7d0216fb6f13238a658d9c814b46134bef": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-13"
+      ]
+    },
+    "e3c911dada986ef9ebd58d2b6aea08850d4851ff": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-18"
+      ]
+    },
+    "e5a6ee0c3d4f0846caeb5915beebee9f0da46e63": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-44"
+      ]
+    },
+    "e6d3e65d05dd96e5005f50dba4dc47ce4349e710": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-31"
+      ]
+    },
+    "e8a318a03842567ececc87280c48fa04a5334782": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-20"
+      ]
+    },
+    "e8a4f6a65080aafb64957adb15ee22b023722f4a": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-17"
+      ]
+    },
+    "e8c6a88d8865373f089a2db7bcfa574089df9608": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-32",
+        "UP-42"
+      ]
+    },
+    "eb20fd93740edb00e4cc905588fcdd66e1d9cb3d": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-09"
+      ]
+    },
+    "ed382ee0c653859f2b377e758a6ee9faddebb07e": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "ef08108463a930c90ce56e5ccfd394090e95e917": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-02"
+      ]
+    },
+    "f02b1e32deaf91ae8bd07cf483f43a56f917caa6": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-29"
+      ]
+    },
+    "f485f4a1e11f6d48b906103f2bf3a3316c585194": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-35"
+      ]
+    },
+    "f52c3367d877f9cbb1f9ab5f0f84862567b1127d": {
+      "category": "tests and test support within the scanned paths",
+      "changes": []
+    },
+    "f6662a2df6cda292f5201b81185d719edf56313f": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "f6ff18f336ad8f8856a1c324b06c77e8c1244362": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "f7254f322cee3224fb3fe1476b886c7c91aa60e3": {
+      "category": "comment refactor by subject, semantic effect unverified",
+      "changes": []
+    },
+    "f7b15e7845ac2b9e8764986c64ce8614266345d3": {
+      "category": "test files only within the scanned paths",
+      "changes": []
+    },
+    "f7bf9b6f28230ba75d1d126bd15415ba694d42c4": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-05"
+      ]
+    },
+    "f80344656daf65c018b696c299fe7d794250d888": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-23"
+      ]
+    },
+    "fb015162c1d2890cba31adf8f786829166a71dc0": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-17"
+      ]
+    },
+    "fbd1bf18881ca06212943c99a77cffb08d7d14be": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-37"
+      ]
+    },
+    "fcba24911f6405778cfbe74547656349a9df34c4": {
+      "category": "pin-side PR reference, check patch equivalence",
+      "changes": []
+    },
+    "ff9d3b4e75c4cf8755d29eb310416ef56faa6f1e": {
+      "category": "linked to a change assessment",
+      "changes": [
+        "UP-47"
+      ]
+    }
+  },
+  "counts": {
+    "comment refactor by subject, semantic effect unverified": 20,
+    "linked to a change assessment": 106,
+    "lint and documentation comments inspected in the scanned paths": 2,
+    "pin-side PR reference, check patch equivalence": 22,
+    "test files only within the scanned paths": 23,
+    "tests and test support within the scanned paths": 8
+  }
+}

@@ -1,0 +1,21 @@
+requirement,parts,disposition,archived_observation,replacement
+indexing.identity,outcomes,recheck,Three incomplete provider descriptors threw upstream while the SDK diagnosed invalid metadata,Compare model validation before opening an index
+indexing.identity,boundaries,superseded,The release repaired a stale index while the frozen test expected refusal,Check migration identity and safe automatic repair
+indexing.embedding-cache,outcomes boundaries,recheck,The referenced cache observation found no rows under the December storage layout,Trace hits and misses through the active storage owner
+indexing.query-sync,boundaries,superseded,Automatic repair upgraded to format 7 and retrieved the note,Exercise lazy upgrade and a failed publication before querying
+tools.deadline-cooldown,outcomes boundaries,superseded,The release reused a previous failure instead of starting a second call,Compare both invocation count and remaining cooldown under a fixed clock
+tools.unavailable-partial,outcomes boundaries,superseded,The next request issued a fresh provider call,Separate retry rules by error type and corpus
+sessions.reset-hook,boundaries,recheck,The injected failure never reached the production connection,Interrupt the real writer after acquiring the reservation
+prompt.bootstrap-discovery,outcomes boundaries,obsolete-input,Three of five package templates changed bytes,Resolve the current package templates and record effective prompt text
+flush.plan-target,outcomes boundaries,recheck,The CLI rejected a frozen configuration before the planner ran,Check direct planner input separately from CLI validation
+flush.execute-finalize,outcomes,recheck,The SDK wrote a note on a step skipped by the December release,Trace model entry and persistence phase by phase
+flush.execute-finalize,boundaries,superseded,The required first-failure outcome changed from failed to skipped,Prove when failed and skipped states count toward the same cycle
+compaction.context-assembly,outcomes boundaries,superseded,The reopened model request violated the previous fixed order,Compare complete post-restart requests and replay authorization
+compaction.provider-overflow,outcomes boundaries,superseded,The release rejected a small context before invoking the provider,Check preflight refusal separately from a real provider overflow
+dreaming.rem,outcomes boundaries,superseded,The release selected fern-copy in place of fern,Exercise tie resolution and the resulting source identity
+dreaming.deep,outcomes boundaries,obsolete-input,Maintenance listeners changed relative to the frozen callback list,Audit production registrations and scheduling outcomes
+dreaming.diary-provenance,outcomes boundaries,superseded,Diary publication no longer created the required durable lock record,Measure duplicate prevention and crash recovery directly
+trust.configured-redaction,boundaries,superseded,A local read event exposed a tool name without the expected argument and result digests,Check the permitted event payload and correlated trust record independently
+heartbeat.turn-decisions,boundaries,superseded,The legacy token counter at the 176000 boundary no longer triggered a write,Compare current usage versions and persisted admission state
+concurrency.workspace-locks,outcomes boundaries,recheck,The new process-local queue has no direct measurement of the seven writer histories,Replay the competing histories in independent processes
+host.turn-barrier,outcomes,superseded,The note was found but the model-visible tool name and payload changed,Check retrieval success and the actual model request independently

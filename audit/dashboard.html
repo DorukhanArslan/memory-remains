@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Memory parity • Engineering audit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#172c31;font:15px/1.52 system-ui,sans-serif;--rule:#d9e1de}button,select,input{font:inherit;color:inherit}
+main,.wrap{margin:auto;max-width:1550px;padding:0 4vw}header{background:#112f33;color:#eef8f4;padding:24px 0 26px}header p{margin:0;color:#b9d6d1}
+.top,.flex,.menu,.pager{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.top,.pager{justify-content:space-between}.brand{letter-spacing:.14em;font-size:12px;font-weight:750;text-transform:uppercase;color:#77ddbd}.brand:before{content:"";display:inline-block;width:13px;height:13px;box-shadow:5px 5px #317f72;background:#74debe;margin-right:13px}
+h1{font-size:clamp(30px,3vw,46px);letter-spacing:-.045em;margin:12px 0 3px;font-weight:620}h2{font-size:21px;line-height:1.3;letter-spacing:-.02em;margin:10px 0}h3{margin:20px 0 5px;font-size:15px}a{color:#006b61;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}header a{color:#b8eddb}
+.refs{display:flex;gap:12px 30px;flex-wrap:wrap;margin-top:18px;font-size:13px}.refs b{font-weight:550;margin-right:9px}.refs a{font-family:ui-monospace,monospace}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:23px 0 12px}.stat,.panel,details{border:1px solid var(--rule);background:white;border-radius:12px}.stat{padding:16px 18px}.num{font-size:30px;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.sub{font-size:13px;color:#566a70}.minor{font-size:12px;text-transform:uppercase;font-weight:700;letter-spacing:.06em;color:#455a60}
+.stat.warn .num{color:#b03b25}.track{display:flex;height:6px;background:#e7edeb;border-radius:6px;margin:8px 0;overflow:hidden}.track i{background:#247f70}.track i.bad{background:#d67552}
+details{margin:14px 0 18px;padding:14px 18px}summary{cursor:pointer;font-weight:600}summary::marker{color:#247f70}
+.menu{gap:8px;margin:20px 0 12px}button{cursor:pointer;border:none;border-radius:7px;padding:8px 12px;background:transparent;font-weight:550}button:hover{background:#e4ebe9}button[aria-pressed=true]{background:#153e3e;color:white}button:disabled{cursor:default;opacity:.5}
+.panel{overflow:hidden}.filters{padding:16px;display:grid;grid-template-columns:1.7fr repeat(5,1fr);gap:10px}label{font-size:12px;font-weight:600;color:#455a60}input,select{margin-top:4px;padding:9px 8px;border:1px solid #cbd7d3;border-radius:6px;background:white;width:100%;font-size:14px;min-width:0;font-weight:400;color:#142e30}
+.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th{font-size:12px;white-space:nowrap;background:#f2f6f4;color:#415659}td,th{padding:11px 16px;border-block:1px solid var(--rule);vertical-align:top}th button{font-size:12px;padding:0}td{font-size:14px}td:first-child{max-width:520px;overflow-wrap:anywhere}td button{text-align:left;padding:0;color:#005e56;overflow-wrap:anywhere;line-height:1.5}tbody tr:hover{background:#f4faf7}code,pre{font-family:ui-monospace,monospace;font-size:12px}
+.tag{border-radius:5px;background:#e9eef1;color:#445860;display:inline-block;padding:3px 7px;font-weight:650;font-size:12px;line-height:1.5;white-space:nowrap}.red{background:#fbe8e3;color:#a03021}.yellow{background:#fdf1d3;color:#77520e}.green{color:#146650;background:#d9f4e8}.blue{background:#e7edff;color:#354a89}.pager{padding:11px 16px;font-size:13px}
+dialog{border:0;border-radius:14px;max-height:90vh;width:min(760px,94vw);padding:24px;color:inherit;overflow-wrap:anywhere}dialog::backdrop{background:#0a2227a6}.close{float:right;background:#eef3f1}pre{white-space:pre-wrap;background:#f0f5f3;padding:13px;overflow-wrap:anywhere;border-radius:7px}
+footer{color:#566a70;font-size:13px;margin:20px 0 40px}.detail{margin-top:14px}.detail p{margin:4px 0}.empty{padding:30px}button:focus-visible,a:focus-visible{outline:3px solid #e89b41;outline-offset:2px}
+@media(max-width:950px){.metrics{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:repeat(3,1fr)}td,th{padding:10px}.refs{gap:8px 15px}}
+@media(max-width:570px){.metrics{gap:8px}.stat{padding:12px}.num{font-size:23px}.sub{font-size:12px}.filters{grid-template-columns:1fr 1fr}.minor{font-size:10px}.menu{gap:4px}button{font-size:14px;padding:6px 9px}.top{gap:8px}.brand{font-size:11px}.refs{display:grid;grid-template-columns:1fr 1fr}.refs b{display:block}.tag{white-space:normal}td:first-child{min-width:215px}dialog{padding:16px}}
+</style></head>
+<body><header><div class="wrap"><div class="top"><span class="brand">memory-remains &nbsp; / &nbsp; engineering</span><span id="state"></span></div>
+<h1>Memory parity audit</h1><p id="subtitle"></p><div id="refs" class="refs"></div></div></header>
+<main><div class="metrics" id="metrics"></div>
+<details><summary>Measurement notes, scope and previous run</summary><div id="notes"></div></details>
+<nav aria-label="Evidence views" class="menu" id="views"></nav>
+<section class="panel" aria-label="Evidence browser"><div class="filters">
+<label>Search<input type="search" placeholder="Symbol, file or finding" id="query"></label>
+<label>Domain<select id="domain"></select></label><label>Module<select id="module"></select></label><label>Severity<select id="severity"></select></label>
+<label>Status<select id="status"></select></label><label>Evidence<select id="method"></select></label>
+</div><div class="table"><table><thead id="columns"></thead><tbody id="body"></tbody></table></div>
+<div class="pager"><span id="total" aria-live="polite"></span><div><button id="clear">Reset filters</button> <button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
+<footer id="footer"></footer></main>
+<dialog id="detail"><button id="close" class="close">Close ×</button><div id="content"></div></dialog>
+<script>
+"use strict";
+const data=/* DATA */;
+const r=data.report, $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
+const num=v=>Number(v).toLocaleString("en-US"), label=v=>String(v||"").replaceAll("_"," ").toLowerCase();
+const pretty=v=>'<pre>'+esc(JSON.stringify(v,null,2))+'</pre>';
+const badge=v=>'<span class="tag '+(/^(P0|P1|MISSING|BEHAVIORAL|ERROR|REGRESSION|MISMATCH|KNOWN_UNSAFE|NEW_DIVERGENCE|NEW_DIFFERENCE|ORACLE_FAILURE|OPEN$)/.test(v)?"red":/^(EQUIVALENT_WITHIN|MATCH$|PASS$)/.test(v)?"green":/^(P2|PARTIAL|STALE|REVIEW|RECHECK_RESOLUTION|INCOMPLETE)/.test(v)?"yellow":/^(INTENTIONAL|PYTHON|HOST)/.test(v)?"blue":"")+'">'+esc(/^P\d$/.test(v)?v:label(v))+'</span>';
+const repos={upstream:"openclaw/openclaw",python:"DorukhanArslan/memory-remains"};
+const repo=side=>"https://github.com/"+repos[side];
+const link=(url,title)=>'<a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(title)+'</a>';
+$("state").innerHTML=badge(r.result);
+$("subtitle").textContent="OpenClaw "+r.refs.upstream.tag+"  ·  "+r.timestamp.slice(0,16).replace("T"," ")+" UTC  ·  Incomplete verification";
+$("refs").innerHTML=Object.entries(r.refs).map(([k,v])=>'<span><b>'+esc(k+" "+(v.tag&&v.tag!==k?v.tag:""))+'</b>'+link(repo(k==="python"?k:"upstream")+"/tree/"+v.commit,v.commit.slice(0,10))+'</span>').join("");
+const c=r.classification.counts,a=r.inventory.upstream,b=r.inventory.python,ag=r.metrics["Differential agreement"],u=r.metrics["Unverified upstream"];
+function stat(title,value,note,warning=false,track=""){return '<div class="stat '+(warning?"warn":"")+'"><div class="minor">'+title+'</div><div class="num">'+value+'</div>'+track+'<div class="sub">'+note+'</div></div>'}
+const diff=(c.OPEN||0)+(c.REGRESSION||0);
+$("metrics").innerHTML=stat("OpenClaw units",num(a.units),num(a.files)+" files · "+num(a.symbols)+" symbols")+stat("Python units",num(b.units),num(b.files)+" files · "+num(b.symbols)+" symbols")+stat("Paired inputs",num(ag.numerator)+" / "+num(ag.denominator),diff+" differences · "+(ag.denominator-ag.numerator-diff)+" unavailable",false,'<div class="track"><i style="width:'+100*ag.numerator/ag.denominator+'%"></i><i class="bad" style="width:'+100*diff/ag.denominator+'%"></i></div>')+stat("Source review priorities",(r.severity.P0||0)+" P0 · "+(r.severity.P1||0)+" P1",num(r.stale.length)+" stale reviews · "+num(u.numerator)+" upstream units unverified",true);
+const prev=r.previous.metrics||{};
+$("notes").innerHTML='<p>Run <code>'+esc(r.id)+'</code> · Tool '+esc(r.version)+' · '+r.stale.length+' stale reviews. '+(r.previous.id?'Previous run '+esc(r.previous.id):'No previous report supplied.')+'</p><p>Only selected production units contribute to unit counts. Source reviews overlap with paired cases. Unresolved name hints receive no credit. The release comparison and historical catalogs have separate denominators.</p><div class="table"><table><thead><tr><th>Measure</th><th>Current</th><th>Previous</th><th>Unit</th><th>Evidence and limits</th></tr></thead><tbody>'+Object.entries(r.metrics).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+v.numerator+' / '+v.denominator+'</td><td>'+(prev[k]?prev[k].numerator+' / '+prev[k].denominator:'—')+'</td><td>'+esc(v.unit)+'</td><td>'+esc(v.source+" · "+v.limit)+'</td></tr>').join("")+'</tbody></table></div>'+pretty({upstream:a,python:b,severity:r.severity,changes:r.changes,candidates:Object.fromEntries(Object.entries(r.candidateResults).map(([k,v])=>[k,v.counts]))});
+const maps=new Map(data.maps.map(x=>[x.id,x])), records=new Map(data.obs.map(x=>[x.id,x]));
+const filename=x=>x.split("#")[0], base=f=>f.split("/").pop();
+function item(x,method,more={}){
+ const mods=[...new Set([...(x.upstream||[]),...(x.python||[])].map(filename))];
+ return {id:x.id,title:x.title||x.responsibility||x.upstream?.[0]||x.python?.[0]||x.id,domain:x.domain||"",module:mods[0]||"",mods,severity:x.severity||"",status:x.stale?"STALE":x.status||"",method,raw:x,...more}
+}
+const views={
+ "Findings":Object.values(r.findings).map(x=>item(x,x.records?.length?"recorded study":"source review",{status:r.stale.includes(x.id)?"STALE":x.status})),
+ "Scope":data.topics.map(x=>item({...x,title:x.name},"investigation queue")),
+ "Contracts":data.maps.filter(x=>x.contracts.length).map(x=>item(x,x.method)),
+ "Deletion checks":data.guards.map(x=>item({id:x.id,domain:"forget"},"retained bytes",{status:x.status,severity:"P0",raw:x})),
+ "Cases":data.obs.map(x=>item(maps.get(x.contract),"paired input",{id:x.id,title:x.id,status:r.classification.cases[x.id],raw:x})),
+ "Symbols":data.maps.map(x=>item(x,x.method)),
+ "Tests":data.tests.map(x=>item({...x,upstream:[x.id]},"test links",{title:x.id,status:x.coverage})),
+ "Modules":Object.entries(r.modules).map(([f,v])=>item({id:f,upstream:[f],...v},"unit count",{title:f,status:String(v.units||0)+" units"})),
+ "Upgrades":r.evolution.map(x=>item(x,"historical · "+x.observed_at,{status:x.classification})),
+ "Deviations":r.deviations.map(x=>item({id:x.id,title:x.description,domain:x.domain},"registry",{raw:x,status:x.decision})),
+};
+for(const [version,delta] of Object.entries(r.versionCases||{})){
+ const split=version.split("-"),a=split[0]==="pin"?records:new Map(data.experiments[split[0]].map(z=>[z.id,z])),b=new Map(data.experiments[split[1]].map(z=>[z.id,z]));
+ views[version+" inputs"]=Object.entries(delta.cases).map(([id,status])=>{
+  const z=a.get(id)||b.get(id);
+  return item(maps.get(z.contract),version,{title:id,id,status,raw:{contract:z.contract,before:a.get(id),after:b.get(id)}});
+ });
+}
+for(const [version,units] of Object.entries(data.changes)){
+ const key=version.replace("pin-","pin → ").replace("stable-main","stable → main");
+ views[key]=units.map(x=>item({id:x.id,domain:x.domain,upstream:[x.id]},"AST change",{title:x.id,status:x.change,raw:x,version}));
+}
+let current="Findings",offset=0,order="severity",dir=1,filtered=[];
+const fields=["domain","module","severity","status","method"],size=30;
+function choose(key){
+ current=key;offset=0;order=key==="Findings"?"severity":"title";dir=1;$("query").value="";
+ $("views").innerHTML=Object.keys(views).map(x=>'<button aria-pressed="'+(key===x)+'">'+esc(x)+'</button>').join("");
+ [...$("views").children].forEach(b=>b.onclick=()=>choose(b.textContent));
+ for(const name of fields){
+  const options=[...new Set(views[key].flatMap(x=>name==="module"?x.mods:[x[name]]).filter(Boolean))].sort();
+  $(name).innerHTML='<option value="">All</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join("");$(name).disabled=!options.length;
+ }
+ filter();
+}
+function filter(){
+ offset=0;const q=$("query").value.toLowerCase();
+ filtered=views[current].filter(x=>fields.every(k=>!$(k).value||(k==="module"?x.mods.includes($(k).value):x[k]===$(k).value))&&(!q||[x.id,x.title,...x.mods,...(x.raw.candidates||[]),...(current==="Findings"?[x.raw.actual,x.raw.expected,x.raw.cause]:[])].join(" ").toLowerCase().includes(q)));
+ sort();
+}
+function sort(){filtered.sort((a,b)=>dir*(a[order]||"").localeCompare(b[order]||"","en")||a.id.localeCompare(b.id));draw()}
+function draw(){
+ $("columns").innerHTML="<tr>"+Object.entries({title:current,domain:"Domain",severity:"Priority",status:"Status",method:"Evidence"}).map(([k,v])=>'<th><button data-key="'+k+'">'+esc(v)+(order===k?(dir>0?" ↑":" ↓"):"")+'</button></th>').join("")+"</tr>";
+ $("columns").querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.key;dir=k===order?-dir:1;order=k;offset=0;sort()});
+ $("body").innerHTML=filtered.slice(offset,offset+size).map((x,i)=>'<tr><td><button data-index="'+(offset+i)+'">'+esc(x.title)+'</button><div class="sub">'+esc((x.title===x.id?"":x.id+" · ")+base(x.module))+'</div></td><td>'+esc(x.domain||"—")+'</td><td>'+(x.severity?badge(x.severity):"—")+'</td><td>'+badge(x.status)+'</td><td>'+esc(x.method)+'</td></tr>').join("")||'<tr><td colspan="5" class="empty">No rows match the current filters.</td></tr>';
+ $("body").querySelectorAll("button").forEach(b=>b.onclick=()=>detail(filtered[+b.dataset.index]));
+ $("total").textContent=(filtered.length?num(offset+1)+"–"+num(Math.min(offset+size,filtered.length)):"0")+" of "+num(filtered.length)+" records";
+ $("prev").disabled=offset===0;$("next").disabled=offset+size>=filtered.length;
+}
+function anchor(name,side,sha,line){
+ const file=filename(name),loc=sha===r.refs[side].commit?data.locations[side][name]:null;
+ const n=line||Number(name.match(/:(\d+)$/)?.[1])||loc?.[0];
+ const target=repo(side)+"/blob/"+sha+"/"+file.split("/").map(encodeURIComponent).join("/")+(n?"#L"+n:"");
+ return '<p>'+link(target,name)+'</p>'+(loc?'<code>'+esc(loc[2]+" · "+loc[4]+" · "+loc[0]+"–"+loc[1]+"  "+loc[3])+'</code>':"");
+}
+function detail(x){
+ const z=x.raw;let html='<div class="minor">'+esc(current)+'</div><h2>'+esc(x.title)+'</h2>'+badge(x.status)+' <code>'+esc(x.id)+'</code>';
+ if(current==="Findings"){
+  html+="<p>"+badge(z.severity)+" · Domain "+esc(z.domain)+" · Complexity "+esc(z.complexity)+" · Reviewed status "+badge(z.status)+"</p>";
+  if(x.status==="STALE")html+="<p>This historical finding requires a new review against the current source.</p>";
+ }
+ if(current==="Upgrades")html+="<p>Historical upgrade review · "+esc(z.observed_at)+"</p>";
+ if(x.version){
+  const change=r.changes[x.version],side=x.version.endsWith("python")?"python":"upstream";
+  if(z.oldLine)html+="<h3>Before</h3>"+anchor(x.id,side,change.source,z.oldLine);
+  if(z.newLine)html+="<h3>After</h3>"+anchor(x.id,side,change.target,z.newLine);
+ }else{
+  const m=(z.contract&&maps.get(z.contract))||z;
+  for(const side of ["upstream","python"]){
+   const list=m[side];
+   if(!Array.isArray(list)||!list.length)continue;
+   const commit=side==="python"?z.pythonCommit:(z.lastVerified?.upstream||z.reference);
+   html+="<h3>"+(side==="python"?"Python":"OpenClaw")+"</h3>"+list.map(name=>anchor(name,side,commit||r.refs[side].commit)).join("");
+  }
+ }
+ const related=(z.tests||z.related_upstream_tests)&&data.testLinks[z.id];
+ if(related?.length)html+="<h3>Related tests</h3>"+related.map(([path,url])=>"<p>"+(url?link(url,path):esc(path))+"</p>").join("");
+ if(current==="Scope"){
+  html+="<p>Open investigation. Related evidence covers specific branches only.</p>";
+  for(const id of z.related){
+   const v=r.findings[id]||r.contracts[id];
+   if(v)html+="<h3>"+esc(id)+" · "+esc(v.title)+"</h3>"+pretty(v);
+   else html+="<p>Recorded study · audit/"+esc(id)+"</p>";
+  }
+ }
+ if(current==="Findings"){
+  for(const k of ["trigger","expected","actual","cause","impact","origin","reproduction","recommendation","regression","confidence","decision","evidence"])if(z[k])html+='<h3>'+esc(k[0].toUpperCase()+k.slice(1))+'</h3><p>'+esc(z[k])+'</p>';
+ }else html+=pretty(z);
+ if(current==="Findings"){
+  if(z.records?.length)html+="<h3>Recorded evidence at reviewed revisions</h3>"+z.records.map(file=>"<p>"+link(file,file)+"</p>").join("");
+  const guards=data.guards.filter(g=>g.id.startsWith(x.id+"/"));
+  if(guards.length)html+="<h3>Deletion checks</h3>"+pretty(guards);
+  const bound=maps.get(x.id);
+  const related=data.maps.filter(m=>m.contracts.length&&bound&&m.upstream.some(k=>bound.upstream.includes(k)));
+  for(const m of related){
+   const rows=m.evidence.map(id=>records.get(id)).filter(o=>o.status==="MISMATCH");
+   if(rows.length)html+="<h3>Related paired difference · "+esc(m.id)+"</h3>"+pretty(rows[0]);
+  }
+ }
+ if(current!=="Deviations"&&z.contracts?.length)html+="<h3>Paired evidence</h3>"+z.evidence.map(id=>pretty(records.get(id))).join("");
+ if(r.previous.cases?.[x.id])html+="<h3>Previous outcome</h3>"+badge(r.previous.cases[x.id]);
+ $("content").innerHTML=html;$("detail").showModal();$("detail").scrollTop=0;
+}
+$("close").onclick=()=>$("detail").close();$("query").oninput=filter;
+for(const key of fields)$(key).onchange=filter;
+$("prev").onclick=()=>{offset=Math.max(0,offset-size);draw()};$("next").onclick=()=>{offset+=size;draw()};$("clear").onclick=()=>choose(current);
+$("footer").textContent="Core observations are embedded. Supplemental evidence links use the files beside this dashboard. Source links open the recorded GitHub revisions. Reviews and upgrade judgments are historical when the measured sources change.";
+choose("Findings");
+</script></body></html>

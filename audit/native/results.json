@@ -1,0 +1,776 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "lockSha256": "ceef19b4c79ffdb03c1aade90e0f7d6ff6a43a31010f6c141d77ec94eb719d81"
+  },
+  "environment": {
+    "node": "24.22.1",
+    "vitest": "5.0.5",
+    "sqlite": "3.53.4",
+    "pnpm": "12.15.0",
+    "platform": "linux-x64",
+    "timezone": "UTC",
+    "locale": "C.UTF-8",
+    "config": "test/vitest/vitest.extension-database-workers.config.ts",
+    "maxWorkers": 2,
+    "isolate": true,
+    "pool": "forks",
+    "cache": false
+  },
+  "summary": {
+    "trackedTestFiles": 207,
+    "reportedFiles": 61,
+    "failedFiles": 0,
+    "unscheduledFiles": 146,
+    "tests": 688,
+    "passed": 687,
+    "failed": 0,
+    "pending": 1,
+    "todo": 0
+  },
+  "batches": [
+    {
+      "id": "initial",
+      "exit": 0,
+      "vitestSuccess": true,
+      "casesSha256": "550cf05e3c95fe37b4f884d102a2bb1f1629dd69dd4df517fc24d13faa7842a6",
+      "files": [
+        {
+          "path": "extensions/memory-core/src/memory-forget.test.ts",
+          "status": "passed",
+          "tests": 8,
+          "passed": 8,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/hybrid.test.ts",
+          "status": "passed",
+          "tests": 22,
+          "passed": 22,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/short-term-promotion-recording.test.ts",
+          "status": "passed",
+          "tests": 12,
+          "passed": 12,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/tools.test.ts",
+          "status": "passed",
+          "tests": 31,
+          "passed": 31,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        }
+      ]
+    },
+    {
+      "id": "primary",
+      "exit": 0,
+      "vitestSuccess": true,
+      "casesSha256": "c5428298307888cc3ab0437c6dbe3c244b509f3b1ee7abc44bab3346e4359368",
+      "files": [
+        {
+          "path": "extensions/memory-core/src/dreaming-dreams-file.test.ts",
+          "status": "passed",
+          "tests": 28,
+          "passed": 28,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/dreaming-snippet-dedupe.test.ts",
+          "status": "passed",
+          "tests": 2,
+          "passed": 2,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/flush-plan.test.ts",
+          "status": "passed",
+          "tests": 4,
+          "passed": 4,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-budget.test.ts",
+          "status": "passed",
+          "tests": 13,
+          "passed": 13,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-corpus.test.ts",
+          "status": "passed",
+          "tests": 6,
+          "passed": 6,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-get-corpus.test.ts",
+          "status": "passed",
+          "tests": 9,
+          "passed": 9,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-search-operation.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-search-tool-query.test.ts",
+          "status": "passed",
+          "tests": 2,
+          "passed": 2,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-workspace-lock.cas.test.ts",
+          "status": "passed",
+          "tests": 5,
+          "passed": 5,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory-workspace-lock.test.ts",
+          "status": "passed",
+          "tests": 4,
+          "passed": 4,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/embeddings.test.ts",
+          "status": "passed",
+          "tests": 13,
+          "passed": 13,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/hybrid.project-ranking.test.ts",
+          "status": "passed",
+          "tests": 2,
+          "passed": 2,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-embedding-ops.concurrency.test.ts",
+          "status": "passed",
+          "tests": 13,
+          "passed": 13,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
+          "status": "passed",
+          "tests": 26,
+          "passed": 26,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
+          "status": "passed",
+          "tests": 60,
+          "passed": 60,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-provider-lifecycle-fallback.test.ts",
+          "status": "passed",
+          "tests": 11,
+          "passed": 11,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-reindex-state.test.ts",
+          "status": "passed",
+          "tests": 50,
+          "passed": 50,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-search-monotonicity.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-session-exclusions.test.ts",
+          "status": "passed",
+          "tests": 5,
+          "passed": 5,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-temporal-ranking.test.ts",
+          "status": "passed",
+          "tests": 9,
+          "passed": 9,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/mmr.test.ts",
+          "status": "passed",
+          "tests": 5,
+          "passed": 5,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/search-deadline.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/temporal-decay.test.ts",
+          "status": "passed",
+          "tests": 7,
+          "passed": 7,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/rem-evidence.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-reset-recall-metadata.test.ts",
+          "status": "passed",
+          "tests": 8,
+          "passed": 8,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/short-term-promotion-metadata.test.ts",
+          "status": "passed",
+          "tests": 4,
+          "passed": 4,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/short-term-promotion-owner.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/short-term-promotion-scoring.test.ts",
+          "status": "passed",
+          "tests": 5,
+          "passed": 5,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/short-term-promotion-store.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/standing-intents.async.test.ts",
+          "status": "passed",
+          "tests": 23,
+          "passed": 23,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/tools.citations.test.ts",
+          "status": "passed",
+          "tests": 9,
+          "passed": 9,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/tools.recall-tracking.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "exit": 0,
+      "vitestSuccess": true,
+      "casesSha256": "d2afff3f6f3a94042a5de442d40905b3e9049ff98e3ed64976b5302a665585bb",
+      "files": [
+        {
+          "path": "extensions/memory-core/src/concept-vocabulary.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/config.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/dreaming-shared.test.ts",
+          "status": "passed",
+          "tests": 4,
+          "passed": 4,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/file-watcher.lifecycle.test.ts",
+          "status": "passed",
+          "tests": 29,
+          "passed": 29,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/local-file-watcher.test.ts",
+          "status": "passed",
+          "tests": 10,
+          "passed": 10,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts",
+          "status": "passed",
+          "tests": 17,
+          "passed": 17,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-index-preparation.test.ts",
+          "status": "passed",
+          "tests": 12,
+          "passed": 12,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-search-vector.test.ts",
+          "status": "passed",
+          "tests": 13,
+          "passed": 13,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-session-sync-state.test.ts",
+          "status": "passed",
+          "tests": 15,
+          "passed": 15,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-source-index-kernel.test.ts",
+          "status": "passed",
+          "tests": 25,
+          "passed": 25,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/manager-workspace-release.stress.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/memory/watch-policy.test.ts",
+          "status": "passed",
+          "tests": 6,
+          "passed": 6,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/redaction-product-boundaries.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-search-visibility.cross-agent.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-search-visibility.test.ts",
+          "status": "passed",
+          "tests": 27,
+          "passed": 27,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        }
+      ]
+    },
+    {
+      "id": "lifecycle-extra",
+      "exit": 0,
+      "vitestSuccess": true,
+      "casesSha256": "b1ba1b5b3e0d17d57fe57acec498e4d9c1adf026fb4f3627605b9b0892441dff",
+      "files": [
+        {
+          "path": "extensions/memory-core/src/dreaming-consolidation-projects.test.ts",
+          "status": "passed",
+          "tests": 3,
+          "passed": 3,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/dreaming-consolidation.test.ts",
+          "status": "passed",
+          "tests": 19,
+          "passed": 19,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/dreaming-phases.test.ts",
+          "status": "passed",
+          "tests": 25,
+          "passed": 25,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/dreaming-repair.test.ts",
+          "status": "passed",
+          "tests": 4,
+          "passed": 4,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/dreaming-startup-lifecycle.test.ts",
+          "status": "passed",
+          "tests": 4,
+          "passed": 4,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-backfill-gateway.lazy.test.ts",
+          "status": "passed",
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-backfill-gateway.test.ts",
+          "status": "passed",
+          "tests": 10,
+          "passed": 10,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-backfill.test.ts",
+          "status": "passed",
+          "tests": 23,
+          "passed": 23,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/session-ingestion.test.ts",
+          "status": "passed",
+          "tests": 9,
+          "passed": 9,
+          "failed": 0,
+          "pending": 0,
+          "todo": 0
+        },
+        {
+          "path": "extensions/memory-core/src/short-term-promotion-memory-write.test.ts",
+          "status": "passed",
+          "tests": 12,
+          "passed": 11,
+          "failed": 0,
+          "pending": 1,
+          "todo": 0,
+          "exceptions": [
+            {
+              "test": "rejects a non-directory symlink before a parent traversal",
+              "status": "skipped"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "notRun": {
+    "postgres": [
+      "extensions/memory-core/src/memory-forget.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-duplicate-chunks.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-cache-rebuild.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-cache-retire.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-cache.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-publication.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-search-rebuild.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-search.postgres.test.ts",
+      "extensions/memory-core/src/memory/manager-source-index-kernel.postgres.test.ts",
+      "extensions/memory-core/src/standing-intents.postgres.test.ts",
+      "extensions/memory-core/src/tools.postgres.test.ts"
+    ],
+    "endToEnd": [
+      "extensions/memory-core/src/memory/memory-index-symlink.e2e.test.ts",
+      "extensions/memory-core/src/memory/openai-compatible-proxy.e2e.test.ts"
+    ],
+    "other": [
+      "extensions/memory-core/cli-metadata.test.ts",
+      "extensions/memory-core/doctor-contract-api.host-events-races.test.ts",
+      "extensions/memory-core/doctor-contract-api.qmd.test.ts",
+      "extensions/memory-core/doctor-contract-api.test.ts",
+      "extensions/memory-core/doctor-dreaming-state.test.ts",
+      "extensions/memory-core/doctor-migration-inventory.test.ts",
+      "extensions/memory-core/index.test.ts",
+      "extensions/memory-core/prewarm-api.test.ts",
+      "extensions/memory-core/src/chunking-upgrade-real-transport.test.ts",
+      "extensions/memory-core/src/cli-runtime-common.test.ts",
+      "extensions/memory-core/src/cli.local-state-owner.test.ts",
+      "extensions/memory-core/src/cli.memory-slot.test.ts",
+      "extensions/memory-core/src/cli.test.ts",
+      "extensions/memory-core/src/doctor-health.test.ts",
+      "extensions/memory-core/src/dreaming-command.test.ts",
+      "extensions/memory-core/src/dreaming-startup-cleanup.test.ts",
+      "extensions/memory-core/src/dreaming-state.test.ts",
+      "extensions/memory-core/src/dreaming-sweep-narrative.test.ts",
+      "extensions/memory-core/src/dreaming.system-event-ownership.test.ts",
+      "extensions/memory-core/src/embedding-refusal-real-transport.test.ts",
+      "extensions/memory-core/src/memory-entry-origins.test.ts",
+      "extensions/memory-core/src/memory-extra-file-path.windows.test.ts",
+      "extensions/memory-core/src/memory-forget-consolidation.test.ts",
+      "extensions/memory-core/src/memory-forget-recovery.test.ts",
+      "extensions/memory-core/src/memory-forget.sources.test.ts",
+      "extensions/memory-core/src/memory-mutation-authority.test.ts",
+      "extensions/memory-core/src/memory-retrieval-imports.test.ts",
+      "extensions/memory-core/src/memory/file-watcher.filter.test.ts",
+      "extensions/memory-core/src/memory/generic-embedding-provider.bridge.test.ts",
+      "extensions/memory-core/src/memory/generic-embedding-provider.integration.test.ts",
+      "extensions/memory-core/src/memory/index-identity.test.ts",
+      "extensions/memory-core/src/memory/index.test.ts",
+      "extensions/memory-core/src/memory/local-file-watcher.integration.test.ts",
+      "extensions/memory-core/src/memory/manager-active-memory-retrieval.test.ts",
+      "extensions/memory-core/src/memory/manager-cache-rebuild.test.ts",
+      "extensions/memory-core/src/memory/manager-candidate-repair.test.ts",
+      "extensions/memory-core/src/memory/manager-captured-session-preparation.test.ts",
+      "extensions/memory-core/src/memory/manager-chunk-writer.test.ts",
+      "extensions/memory-core/src/memory/manager-close-observation-lifecycle.test.ts",
+      "extensions/memory-core/src/memory/manager-compatible-index-race.test.ts",
+      "extensions/memory-core/src/memory/manager-compatible-index-upgrade.test.ts",
+      "extensions/memory-core/src/memory/manager-db.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-cache-dimensions.integration.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-cache-retire.test.ts",
+      "extensions/memory-core/src/memory/manager-embedding-refusal.test.ts",
+      "extensions/memory-core/src/memory/manager-evergreen-retrieval.test.ts",
+      "extensions/memory-core/src/memory/manager-index-generation-lease.test.ts",
+      "extensions/memory-core/src/memory/manager-index-read.test.ts",
+      "extensions/memory-core/src/memory/manager-index-retention.test.ts",
+      "extensions/memory-core/src/memory/manager-index.worker.test.ts",
+      "extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
+      "extensions/memory-core/src/memory/manager-memory-delta.test.ts",
+      "extensions/memory-core/src/memory/manager-memory-source-race.test.ts",
+      "extensions/memory-core/src/memory/manager-provider-lifecycle-leases.test.ts",
+      "extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts",
+      "extensions/memory-core/src/memory/manager-provider-probe.test.ts",
+      "extensions/memory-core/src/memory/manager-provider-state.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-admission.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-autocommit.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-crash.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-generation.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-print-once.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-settlement.test.ts",
+      "extensions/memory-core/src/memory/manager-publication-transfer.test.ts",
+      "extensions/memory-core/src/memory/manager-reads.test.ts",
+      "extensions/memory-core/src/memory/manager-rebuild-boundary.test.ts",
+      "extensions/memory-core/src/memory/manager-registry.reload.test.ts",
+      "extensions/memory-core/src/memory/manager-registry.test.ts",
+      "extensions/memory-core/src/memory/manager-reindex-resume.test.ts",
+      "extensions/memory-core/src/memory/manager-reset-chunk-boundary.test.ts",
+      "extensions/memory-core/src/memory/manager-retrieval-facts.test.ts",
+      "extensions/memory-core/src/memory/manager-retrieval-offthread.test.ts",
+      "extensions/memory-core/src/memory/manager-schema-admission.test.ts",
+      "extensions/memory-core/src/memory/manager-search-bootstrap.test.ts",
+      "extensions/memory-core/src/memory/manager-search-generation.test.ts",
+      "extensions/memory-core/src/memory/manager-search-knn-subprocess.test.ts",
+      "extensions/memory-core/src/memory/manager-search-orchestration.test.ts",
+      "extensions/memory-core/src/memory/manager-search-path.test.ts",
+      "extensions/memory-core/src/memory/manager-search-provenance.test.ts",
+      "extensions/memory-core/src/memory/manager-search-reindex-backoff.test.ts",
+      "extensions/memory-core/src/memory/manager-search-upgrade.test.ts",
+      "extensions/memory-core/src/memory/manager-search-worker.test.ts",
+      "extensions/memory-core/src/memory/manager-search.test.ts",
+      "extensions/memory-core/src/memory/manager-search.unicode-query.test.ts",
+      "extensions/memory-core/src/memory/manager-session-delta.test.ts",
+      "extensions/memory-core/src/memory/manager-session-export-equivalence.test.ts",
+      "extensions/memory-core/src/memory/manager-session-index-preparation.test.ts",
+      "extensions/memory-core/src/memory/manager-session-publication.test.ts",
+      "extensions/memory-core/src/memory/manager-session-reindex.test.ts",
+      "extensions/memory-core/src/memory/manager-session-scheduling.test.ts",
+      "extensions/memory-core/src/memory/manager-session-single-compute.test.ts",
+      "extensions/memory-core/src/memory/manager-session-stream-search.test.ts",
+      "extensions/memory-core/src/memory/manager-session-update-race.test.ts",
+      "extensions/memory-core/src/memory/manager-shadow-owner.test.ts",
+      "extensions/memory-core/src/memory/manager-shadow-write.test.ts",
+      "extensions/memory-core/src/memory/manager-source-state.test.ts",
+      "extensions/memory-core/src/memory/manager-startup-close.test.ts",
+      "extensions/memory-core/src/memory/manager-status-presence.test.ts",
+      "extensions/memory-core/src/memory/manager-status-state.test.ts",
+      "extensions/memory-core/src/memory/manager-sync-control.test.ts",
+      "extensions/memory-core/src/memory/manager-sync-ops.interval.test.ts",
+      "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test.ts",
+      "extensions/memory-core/src/memory/manager-sync-yield.test.ts",
+      "extensions/memory-core/src/memory/manager-targeted-sync.test.ts",
+      "extensions/memory-core/src/memory/manager-vector-rebuild-state.test.ts",
+      "extensions/memory-core/src/memory/manager-vector-warning.test.ts",
+      "extensions/memory-core/src/memory/manager-vector-write.test.ts",
+      "extensions/memory-core/src/memory/manager-worker-reads.test.ts",
+      "extensions/memory-core/src/memory/manager-workspace-files.test.ts",
+      "extensions/memory-core/src/memory/manager.borrowed-connection.test.ts",
+      "extensions/memory-core/src/memory/manager.cache-duplicate-retirement.test.ts",
+      "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts",
+      "extensions/memory-core/src/memory/manager.reindex-recovery.test.ts",
+      "extensions/memory-core/src/memory/manager.unicode-query.test.ts",
+      "extensions/memory-core/src/memory/manager.watcher-config.test.ts",
+      "extensions/memory-core/src/memory/manager.watcher-filesystem.test.ts",
+      "extensions/memory-core/src/memory/memory-path-provenance.test.ts",
+      "extensions/memory-core/src/memory/paused-deadline.test.ts",
+      "extensions/memory-core/src/memory/search-manager.test.ts",
+      "extensions/memory-core/src/memory/watch-settle.test.ts",
+      "extensions/memory-core/src/migration/doctor-dreaming-cron.test.ts",
+      "extensions/memory-core/src/public-artifacts.test.ts",
+      "extensions/memory-core/src/remote/memory-files-worker.test.ts",
+      "extensions/memory-core/src/remote/memory-watch.worker.test.ts",
+      "extensions/memory-core/src/runtime-provider.test.ts",
+      "extensions/memory-core/src/session-search-visibility.worker.test.ts",
+      "extensions/memory-core/src/short-term-promotion-artifacts.settlement.test.ts",
+      "extensions/memory-core/src/short-term-promotion.test.ts",
+      "extensions/memory-core/src/standing-intents.test.ts",
+      "extensions/memory-core/src/tools.index-upgrade.test.ts",
+      "extensions/memory-core/src/tools.local-fallback.test.ts",
+      "extensions/memory-core/src/tools.real-manager.test.ts",
+      "extensions/memory-core/src/workspace-file-mode.test.ts"
+    ]
+  }
+}

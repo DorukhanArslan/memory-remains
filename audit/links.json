@@ -1,0 +1,967 @@
+[
+  {
+    "id": "LINK-001",
+    "domain": "workspace",
+    "upstream": [
+      "src/memory/root-memory-files.ts#resolveCanonicalRootMemoryFile"
+    ],
+    "python": [
+      "memory_remains/workspace.py#_resolve_canonical_root_memory_file"
+    ],
+    "responsibility": "Scan direct children for the canonical root filename and require a regular file without following symlinks.",
+    "limit": "Python wraps scan failures in MemorySourceScanError. Upstream rethrows failures other than a missing path."
+  },
+  {
+    "id": "LINK-002",
+    "domain": "workspace",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/internal.ts#isMemoryPath"
+    ],
+    "python": [
+      "memory_remains/workspace.py#is_memory_path"
+    ],
+    "responsibility": "Normalize leading punctuation and slashes before admitting memory files, USER.md and dream diaries for reading.",
+    "limit": "This lexical predicate alone cannot establish confinement or permission to read."
+  },
+  {
+    "id": "LINK-003",
+    "domain": "workspace",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-dreams-file.ts#resolveDreamsPath"
+    ],
+    "python": [
+      "memory_remains/consolidation/artifacts.py#resolve_dreams_path"
+    ],
+    "responsibility": "Resolve the first existing diary filename in preference order, defaulting to the first spelling.",
+    "limit": "Native maintenance may override filesystem lookup. Python lexists also sees dangling links."
+  },
+  {
+    "id": "LINK-004",
+    "domain": "workspace",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-dreams-file.ts#readDreamsFile"
+    ],
+    "python": [
+      "memory_remains/consolidation/artifacts.py#read_dreams_file"
+    ],
+    "responsibility": "Load diary text for recent-entry selection and return empty text on a missing file.",
+    "limit": "The SDK uses replacement decoding. Native reads pass through a decoder or a workspace maintenance provider."
+  },
+  {
+    "id": "LINK-005",
+    "domain": "bootstrap",
+    "upstream": [
+      "src/agents/bootstrap-budget.ts#effectiveBootstrapFileLimit"
+    ],
+    "python": [
+      "memory_remains/bootstrap/budget.py#effective_bootstrap_file_limit"
+    ],
+    "responsibility": "Apply the additional per-file ceiling to USER.md with a case-insensitive name check.",
+    "limit": "The caller supplies the general limit. This decision leaves aggregate prompt allocation to budget analysis."
+  },
+  {
+    "id": "LINK-006",
+    "domain": "bootstrap",
+    "upstream": [
+      "src/agents/bootstrap-budget.ts#appendSeenSignature"
+    ],
+    "python": [
+      "memory_remains/bootstrap/budget.py#_append_seen_signature"
+    ],
+    "responsibility": "Append each nonblank warning signature once and truncate the retained history from the front.",
+    "limit": "The Python prompt builder owns this step. Upstream assembles a separate budget state."
+  },
+  {
+    "id": "LINK-007",
+    "domain": "bootstrap",
+    "upstream": [
+      "src/agents/bootstrap-budget.ts#buildBootstrapPromptWarningNotice"
+    ],
+    "python": [
+      "memory_remains/bootstrap/budget.py#build_bootstrap_prompt_warning_notice"
+    ],
+    "responsibility": "Show a truncation notice only when at least one warning line contains text after trimming.",
+    "limit": "Python joins notice lines locally. This check does not validate where the host places the notice."
+  },
+  {
+    "id": "LINK-008",
+    "domain": "tools",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/read-file-shared.ts#fitLinesToCharBudget"
+    ],
+    "python": [
+      "memory_remains/tools/memory_get.py#_fit_lines_to_char_budget"
+    ],
+    "responsibility": "Count UTF-16 units including separators, admit the first line even when oversized and flag a hard cut.",
+    "limit": "The Python tuple and native object are private representations used by their respective slice builders."
+  },
+  {
+    "id": "LINK-009",
+    "domain": "tools",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/read-file-shared.ts#buildMemoryReadResultFromSlice"
+    ],
+    "python": [
+      "memory_remains/tools/memory_get.py#build_memory_read_result_from_slice"
+    ],
+    "responsibility": "Build the selected excerpt and supply a continuation only when the next line is addressable.",
+    "limit": "This layer trusts source position and remaining-line information supplied by the reader."
+  },
+  {
+    "id": "LINK-010",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.citations.ts#resolveMemoryCitationsMode"
+    ],
+    "python": [
+      "memory_remains/tools/citations.py#resolve_memory_citations_mode"
+    ],
+    "responsibility": "Default missing citation preferences to auto before search presentation.",
+    "limit": "Python receives the setting directly. Native code extracts it from the host configuration."
+  },
+  {
+    "id": "LINK-011",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.citations.ts#shouldIncludeCitations"
+    ],
+    "python": [
+      "memory_remains/tools/citations.py#should_include_citations"
+    ],
+    "responsibility": "Honor explicit citation overrides and suppress automatic citations on group and channel keys.",
+    "limit": "The SDK parses the agent key locally. Malformed keys require comparison with the native session parser."
+  },
+  {
+    "id": "LINK-012",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.citations.ts#buildMemorySearchPresentation",
+      "extensions/memory-core/src/tools.citations.ts#formatCitation"
+    ],
+    "python": [
+      "memory_remains/tools/citations.py#build_memory_search_presentation",
+      "memory_remains/tools/citations.py#citation_label"
+    ],
+    "responsibility": "Copy each result, strip annotation carriers and optionally append a path with a single line or line range.",
+    "limit": "Native code keys a Map by original object. Python returns an ordered list and deletes disabled citation fields."
+  },
+  {
+    "id": "LINK-013",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.ts#mergeRankedMemorySearchToolStreams"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#_merge_ranked_streams"
+    ],
+    "responsibility": "Merge ranked streams by comparing only their heads and prefer memory on equal scores.",
+    "limit": "Python explicitly coerces scores to float. Null or malformed scores need separate checks."
+  },
+  {
+    "id": "LINK-014",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.ts#mergeMemorySearchCorpusResults"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#_merge_corpus_results"
+    ],
+    "responsibility": "Allocate half the slots rounded up to each corpus when balancing, fill spare slots and cap the merged result.",
+    "limit": "This step assumes valid limits and previously ranked streams. It cannot establish backend ordering."
+  },
+  {
+    "id": "LINK-015",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.ts#readMemorySearchToolCooldown"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#read_memory_search_tool_cooldown_failure"
+    ],
+    "responsibility": "Return an active backend failure and discard it when its monotonic deadline expires.",
+    "limit": "Python can disregard a failure after a scope change. Its similarly named public reader returns only the error string."
+  },
+  {
+    "id": "LINK-016",
+    "domain": "tools",
+    "upstream": [
+      "extensions/memory-core/src/tools.ts#recordMemorySearchToolCooldown"
+    ],
+    "python": [
+      "memory_remains/tools/memory_search.py#record_memory_search_tool_cooldown"
+    ],
+    "responsibility": "Store the failure and expiry for backend errors so repeated searches can pause primary memory.",
+    "limit": "OpenClaw callers exclude deadlines before writing. The SDK also enforces that rule inside this setter and stores a scope."
+  },
+  {
+    "id": "LINK-017",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-search.ts#normalizePathIdentifier"
+    ],
+    "python": [
+      "memory_remains/index/keyword_search.py#_normalize_path_identifier"
+    ],
+    "responsibility": "Trim, normalize separators, remove one leading relative prefix and lowercase the NFC path before comparison.",
+    "limit": "Unicode normalization and case tables follow each runtime."
+  },
+  {
+    "id": "LINK-018",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-search.ts#buildExactPathCandidatePatterns"
+    ],
+    "python": [
+      "memory_remains/index/keyword_search.py#build_exact_path_candidate_patterns"
+    ],
+    "responsibility": "Generate escaped SQLite candidate patterns from canonical path forms and expand basenames and non-ASCII anchors.",
+    "limit": "The final matcher and the SQLite collation determine which candidates survive."
+  },
+  {
+    "id": "LINK-019",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/keyword-query.ts#bm25RankToScore"
+    ],
+    "python": [
+      "memory_remains/index/fts.py#bm25_rank_to_score"
+    ],
+    "responsibility": "Convert negative relevance ranks and nonnegative costs through separate rational curves and use 0.001 for non-finite values.",
+    "limit": "Database rank generation and downstream weighting remain separate."
+  },
+  {
+    "id": "LINK-020",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/hybrid.ts#scoreExactPathTieForTemporalDecay"
+    ],
+    "python": [
+      "memory_remains/index/hybrid.py#score_exact_path_tie_for_temporal_decay"
+    ],
+    "responsibility": "Clamp finite content scores to the unit interval and project exact-path ties onto the upper half before decay.",
+    "limit": "NaN propagation can differ between Math.min and the Python builtins."
+  },
+  {
+    "id": "LINK-021",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/temporal-decay.ts#applyTemporalDecayToScore"
+    ],
+    "python": [
+      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_score",
+      "memory_remains/index/temporal_decay.py#calculate_temporal_decay_multiplier"
+    ],
+    "responsibility": "Scale a score by exponential half-life decay with a nonnegative age and neutral handling of non-finite age.",
+    "limit": "The SDK factors out the multiplier and handles zero divisors explicitly. Timestamp precedence is outside this link."
+  },
+  {
+    "id": "LINK-022",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/tokenize.ts#jaccardSimilarity"
+    ],
+    "python": [
+      "memory_remains/index/mmr.py#jaccard_similarity"
+    ],
+    "responsibility": "Measure token-set intersection over union with similarity one for two empty sets.",
+    "limit": "This applies after tokenization. Empty-text fallback in the caller may bypass the helper."
+  },
+  {
+    "id": "LINK-023",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/mmr.ts#applyMMRToHybridResults"
+    ],
+    "python": [
+      "memory_remains/index/mmr.py#apply_mmr_to_hybrid_results"
+    ],
+    "responsibility": "Normalize relevance, penalize similarity to already selected snippets and break equal MMR scores by relevance score.",
+    "limit": "The SDK requires an enable flag and owns its token preparation. Upstream invokes the reranker conditionally."
+  },
+  {
+    "id": "LINK-024",
+    "domain": "retrieval",
+    "upstream": [
+      "extensions/memory-core/src/memory/hybrid.ts#selectHybridSearchResults"
+    ],
+    "python": [
+      "memory_remains/index/hybrid.py#select_hybrid_search_results"
+    ],
+    "responsibility": "Filter by eligibility score, allow lexical fallback when all strict hits fail and remove private ranking metadata.",
+    "limit": "The SDK accepts absent vector candidates on early returns and requires them for the spare-slot branch."
+  },
+  {
+    "id": "LINK-025",
+    "domain": "embeddings",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/embedding-chunk-limits.ts#enforceEmbeddingMaxInputTokens"
+    ],
+    "python": [
+      "memory_remains/index/embedding_limits.py#enforce_embedding_max_input_tokens"
+    ],
+    "responsibility": "Resolve a provider cap, apply a hard ceiling and split oversized text before embedding.",
+    "limit": "Native code preserves structured non-text parts. Python reserves prefix bytes and may reject a prefix that consumes the budget."
+  },
+  {
+    "id": "LINK-026",
+    "domain": "embeddings",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/embedding-input-limits.ts#splitTextToUtf8ByteLimit"
+    ],
+    "python": [
+      "memory_remains/index/embedding_limits.py#split_text_to_utf8_byte_limit"
+    ],
+    "responsibility": "Binary search UTF-16 positions for UTF-8 byte limits and adjust cuts at surrogate pairs.",
+    "limit": "A single scalar can exceed the requested byte limit. Policy for that case belongs to the caller."
+  },
+  {
+    "id": "LINK-027",
+    "domain": "embeddings",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-embedding-policy.ts#buildMemoryEmbeddingBatches"
+    ],
+    "python": [
+      "memory_remains/index/embedding_policy.py#build_memory_embedding_batches"
+    ],
+    "responsibility": "Accumulate chunks in order and flush a nonempty batch before the next estimate would exceed the budget.",
+    "limit": "Native estimates cover structured inputs. Python uses a text accessor and its UTF-8 byte count."
+  },
+  {
+    "id": "LINK-028",
+    "domain": "embeddings",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-embedding-vectors.ts#isValidMemoryEmbedding"
+    ],
+    "python": [
+      "memory_remains/index/embedding_cache.py#is_valid_memory_embedding"
+    ],
+    "responsibility": "Validate nonempty finite vectors and optional exact dimensions before cache reuse.",
+    "limit": "Native arrays and Python lists have distinct type checks. Provider diagnostics are produced elsewhere."
+  },
+  {
+    "id": "LINK-029",
+    "domain": "embeddings",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-embedding-vectors.ts#collectMemoryCachedEmbeddings"
+    ],
+    "python": [
+      "memory_remains/index/embedding_cache.py#collect_memory_cached_embeddings"
+    ],
+    "responsibility": "Reinsert cached vectors in input order and retain missing positions for embedding work.",
+    "limit": "Python reports missing index and chunk pairs and skips absent chunks. Native code consumes hashes and returns indices."
+  },
+  {
+    "id": "LINK-030",
+    "domain": "storage",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/embedding-vector.ts#encodeMemoryEmbedding"
+    ],
+    "python": [
+      "memory_remains/index/embedding_cache.py#encode_memory_embedding"
+    ],
+    "responsibility": "Encode finite coordinates as consecutive little-endian binary64 values for persistent cache writes.",
+    "limit": "The return containers and exception classes differ across runtimes."
+  },
+  {
+    "id": "LINK-031",
+    "domain": "storage",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/embedding-vector.ts#decodeMemoryEmbedding"
+    ],
+    "python": [
+      "memory_remains/index/embedding_cache.py#decode_memory_embedding",
+      "memory_remains/index/vector.py#decode_memory_embedding"
+    ],
+    "responsibility": "Decode little-endian vectors for cache or search and discard malformed lengths and non-finite values.",
+    "limit": "Python search also supports JSON rows, while its cache decoder uses binary input."
+  },
+  {
+    "id": "LINK-032",
+    "domain": "storage",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-reindex-state.ts#resolveConfiguredSourcesForMeta"
+    ],
+    "python": [
+      "memory_remains/index/identity.py#resolve_configured_sources_for_meta"
+    ],
+    "responsibility": "Filter configured sources to memory and sessions, sort and default to memory for identity metadata.",
+    "limit": "The configured list can retain duplicates. Stored metadata follows a separate deduplication path."
+  },
+  {
+    "id": "LINK-033",
+    "domain": "storage",
+    "upstream": [
+      "extensions/memory-core/src/memory/manager-reindex-state.ts#normalizeMetaSources"
+    ],
+    "python": [
+      "memory_remains/index/identity.py#_normalize_meta_sources"
+    ],
+    "responsibility": "Deduplicate stored source lists and apply the memory fallback before checking index identity.",
+    "limit": "Python uses a set comprehension. Malformed nested entries require independent validation."
+  },
+  {
+    "id": "LINK-034",
+    "domain": "sessions",
+    "upstream": [
+      "packages/memory-host-sdk/src/host/session-files.ts#sessionPathForFile"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_ingestion.py#session_path_for_file"
+    ],
+    "responsibility": "Construct a sessions path from a transcript basename and an optional agent directory.",
+    "limit": "The native join normalizes backslashes in its result. Python basename handling depends on the host OS."
+  },
+  {
+    "id": "LINK-035",
+    "domain": "sessions",
+    "upstream": [
+      "extensions/memory-core/src/session-ingestion.ts#buildSessionScope"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_ingestion.py#build_session_scope"
+    ],
+    "responsibility": "Combine agent and session identifiers into the scope used for ingestion bookkeeping.",
+    "limit": "This assumes previously validated components. Neither helper escapes separators."
+  },
+  {
+    "id": "LINK-036",
+    "domain": "sessions",
+    "upstream": [
+      "extensions/memory-core/src/session-ingestion.ts#normalizeSessionCorpusSnippet"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_ingestion.py#normalize_session_corpus_snippet"
+    ],
+    "responsibility": "Collapse whitespace and apply a UTF-16-safe cap to incoming transcript snippets.",
+    "limit": "Earlier filtering and the text admitted to ingestion are separate concerns."
+  },
+  {
+    "id": "LINK-037",
+    "domain": "sessions",
+    "upstream": [
+      "extensions/memory-core/src/session-ingestion.ts#trimTrackedSessionScopes"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_ingestion.py#trim_tracked_session_scopes"
+    ],
+    "responsibility": "Retain the lexically last bounded set of scope keys while preserving original record iteration order.",
+    "limit": "The SDK sorts by UTF-16 keys. Object enumeration rules can differ for numeric property names."
+  },
+  {
+    "id": "LINK-038",
+    "domain": "sessions",
+    "upstream": [
+      "extensions/memory-core/src/session-ingestion.ts#appendSessionCorpusLines"
+    ],
+    "python": [
+      "memory_remains/consolidation/session_ingestion.py#append_session_corpus_lines"
+    ],
+    "responsibility": "Append rendered lines for one day and project appended positions onto one-based memory hits with provenance.",
+    "limit": "Native code checks mutation authority and can delegate to a workspace provider. Python calls the local append helper."
+  },
+  {
+    "id": "LINK-039",
+    "domain": "privacy",
+    "upstream": [
+      "src/memory/memory-artifact-provenance.ts#normalizeMemoryArtifactRelativePath"
+    ],
+    "python": [
+      "memory_remains/consolidation/artifact_provenance.py#normalize_memory_artifact_relative_path"
+    ],
+    "responsibility": "Restrict provenance tracking to known relative Markdown paths and reject parent segments and generated dream trees.",
+    "limit": "The check establishes a lexical tracking boundary. Physical file access requires separate validation."
+  },
+  {
+    "id": "LINK-040",
+    "domain": "privacy",
+    "upstream": [
+      "extensions/memory-core/src/session-search-visibility.ts#filterMemorySearchHitsBySessionVisibility"
+    ],
+    "python": [
+      "memory_remains/session_visibility.py#filter_memory_search_hits_by_session_visibility"
+    ],
+    "responsibility": "Filter session search hits using requester identity, sandbox visibility and the requested conversation corpus.",
+    "limit": "The SDK depends on a supplied visibility context. Host catalog resolution and archive identity need paired integration checks."
+  },
+  {
+    "id": "LINK-041",
+    "domain": "privacy",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-consolidation-candidates.ts#isPromotionOriginBlocked"
+    ],
+    "python": [
+      "memory_remains/consolidation/promotion.py#is_promotion_origin_blocked"
+    ],
+    "responsibility": "Block untrusted and system origins before promotion ranking.",
+    "limit": "The Python predicate receives provenance directly. A missing value still requires downstream admission checks."
+  },
+  {
+    "id": "LINK-042",
+    "domain": "privacy",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-consolidation-candidates.ts#isConsolidationCandidateEligible"
+    ],
+    "python": [
+      "memory_remains/consolidation/llm_consolidation.py#is_consolidation_candidate_eligible"
+    ],
+    "responsibility": "Require owner or agent origin and an interactive session for session-derived consolidation candidates.",
+    "limit": "This gate relies on upstream provenance assignment and corpus-path classification."
+  },
+  {
+    "id": "LINK-043",
+    "domain": "privacy",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-record.ts#mergeRecallProvenance"
+    ],
+    "python": [
+      "memory_remains/consolidation/recall.py#merge_recall_provenance"
+    ],
+    "responsibility": "Merge repeated observations using the least trusted origin, unknown for conflicting session kinds and the latest observation time.",
+    "limit": "Python defaults absent timestamps to zero. Native code expects complete provenance records."
+  },
+  {
+    "id": "LINK-044",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#normalizeSnippet"
+    ],
+    "python": [
+      "memory_remains/consolidation/_util.py#normalize_snippet"
+    ],
+    "responsibility": "Trim and collapse whitespace for recall text, hash inputs and promotion window comparisons.",
+    "limit": "Native and Python whitespace definitions differ, including treatment of the byte order mark."
+  },
+  {
+    "id": "LINK-045",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#buildClaimHash"
+    ],
+    "python": [
+      "memory_remains/consolidation/recall.py#build_claim_hash"
+    ],
+    "responsibility": "Derive a twelve-hex-digit claim identifier from the normalized snippet.",
+    "limit": "Python encodes with surrogatepass. Native string encoding and the normalization step require separate edge cases."
+  },
+  {
+    "id": "LINK-046",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#hashQuery"
+    ],
+    "python": [
+      "memory_remains/consolidation/_util.py#hash_query"
+    ],
+    "responsibility": "Derive the twelve-hex-digit query key used to count distinct recall signals.",
+    "limit": "Python lowercases and trims at the recording call site. Native code normalizes inside the helper."
+  },
+  {
+    "id": "LINK-047",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#mergeRecentDistinct"
+    ],
+    "python": [
+      "memory_remains/consolidation/recall.py#merge_recent_distinct"
+    ],
+    "responsibility": "Drop empty and repeated observations while retaining encounter order and the newest bounded suffix.",
+    "limit": "Existing values retain their positions on repeat. This is separate from per-day retention."
+  },
+  {
+    "id": "LINK-048",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#isShortTermMemoryPath"
+    ],
+    "python": [
+      "memory_remains/consolidation/recall.py#is_short_term_memory_path"
+    ],
+    "responsibility": "Classify dated notes and session corpus files for short-term recall while excluding dream output paths.",
+    "limit": "Pattern sets and filename case rules are separate dependencies."
+  },
+  {
+    "id": "LINK-049",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#isShortTermSessionCorpusPath"
+    ],
+    "python": [
+      "memory_remains/consolidation/recall.py#is_short_term_session_corpus_path"
+    ],
+    "responsibility": "Identify session corpus paths after normalization for promotion and store admission.",
+    "limit": "The predicate does not verify that a matching file exists or that its origin is trusted."
+  },
+  {
+    "id": "LINK-050",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#isContaminatedDreamingSnippet"
+    ],
+    "python": [
+      "memory_remains/consolidation/recall.py#is_contaminated_dreaming_snippet"
+    ],
+    "responsibility": "Detect pipeline scaffolding before recall promotion, with an option to allow transcript turns.",
+    "limit": "Promotion markers, metadata and narrative fields depend on runtime-specific pattern sets."
+  },
+  {
+    "id": "LINK-051",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/concept-vocabulary.ts#classifyConceptTagScript"
+    ],
+    "python": [
+      "memory_remains/consolidation/concepts.py#_classify_concept_tag_script"
+    ],
+    "responsibility": "Classify NFKC-normalized tags into Latin, CJK, mixed or other for length filtering.",
+    "limit": "Native script expressions and SDK character helpers can use different Unicode releases."
+  },
+  {
+    "id": "LINK-052",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/concept-vocabulary.ts#minimumTokenLengthForScript"
+    ],
+    "python": [
+      "memory_remains/consolidation/concepts.py#_minimum_token_length_for_script"
+    ],
+    "responsibility": "Apply a two-unit minimum to CJK and three to other script families.",
+    "limit": "Glossary exemptions and kana-only handling reside in the caller."
+  },
+  {
+    "id": "LINK-053",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/concept-vocabulary.ts#normalizeConceptToken"
+    ],
+    "python": [
+      "memory_remains/consolidation/concepts.py#_normalize_concept_token"
+    ],
+    "responsibility": "Normalize and reject numeric, overlong, low-information and short unprotected tokens.",
+    "limit": "Python passes an explicit glossary flag. Filename patterns and script tests also need Unicode fixtures."
+  },
+  {
+    "id": "LINK-054",
+    "domain": "recall",
+    "upstream": [
+      "extensions/memory-core/src/concept-vocabulary.ts#deriveConceptTags"
+    ],
+    "python": [
+      "memory_remains/consolidation/concepts.py#derive_concept_tags"
+    ],
+    "responsibility": "Derive distinct tags from a basename and snippet in glossary, compound and segmented order with a default cap of eight.",
+    "limit": "Native code removes HTML comments before collecting tokens. The SDK builds the source with the original snippet and supports a custom limit."
+  },
+  {
+    "id": "LINK-055",
+    "domain": "dreaming",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-ingestion-state.ts#parseDailyMemoryFileName"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#parse_daily_memory_file_name"
+    ],
+    "responsibility": "Extract day and canonical status from dated Markdown filenames with an optional suffix.",
+    "limit": "The filename grammar does not establish calendar validity or guarantee that the path is safe."
+  },
+  {
+    "id": "LINK-056",
+    "domain": "dreaming",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-phases.ts#calculateLookbackCutoffMs"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#calculate_lookback_cutoff_ms"
+    ],
+    "responsibility": "Subtract a nonnegative number of fixed 24-hour days to set the daily and session ingestion cutoff.",
+    "limit": "The arithmetic assumes a finite clock and lookback input. It measures elapsed milliseconds across daylight saving changes."
+  },
+  {
+    "id": "LINK-057",
+    "domain": "dreaming",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-phases.ts#isDayWithinLookback"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#is_day_within_lookback",
+      "memory_remains/consolidation/daily_ingestion.py#day_end_ms"
+    ],
+    "responsibility": "Include a day when its last UTC millisecond reaches or exceeds the cutoff.",
+    "limit": "The SDK implements UTC day arithmetic over sliced numeric fields. Native code parses a timestamp string."
+  },
+  {
+    "id": "LINK-058",
+    "domain": "dreaming",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-phases.ts#normalizeDailyListMarker"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#_normalize_daily_list_marker"
+    ],
+    "responsibility": "Strip a numbered prefix followed by a possible bullet and trim before building daily snippets.",
+    "limit": "The two regular-expression engines need whitespace and non-ASCII digit comparisons."
+  },
+  {
+    "id": "LINK-059",
+    "domain": "dreaming",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-phases.ts#normalizeDailyHeading"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#_normalize_daily_heading"
+    ],
+    "responsibility": "Drop generic or filename headings and collapse whitespace after truncating the retained heading.",
+    "limit": "Heading recognition, generic labels and the UTF-16 cap all depend on local helpers or constants."
+  },
+  {
+    "id": "LINK-060",
+    "domain": "dreaming",
+    "upstream": [
+      "extensions/memory-core/src/dreaming-phases.ts#stripManagedDailyDreamingLines"
+    ],
+    "python": [
+      "memory_remains/consolidation/daily_ingestion.py#strip_managed_daily_dreaming_lines"
+    ],
+    "responsibility": "Blank managed diary sections and associated headings while keeping original line positions for ingestion.",
+    "limit": "Python tests boundaries inline. Malformed nested blocks and missing end markers require direct replay."
+  },
+  {
+    "id": "LINK-061",
+    "domain": "curation",
+    "upstream": [
+      "extensions/memory-core/src/memory-budget.ts#startsGeneratedPromotionSubsection"
+    ],
+    "python": [
+      "memory_remains/memory_budget.py#_starts_generated_promotion_subsection"
+    ],
+    "responsibility": "Recognize a generated subsection only when the first nonblank line after its heading contains a promotion marker.",
+    "limit": "The SDK receives the marker expression from its parser. Native code reads a module constant."
+  },
+  {
+    "id": "LINK-062",
+    "domain": "curation",
+    "upstream": [
+      "extensions/memory-core/src/memory-budget.ts#takeSetextHeadingLines"
+    ],
+    "python": [
+      "memory_remains/memory_budget.py#_take_setext_heading_lines"
+    ],
+    "responsibility": "Detach candidate Setext heading lines from the mutable block unless the lines contain a promotion marker.",
+    "limit": "The helper preserves the first line. Its caller decides when a heading underline should trigger the change."
+  },
+  {
+    "id": "LINK-063",
+    "domain": "curation",
+    "upstream": [
+      "extensions/memory-core/src/memory-budget-append.ts#buildBudgetedMemoryAppend"
+    ],
+    "python": [
+      "memory_remains/memory_budget.py#build_budgeted_memory_append"
+    ],
+    "responsibility": "Compact prior content, add a long-term header if empty, normalize the join and return dropped dates with the new section.",
+    "limit": "This step composes text in memory. Persistence and recovery after failed publication require separate inspection."
+  },
+  {
+    "id": "LINK-064",
+    "domain": "curation",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-metadata.ts#normalizePromotionTriggerPhrase"
+    ],
+    "python": [
+      "memory_remains/consolidation/promotion.py#_normalize_promotion_trigger_phrase"
+    ],
+    "responsibility": "Strip comment delimiters and field separators, collapse whitespace and cap a trigger phrase by code points.",
+    "limit": "Native and SDK whitespace handling can change which characters survive at the limit."
+  },
+  {
+    "id": "LINK-065",
+    "domain": "curation",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-rehydrate.ts#normalizeRangeSnippet"
+    ],
+    "python": [
+      "memory_remains/consolidation/promotion.py#_normalize_range_snippet"
+    ],
+    "responsibility": "Clamp a one-based source range and compare its normalized text during candidate relocation.",
+    "limit": "Upstream also removes list markers and can join bullets as a list. The Python range helper only joins original lines with spaces."
+  },
+  {
+    "id": "LINK-066",
+    "domain": "curation",
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-utils.ts#truncatePromotedSnippet"
+    ],
+    "python": [
+      "memory_remains/consolidation/promotion.py#_truncate_promoted_snippet"
+    ],
+    "responsibility": "Truncate a promoted snippet at a sentence boundary after 55 percent, then a word boundary after 65 percent, then the hard cap.",
+    "limit": "The SDK resolves the character limit separately. A zero cap disables trimming on both paths."
+  },
+  {
+    "id": "LINK-067",
+    "domain": "forget",
+    "upstream": [
+      "extensions/memory-core/src/memory-forget-content.ts#referencesSession"
+    ],
+    "python": [
+      "memory_remains/consolidation/forget.py#references_session"
+    ],
+    "responsibility": "Detect target session references in agent-qualified paths, scoped identifiers and session ID rows before scrubbing.",
+    "limit": "Archived transcript matches depend on the filename decoder. This predicate does not authorize deletion."
+  },
+  {
+    "id": "LINK-068",
+    "domain": "forget",
+    "upstream": [
+      "extensions/memory-core/src/memory-forget-report.ts#summarizeParticipantMatches"
+    ],
+    "python": [
+      "memory_remains/consolidation/forget.py#summarize_participant_matches"
+    ],
+    "responsibility": "Report sorted distinct participant IDs with matching identities deduplicated by their JSON representation.",
+    "limit": "Python reproduces UTF-16 sorting locally. Serialization order and malformed identity records deserve fixtures."
+  },
+  {
+    "id": "LINK-069",
+    "domain": "flush",
+    "upstream": [
+      "extensions/memory-core/src/flush-plan.ts#normalizeNonNegativeInt"
+    ],
+    "python": [
+      "memory_remains/memory_flush.py#_normalize_non_negative_int"
+    ],
+    "responsibility": "Validate finite numeric thresholds and floor nonnegative values before building a flush plan.",
+    "limit": "Python explicitly preserves signed zero and accepts a different numeric type system."
+  },
+  {
+    "id": "LINK-070",
+    "domain": "flush",
+    "upstream": [
+      "extensions/memory-core/src/flush-plan.ts#buildMemoryFlushPlan"
+    ],
+    "python": [
+      "memory_remains/memory_flush.py#build_memory_flush_plan",
+      "memory_remains/memory_flush.py#build_memory_flush_plan_from_config"
+    ],
+    "responsibility": "Read compaction settings, honor disablement, cap the soft threshold against the reserve and format a dated prompt and path.",
+    "limit": "The SDK separates configuration from plan construction and accepts host time formatting as an argument."
+  },
+  {
+    "id": "LINK-071",
+    "domain": "flush",
+    "upstream": [
+      "src/auto-reply/reply/memory-flush.ts#hasAlreadyFlushedForCurrentCompaction"
+    ],
+    "python": [
+      "memory_remains/memory_flush.py#has_already_flushed_for_current_compaction"
+    ],
+    "responsibility": "Suppress duplicate flushes by comparing the current compaction count to the nested flush record.",
+    "limit": "The SDK requires numeric counters. Loading and migrating legacy session records belong to the host."
+  },
+  {
+    "id": "LINK-072",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents-model.ts#encodeStandingIntentChannelScope",
+      "extensions/memory-core/src/standing-intents-model.ts#encodeStandingIntentSenderScope"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#IntentAudience.__post_init__",
+      "memory_remains/standing_intents.py#IntentAudience.channel_scope",
+      "memory_remains/standing_intents.py#IntentAudience.sender_scope"
+    ],
+    "responsibility": "Normalize identities and encode channel or conversation scope plus sender scope for reminder creation and matching.",
+    "limit": "Native storage includes a version marker in its JSON arrays. SDK values live in a private SQLite schema."
+  },
+  {
+    "id": "LINK-073",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents-model.ts#tokenizeNormalizedIntentText",
+      "extensions/memory-core/src/standing-intents-model.ts#needsLiteralIntentCandidates",
+      "extensions/memory-core/src/standing-intents-model.ts#triggerKeywordMatchesPrompt"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#_terms",
+      "memory_remains/standing_intents.py#_unspaced",
+      "memory_remains/standing_intents.py#_matches_keyword"
+    ],
+    "responsibility": "Require every term in one trigger and allow literal substring matches in unspaced script runs.",
+    "limit": "The SDK performs normalization within token extraction. Script recognition depends on Unicode data."
+  },
+  {
+    "id": "LINK-074",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents-model.ts#renderStandingIntentContext"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#render_standing_intents"
+    ],
+    "responsibility": "Render a nonempty set of reminders with UTC creation dates inside the standing intent wrapper.",
+    "limit": "The SDK returns empty text for no records. Native budget selection also has a separate wrapper."
+  },
+  {
+    "id": "LINK-075",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents.ts#createStandingIntent",
+      "extensions/memory-core/src/standing-intents-kernel.ts#createStandingIntentInDatabase"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#StandingIntentStore.create"
+    ],
+    "responsibility": "Create an armed reminder with timestamps, scope, source session and initial counters.",
+    "limit": "Python validates tool inputs and inserts its search terms inside the store operation. Native dispatch crosses a worker boundary."
+  },
+  {
+    "id": "LINK-076",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents.ts#listStandingIntents",
+      "extensions/memory-core/src/standing-intents-kernel.ts#listStandingIntentsInDatabase"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#StandingIntentStore.list"
+    ],
+    "responsibility": "List agent reminders after maintenance in ascending creation and ID order with an optional status filter.",
+    "limit": "Python filters by agent in a shared table. Native code dispatches to an agent-specific database."
+  },
+  {
+    "id": "LINK-077",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents.ts#cancelStandingIntent",
+      "extensions/memory-core/src/standing-intents-kernel.ts#cancelStandingIntentInDatabase"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#StandingIntentStore.cancel"
+    ],
+    "responsibility": "Transition a pending, armed or fired row to cancelled and return the changed record.",
+    "limit": "The SDK runs expiry maintenance before updating. Native cancellation invalidates a lifecycle cache and reads the row back."
+  },
+  {
+    "id": "LINK-078",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents-kernel.ts#maintainStandingIntentLifecycle"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#StandingIntentStore._transaction"
+    ],
+    "responsibility": "Expire due records and rearm fired reminders whose cooldown elapsed with remaining fires.",
+    "limit": "The native kernel caches deadlines. Python updates on transaction entry and leaves independent periodic scheduling to the host."
+  },
+  {
+    "id": "LINK-079",
+    "domain": "automation",
+    "upstream": [
+      "extensions/memory-core/src/standing-intents-kernel.ts#matchStandingIntentsInDatabase",
+      "extensions/memory-core/src/standing-intents-model.ts#standingIntentsFitContext"
+    ],
+    "python": [
+      "memory_remains/standing_intents.py#StandingIntentStore.match"
+    ],
+    "responsibility": "Search indexed candidates then scoped literal candidates within 256 rows and apply the three-item and 1200-unit limits before writing fires.",
+    "limit": "The native kernel pages candidates and rechecks known creators and cooldown. Python relies on stored rows and transaction maintenance."
+  }
+]

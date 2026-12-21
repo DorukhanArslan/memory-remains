@@ -1,0 +1,9 @@
+{
+  "name": "memory-remains-source-audit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Compiler dependency for offline TypeScript source inspection",
+  "dependencies": {
+    "typescript": "5.9.3"
+  }
+}
