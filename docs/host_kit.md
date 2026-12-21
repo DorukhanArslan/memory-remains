@@ -42,6 +42,14 @@ If your application already stores history, replace `call_my_llm` in the [HostKi
 
 See the [LangGraph guide](integrations/langgraph.md) or the [streaming example](../examples/live_streaming.py) for other model loops.
 
+## Report unavailable transcript usage
+
+If your adapter cannot read the history used for token estimation, pass `transcript_usage_available=False` to `kit.prepare_flush()` or `kit.after_turn()`. The same keyword works in `resolve_memory_flush_runtime_accounting()`. A new prompt alone cannot reach the threshold when earlier usage is unknown. A fresh positive token total or an independently verified transcript byte count can still trigger a checkpoint. Only supply a byte count for the current session and compaction cycle.
+
+The default is `True`. Pass `transcript_events=()` for a readable empty history. In that case the new prompt contributes to the estimate. Omitting events or passing `None` uses the visible `transcript` for estimation as before. The flag affects estimation only. A request still uses the visible messages you supply. If you cannot verify their ownership, visibility or trust, defer maintenance until you can obtain the current session and its visible messages together.
+
+Use positive whole numbers for model token limits and nonnegative whole numbers for token thresholds and byte counts. Validate these values in your adapter. Direct numeric helpers do not support strings, nulls or non-finite numbers. Set `timezone` to your host timezone and `flush_timezone` to the user's preference if available. The kit rechecks the target date when preparing the file.
+
 ## Recall missing context
 
 Use what the current turn already supplies. When an answer needs a missing detail about prior work, ask the model to use `memory_search` with the `corpus` field omitted. This searches the host's configured sources. The tool description mentions indexed session transcripts when ordinary searches include them. A host can index transcripts separately while limiting ordinary queries to memory files. Tool descriptions never grant access to additional sessions or files.
