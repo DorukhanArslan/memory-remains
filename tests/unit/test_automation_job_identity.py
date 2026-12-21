@@ -194,3 +194,23 @@ def test_field_order_and_equal_json_numbers_do_not_prevent_a_guarded_update(tmp_
     changed = replace(previous, description="changed")
     store.save_jobs([changed], expected_jobs=[(previous, changed)])
     assert store.list_jobs() == [changed]
+
+
+@pytest.mark.parametrize("agent", ["main", "research"])
+@pytest.mark.parametrize("kind", ["system", "explicit", "unrecognized"])
+def test_session_job_edit_cannot_leave_an_unrunnable_payload(tmp_path, agent, kind):
+    store = FileAutomationStore(tmp_path)
+    (tmp_path / "HEARTBEAT.md").write_text(SOURCE)
+    result = retire_heartbeat(store, agent_id=agent, now_ms=NOW)
+    original = next(job for job in result.jobs if job.name == "inbox")
+    payload = {
+        "system": None,
+        "explicit": {"kind": "systemEvent", "text": "Priority"},
+        "unrecognized": {"kind": "unknown", "message": "Priority"},
+    }[kind]
+    changed = replace(original, agent_turn=payload, text="Priority")
+    before = store.path.read_bytes()
+    with pytest.raises(AutomationJobConflictError):
+        store.save_jobs([changed], expected_jobs=[(original, changed)])
+    assert store.path.read_bytes() == before
+    assert original in FileAutomationStore(tmp_path).list_jobs()

@@ -540,6 +540,9 @@ def _check_expected_jobs(
             raise AutomationJobConflictError(ident)
         if encoded.get("agentId", "main") != proposed.agent_id or encoded.get("declarationKey") != key:
             raise AutomationJobConflictError(ident)
+        kind = encoded["payload"].get("kind")
+        if kind not in ("agentTurn", "systemEvent") or (kind == "systemEvent" and proposed.session_target != "main"):
+            raise AutomationJobConflictError(ident)
 
         # Ordinary jobs have no declaration. Only an explicit key participates
         # in the additional uniqueness check for legacy migrations.
@@ -1236,7 +1239,8 @@ class FileAutomationStore:
         (previous snapshot or None for creation, proposed job). Unchanged
         pairs may be omitted from ``jobs``. Keep the ID, agent and declaration
         of an existing job. Include the full stored row in the snapshot.
-        A mismatch or an unrepresented field raises ``AutomationJobConflictError``
+        Use ``agentTurn`` for session targets. A ``systemEvent`` requires
+        the main session. A conflict or an unrepresented field raises ``AutomationJobConflictError``
         and leaves both the store and scratch unchanged.
 
         For an owned scratch commit, ``scratch_job_id`` and
