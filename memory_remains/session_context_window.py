@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any, Literal
 
 from memory_remains.replay_repair import _classify_tool_use_result_pairing
@@ -24,25 +25,96 @@ def _strict_equal(left: Any, right: Any) -> bool:
     return type(left) is type(right) and left == right
 
 
-def select_reset_kept_entries(entries: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """``selectResetKeptEntries``: reset-tail model context, entry bytes and order untouched."""
+def _is_pending_result(message: object) -> bool:
+    return (
+        isinstance(message, Mapping)
+        and message.get("role") == "assistant"
+        and message.get("provider") == "openclaw"
+        and message.get("model") == "automation-result"
+        and message.get("excludeFromContext") is True
+        and message.get("openclawModelPlacement") == "pending"
+    )
 
-    messages = [entry["message"] for entry in entries if entry.get("type") == "message"]
-    pairing = _classify_tool_use_result_pairing(messages)
-    paired = {
-        id(occurrence.source_result)
+
+def _placed_results(
+    retained: Sequence[Mapping[str, Any]], branch: Sequence[Mapping[str, Any]],
+) -> set[str]:
+    """A marker can only keep unambiguous, earlier results in this reset tail."""
+    counts = Counter(key for row in branch if isinstance(key := row.get("id"), str))
+    pending: set[str] = set()
+    placed: set[str] = set()
+    for row in retained:
+        kind = row.get("type")
+        if kind in ("reset", "branch_summary"):
+            pending.clear()
+            continue
+        key = row.get("id")
+        if not isinstance(key, str) or not key.strip() or counts[key] != 1:
+            continue
+        if kind == "message" and _is_pending_result(row["message"]):
+            pending.add(key)
+        if kind != "custom" or row.get("customType") != "openclaw.background-result-placement":
+            continue
+        data = row.get("data")
+        if not isinstance(data, Mapping):
+            continue
+        after = data.get("afterEntryId", _MISSING)
+        if after is not None and not isinstance(after, str):
+            continue
+        results = data.get("resultEntryIds")
+        if isinstance(results, list) and results and all(
+            isinstance(item, str) and item in pending for item in results
+        ):
+            placed.update(results)
+    return placed
+
+
+def select_reset_kept_entries(entries: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Select the reset tail without adding, reordering or mutating messages."""
+    return list(_iter_reset_kept_entries(entries, entries, None))
+
+
+def _iter_reset_kept_entries(
+    entries: Sequence[Mapping[str, Any]], branch: Sequence[Mapping[str, Any]],
+    read_entry: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None,
+) -> Iterator[Mapping[str, Any]]:
+    # Keep the original tool pairing. Removing an intervening assistant before
+    # pairing could make an unrelated tool result eligible for retention.
+    rows = [entry for entry in entries if entry.get("type") == "message"]
+    pairing = _classify_tool_use_result_pairing([entry["message"] for entry in rows])
+    owners = {
+        occurrence.source_result_index: frame.start_index
         for frame in pairing.frames
         for occurrence in frame.occurrences
-        if occurrence.source_result is not None
+        if occurrence.source_result_index is not None
     }
-    kept: list[Mapping[str, Any]] = []
-    for entry in entries:
-        if entry.get("type") != "message":
+    placed: set[str] | None = None
+    hidden: set[int] = set()
+    for index, entry in enumerate(rows):
+        message = entry["message"]
+        role = message.get("role")
+        if role == "toolResult":
+            if index not in owners or owners[index] in hidden:
+                continue
+        elif role not in ("user", "assistant"):
             continue
-        role = entry["message"].get("role")
-        if role in ("user", "assistant") or (role == "toolResult" and id(entry["message"]) in paired):
-            kept.append(entry)
-    return kept
+        pending_id = None
+        if _is_pending_result(message):
+            if placed is None:
+                placed = _placed_results(entries, branch)
+            pending_id = entry.get("id")
+            if not isinstance(pending_id, str) or pending_id not in placed:
+                hidden.add(index)
+                continue
+        if read_entry is not None:
+            # Snapshot the selected identity before hydration can change it in place.
+            entry = read_entry(entry)
+            if _is_pending_result(entry.get("message")) and (
+                pending_id is None or entry.get("id") != pending_id
+            ):
+                hidden.add(index)
+                continue
+        yield entry
 
 
 def resolve_session_context_window(entries: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
@@ -66,38 +138,37 @@ def iterate_session_context_entries(
 ) -> Iterator[tuple[Mapping[str, Any], ContextKind]]:
     """``iterateSessionContextEntries``: ``(entry, context)`` pairs inside the context window."""
 
+    yield from _iterate_session_context_entries(path_entries, None)
+
+
+def _iterate_session_context_entries(
+    path_entries: Sequence[Mapping[str, Any]],
+    read_entry: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None,
+) -> Iterator[tuple[Mapping[str, Any], ContextKind]]:
     boundary_index, first_kept_index = resolve_session_context_window(path_entries)
     boundary = path_entries[boundary_index] if boundary_index >= 0 else None
-    reset_kept: set[int] | None = None
     if boundary is not None and boundary.get("type") == "reset":
-        reset_kept = {
-            id(entry)
-            for entry in select_reset_kept_entries(path_entries[first_kept_index:boundary_index])
-        }
-    if boundary is not None:
         yield boundary, "current"
+        retained = path_entries[first_kept_index:boundary_index]
+        for entry in _iter_reset_kept_entries(retained, path_entries, read_entry):
+            yield entry, "reset-retained"
+        first_kept_index = boundary_index + 1
+    elif boundary is not None:
+        yield read_entry(boundary) if read_entry is not None else boundary, "current"
     for index, entry in enumerate(path_entries):
-        retained = index < boundary_index
-        if index == boundary_index or (
-            retained
-            and (index < first_kept_index or (reset_kept is not None and id(entry) not in reset_kept))
-        ):
+        if index == boundary_index or index < first_kept_index:
             continue
-        has_message = entry.get("type") in ("message", "custom_message", "branch_summary")
-        if not has_message:
+        if entry.get("type") not in ("message", "custom_message", "branch_summary"):
             continue
         message = entry.get("message")
         if (
-            (reset_kept is None or id(entry) not in reset_kept)
-            and entry.get("type") == "message"
+            entry.get("type") == "message"
             and isinstance(message, Mapping)
             and message.get("excludeFromContext") is True
         ):
             continue
-        context: ContextKind = (
-            ("reset-retained" if reset_kept is not None else "retained") if retained else "current"
-        )
-        yield entry, context
+        context: ContextKind = "retained" if index < boundary_index else "current"
+        yield read_entry(entry) if read_entry is not None else entry, context
 
 
 __all__ = [
