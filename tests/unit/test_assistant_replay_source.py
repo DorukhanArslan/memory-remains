@@ -19,6 +19,11 @@ from memory_remains.transcript_transform import (
 
 _MESSAGES = "anthropic-messages"
 _TRANSPORT = "openclaw-anthropic-messages-transport"
+_OPUS_ALIASES = (
+    ("opus", "claude-opus-5"),
+    ("opus-5", "claude-opus-5"),
+    ("opus-5.5", "claude-opus-5-5"),
+)
 _UNBOUND = ("claude-opus-5", "claude-sonnet-5", "claude-fable-5", "claude-sonnet-4")
 _BOUND = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-mythos-5-1")
 
@@ -115,6 +120,9 @@ def test_both_transforms_preserve_exact_signature_or_remove_whole_block(source, 
     + [
         ("deployment", _MESSAGES, "claude-haiku-4-5"),
         ("anthropic/claude-sonnet-4.5", _MESSAGES, None),
+    ]
+    + [
+        (alias, route, model) for alias, model in _OPUS_ALIASES for route in (_MESSAGES, _TRANSPORT)
     ],
 )
 @pytest.mark.parametrize(
@@ -210,6 +218,57 @@ def test_known_bare_opus_aliases_still_drop_on_cross_api_switch(alias):
         )
         == "drop"
     )
+
+
+@pytest.mark.parametrize("alias,canonical", _OPUS_ALIASES)
+@pytest.mark.parametrize(
+    "source_api,target_api,provider,response,expected",
+    [
+        (_MESSAGES, _MESSAGES, "anthropic", "canonical", "preserve"),
+        (_TRANSPORT, _TRANSPORT, "anthropic", "canonical", "preserve"),
+        (_MESSAGES, _TRANSPORT, "anthropic", "canonical", "preserve"),
+        (_TRANSPORT, _MESSAGES, "anthropic", "canonical", "preserve"),
+        (_MESSAGES, _MESSAGES, "anthropic", "other-generation", "drop"),
+        (_MESSAGES, _MESSAGES, "anthropic", "claude-sonnet-5", "drop"),
+        (_MESSAGES, _MESSAGES, "anthropic", "other-deployment", "drop"),
+        (_MESSAGES, _MESSAGES, "other", "canonical", "drop"),
+        (_MESSAGES, "openai-responses", "anthropic", "canonical", "drop"),
+        ("openai-responses", _MESSAGES, "anthropic", "canonical", "drop"),
+        ("openai-responses", "openai-responses", "anthropic", "canonical", "default"),
+    ],
+)
+@pytest.mark.parametrize(
+    "transform",
+    [None, transform_provider_messages, transform_transport_messages],
+    ids=["decision", "provider", "transport"],
+)
+def test_opus_alias_replay_requires_matching_concrete_model_and_route(
+    alias, canonical, source_api, target_api, provider, response, expected, transform
+):
+    if response == "canonical":
+        response = canonical
+    elif response == "other-generation":
+        response = "claude-opus-5" if canonical == "claude-opus-5-5" else "claude-opus-5-5"
+    if transform is None:
+        source = {
+            "api": source_api,
+            "provider": "anthropic",
+            "modelId": alias,
+            "responseModelId": response,
+        }
+        target = {"api": target_api, "provider": provider, "modelId": alias}
+        assert resolve_model_bound_thinking_replay_mode(source, target) == expected
+        return
+
+    message = _assistant(alias, source_api, response)
+    message["content"].insert(1, {"type": "thinking", "redacted": True, "data": "opaque"})
+    before = deepcopy(message)
+    result = transform([message], ReplayModel(provider, target_api, alias))
+    # The default path for an unchanged non-Messages route also preserves signed blocks.
+    assert result[0]["content"] == (
+        before["content"][2:] if expected == "drop" else before["content"]
+    )
+    assert message == before
 
 
 def test_unrelated_models_still_use_the_default_cross_model_text_projection():
