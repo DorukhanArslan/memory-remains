@@ -113,8 +113,8 @@ class SessionVisibilityContext:
     load_spawned_keys: Callable[[str], SessionOwnershipLookup] | None = None
     read_reset_cutoff: Callable[[str, str, str], Mapping[str, Any]] | None = None
     scoped_access: Callable[[str, str], str | None] | None = None
-    # Keep a narrow reader for active and retained privacy. The ordinary
-    # visibility projection contains only active entries.
+    # Keep the catalog for retained privacy and archive identity checks.
+    # The ordinary visibility projection contains only active entries.
     _privacy_source: Callable[[], tuple[Callable, SessionCatalogReader]] | None = field(
         default=None, repr=False, compare=False,
     )
@@ -131,12 +131,7 @@ class SessionVisibilityContext:
         )
 
         def archives(names: Sequence[str], agent_id: str | None) -> list[dict[str, Any]]:
-            return [
-                {"archiveName": archive.archive_name, "sessionId": archive.session_id,
-                 "sessionKey": archive.session_key, "path": str(archive.path)}
-                for archive in catalog.snapshot().archives
-                if archive.archive_name in names and (not agent_id or archive.agent_id == normalize_session_agent_id(agent_id))
-            ]
+            return _archive_rows(catalog.snapshot(), names, agent_id)
 
         def spawned(requester: str) -> SessionOwnershipLookup:
             now = catalog.now_ms()
@@ -581,6 +576,38 @@ def _private_conversation(agent_id: str, entry: Mapping[str, Any] | None, key: s
     return all(value == "direct" for value in chat_types) if chat_types else ":direct:" in lowered or ":dm:" in lowered
 
 
+def _archive_rows(snapshot: Any, names: Sequence[str], agent_id: str | None) -> list[dict[str, Any]]:
+    selected = set(names)
+    return [
+        {"archiveName": archive.archive_name, "sessionId": archive.session_id,
+         "sessionKey": archive.session_key, "path": str(archive.path)}
+        for archive in snapshot.archives
+        if archive.archive_name in selected and (
+            not agent_id or archive.agent_id == normalize_session_agent_id(agent_id)
+        )
+    ]
+
+
+def _visibility_records(
+    context: SessionVisibilityContext, agent: str | None, names: Sequence[str],
+    inventory: Mapping[str, Mapping[str, Any]],
+) -> tuple[Mapping[str, Mapping[str, Any]], set[str]]:
+    """Check the archive bindings in the same catalog snapshot as active sessions."""
+    if not names or context._privacy_source is None:
+        return context.load_catalog(), set()
+    original, catalog = context._privacy_source()
+    # Keep a host's custom visibility projection when one was supplied.
+    if context.load_catalog is original:
+        snapshot = catalog.snapshot()
+        entries = snapshot.entries
+    else:
+        entries = context.load_catalog()
+        snapshot = catalog.snapshot()
+    current = {row["archiveName"]: row for row in _archive_rows(snapshot, names, agent)}
+    changed = {name for name in names if inventory.get(name) != current.get(name)}
+    return entries, changed
+
+
 def filter_memory_search_hits_by_session_visibility(
     hits: Sequence[Mapping[str, Any]], *, context: SessionVisibilityContext | None = None,
     agent_id: str | None = None, requester_session_key: str | None = None,
@@ -596,16 +623,19 @@ def filter_memory_search_hits_by_session_visibility(
     mode = policy.effective_visibility(sandboxed)
     requester_agent = _strict_requester_agent(requester_session_key, agent_id, policy) if requester_session_key else None
     scoped_agent = _text(agent_id) or requester_agent
-    guard = _access_checker(context, requester_session_key, requester_agent, sandboxed) if requester_session_key else None
-    store = {key: value for key, value in context.load_catalog().items() if not is_incognito_session_key(key)}
     identities = [(hit, extract_transcript_identity_from_sessions_memory_hit(hit["path"]))
                   for hit in hits if hit.get("source") == "sessions"]
     archive_names = list(dict.fromkeys(
         hit["path"].replace("\\", "/").rsplit("/", 1)[-1]
         for hit, identity in identities if identity and identity["archived"]
     ))
-    archives = context.load_archives(archive_names, scoped_agent) if context.load_archives else []
+    archives = context.load_archives(archive_names, scoped_agent) if archive_names and context.load_archives else []
     archive_by_name = {entry["archiveName"]: entry for entry in archives}
+    # Archive discovery can outlive a change of chat type, alias or child owner.
+    # Resolve both the ownership guard and private recall against the later metadata.
+    guard = _access_checker(context, requester_session_key, requester_agent, sandboxed) if requester_session_key else None
+    entries, changed_archives = _visibility_records(context, scoped_agent, archive_names, archive_by_name)
+    store = {key: value for key, value in entries.items() if not is_incognito_session_key(key)}
     trusted = bool(trusted_agent_scope and scoped_agent and not requester_session_key and not recall)
     anchor = _text(recall.get("anchorSessionKey")) if recall else ""
     recall_agent = resolve_session_agent_id(anchor, policy.default_agent_id) if anchor else None
@@ -625,10 +655,28 @@ def filter_memory_search_hits_by_session_visibility(
     if recall is not None and not authorized:
         return [hit for hit in hits if hit.get("source") != "sessions"] if recall.get("corpus") == "configured" else []
 
-    def allowed(key: str, allow_anchor: bool) -> bool:
+    scoped_hits: dict[str, tuple[str, str]] = {}
+
+    def allowed(
+        key: str, allow_anchor: bool, path: str, archive: Mapping[str, Any] | None = None
+    ) -> bool:
         if not recall or not anchor or not recall_agent:
             visible_key = f"agent:{scoped_agent}:global" if scoped_agent and policy.session_scope == "global" and _text(key).lower() == "global" else key
-            return trusted or bool(guard and guard(visible_key)["allowed"])
+            if trusted:
+                return True
+            decision = guard(visible_key) if guard else None
+            if not decision or not decision["allowed"]:
+                return False
+            # A scoped grant names one transcript. A reused key or a filename
+            # alone cannot establish the identity of an archived generation.
+            expected = decision.get("expectedSessionId")
+            if not expected:
+                return True
+            source = archive if archive is not None else store.get(key, {})
+            if source.get("sessionId") != expected:
+                return False
+            scoped_hits[path] = (key, expected)
+            return True
         entry = store.get(key)
         if not allow_anchor and (key == anchor or _same_transcript(anchor_entry, entry)):
             return False
@@ -657,6 +705,8 @@ def filter_memory_search_hits_by_session_visibility(
         if scope and owner and owner != scope:
             continue
         archive_name = hit["path"].replace("\\", "/").rsplit("/", 1)[-1]
+        if identity["archived"] and archive_name in changed_archives:
+            continue
         archived = archive_by_name.get(archive_name) if identity["archived"] else None
         archived_owner = identity.get("ownerAgentId") if identity["archived"] and owner and (not scope or owner == scope) else None
         keys = [archived["sessionKey"]] if archived and archived.get("sessionKey") else resolve_transcript_stem_to_session_keys(
@@ -683,9 +733,33 @@ def filter_memory_search_hits_by_session_visibility(
             for key in keys:
                 expanded.extend(candidate for candidate, entry in store.items()
                                 if candidate not in expanded and _same_transcript(store.get(key), entry))
-            permitted = all(allowed(key, archive_reason == "reset" or allow_reset_anchor) for key in expanded)
+            permitted = all(
+                allowed(key, archive_reason == "reset" or allow_reset_anchor, hit["path"])
+                for key in expanded
+            )
         else:
-            permitted = any(allowed(key, False) for key in keys)
+            archive = (archived or {}) if identity["archived"] else None
+            permitted = any(allowed(key, False, hit["path"], archive) for key in keys)
         if permitted:
             result.append(hit)
-    return result
+    if not scoped_hits:
+        return result
+
+    # A host grant callback can itself rotate the session. Check all granted
+    # generations together so repeated hits do not each need another snapshot.
+    latest, changed = _visibility_records(context, scoped_agent, archive_names, archive_by_name)
+
+    def still_granted(row: Mapping[str, Any]) -> bool:
+        if row.get("source") != "sessions":
+            return True
+        name = row["path"].replace("\\", "/").rsplit("/", 1)[-1]
+        if name in changed:
+            return False
+        grant = scoped_hits.get(row["path"])
+        if not grant or name in archive_by_name:
+            return True
+        key, expected = grant
+        current = latest.get(key)
+        return bool(current and current.get("sessionId") == expected and "archivedAt" not in current)
+
+    return [row for row in result if still_granted(row)]
