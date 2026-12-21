@@ -19,7 +19,7 @@ ArtifactOriginClass = Literal["agent", "untrusted"]
 
 MEMORY_ARTIFACT_PROVENANCE_MAX_ENTRIES = 50_000
 
-_USER_FILE_RE = re.compile(r"^users/[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}/USER\.md$")
+_USER_FILE_RE = re.compile(r"users/[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}/USER\.md")
 _HASH_RE = re.compile(r"^[a-f0-9]{64}$")
 
 
@@ -53,12 +53,24 @@ def normalize_workspace_key(workspace_dir: str | Path) -> str:
     return normalized.lower() if sys.platform == "win32" else normalized
 
 
+def _provenance_relative_path(relative_path: str) -> str | None:
+    """Keep the SDK's existing write quarantine and Forget reporting scope."""
+    artifact = normalize_memory_artifact_relative_path(relative_path)
+    if artifact is None and relative_path.endswith("\n"):
+        # Python's old $ anchor also tracked a single terminal LF. Preserve
+        # that distinct ledger key, including the LF, across writes and reads.
+        normalized = relative_path.replace("\\", "/")
+        if _USER_FILE_RE.fullmatch(normalized[:-1]):
+            return normalized
+    return artifact
+
+
 def normalize_memory_artifact_relative_path(relative_path: str) -> str | None:
-    """``normalizeMemoryArtifactRelativePath``: the tracked form of a path, ``None`` when not tracked."""
+    """Return the canonical artifact name for an exact path accepted by OpenClaw."""
     normalized = relative_path.replace("\\", "/")
     if not normalized or normalized.startswith("/") or ".." in normalized.split("/"):
         return None
-    if normalized in ("MEMORY.md", "memory.md", "USER.md") or _USER_FILE_RE.match(normalized):
+    if normalized in ("MEMORY.md", "memory.md", "USER.md") or _USER_FILE_RE.fullmatch(normalized):
         return normalized
     if not normalized.startswith("memory/") or not normalized.endswith(".md"):
         return None
@@ -91,7 +103,7 @@ class MemoryArtifactProvenanceStore:
 
     @staticmethod
     def _address(workspace_dir: str | Path, relative_path: str) -> tuple[str, str, str] | None:
-        relative = normalize_memory_artifact_relative_path(relative_path)
+        relative = _provenance_relative_path(relative_path)
         if relative is None:
             return None
         workspace_key = _sha256(normalize_workspace_key(workspace_dir))
