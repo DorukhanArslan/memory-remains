@@ -2,6 +2,8 @@
 
 from contextlib import closing
 import json
+import math
+import struct
 
 import pytest
 
@@ -180,6 +182,47 @@ def test_width_change_while_embedding_cannot_publish_or_enter_the_cache(source):
     assert store.read_published_index() == before
     with closing(store.connect()) as db:
         assert db.execute("SELECT COUNT(*) FROM memory_embedding_cache").fetchone() == (2,)
+
+
+@pytest.mark.parametrize("declared", [True, False])
+@pytest.mark.parametrize("raw", [
+    pytest.param(b"abc", id="unaligned"),
+    pytest.param(struct.pack("<dd", math.nan, 0), id="nan"),
+    pytest.param(struct.pack("<dd", 1, math.inf), id="infinite"),
+    pytest.param("[1e400, 0]", id="json-overflow"),
+    pytest.param("[1, null]", id="null-coordinate"),
+    pytest.param("[true, 0]", id="boolean-coordinate"),
+    pytest.param('["1", 0]', id="string-coordinate"),
+    pytest.param("{}", id="object"),
+    pytest.param("[", id="incomplete"),
+])
+def test_malformed_embeddings_follow_the_provider_width_contract(source, declared, raw):
+    store, _ = source
+    store.embeddings = Provider(declared=declared)
+    with closing(store.connect()) as db, db:
+        db.execute("UPDATE chunks SET embedding=? WHERE start_line=1", (raw,))
+        db.execute("UPDATE chunks SET embedding='[-1, 0]' WHERE start_line=2")
+
+    # A malformed vector would otherwise outrank the valid negative cosine.
+    expected = [(2, -1)] if declared else [(1, 0), (2, -1)]
+    direct = store.search_vector_candidates([1, 0], limit=2)
+    assert [(r.start_line, r.vector_score) for r in direct] == expected
+    public = store.search("signal", max_results=2, min_score=-2)
+    assert [(r.start_line, r.vector_score) for r in public] == expected
+    assert [r.start_line for r in store.search("signal", max_results=1, min_score=0)] == (
+        [] if declared else [1]
+    )
+    assert store.index_identity()["status"] == "valid"
+
+
+@pytest.mark.parametrize("raw", ["[0, 0]", struct.pack("<dd", 0, 0)])
+def test_zero_norm_remains_a_valid_vector_of_the_declared_width(source, raw):
+    store, _ = source
+    with closing(store.connect()) as db, db:
+        db.execute("UPDATE chunks SET embedding=? WHERE start_line=1", (raw,))
+        db.execute("UPDATE chunks SET embedding='[-1, 0]' WHERE start_line=2")
+    hits = store.search("signal", max_results=1, min_score=0)
+    assert [(hit.start_line, hit.vector_score) for hit in hits] == [(1, 0)]
 
 
 def test_declared_queries_do_not_score_the_shared_prefix_of_wrong_width_rows(source):

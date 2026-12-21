@@ -73,11 +73,13 @@ class MemoryWriteProvenanceObserver:
         session_key: str | None = None,
         now: Callable[[], int] | None = None,
         resolve_path: Callable[[str], str] | None = None,
+        on_untrusted_recall: Callable[[], None] | None = None,
     ) -> None:
         self._store = store
         self._mutation_root = str(mutation_root)
         self._workspace_dir = str(workspace_dir)
         self._resolve_origin_class = resolve_origin_class
+        self.on_untrusted_recall = on_untrusted_recall
         self._session_id = session_id
         self._session_key = session_key
         self._now = now or (lambda: time.time_ns() // 1_000_000)
@@ -91,6 +93,23 @@ class MemoryWriteProvenanceObserver:
         if not relative or relative == "." or os.path.isabs(relative) or relative == ".." or relative.startswith(f"..{os.sep}"):
             return None
         return normalize_memory_artifact_relative_path(relative.replace(os.sep, "/"))
+
+    def prepare_memory_read(self, canonical_path: Path) -> Callable[[], None] | None:
+        """Check the file actually read, even if its parent alias has since moved."""
+        if self.on_untrusted_recall is None:
+            return None
+        root = Path(self._resolve_path(self._mutation_root))
+        if not canonical_path.is_relative_to(root):
+            return None
+        relative = canonical_path.relative_to(root).as_posix()
+        return self.on_untrusted_recall if self.file_is_untrusted(relative) else None
+
+    def file_is_untrusted(self, relative: str) -> bool:
+        """Check the current ledger even when the published index predates a repair."""
+        record = self._store.read(
+            workspace_dir=self._workspace_dir, relative_path=relative, require_valid=True,
+        )
+        return record is not None and record.origin_class == "untrusted"
 
     def classifies(self, absolute_path: str | os.PathLike[str]) -> bool:
         """True when the path is a memory file whose writes carry a trust record."""
