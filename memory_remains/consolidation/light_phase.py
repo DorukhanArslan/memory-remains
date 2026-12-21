@@ -83,10 +83,12 @@ def dedupe_dreaming_entries(entries, threshold):
             groups.append({**deepcopy(entry), "sourceEntryKeys": [entry["key"]]})
             continue
         group["sourceEntryKeys"].append(entry["key"])
-        for key in ("recallCount", "totalScore", "maxScore"):
+        # Query history and maxScore describe the first source only.
+        for key in ("recallCount", "totalScore"):
             group[key] = max(group[key], entry[key])
-        for key in ("queryHashes", "userQueryHashes", "conceptTags"):
-            group[key] = list(dict.fromkeys([*group.get(key, []), *entry.get(key, [])]))
+        group["conceptTags"] = list(
+            dict.fromkeys([*group.get("conceptTags", []), *entry.get("conceptTags", [])])
+        )
         group["recallDays"] = sorted(set(group["recallDays"]) | set(entry["recallDays"]))
         if parse_ms(entry["lastRecalledAt"], -math.inf) > parse_ms(
             group["lastRecalledAt"], -math.inf

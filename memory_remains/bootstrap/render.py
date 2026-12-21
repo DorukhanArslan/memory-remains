@@ -136,8 +136,16 @@ def filter_project_files(files: Iterable[_File], active_project_keys: Iterable[s
     for file in files:
         if not isinstance(file.path, str) or not js_trim(file.path):
             continue
-        if file.content and context_file_basename(file.path) in {"memory.md", "user.md"}:
-            file = replace(file, content=filter_curated_project_entries(file.content, active))
+        basename = context_file_basename(file.path)
+        if file.content and basename in {"memory.md", "user.md"}:
+            hidden = frozenset()
+            if basename == "user.md" and not file.personal_user:
+                from memory_remains.curation import _hidden_profile_lines
+
+                hidden = _hidden_profile_lines(file.content)
+            file = replace(file, content=filter_curated_project_entries(
+                file.content, active, hidden_lines=hidden,
+            ))
         shown.append(file)
     return shown
 

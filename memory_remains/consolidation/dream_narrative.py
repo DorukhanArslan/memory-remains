@@ -20,6 +20,7 @@ from memory_remains.consolidation.store import (
 )
 from memory_remains.current_time import _EN_US_MONTHS, resolve_user_timezone, utc_and_local_instants
 
+DEFAULT_NARRATIVE_TIMEOUT_MS = 60_000
 _LOG = logging.getLogger(__name__)
 _START = "<!-- openclaw:dreaming:diary:start -->"
 _END = "<!-- openclaw:dreaming:diary:end -->"
@@ -124,7 +125,8 @@ class DreamNarrative:
     recent_diary: tuple[str, ...] = ()
     model: str | None = None
 
-    def publish(self, workspace, agent_id, complete, now_ms, timezone, dispatch=None):
+    def publish(self, workspace, agent_id, complete, now_ms, timezone, dispatch=None, *,
+                timeout_ms: int = DEFAULT_NARRATIVE_TIMEOUT_MS):
         if not self.snippets:
             return "skipped"
         if complete is None:
@@ -133,7 +135,8 @@ class DreamNarrative:
         write = partial(run_dream_narrative, workspace_dir=workspace, agent_id=agent_id,
                         complete=complete, now_ms=now_ms, timezone=timezone, model=self.model,
                         snippets=self.snippets, themes=self.themes, promotions=self.promotions,
-                        source_entry_keys=self.source_entry_keys, day=self.day, recent_diary=self.recent_diary)
+                        source_entry_keys=self.source_entry_keys, day=self.day, recent_diary=self.recent_diary,
+                        timeout_ms=timeout_ms)
         return dispatch(write) if dispatch else write()
 
 
@@ -162,7 +165,7 @@ def run_dream_narrative(
     *, workspace_dir: Path, agent_id: str | None, complete: Callable[[dict], Mapping[str, Any]],
     model: str | None, snippets: Sequence[str], themes: Sequence[str] = (), source_entry_keys: Sequence[str],
     now_ms: int, timezone: str | None, promotions: Sequence[str] = (), day: str | None = None,
-    recent_diary: Sequence[str] = (),
+    recent_diary: Sequence[str] = (), timeout_ms: int = DEFAULT_NARRATIVE_TIMEOUT_MS,
 ) -> str:
     """Generate and publish a diary entry after the phase releases its workspace lock."""
     if not snippets:
@@ -191,7 +194,7 @@ def run_dream_narrative(
                 lines.append(f"  - {text}")
         lines.append("- Prefer a fresh angle; do not replay the same first-day framing unless newer fragments change it.")
     request = {"agentId": agent_id, "message": "\n".join(lines), "extraSystemPrompt": _SYSTEM_PROMPT,
-               "timeoutMs": 60_000}
+               "timeoutMs": timeout_ms}
     try:
         if model:
             try:
