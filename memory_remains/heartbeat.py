@@ -102,17 +102,11 @@ _DURATION_MULTIPLIERS: dict[str, int] = {
     "d": 86_400_000,
 }
 _MAX_SAFE_INTEGER = 2**53 - 1
+_MAX_DURATION_TOKEN_LENGTH = 100
+_DURATION_SCALE = 10 ** _MAX_DURATION_TOKEN_LENGTH
 # JavaScript \d without the u flag is ASCII only.
 _SINGLE_DURATION_RE = re.compile(r"^([0-9]+(?:\.[0-9]+)?)(ms|s|m|h|d)?\Z")
 _COMPOSITE_DURATION_TOKEN_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)(ms|s|m|h|d)")
-
-
-def _js_round(value: float) -> float:
-    """``Math.round``: halves round toward +Infinity."""
-    if not math.isfinite(value):
-        return value
-    floor = math.floor(value)
-    return float(floor + 1) if value - floor >= 0.5 else float(floor)
 
 
 def _invalid_duration(raw: str, reason: str | None = None) -> ValueError:
@@ -121,20 +115,31 @@ def _invalid_duration(raw: str, reason: str | None = None) -> ValueError:
     return ValueError(f"{prefix} Use values like 500ms, 30s, 5m, 2h, or 1h30m.")
 
 
-def _round_safe_duration_ms(raw: str, value: float) -> int:
-    ms = _js_round(value)
-    if not math.isfinite(ms) or abs(ms) > _MAX_SAFE_INTEGER:
+def _scaled_duration_token(raw: str, value: str, unit: str) -> int:
+    multiplier = _DURATION_MULTIPLIERS.get(unit)
+    if multiplier is None or len(value) + len(unit) > _MAX_DURATION_TOKEN_LENGTH:
         raise _invalid_duration(raw)
-    return int(ms)
+    # The token limit bounds decimal precision. Add all segments at the same
+    # scale so a fraction just below a half cannot round up before summation.
+    whole, _, fraction = value.partition(".")
+    scaled = int(whole + fraction.ljust(_MAX_DURATION_TOKEN_LENGTH, "0"))
+    return scaled * multiplier
+
+
+def _round_safe_duration_ms(raw: str, scaled_ms: int) -> int:
+    ms = (scaled_ms + _DURATION_SCALE // 2) // _DURATION_SCALE
+    if ms > _MAX_SAFE_INTEGER:
+        raise _invalid_duration(raw)
+    return ms
 
 
 def parse_duration_ms(raw: str, *, default_unit: DurationUnit | None = None) -> int:
     """Port of ``parseDurationMs`` (``src/cli/parse-duration.ts``).
 
     Accepts ``500ms``, ``30s``, ``5m``, ``2h``, ``1d``, decimals and composite forms such as
-    ``1h30m``; a bare number uses ``default_unit`` (``ms`` when unset). Raises ``ValueError``
-    with the upstream message on invalid input. Automation task intervals use
-    ``default_unit="m"``.
+    ``1h30m``. Each segment allows up to 100 characters including its unit. A bare
+    number uses ``default_unit`` (``ms`` when unset, ``m`` for automation tasks).
+    Round the exact total once, with halves up. Invalid inputs raise ``ValueError``.
     """
     trimmed = js_trim(raw).lower() if isinstance(raw, str) else ""
     if not trimmed:
@@ -142,25 +147,19 @@ def parse_duration_ms(raw: str, *, default_unit: DurationUnit | None = None) -> 
 
     single = _SINGLE_DURATION_RE.match(trimmed)
     if single:
-        value = float(single.group(1))
-        if not math.isfinite(value) or value < 0:
-            raise _invalid_duration(raw)
         unit = single.group(2) or default_unit or "ms"
-        return _round_safe_duration_ms(raw, value * _DURATION_MULTIPLIERS[unit])
+        return _round_safe_duration_ms(raw, _scaled_duration_token(raw, single.group(1), unit))
 
-    total_ms = 0.0
+    scaled_ms = 0
     consumed = 0
     for match in _COMPOSITE_DURATION_TOKEN_RE.finditer(trimmed):
         if match.start() != consumed:
             raise _invalid_duration(raw, "each composite segment needs a unit")
-        value = float(match.group(1))
-        if not math.isfinite(value) or value < 0:
-            raise _invalid_duration(raw)
-        total_ms += value * _DURATION_MULTIPLIERS[match.group(2)]
+        scaled_ms += _scaled_duration_token(raw, match.group(1), match.group(2))
         consumed += len(match.group(0))
     if consumed != len(trimmed) or consumed == 0:
         raise _invalid_duration(raw)
-    return _round_safe_duration_ms(raw, total_ms)
+    return _round_safe_duration_ms(raw, scaled_ms)
 
 
 def resolve_heartbeat_interval_ms(every: str | None = None) -> int | None:
