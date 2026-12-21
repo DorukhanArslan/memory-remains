@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, cached_property
 import math
 from pathlib import Path
 import re
@@ -52,22 +52,26 @@ class LightDreamingOptions:
             raise ValueError("dedupe_similarity must be a fraction between 0 and 1")
 
 
-@dataclass(frozen=True, slots=True)
-class _PreparedSnippet:
-    tokens: set[str]
-    literal: str | None
+@dataclass(frozen=True)
+class _Snippet:
+    """Skip tokenization for unique paths and literal diary matches."""
 
+    text: str
 
-def _prepare_snippet(text: str) -> _PreparedSnippet:
-    tokens = tokenize(text)
-    # Two empty token sets can represent different punctuation or emoji.
-    return _PreparedSnippet(tokens, None if tokens else js_trim(text).lower())
+    @cached_property
+    def tokens(self) -> set[str]:
+        return tokenize(self.text)
 
+    @cached_property
+    def literal(self) -> str:
+        return js_trim(self.text).lower()
 
-def _similarity(left: _PreparedSnippet, right: _PreparedSnippet) -> float:
-    if not left.tokens and not right.tokens:
-        return float(left.literal == right.literal)
-    return jaccard_similarity(left.tokens, right.tokens)
+    def similarity(self, other: _Snippet) -> float:
+        # Two empty token sets can represent different punctuation or emoji.
+        left, right = self.tokens, other.tokens
+        if not left and not right:
+            return float(self.literal == other.literal)
+        return jaccard_similarity(left, right)
 
 
 def _fresh(entry, signal):
@@ -80,12 +84,12 @@ def _fresh(entry, signal):
 def dedupe_dreaming_entries(entries, threshold):
     """Group similar entries at the same path, preserving the first entry and all source keys."""
     groups = []
-    by_path: dict[str, list[tuple[dict, _PreparedSnippet]]] = {}
+    by_path: dict[str, list[tuple[dict, _Snippet]]] = {}
     for entry in entries:
         candidates = by_path.setdefault(entry["path"], [])
-        prepared = _prepare_snippet(entry["snippet"])
+        prepared = _Snippet(entry["snippet"])
         group = next(
-            (item for item, leader in candidates if _similarity(leader, prepared) >= threshold),
+            (item for item, leader in candidates if leader.similarity(prepared) >= threshold),
             None,
         )
         if group is None:
@@ -115,16 +119,16 @@ def _prioritize_by_diary_coverage(groups: list[dict], diary: list[str]) -> list[
     def normalize(text):
         return js_trim(re.sub(JS_SPACE + "+", " ", text.lower()))
 
-    pages = [(normalize(text), _prepare_snippet(text)) for text in diary]
+    pages = [(normalize(text), _Snippet(text)) for text in diary]
 
     def covered(entry):
         text = entry["snippet"]
         snippet = normalize(text)
         if not snippet:
             return False
-        prepared = _prepare_snippet(text)
+        prepared = _Snippet(text)
         return any(
-            snippet in normalized or _similarity(prepared, page) >= 0.35
+            snippet in normalized or prepared.similarity(page) >= 0.35
             for normalized, page in pages
         )
 

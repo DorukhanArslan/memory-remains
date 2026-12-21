@@ -58,6 +58,14 @@ def test_grouping_prepares_each_input_once_including_tokenless_snippets():
     )
 
 
+def test_grouping_skips_tokenization_for_paths_without_competitors():
+    entries = [_entry(i, "Shared text", f"memory/note-{i}.md") for i in range(12)]
+    with patch.object(light, "tokenize", wraps=light.tokenize) as tokenize:
+        groups = light.dedupe_dreaming_entries(entries, 0)
+    assert groups == [{**entry, "sourceEntryKeys": [entry["key"]]} for entry in entries]
+    tokenize.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("first", "second", "both", "threshold"),
     [
