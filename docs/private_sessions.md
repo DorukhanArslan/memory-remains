@@ -33,6 +33,12 @@ The catalog routes this conversation to process-local SQLite. A second handle in
 
 A flag alone cannot move an ordinary chat to volatile storage or erase its earlier history. Use a private key for catalog writes. If the host changes modes, start a new conversation. Treat a rejected admission as a request to select the correct identity.
 
+## Child session ownership
+
+When supplying trusted catalog rows, keep `childOwnerSessionKeys` current. The SDK treats this list as the host's ownership decision. A parent omitted from the list cannot regain child access through older `spawnedBy`, `parentSessionKey` or `ownerSessionKey` fields. Omit the list for legacy rows that still use those relationships. A scoped grant or a broader visibility policy can independently allow access.
+
+An empty list grants no child access for search, status or send. For transcript history alone, the SDK follows [OpenClaw's protocol v4 compatibility rule](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/src/agents/tools/sessions-access.ts#L367-L381) and checks older relationship fields when the list is empty. To revoke history access too, remove obsolete relationships when publishing an empty list. The SDK checks the transcript ID and any required child relationship again before returning history.
+
 ## Search and maintenance
 
 When search finds archived transcripts, the SDK resolves their identities before checking current conversation visibility and child ownership. If a private destination becomes shared during archive lookup, private recall withholds session hits. With the `configured` corpus, authorized workspace notes can still appear.
