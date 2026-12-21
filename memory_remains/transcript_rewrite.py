@@ -445,7 +445,8 @@ class TranscriptSessionManager:
         return self._append_entry({**self._base("session_info"), "name": cleaned})["id"]
 
     def append_custom_message_entry(
-        self, custom_type: Any, content: Any, display: Any, details: Any = UNDEFINED
+        self, custom_type: Any, content: Any, display: Any, details: Any = UNDEFINED,
+        *, exclude_from_context: Any = UNDEFINED,
     ) -> str:
         return self._append_entry(
             {
@@ -454,6 +455,7 @@ class TranscriptSessionManager:
                 "content": content,
                 "display": display,
                 "details": details,
+                "excludeFromContext": exclude_from_context,
             }
         )["id"]
 
@@ -760,6 +762,7 @@ def _append_branch_entry(
             entry.get("content", UNDEFINED),
             entry.get("display", UNDEFINED),
             entry.get("details", UNDEFINED),
+            exclude_from_context=entry.get("excludeFromContext", UNDEFINED),
         )
     if entry_type == "session_info":
         return session_manager.append_session_info(entry["name"] if entry.get("name") else "")
