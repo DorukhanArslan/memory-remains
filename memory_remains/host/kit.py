@@ -290,6 +290,7 @@ class HostKit:
         self._root = memory.workspace.root
         self._intents = StandingIntentStore(
             workspace_state_dir(self._root) / "standing-intents.sqlite", memory.config.agent_id,
+            runtime_identity=identity,
         )
         # The host's sink for the ``memory.recall.*`` events of recorded searches.
         self._on_event = on_event

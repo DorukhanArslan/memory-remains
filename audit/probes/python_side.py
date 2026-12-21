@@ -95,9 +95,9 @@ def _hybrid(mod, x: dict) -> dict:
     }
 
 
-def _expiry(mod, x: dict) -> dict:
+def _expiry(mod, x: dict, **options) -> dict:
     with tempfile.TemporaryDirectory(prefix="audit-intent-") as tmp:
-        store = mod.StandingIntentStore(Path(tmp) / "intent.sqlite", "audit")
+        store = mod.StandingIntentStore(Path(tmp) / "intent.sqlite", "audit", **options)
         audience = mod.IntentAudience("test", "user")
         try:
             result = store.create(
@@ -117,13 +117,14 @@ def _expiry(mod, x: dict) -> dict:
         return {"expiresAt": result["expiresAt"]}
 
 
-def observe(contract: str, target: str, x: Any) -> Any:
+def observe(contract: str, target: str, x: Any, *, runtime_identity=None) -> Any:
     path, name = target.split("#")
     mod = import_module(path.removesuffix(".py").replace("/", "."))
     if contract == "embedding-order":
         return _embedding_order(x)
+    options = {} if runtime_identity is None else {"runtime_identity": runtime_identity}
     if contract == "intent-expiry":
-        return _expiry(mod, x)
+        return _expiry(mod, x, **options)
     fn = getattr(mod, name)
     match contract:
         case "search-definition":
@@ -133,7 +134,7 @@ def observe(contract: str, target: str, x: Any) -> Any:
         case "recall-prompt":
             return fn(set(x["availableTools"]), citations_mode=x["citationsMode"])
         case "search-unavailable":
-            return fn(x["error"], **_snake(x.get("options", {})))
+            return fn(x["error"], **_snake(x.get("options", {})), **options)
         case "corpus-outcomes":
             return fn([mod.CorpusAttempt(**row) for row in x])
         case "citations":

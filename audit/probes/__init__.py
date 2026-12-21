@@ -123,7 +123,9 @@ def _oracle(root: Path, rows: list[dict]) -> list[dict]:
     return outputs
 
 
-def run(upstream: Path, selected: Iterable[str] | None = None) -> list[dict[str, Any]]:
+def run(
+    upstream: Path, selected: Iterable[str] | None = None, *, openclaw_compat: bool = False
+) -> list[dict[str, Any]]:
     """Run a full or named subset. Errors remain visible for each scheduled input."""
     catalog, fixtures = contracts(), cases()
     wanted = set(catalog if selected is None else selected)
@@ -166,12 +168,18 @@ def run(upstream: Path, selected: Iterable[str] | None = None) -> list[dict[str,
             "status": "UNAVAILABLE" if outcome.get("state") == "UNAVAILABLE" else "ERROR",
             "error": outcome.get("error"),
         }
+        options = {}
+        if openclaw_compat and key in ("search-unavailable", "intent-expiry"):
+            from memory_remains.runtime_identity import OPENCLAW_COMPAT_RUNTIME_IDENTITY
+
+            options["runtime_identity"] = OPENCLAW_COMPAT_RUNTIME_IDENTITY
+            row["runtimeIdentity"] = "OPENCLAW_COMPAT_RUNTIME_IDENTITY"
         if "error" not in outcome:
             try:
                 target = catalog[key]["symbols"]["python"][0]
                 raw = {
                     "upstream": outcome["value"],
-                    "python": observe(key, target, deepcopy(spec["input"])),
+                    "python": observe(key, target, deepcopy(spec["input"]), **options),
                 }
                 json.dumps(raw, allow_nan=False)
                 for side, value in raw.items():

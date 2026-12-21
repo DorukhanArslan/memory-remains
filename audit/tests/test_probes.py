@@ -59,6 +59,50 @@ class ProbeTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertFalse(probes.equal(observed, changed))
 
+    def test_runtime_identity_is_opt_in_and_keeps_full_diagnostics(self):
+        keys = ["intent-expiry", "search-unavailable"]
+        pinned = {
+            "intent-expiry/rollover": {"expiresAt": 1898683200000},
+            "intent-expiry/basic": {"error": "expiresAt must be a future ISO 8601 timestamp"},
+            "search-unavailable/worker": {
+                "results": [],
+                "disabled": True,
+                "unavailable": True,
+                "error": "closed",
+                "warning": "Memory search is unavailable because its storage scope closed.",
+                "action": "Run openclaw plugins reload memory-core, or restart the Gateway, then retry memory_search.",
+            },
+        }
+        worker = pinned["search-unavailable/worker"]
+        worker["debug"] = {k: worker[k] for k in ("warning", "action", "error")}
+        fixtures = {
+            k: {c: v for c, v in probes.cases()[k].items() if f"{k}/{c}" in pinned}
+            for k in keys
+        }
+
+        def oracle(root, inputs):
+            return [{"id": x["id"], "value": pinned[x["id"]]} for x in inputs]
+
+        with (
+            patch.object(probes, "contracts", return_value={k: probes.contracts()[k] for k in keys}),
+            patch.object(probes, "cases", return_value=fixtures),
+            patch.object(probes, "_oracle", side_effect=oracle),
+        ):
+            ordinary = probes.run(self.root)
+            compat = probes.run(self.root, openclaw_compat=True)
+            self.assertEqual(probes.run(self.root), ordinary)
+            self.assertEqual({r["id"] for r in compat}, pinned.keys())
+            self.assertTrue(all(r["status"] == "MISMATCH" for r in ordinary))
+            self.assertTrue(all("runtimeIdentity" not in r for r in ordinary))
+            for row in compat:
+                self.assertEqual(row["runtimeIdentity"], "OPENCLAW_COMPAT_RUNTIME_IDENTITY")
+                self.assertEqual(row["status"], "MATCH")
+                self.assertEqual(row["python"], pinned[row["id"]])
+            worker["debug"]["action"] = "changed guidance"
+            changed = probes.run(self.root, openclaw_compat=True)
+            self.assertEqual([r["id"] for r in changed if r["status"] == "MISMATCH"],
+                             ["search-unavailable/worker"])
+
     def test_known_cases_have_actionable_triage(self):
         known = json.loads((probes.HERE.parent / "baseline/open.json").read_text())
         triage = json.loads((probes.HERE / "triage.json").read_text())
