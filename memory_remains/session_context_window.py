@@ -25,6 +25,10 @@ def _strict_equal(left: Any, right: Any) -> bool:
     return type(left) is type(right) and left == right
 
 
+def _is_excluded_custom_message(entry: Mapping[str, Any]) -> bool:
+    return entry.get("type") == "custom_message" and entry.get("excludeFromContext") is True
+
+
 def _is_pending_result(message: object) -> bool:
     return (
         isinstance(message, Mapping)
@@ -160,6 +164,8 @@ def _iterate_session_context_entries(
         if index == boundary_index or index < first_kept_index:
             continue
         if entry.get("type") not in ("message", "custom_message", "branch_summary"):
+            continue
+        if _is_excluded_custom_message(entry):
             continue
         message = entry.get("message")
         if (

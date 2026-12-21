@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import tzinfo
+from itertools import islice
 import math
 import os
 from pathlib import Path
@@ -470,6 +471,14 @@ def _derive_flush_context_prompt_tokens(usage: Mapping[str, Any]) -> int | float
     return None
 
 
+def _flush_context_eligible(event: Any) -> bool:
+    """Mirror transcriptEventContextEligibility, including top-level custom messages."""
+    if not isinstance(event, Mapping):
+        return True
+    message = event if event.get("type") == "custom_message" else event.get("message")
+    return not (isinstance(message, Mapping) and message.get("excludeFromContext") is True)
+
+
 def _read_flush_transcript_usage(
     events: Sequence[Any]) -> tuple[int | float | None, int | float | None, list[dict[str, Any]]]:
     """Read the latest usable usage anchor, respecting native reset/barrier rules."""
@@ -481,7 +490,9 @@ def _read_flush_transcript_usage(
     active = select_session_transcript_leaf_controlled_path(list(events))
     selected = list(events) if active is None else active
     trailing: list[dict[str, Any]] = []
-    for event in reversed(selected[-_TRANSCRIPT_USAGE_TAIL_MAX_EVENTS:]):
+    # Resolve navigation first. Only context-eligible rows consume the bounded usage tail.
+    eligible = filter(_flush_context_eligible, reversed(selected))
+    for event in islice(eligible, _TRANSCRIPT_USAGE_TAIL_MAX_EVENTS):
         if not isinstance(event, Mapping):
             continue
         raw_message = event.get("message")
@@ -610,7 +621,13 @@ def resolve_memory_flush_runtime_accounting(
         active = select_visible_transcript_events(list(transcript_events))
         try:
             entries = [e for e in active if isinstance(e, Mapping)]
-            messages = list(iterate_session_context_messages(entries))
+            # The projection already omits ordinary excluded messages. A reset can
+            # explicitly retain turns and paired tool results despite that flag.
+            # Count those bodies without changing the stored transcript.
+            messages = [
+                dict(message, excludeFromContext=False) if message.get("excludeFromContext") is True else message
+                for message in iterate_session_context_messages(entries)
+            ]
             derived_prompt = _estimate_flush_context_messages(messages, context_window_tokens, identity)
         except (KeyError, ValueError, TypeError):
             # The native preflight treats an unreadable context as an unknown estimate.
