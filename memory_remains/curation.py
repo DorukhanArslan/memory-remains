@@ -125,7 +125,7 @@ from memory_remains.bootstrap._js import js_trim_end, utf16_len
 from memory_remains.bootstrap.layout import PROACTIVE_PREFERENCES_FILENAME, USER_FILENAME
 from memory_remains.consolidation.markers import contains_promotion_marker
 from memory_remains.flags import FeatureFlags
-from memory_remains.memory_budget import PROMOTION_SECTION_HEADING_RE, parse_memory_blocks
+from memory_remains.memory_budget import PROMOTION_SECTION_HEADING_RE, _parse_memory_blocks
 from memory_remains.memory_flush import SILENT_REPLY_TOKEN
 from memory_remains.memory_paths import UnsafeMemoryPathError
 from memory_remains.memory_write_provenance import MemoryWriteProvenanceObserver
@@ -474,7 +474,9 @@ def _memory_blocks(content: str, lines: list[_Line]) -> list[_Block]:
     """Map ``parse_memory_blocks`` onto line ranges of ``lines``."""
     blocks: list[_Block] = []
     cursor = 0
-    for block in parse_memory_blocks(content):
+    # A handwritten comment prevents automatic compaction without making
+    # the other managed bullets in that section editable.
+    for block in _parse_memory_blocks(content, identity=None, for_curation=True):
         count = block.text.count("\n") + 1
         start, end = cursor, min(cursor + count, len(lines))
         cursor += count
