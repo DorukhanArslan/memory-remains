@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_utf8_encode, truncate_utf16_safe, utf16_len
-from memory_remains.config import MemoryConfig
+from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
 from memory_remains.consolidation.corpus_archive import SESSION_CORPUS_RELATIVE_DIR
 from memory_remains.consolidation.daily_ingestion import (
@@ -549,14 +549,16 @@ def _scan_session_entry(
         if message_hash in seen or (legacy_hash and legacy_seen is not None and legacy_hash in legacy_seen):
             continue
         citation = source.citation or f"{source.agent_id}/{source.session_path}"
+        # The snippet is already bounded. Clipping a trusted citation can
+        # change the session ID or consume the entire message.
+        rendered = f"[{citation}#L{line_number}] {snippet}"
+        if source.citation is None:
+            rendered = truncate_utf16_safe(rendered, SESSION_INGESTION_MAX_SNIPPET_CHARS + 64)
         candidates.append(
             SessionIngestionCandidate(
                 day=day,
                 snippet=snippet,
-                rendered=truncate_utf16_safe(
-                    f"[{citation}#L{line_number}] {snippet}",
-                    SESSION_INGESTION_MAX_SNIPPET_CHARS + 64,
-                ),
+                rendered=rendered,
                 provenance=provenance,
                 content_index=index,
                 hash=message_hash,
@@ -764,6 +766,12 @@ def _same_live_owner(owner: str, candidate: str, origins: MemoryEntryOriginLedge
         return False
 
 
+def live_citation_owner(agent_id: str, origins: MemoryEntryOriginLedger | None) -> str:
+    """Use a stable spelling only where the host confirms the same ledger."""
+    normalized = normalize_ledger_agent_id(agent_id)
+    return normalized if _same_live_owner(agent_id, normalized, origins) else agent_id
+
+
 def _matches_live_owner(
     entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
 ) -> bool:
@@ -862,6 +870,9 @@ def collect_session_ingestion_batches(
     next_seen: dict[str, list[str]] = {scope: list(hashes) for scope, hashes in state.seen_messages.items()}
     sources: list[SessionIngestionSource] = []
     for agent_id in agent_ids:
+        owner = live_citation_owner(agent_id, origins)
+        if not SAFE_AGENT_ID_RE.fullmatch(owner):
+            continue
         known_state_keys: set[str] = set()
         forgotten = (
             {tombstone.session_id for tombstone in origins.list_session_tombstones(agent_id)}
@@ -876,13 +887,13 @@ def collect_session_ingestion_batches(
             # Cite the requesting workspace owner, retaining the host spelling
             # for callbacks and ledger rows after verifying the shared mapping.
             ledger_owner = entry.agent_id
-            if ledger_owner != agent_id:
-                entry = replace(entry, agent_id=agent_id)
+            if ledger_owner != owner:
+                entry = replace(entry, agent_id=owner)
             known_state_keys.add(session_ingestion_state_key_from_corpus(entry))
             source = session_ingestion_source_from_corpus(entry)
             if source is None:
                 continue
-            if ledger_owner != agent_id:
+            if ledger_owner != owner:
                 origin = {**(source.session_origin or {}), "agentId": ledger_owner}
                 source = replace(source, agent_id=ledger_owner, session_origin=origin)
             # Dreaming learns only from the live corpus; retained archives stay for memory_search.
@@ -909,7 +920,7 @@ def collect_session_ingestion_batches(
         if not consistent:
             continue
         for state_key in list(next_files):
-            if state_key.startswith(f"{agent_id}:") and state_key not in known_state_keys:
+            if state_key.startswith(f"{owner}:") and state_key not in known_state_keys:
                 del next_files[state_key]
     from functools import cmp_to_key
 
