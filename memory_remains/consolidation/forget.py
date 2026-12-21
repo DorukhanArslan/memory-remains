@@ -65,6 +65,7 @@ from memory_remains.consolidation.store import (
     read_recall_store,
     recall_store_path,
 )
+from memory_remains.index import publication as index_publication
 from memory_remains.index.identity import (
     INDEX_ARCHIVE_OWNERS_TABLE,
     INDEX_FORGET_PURGES_TABLE,
@@ -72,7 +73,6 @@ from memory_remains.index.identity import (
     INDEX_SOURCES_TABLE,
     INDEX_SYNC_TABLE,
 )
-from memory_remains.index.publication import check_fts_ownership
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     parse_usage_counted_session_id_from_file_name,
@@ -1007,7 +1007,7 @@ def plan_memory_index(
         )
 
     with _index_snapshot(store, db) as db:
-        check_fts_ownership(db)
+        index_publication.check_fts_ownership(db)
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
         # metadata so we never buffer a whole note or decode session transcripts.
@@ -1105,7 +1105,7 @@ def purge_memory_index(
             plan = replan(db)
         purged = bool(plan.chunks or plan.sources or plan.purge_cache)
         if purged:
-            check_fts_ownership(db)
+            index_publication.check_fts_ownership(db)
             for batch in _chunk_id_batches(plan.chunks):
                 marks = ",".join("?" * len(batch))
                 db.execute(f"DELETE FROM chunks WHERE id IN ({marks})", batch)
