@@ -87,10 +87,19 @@ def extract_project_keys_from_curated_entry(text: str) -> CuratedProjectAnnotati
     )
 
 
-def filter_curated_project_entries(content: str, active: set[str]) -> str:
-    """Keep global entries and valid entries for which the host supplies every project key."""
+def filter_curated_project_entries(
+    content: str, active: set[str], *, hidden_lines: frozenset[int] = frozenset(),
+) -> str:
+    """Apply project scope to original entries before omitting any profile lines.
+
+    A status comment can belong to the previous project entry. Dropping that
+    entry first could leave a superseded directive without its marker. Conversely,
+    dropping annotated bullets first could expose their private continuations.
+    """
     if not _PROJECT_OPENER.search(content):
-        return content
+        if not hidden_lines:
+            return content
+        return "\n".join(line for i, line in enumerate(content.split("\n")) if i not in hidden_lines)
     lines = content.split("\n")
     boundaries = [0, *(i for i in range(1, len(lines)) if curated_markdown_entry_kind(lines[i])), len(lines)]
     kept = []
@@ -98,5 +107,5 @@ def filter_curated_project_entries(content: str, active: set[str]) -> str:
         entry = "\n".join(lines[start:end])
         annotations = extract_project_keys_from_curated_entry(entry)
         if annotations.valid and active.issuperset(annotations.keys):
-            kept.append(entry)
+            kept.extend(lines[i] for i in range(start, end) if i not in hidden_lines)
     return "\n".join(kept)
