@@ -458,10 +458,67 @@ def test_scoped_grant_cannot_override_helper_ownership_changed_by_the_callback(t
             assert any(hit["path"].endswith("/ordinary.jsonl") for hit in hits)
 
 
-def test_changed_archive_binding_hides_the_previous_generation_until_reindexed(tmp_path):
+@pytest.mark.parametrize("indexed_owner", [False, True], ids=["pre-owner-table", "published-owner"])
+@pytest.mark.parametrize("replace_bytes", [False, True], ids=["reused", "replaced"])
+@pytest.mark.parametrize("identity,key", [("opaque", RECALL_KEY), (RECALL_ID, ORDINARY)])
+def test_reopening_legacy_archive_cannot_discard_its_recall_owner(tmp_path, identity, key, replace_bytes, indexed_owner):
     catalog, workspace, store = _setup(tmp_path)
     _session(catalog, ORDINARY, "ordinary", FACT)
-    archive = _archive(catalog, "shared", "former", RECALL_KEY)
+    worker = "agent:main:worker"
+    _session(catalog, worker, "opaque", FACT)
+    archive = _archive(catalog, "bounded", identity, key)
+    hidden = "sessions/main/" + archive.name
+    control = "sessions/main/ordinary.jsonl"
+    _legacy(store, [("sessions", hidden, 1, True), ("sessions", control, 1, False)],
+            archive_owner=identity if indexed_owner else None)
+    if replace_bytes:
+        archive.write_text(json.dumps(_event(FACT)) + "\n", encoding="utf-8")
+    content = archive.read_bytes()
+    original = catalog.snapshot()
+    writer = MemorySessionCatalog(catalog.path, store_path=catalog.store_path)
+    with pytest.raises(ValueError, match="Active Memory"):
+        writer.record_archive(archive.name, "new", session_key=worker, path=archive)
+    assert catalog.snapshot() == original
+    assert archive.read_bytes() == content
+    reopened = MemorySessionCatalog(catalog.path, store_path=catalog.store_path)
+    with Memory.from_workspace(workspace.root, config=store.config, session_catalog=reopened,
+                               initialize=False, reindex=False) as memory:
+        for fresh in (False, True):
+            if fresh:
+                memory.store.reindex(memory.workspace)
+            rows = memory.store.search("cobalt", sources={"sessions"})
+            assert not memory.store.search_path_candidates(hidden, limit=1)
+            assert control in {row.path for row in rows}
+            assert all(row.path != hidden and PROMPT not in row.snippet for row in rows)
+            hits = memory.search("cobalt", corpus="sessions", agent_session_key=ORDINARY)["results"]
+            assert control in {row["path"] for row in hits}
+            assert all(row["path"] != hidden and PROMPT not in row["snippet"] for row in hits)
+
+
+def test_archive_recall_owner_protection_is_per_agent_and_name(tmp_path):
+    catalog, workspace, store = _setup(tmp_path)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    archive = _archive(catalog, "prior", "opaque", ORDINARY)
+    catalog.record_archive(archive.name, "opaque", session_key=RECALL_KEY)
+    catalog.record_archive(archive.name, "opaque", session_key=RECALL_KEY, path=archive)
+    with pytest.raises(ValueError, match="Active Memory"):
+        catalog.record_archive(archive.name, "opaque")
+    with pytest.raises(ValueError, match="Active Memory"):
+        catalog.record_archive(archive.name, "opaque", session_key=ORDINARY, path=tmp_path / archive.name)
+    peer = MemorySessionCatalog(catalog.path, agent_id="other", store_path=tmp_path / "other/sessions.json")
+    peer.record_archive(archive.name, "peer")
+    assert peer.archive_session_ids() == {archive.name: "peer"}
+    replacement = _archive(catalog, "replacement", "opaque", ORDINARY, FACT)
+    store.reindex(workspace)
+    rows = store.search("cobalt")
+    assert any(row.path.endswith("/" + replacement.name) for row in rows)
+    assert all(PROMPT not in row.snippet for row in rows)
+
+
+def test_changed_ordinary_archive_binding_hides_the_previous_generation_until_reindexed(tmp_path):
+    catalog, workspace, store = _setup(tmp_path)
+    _session(catalog, ORDINARY, "ordinary", FACT)
+    archive = _archive(catalog, "shared", "former", "agent:main:legacy")
     path = "sessions/main/" + archive.name
     _legacy(store, [("sessions", path, 1, True)], archive_owner="former")
     archive.write_text(json.dumps(_event(FACT)) + "\n", encoding="utf-8")
