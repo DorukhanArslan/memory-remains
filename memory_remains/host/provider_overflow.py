@@ -524,6 +524,12 @@ class ProviderTurnExecutor:
             )
             decision = decide_provider_overflow_recovery(**args)
             if decision.should_compact:
+                # Only the provider's actual rejection carries an overflow
+                # permit. A predicted budget issue still uses the ordinary gate.
+                if source is None and turn._before_overflow_compaction is not None:
+                    checkpoint = turn._before_overflow_compaction
+                    turn._before_overflow_compaction = None
+                    await checkpoint(branch.read())
                 attempts = decision.next_overflow_compaction_attempts
                 self._emit("compaction-attempt", {"attempt": attempts})
                 ok, reason = await self._compact(
