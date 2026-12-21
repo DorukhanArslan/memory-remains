@@ -60,6 +60,7 @@ def curated_markdown_entry_kind(line: str) -> str | None:
 
 def attach_memory_headings(
     chunks: list[MemoryChunk], source_text: str, target_tokens: int,
+    *, hidden_lines: frozenset[int] = frozenset(),
 ) -> list[MemoryChunk]:
     """Keep complete, unannotated headings with their body in the December index."""
     source_lines = source_text.replace("\r\n", "\n").split("\n")
@@ -68,6 +69,11 @@ def attach_memory_headings(
     pending: MemoryChunk | None = None
     for chunk in chunks:
         previous = pending if pending and chunk.end_line > pending.end_line else None
+        if previous and hidden_lines and any(
+            i in hidden_lines for i in range(previous.end_line, chunk.start_line - 1)
+        ):
+            # Merging across a hidden directive would include it in a raw citation read.
+            previous = None
         first = max(chunk.start_line, previous.end_line + 1) if previous else chunk.start_line
         # The raw chunker's overlap may start partway through a previous heading.
         following = chunk.text.split("\n")[first - chunk.start_line:]
@@ -109,6 +115,7 @@ def chunk_markdown(
     target_tokens: int = 400,
     overlap_tokens: int = 80,
     per_entry: bool = False,
+    hidden_lines: frozenset[int] = frozenset(),
 ) -> list[MemoryChunk]:
     # Python can spell one UTF-16 pair as either an astral character or two
     # literal surrogate code points. Join valid pairs before code-point walks,
@@ -178,14 +185,18 @@ def chunk_markdown(
             if per_entry
             else None
         )
-        if entry_kind:
+        if entry_kind or index in hidden_lines:
             if current:
                 flush()
             finish_entry(line_no - 1)
             current = []
             current_chars = 0
-            entry_start = line_no if entry_kind == "entry" else None
+            entry_start = line_no if entry_kind == "entry" and index not in hidden_lines else None
             entry_first_chunk = len(raw)
+            if index in hidden_lines:
+                # Preserve the original numbering. No overlap or annotation
+                # span may carry history into an adjacent visible chunk.
+                continue
         if len(line) == 0:
             append_segment("", line_no, 0)
             continue
