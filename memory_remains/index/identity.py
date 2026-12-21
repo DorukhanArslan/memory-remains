@@ -284,7 +284,7 @@ def _content_scope_identity_state(
 def resolve_memory_index_identity_state(
     *,
     meta: object,
-    provider: Mapping[str, str] | None,
+    provider: Mapping[str, Any] | None,
     provider_key: str | None = None,
     provider_aliases: Sequence[Mapping[str, Any]] = (),
     provider_key_known: bool | None = None,
@@ -401,7 +401,15 @@ def resolve_memory_index_identity_state(
     content = _content_scope_identity_state(meta, **content_scope)
     if content["status"] != "valid":
         return content
-    if vector_ready and has_indexed_chunks is not False and _falsy(_get(meta, "vectorDims")):
+    # A provider can start honoring a width setting without changing its key.
+    # Wait for the selected provider to be known before comparing declarations.
+    declared = _get(provider, "dimensions")
+    published = _get(meta, "vectorDims")
+    if (has_indexed_chunks is not False and provider_key_known is not False
+            and declared is not UNDEFINED and published is not UNDEFINED
+            and not _strict_equal(declared, published)):
+        return _configured_mismatch("vector_dims", "index vector dimensions changed")
+    if vector_ready and has_indexed_chunks is not False and _falsy(published):
         return _configured_mismatch("vector_dims", "index vector dimensions are missing")
     return {"status": "valid"}
 
