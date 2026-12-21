@@ -87,24 +87,24 @@ def test_invalid_details_cannot_skip_or_claim_a_valid_neighbor(tmp_path, damage)
 
 
 @pytest.mark.parametrize("scope", ["channel", "conversation", "anywhere"])
-@pytest.mark.parametrize("keyword", ["calendar", "会议"])
+@pytest.mark.parametrize("keyword", ["calendar", "\u4f1a\u8bae"])
 def test_shared_reminder_keeps_the_creator_and_only_one_recipient_claims_it(tmp_path, scope, keyword):
     store = StandingIntentStore(tmp_path / "intents.sqlite", "main")
-    creator = IntentAudience("Chat", "İpek", "room")
+    creator = IntentAudience("Chat", "\u0130pek", "room")
     recipient = IntentAudience("other", "alice", "another room", "alternate") if scope == "anywhere" else BOB
     saved = store.create(
         {**PARAMS, "triggerKeywords": [keyword], "senderScope": "anyone", "scope": scope}, creator, "old", NOW,
     )
     # JSON formatting and Unicode escape choices do not change the identity.
-    _amend(store, saved["id"], creator='["chat","default","İpek"]')
+    _amend(store, saved["id"], creator='["chat","default","\u0130pek"]')
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: store.match(keyword, recipient, NOW + 1), range(2)))
     fired, = [match for result in results for match in result]
-    assert fired["id"] == saved["id"] and fired["creatorSender"] == "İpek"
+    assert fired["id"] == saved["id"] and fired["creatorSender"] == "\u0130pek"
     assert fired["status"] == "done" and fired["fireCount"] == 1
 
 
-@pytest.mark.parametrize("keyword", ["calendar", "会议"])
+@pytest.mark.parametrize("keyword", ["calendar", "\u4f1a\u8bae"])
 def test_reopened_host_omits_unknown_creator_and_preserves_the_budget(tmp_path, keyword):
     session = SessionState.new(session_key="agent:main:chat:direct:alice", session_id="local")
     with HostKit.open(tmp_path, now_ms=lambda: NOW) as kit:
