@@ -17,12 +17,12 @@ NOTE = "memory/2026-04-04.md"
 
 
 def test_german_stopword_and_astral_glossary_boundaries():
-    assert derive_concept_tags(NOTE, "kv𐐀 𐐀kv s3𐐀 𐐀s3 Ich der die und mit the and") == [
-        "kv𐐨", "𐐨kv", "s3𐐨", "𐐨s3",
+    assert derive_concept_tags(NOTE, "kv\U00010400 \U00010400kv s3\U00010400 \U00010400s3 Ich der die und mit the and") == [
+        "kv\U00010428", "\U00010428kv", "s3\U00010428", "\U00010428s3",
     ]
 
 
-@pytest.mark.parametrize("word", ["Ich", "ich", "ICH", "ＩＣＨ", "𝐈𝐜𝐡"])
+@pytest.mark.parametrize("word", ["Ich", "ich", "ICH", "\uff29\uff23\uff28", "\U0001d408\U0001d41c\U0001d421"])
 def test_only_the_standalone_normalized_pronoun_is_ignored(word):
     text = f"{word} Ichthyologie Teppich Zeichen"
     assert derive_concept_tags(NOTE, text) == ["ichthyologie", "teppich", "zeichen"]
@@ -45,7 +45,7 @@ def test_hidden_tags_never_spend_the_visible_budget():
         ("<!-- glacier --><!-- S3 -->cedar<!-- qmd -->", "cedar"),
         ("<!-- disabled <!-- old -->harbor -->", "harbor -->"),
         ("<!-- OLD -->harbor <!-- incomplete", "harbor <!-- incomplete"),
-        ("<!-- 路由器 -->网关<!-- 백업 -->", "网关"),
+        ("<!-- \u8def\u7531\u5668 -->\u7f51\u5173<!-- \ubc31\uc5c5 -->", "\u7f51\u5173"),
         ("<!-- --> <!-- -->", ""),
         ("<!--never closed", "<!--never closed"),
         ("-->harbor", "-->harbor"),
