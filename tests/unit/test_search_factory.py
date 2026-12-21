@@ -46,7 +46,7 @@ def test_argument_preparation_copies_aliases_and_keeps_invalid_camel_values():
     assert params == original
 
 
-def test_json_envelope_preserves_complete_details_and_native_pretty_text():
+def test_json_envelope_preserves_complete_details_and_native_compact_text():
     payload = {"results": [{"path": "memory/世界.md", "score": 0.75}],
                "debug": {"untouched": [True, None, "🌱"]}}
     result = serialize_search_tool_result(payload)
