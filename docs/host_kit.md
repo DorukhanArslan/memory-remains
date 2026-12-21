@@ -90,6 +90,8 @@ In a filename query that combines ASCII words with Unicode substrings, repeated 
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
 
+With `context_injection="continuation-skip"`, a full bootstrap turn can let later turns skip workspace context. If any selected file has an `unreadable_reason`, the SDK withholds the new completion marker so a later turn can retry. This applies even when the [diagnostic](usage.md#diagnose-missing-bootstrap-instructions) falls outside the prompt budget. Missing files and files excluded by the host or session policy do not block completion. Previously saved completion markers remain in effect.
+
 ## Trust after explicit recall
 
 `HostSessionRunner` carries file trust into later writes on the same turn. If `memory_get` reads a quarantined file, or `memory_search` returns a tracked file hit with untrusted provenance, subsequent tracked writes inherit that status. A later miss cannot clear it. The next user turn starts with its own trust state. Both tools keep their usual result format.

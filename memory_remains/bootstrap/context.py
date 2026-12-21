@@ -84,7 +84,8 @@ class WorkspaceContext:
     ``truncation_notice`` follow ``bootstrap-budget.ts``. ``bootstrap_text``
     holds ``## Bootstrap Pending`` and ``## Bootstrap Context Notice`` when
     they apply. ``record_completed_bootstrap_turn`` asks the host to remember a
-    full bootstrap turn for ``context_injection="continuation-skip"``.
+    full bootstrap turn for ``context_injection="continuation-skip"``. A read
+    failure in a selected file leaves the turn eligible for a retry.
     ``migration_findings`` are the doctor findings of
     :func:`~memory_remains.bootstrap.tools_md.tools_md_migration_findings` (upstream
     ``collectToolsMdMigrationFindings``) for a leftover TOOLS.md, which the layout no
@@ -323,7 +324,11 @@ def build_workspace_context(
         bootstrap_mode=bootstrap_mode,
         bootstrap_status=status,
         injection_skipped=decision.skip_injection,
-        record_completed_bootstrap_turn=decision.record_completed_bootstrap_turn,
+        # A diagnostic can fall beyond the prompt budget. Check all selected files.
+        record_completed_bootstrap_turn=(
+            decision.record_completed_bootstrap_turn
+            and all(file.unreadable_reason is None for file in bootstrap_files)
+        ),
         workspace_notes=notes,
         migration_findings=(
             ()
