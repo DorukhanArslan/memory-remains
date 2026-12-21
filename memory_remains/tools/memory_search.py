@@ -160,6 +160,7 @@ MEMORY_SEARCH_PROVIDER_ERROR_WARNING = (
 MEMORY_SEARCH_PROVIDER_ERROR_ACTION = (
     "Check embedding provider configuration and retry memory_search."
 )
+_STORAGE_CLOSED_CODE = "SQLITE_READONLY_WORKER_SCOPE_CLOSED"
 MEMORY_SEARCH_SESSION_MIGRATION_CODE = "SESSION_CANONICAL_KEY_MIGRATION_REQUIRED"
 MEMORY_SEARCH_SESSION_MIGRATION_WARNING = (
     "Memory search is unavailable because the session catalog requires canonical-key migration."
@@ -204,13 +205,11 @@ def build_memory_search_unavailable_result(
     code: str | None = None,
     runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
 ) -> dict:
-    """``buildMemorySearchUnavailableResult`` (tools.shared.ts:92-150).
+    """``buildMemorySearchUnavailableResult`` (tools.shared.ts).
 
-    The warning/action pair is picked from the lower-cased reason (quota,
-    missing SQLite runtime, anything else) unless overridden. The SQLite pair
-    and the deadline action name the runtime, so they come from ``runtime_identity``.
-    ``deadline`` is the deadline owner's provenance, never read from the message: a
-    provider error can read exactly like this tool's timeout.
+    Trusted storage codes take precedence over provider and SQLite message
+    heuristics. A message alone cannot establish a closed worker scope or a
+    deadline. The host may override the warning and action independently.
     """
     reason = js_trim(error if error is not None else MEMORY_SEARCH_UNAVAILABLE_REASON)
     reason = reason or MEMORY_SEARCH_UNAVAILABLE_REASON
@@ -220,6 +219,8 @@ def build_memory_search_unavailable_result(
     if warning is None:
         if code == MEMORY_SEARCH_SESSION_MIGRATION_CODE:
             warning = "Memory search is unavailable because the session catalog requires session-key migration."
+        elif code == _STORAGE_CLOSED_CODE:
+            warning = "Memory search is unavailable because its storage scope closed."
         elif is_quota_error:
             warning = MEMORY_SEARCH_QUOTA_WARNING
         elif is_missing_sqlite:
@@ -231,6 +232,8 @@ def build_memory_search_unavailable_result(
     if action is None:
         if code == MEMORY_SEARCH_SESSION_MIGRATION_CODE:
             action = runtime_identity.memory_search_session_migration_action
+        elif code == _STORAGE_CLOSED_CODE:
+            action = runtime_identity.memory_search_storage_closed_action
         elif is_quota_error:
             action = MEMORY_SEARCH_QUOTA_ACTION
         elif is_missing_sqlite:
@@ -240,12 +243,6 @@ def build_memory_search_unavailable_result(
                 runtime_identity.december_memory_search_deadline_action_for_agent.format(agent_id=agent_id)
                 if agent_id else "Retry memory_search. If memory-corpus timeouts persist, inspect "
                 "this agent's memory index before rebuilding it."
-            )
-        elif deadline:
-            action = (
-                runtime_identity.memory_search_deadline_action_for_agent.format(agent_id=agent_id)
-                if agent_id
-                else runtime_identity.memory_search_deadline_action
             )
         else:
             action = MEMORY_SEARCH_PROVIDER_ERROR_ACTION
