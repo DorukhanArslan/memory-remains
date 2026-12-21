@@ -15,6 +15,7 @@ from memory_remains.index.publication import (
 )
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.index.vector import cosine_similarity, decode_memory_embedding, sqlite_vec_scorer
+from memory_remains.workspace import MemoryWorkspace
 
 
 @pytest.mark.parametrize("a,b,expected", [
@@ -43,6 +44,38 @@ def test_derived_embedding_decoding_keeps_corrupt_rows_inert(raw, expected):
 ])
 def test_indexed_score_matches_the_sqlite_vec_distance_at_the_cutoff(raw):
     assert sqlite_vec_scorer([1, 0])(raw) == 0.7999999970197678
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["variable", "fixed"])
+@pytest.mark.parametrize("binary", [False, True], ids=["json", "binary"])
+@pytest.mark.parametrize("query,document,expected", [
+    (1, 1e300, 0),      # Binary64 squared norm overflows, but its cosine is finite.
+    (1, -1e40, -1),     # The coordinate overflows only in float32.
+    (1e40, 1, 1),
+    (1e20, 1e20, 1),    # The dot product and both squared norms overflow in float32.
+    (1, 1e-32, 1),      # Nonzero vector whose float32 squared norm underflows.
+    (1e-32, -1, -1),
+    (0, 1e300, 0),
+    (1e300, 0, 0),
+    (1, 1e20, 0),       # sqlite-vec returns a valid distance of 1. Keep it.
+    (1e300, 1e300, math.nan),  # Neither path can score this pair.
+])
+def test_indexed_score_uses_cpu_only_for_undefined_distances(
+    query, document, expected, binary, strict,
+):
+    raw = struct.pack("<d", document) if binary else json.dumps([document])
+    score = sqlite_vec_scorer([query], strict_dimensions=strict)(raw)
+    if math.isnan(expected):
+        assert math.isnan(score)
+    else:
+        assert score == expected
+
+
+def test_cpu_retry_uses_the_same_query_snapshot_as_the_indexed_score():
+    query = [1, 0]
+    score = sqlite_vec_scorer(query, strict_dimensions=True)
+    query[0] = -1
+    assert score("[1, 0]") == score("[1e40, 0]") == 1
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -243,6 +276,50 @@ class FixtureProvider:
 
     def embed_documents(self, texts):
         return [[1.0, 0.0] for _ in texts]
+
+
+def make_vector_pair(tmp_path, *, declared=False):
+    provider = FixtureProvider()
+    provider.query = [1, 0]
+    if declared:
+        provider.output_dimensions = 2
+    store = make_store(tmp_path, provider=provider)
+    root = store.config.workspace_dir
+    (root / "MEMORY.md").write_text("- First sample.\n- Second sample.\n", encoding="utf-8")
+    store.reindex(MemoryWorkspace(root))
+    return store, provider
+
+
+@pytest.mark.parametrize("declared", [False, True])
+@pytest.mark.parametrize("binary", [False, True])
+def test_extreme_finite_rows_remain_rankable_after_reopen(tmp_path, declared, binary):
+    store, provider = make_vector_pair(tmp_path, declared=declared)
+    raw = struct.pack("<dd", 1e300, 0) if binary else "[1e300, 0]"
+    with store.connect() as db:
+        db.execute("UPDATE chunks SET embedding=? WHERE start_line=1", (raw,))
+        db.execute("UPDATE chunks SET embedding='[-1, 0]' WHERE start_line=2")
+    revision = store.index_revision()
+    for reader in (store, SQLiteMemoryStore(store.config, provider)):
+        direct = reader.search_vector_candidates(provider.query, limit=2)
+        public = reader.search("query", max_results=2, min_score=-2)
+        for hits in (direct, public):
+            assert [(r.start_line, r.vector_score) for r in hits] == [(1, 0), (2, -1)]
+        assert [r.start_line for r in reader.search("query", max_results=1, min_score=0)] == [1]
+        assert reader.index_revision() == revision
+
+
+def test_public_search_retains_indexed_threshold_and_tie_policy(tmp_path):
+    store, provider = make_vector_pair(tmp_path)
+    with store.connect() as db:
+        db.execute("UPDATE chunks SET embedding='[4, 3]' WHERE start_line=1")
+        db.execute("UPDATE chunks SET embedding='[4.00000001, 3]' WHERE start_line=2")
+    direct = store.search_vector_candidates(provider.query, limit=2)
+    assert [r.start_line for r in direct] == [2, 1]
+    assert direct[0].vector_score > direct[1].vector_score == 0.8
+    cutoff = 0.7999999970197678
+    hits = store.search("query", max_results=2, min_score=cutoff)
+    assert [(r.start_line, r.vector_score) for r in hits] == [(1, cutoff), (2, cutoff)]
+    assert store.search("query", max_results=2, min_score=0.8) == []
 
 
 def test_public_search_uses_filtered_candidates_but_retains_its_own_zero_and_tie_policies(tmp_path):
