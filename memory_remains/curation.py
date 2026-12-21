@@ -42,8 +42,9 @@ Safety rules shared by every operation:
   each file's read, check and replace run under a per-file lock
   (``memory_remains.workspace.workspace_file_lock``), so parallel
   tool calls (a host thread pool) are serialized and no edit is lost.
-  The per-file lock is released before ``after_write`` runs. Writers
-  in other processes are not locked out, only caught by the re-read check.
+  An advisory workspace lock excludes overlapping curated edits across
+  processes. Both locks are released before ``after_write`` runs. External
+  writers must coordinate with the SDK across the last check and rename.
 - A dispatched rename can fail with an uncertain or committed publication. The
   production exception and curated-tool error retain ``publication`` so the
   host can inspect the file before retrying. These failures do not run the
@@ -92,7 +93,8 @@ import os
 import re
 import stat
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -914,6 +916,43 @@ _dispatch_write_provenance: ContextVar[tuple[object, MemoryWriteProvenanceObserv
 )
 
 
+@contextmanager
+def _curation_workspace_lock(root: Path) -> Iterator[os.stat_result]:
+    """Keep the same lock across renames and first publication of a missing note."""
+    if not root.is_dir():
+        raise CurationError("workspace root does not exist")
+    try:
+        import fcntl
+    except ImportError:
+        # Use the SDK's portable workspace lock where directory flock is unavailable.
+        from memory_remains.consolidation.store import memory_workspace_lock
+
+        with memory_workspace_lock(root):
+            yield root.lstat()
+        return
+
+    # A directory survives replacement of its children and needs no lock file.
+    # Refuse contention so a nested host callback cannot deadlock this editor.
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(root, flags)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise CurationConflictError("Another curated edit is in progress. Read the file again and retry.") from exc
+        yield os.fstat(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def _file_generation(path: Path) -> tuple[int, ...] | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_nlink
+
+
 class MemoryCurator:
     """Curated writes for one workspace root.
 
@@ -1211,8 +1250,16 @@ class MemoryCurator:
         require_existing: bool = False,
     ) -> CurationResult:
         self._require(operation, name, memory_flush=memory_flush)
-        with workspace_file_lock(self.root, name):
+        with workspace_file_lock(self.root, name), _curation_workspace_lock(self.root) as directory:
+            path = self.root / name
+            generation = _file_generation(path)
+
+            def verify() -> None:
+                if not os.path.samestat(directory, self.root.lstat()) or _file_generation(path) != generation:
+                    raise CurationConflictError(f"{name} changed during the write; read it again")
+
             before = self._read_target(name)
+            verify()
             if before is None and require_existing:
                 raise CurationError(f"{name} does not exist")
             updated, action = edit(before or "")
@@ -1220,7 +1267,7 @@ class MemoryCurator:
             if updated == (before or ""):
                 return CurationResult(operation, name, "unchanged", False, chars)
             self._check_caps(name, before, updated)
-            self._write_target(name, before, updated)
+            self._write_target(name, before, updated, verify)
         return self._run_after_write(CurationResult(operation, name, action, True, chars))
 
     def _run_after_write(self, result: CurationResult) -> CurationResult:
@@ -1261,7 +1308,7 @@ class MemoryCurator:
             raise CurationError(f"{name} has more than one hard link")
         if info.st_size > MAX_WORKSPACE_BOOTSTRAP_FILE_BYTES:
             raise CurationError(f"{name} is larger than {MAX_WORKSPACE_BOOTSTRAP_FILE_BYTES} bytes")
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
         try:
             opened = os.fstat(fd)
             if (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino):
@@ -1334,20 +1381,25 @@ class MemoryCurator:
         stats = build_bootstrap_injection_stats(files, injected.files)
         return [stat_.name for stat_ in stats if stat_.truncated]
 
-    def _write_target(self, name: str, before: str | None, content: str) -> None:
+    def _write_target(
+        self, name: str, before: str | None, content: str, verify: Callable[[], None],
+    ) -> None:
         path = self.root / name
 
-        def assert_admitted_preimage() -> None:
-            # Retain curation's stricter source admission immediately before
-            # publication; the generic owner does not grant broader write paths.
-            if self._read_target(name) != before:
-                raise CurationConflictError(f"{name} changed during the write; read it again")
+        def read_preimage() -> bytes:
+            # Reread the admitted name through the curator, including the check
+            # after EOF. The opened handle can still refer to a displaced note.
+            verify()
+            current = self._read_target(name)
+            verify()
+            return (current or "").encode("utf-8")
 
         def commit() -> None:
+            verify()
             commit_memory_content(path, content=content, expected_content=before or "",
                                   expected_hash=hash_memory_content(before or ""), temp_prefix=f".{name}",
                                   conflict_message=f"{name} changed during the write; read it again",
-                                  before_publish=assert_admitted_preimage)
+                                  before_publish=verify, read_preimage=read_preimage)
 
         try:
             observer = self._current_write_provenance()
