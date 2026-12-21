@@ -16,14 +16,18 @@ from typing import Any, Literal
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_utf8_encode, truncate_utf16_safe, utf16_len
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
-from memory_remains.consolidation.corpus_archive import SESSION_CORPUS_RELATIVE_DIR
+from memory_remains.consolidation.corpus_archive import SESSION_CORPUS_RELATIVE_DIR, read_archive_snapshot
 from memory_remains.consolidation.daily_ingestion import (
     calculate_lookback_cutoff_ms,
     is_day_within_lookback,
     normalize_memory_day,
 )
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger, normalize_ledger_agent_id
-from memory_remains.consolidation.recall import contains_transcript_turn, record_short_term_recalls
+from memory_remains.consolidation.recall import (
+    contains_transcript_turn,
+    normalize_memory_path,
+    record_short_term_recalls,
+)
 from memory_remains.consolidation.session_backfill import _contains_nested_turn
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
@@ -34,7 +38,7 @@ from memory_remains.session_entry import (
     matches_session_entry_prefix_hash,
     parse_jsonl_records,
 )
-from memory_remains.consolidation.store import memory_workspace_lock
+from memory_remains.consolidation.store import memory_workspace_lock, read_store_entries, recall_store_path
 
 SESSION_INGESTION_STATE_RELATIVE_PATH = Path("memory") / ".dreams" / "session-ingestion.json"
 SESSION_INGESTION_SCORE = 0.58
@@ -697,17 +701,54 @@ def append_session_corpus_lines(
     *, workspace_dir: str | Path, day: str, lines: Sequence[SessionIngestionCandidate]
 ) -> list[dict[str, Any]]:
     """``appendSessionCorpusLines``: add the day's rendered lines, return their search-result rows."""
-    lines = [
-        line for line in lines
-        if not _contains_nested_turn(line.snippet) and not _contains_nested_turn(line.rendered, rendered=True)
-    ]
-    if not lines:
-        return []
-    relative = f"{SESSION_CORPUS_RELATIVE_DIR}/{day}.txt"
-    absolute = Path(workspace_dir) / SESSION_CORPUS_RELATIVE_DIR / f"{day}.txt"
-    content = "".join(f"{entry.rendered}\n" for entry in lines)
-    existing_lines = append_session_corpus_text(absolute, content, workspace_dir=workspace_dir)
-    return _session_corpus_results(relative, existing_lines, lines)
+    batches = _append_session_corpus_batches(Path(workspace_dir), {day: lines})
+    return batches[0].results if batches else []
+
+
+def _append_session_corpus_batches(
+    root: Path, by_day: Mapping[str, Sequence[SessionIngestionCandidate]]
+) -> list[SessionIngestionBatch]:
+    ready = {}
+    for day in sorted(by_day):
+        lines = [
+            line for line in by_day[day]
+            if not _contains_nested_turn(line.snippet) and not _contains_nested_turn(line.rendered, rendered=True)
+        ]
+        if lines:
+            ready[day] = lines
+
+    # Forget may unlink a day but cannot delete an independently owned claim.
+    # Check every date before appending any. An archive receipt retires only
+    # the exact observations that belonged to the previous corpus generation.
+    missing = set()
+    for day in ready:
+        path = Path(SESSION_CORPUS_RELATIVE_DIR) / f"{day}.txt"
+        try:
+            if (root / path).lstat().st_size:
+                continue
+        except FileNotFoundError:
+            pass
+        missing.add(path)
+    if missing:
+        document, archive = read_archive_snapshot(
+            recall_store_path(root), lambda path: read_store_entries(path, "recall")
+        )
+        entries = document["entries"]
+        archived = archive.matching_keys(entries) if archive else set()
+        for key, row in entries.items():
+            path = row.get("path") if isinstance(row, dict) else None
+            if key not in archived and isinstance(path, str) and Path(normalize_memory_path(path)) in missing:
+                from memory_remains.atomic_publication import MemoryWriteConflictError
+
+                raise MemoryWriteConflictError("An existing claim still cites the missing session corpus")
+
+    batches = []
+    for day, lines in ready.items():
+        relative = f"{SESSION_CORPUS_RELATIVE_DIR}/{day}.txt"
+        content = "".join(f"{entry.rendered}\n" for entry in lines)
+        first = append_session_corpus_text(root / relative, content, workspace_dir=root)
+        batches.append(SessionIngestionBatch(day, _session_corpus_results(relative, first, lines)))
+    return batches
 
 
 def _session_corpus_results(
@@ -970,7 +1011,6 @@ def collect_session_ingestion_batches(
                 next_seen.get(source.scope, []), [candidate.hash for candidate in scan.candidates]
             )
             remaining -= len(scan.candidates)
-    batches: list[SessionIngestionBatch] = []
     # The recorder rechecks tombstones after this step. Protect the earlier
     # corpus append too, without holding ledger locks across host callbacks.
     guard = (
@@ -985,13 +1025,11 @@ def collect_session_ingestion_batches(
                     next_seen[source.scope] = state.seen_messages[source.scope]
                 else:
                     next_seen.pop(source.scope, None)
-        for day in sorted(batch_by_day):
-            day_lines = [line for line in batch_by_day[day] if _live_session_key(line) not in blocked]
-            if not day_lines:
-                continue
-            results = append_session_corpus_lines(workspace_dir=workspace_dir, day=day, lines=day_lines)
-            if results:
-                batches.append(SessionIngestionBatch(day, results))
+        batches = _append_session_corpus_batches(
+            Path(workspace_dir),
+            {day: [line for line in lines if _live_session_key(line) not in blocked]
+             for day, lines in batch_by_day.items()},
+        )
     next_state = SessionIngestionState(next_files, trim_tracked_session_scopes(next_seen))
     return SessionIngestionCollection(
         batches, next_state, json.dumps(next_state.to_json()) != json.dumps(state.to_json())
