@@ -565,12 +565,13 @@ class SQLiteMemoryStore:
         if sources and "sessions" not in sources:
             return result
         helpers = ActiveMemoryRecallSources(normalize_session_agent_id(self.config.agent_id))
-        # A memory-only publication has no session owner to consult. Even
-        # without metadata a recall-shaped path remains ineligible.
-        if self._recall_source_reader is not None and db.execute(
-            f"SELECT 1 FROM {INDEX_SOURCES_TABLE} WHERE source='sessions' "
-            "UNION ALL SELECT 1 FROM chunks WHERE source='sessions' LIMIT 1"
-        ).fetchone():
+        if self._recall_source_reader is not None:
+            # Empty transcripts retain source and path rows, but every hit
+            # requires a chunk. Skip the catalog in this case and exclude
+            # sessions explicitly even on a caller's autocommit connection.
+            if not db.execute("SELECT 1 FROM chunks WHERE source='sessions' LIMIT 1").fetchone():
+                result.and_sql += " AND c.source <> 'sessions'"
+                return result
             helpers = self._recall_source_reader()
         # A recorded owner can survive the loss of its catalog entry. If
         # the binding changed, wait for a refresh of that archive. Unregistered

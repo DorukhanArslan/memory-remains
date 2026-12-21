@@ -254,6 +254,51 @@ def test_session_generation_owns_metadata_across_same_id_updates_and_migration(t
     assert {("sessions", hit["path"]) for hit in hits} == visible
 
 
+@pytest.mark.parametrize("mode", ["keyword", "vector", "hybrid"])
+def test_empty_transcript_preserves_file_results_without_catalog_access(tmp_path, monkeypatch, mode):
+    provider = _Provider() if mode != "keyword" else None
+    catalog, _, store = _setup(tmp_path, provider, text=mode != "vector")
+    empty_path = "sessions/main/cobalt.jsonl"
+    note = "memory/cobalt.md"
+    _legacy(store, [("sessions", empty_path, 0, False), ("memory", note, 1, False)])
+    with store.connect() as db:
+        assert db.execute(
+            f"SELECT chunk_count FROM {INDEX_SOURCES_TABLE} WHERE source='sessions'"
+        ).fetchall() == [(0,)]
+        assert db.execute("SELECT path FROM paths_fts WHERE source='sessions'").fetchall() == [(empty_path,)]
+
+    def unavailable():
+        pytest.fail("An empty transcript does not require a catalog lookup")
+
+    monkeypatch.setattr(catalog, "_connect", unavailable)
+    assert _paths(store.search("cobalt")) == {("memory", note)}
+    assert _paths(store.search_path_candidates("cobalt", limit=1)) == {("memory", note)}
+    assert not store.search_path_candidates(empty_path, limit=1, sources={"sessions"})
+    if provider:
+        assert _paths(store.search_vector_candidates([1, 0], limit=1)) == {("memory", note)}
+
+
+def test_autocommit_path_read_cannot_admit_new_prompt_after_empty_snapshot(tmp_path, monkeypatch):
+    catalog, _, store = _setup(tmp_path)
+    _session(catalog, RECALL_KEY, "worker")
+    path = "sessions/main/worker.jsonl"
+    _legacy(store, [("sessions", path, 0, False)])
+    query = store._query_path_hits
+    published = []
+
+    def publish_then_read(db, *args, **kwargs):
+        assert not db.in_transaction
+        _legacy(store, [("sessions", path, 1, True)])
+        published.append(store.index_revision())
+        return query(db, *args, **kwargs)
+
+    monkeypatch.setattr(store, "_query_path_hits", publish_then_read)
+    with store.connect() as db:
+        assert not store.search_path_candidates(path, limit=1, db=db)
+        assert db.execute("SELECT path FROM chunks").fetchall() == [(path,)]
+    assert published == [store.index_revision()]
+
+
 def test_identity_read_errors_do_not_admit_old_prompt_or_break_memory_only(tmp_path, monkeypatch):
     catalog, _, store = _setup(tmp_path)
     _session(catalog, RECALL_KEY, "worker")
