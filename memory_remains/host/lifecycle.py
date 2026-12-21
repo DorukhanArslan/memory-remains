@@ -12,6 +12,7 @@ from contextlib import ExitStack, nullcontext
 from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from functools import partial
 import json
 import inspect
 import os
@@ -270,6 +271,7 @@ class HostTurn:
         self._runner = runner
         self.turn_id = turn_id
         self._publication_turn_id = publication_turn_id or turn_id
+        self._before_overflow_compaction: Callable[[Mapping[str, Any]], Awaitable[SessionState]] | None = None
         self.session = session
         self.context = context
         self.flush_request = flush
@@ -1456,30 +1458,43 @@ class HostSessionRunner:
                        for event in continuation["events"]):
                     raise RuntimeError("This request was already admitted; no model turn was repeated")
             from memory_remains.host.provider_overflow import ProviderTurnExecutor
+            overflow_checkpoint = None
             if isinstance(execute, ProviderTurnExecutor) and not (prompt_owner is not None and prompt_owner.skip_submission):
                 if prompt_owner is None:
                     prompt_owner = self._prepare_model_prompt(user["content"], RuntimePromptInput(), context, turn_id)
-                async def checkpoint_before_compaction(snapshot):
+                async def checkpoint_before_compaction(snapshot, *, recovery=False):
                     nonlocal state, auxiliary, flush_outcome
                     self._assert_maintenance_current()
+                    if recovery:
+                        # A provider rejection arrives after admission. Its user
+                        # message is already in the snapshot and in the catalog.
+                        if turn is None or not accepted:
+                            raise RuntimeError("Overflow recovery requires an admitted turn")
+                        if _memory_publication(turn._receipts, None) == "uncertain":
+                            raise RuntimeError("Reconcile the foreground write before compacting")
+                        state = capture.state = turn.session
                     # A required checkpoint runs under the foreground owner, even
                     # when the host schedules ordinary post-turn work in the background.
                     try:
                         state = await self._run_flush(state, result=None, messages=snapshot["context"]["messages"],
                             continuation=snapshot, trust=trust, turn_id=turn_id, execute_flush=execute_flush,
-                            context_window_tokens=(context_window_tokens if context_window_tokens is not None
+                            context_window_tokens=(context_window_tokens if recovery and context_window_tokens is not None
                                                    else execute.context_window_tokens),
-                            recovery_context_token_budget=execute.context_window_tokens, capture=capture,
+                            recovery_context_token_budget=execute.context_window_tokens if recovery else None, capture=capture,
                             receipts=receipts, failures=failures, usage_applied=True,
-                            prompt_for_estimate=user["content"], runtime_admission=auxiliary)
+                            prompt_for_estimate="" if recovery else user["content"],
+                            runtime_admission=None if recovery else auxiliary)
                     finally:
                         state = capture.state
                         flush_outcome = capture.flush
+                        if recovery:
+                            turn.session = state
+                            self._active_turn = turn
                         if self._intent_turn_id == turn_id:
-                            # Commit the private write and its cycle independently of the pending user.
+                            # Commit the private write and its cycle before summarization.
                             self._persist(state, needs_index=True, turn_id=turn_id,
                                 pending_memory_publication=_pending_publication(receipts, turn_id, self.kit),
-                                index_scope="memory", expected_pending_turn_id=turn_id)
+                                index_scope="transcript" if recovery else "memory", expected_pending_turn_id=turn_id)
                             current = self.catalog.get_session_entry(state.session_key)
                             auxiliary = current[_STATE]
                             self._intent_turn_id = None
@@ -1490,11 +1505,15 @@ class HostSessionRunner:
                         raise RuntimeError("Reconcile the checkpoint write before compacting")
                     return state
 
+                allow_checkpoint = execute_flush is not None and not interrupted
+                if allow_checkpoint:
+                    overflow_checkpoint = partial(checkpoint_before_compaction, recovery=True)
+
                 preflight, checkpoints = await execute.prepare_admission(
                     self, state, turn_id, user["content"], prompt_owner.system_prompt, queued_history=queued_history,
                     offered_tools=prompt_owner.tools,
                     # An interrupted write retains custody until the new user is admitted atomically.
-                    before_compaction=checkpoint_before_compaction if execute_flush is not None and not interrupted else None,
+                    before_compaction=checkpoint_before_compaction if allow_checkpoint else None,
                 )
                 if preflight.skip_prompt_submission:
                     prior = self.catalog.read_continuation(state.session_id, session_key=state.session_key)
@@ -1588,12 +1607,14 @@ class HostSessionRunner:
                 projection_messages=projection_messages, model_prompt=prompt_owner,
                 context_window_tokens=context_window_tokens, responses=responses, dated_daily_notes=dated_daily_notes,
                 intent_audience=intent_audience)
+            turn._before_overflow_compaction = overflow_checkpoint
             self._active_turn = turn
             phase = "model"
             try:
                 result = _model_result(None if skip else await execute(turn))
                 capture.payloads = result.payloads
             finally:
+                turn._before_overflow_compaction = None
                 await turn._close_and_join()
                 appends.extend(turn._appends)
                 receipts.extend(deepcopy(turn._receipts))

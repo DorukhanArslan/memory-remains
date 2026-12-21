@@ -25,10 +25,10 @@ from memory_remains.session_catalog import MemorySessionCatalog
     "suppressed", "suppressed-concurrent", "suppressed-guarded", "suppressed-guarded-write",
     "suppressed-guarded-conflict",
     "recovery-flush-first", "recovery-cancel-before-write", "recovery-cancel-after-write",
-    "recovery-summary-failure", "recovery-replaced", "recovery-same-cycle",
+    "recovery-summary-failure", "recovery-replaced", "recovery-same-cycle", "recovery-predicted",
 ])
 def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_path, mode):
-    under_threshold = mode.startswith("recovery-")
+    low_usage = mode.startswith("recovery-")
     mode = mode.removeprefix("recovery-")
 
     async def exercise():
@@ -43,9 +43,9 @@ def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_
         key, sid = seed["sessionKey"], seed["sessionId"]
         db, workspace = tmp_path / "catalog.sqlite", tmp_path / "workspace"
         catalog = MemorySessionCatalog(db, clock_ms=lambda: clock)
-        if under_threshold:
-            # The replayed provider checkpoint puts the assembled window over
-            # budget while the latest usage plus pending input is below the gate.
+        if low_usage:
+            # Force the same compaction precheck with one fresh token.
+            # The ordinary byte/token gates still govern predicted pressure.
             entry = catalog.get_session_entry(key)
             entry.update(totalTokens=1, totalTokensFresh=True, totalTokensVersion=2)
             if mode == "same-cycle":
@@ -76,7 +76,7 @@ def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_
                 flags=FeatureFlags(vector_search=False),
             ),
             seed_bootstrap=False,
-            flush_config={"softThresholdTokens": 0} if under_threshold else None,
+            flush_config={"softThresholdTokens": 0 if mode == "predicted" else 1000} if low_usage else None,
             interrupted_publication="openclaw" if guarded else "require-acknowledgment",
             now_ms=lambda: clock,
         )
@@ -116,7 +116,7 @@ def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_
                 )
             return "Reviewed the earlier messages."
 
-        repetitions = 1700 if under_threshold else 1800
+        repetitions = 1700 if low_usage else 1800
         foreground = {"role": "user", "content": "Continue with the orchard. " * (5400 if mode == "oversized-input" else repetitions)}
         if mode == "internal-restart":
             foreground["provenance"] = {
@@ -128,8 +128,8 @@ def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_
                             "summary-failure", "suppressed-guarded-write"}
 
         async def flush(turn):
-            if under_threshold:
-                assert turn.flush_request.reason == "recovery"
+            if low_usage:
+                assert turn.flush_request.reason == "token_threshold"
             checkpoints.append(turn.flush_request.target)
             if mode in {"cancel-after-write", "summary-failure", "suppressed-guarded-write"}:
                 args = {"path": turn.flush_request.target, "content": "Birch uses port 8421.\n"}
@@ -149,7 +149,7 @@ def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_
         operation = asyncio.create_task(runner.run_turn(
             foreground,
             execute=ProviderTurnExecutor(model, 16_000, provider, summarize, keep_recent_tokens=512, observe=observe),
-            execute_flush=flush if under_threshold or mode in checkpoint_modes else None,
+            execute_flush=flush if low_usage or mode in checkpoint_modes else None,
             request_id="new-foreground",
             prompt_context=None if mode == "direct" else RuntimePromptInput(
                 history_replay=HistoryReplayContext(model), suppress_next_user_message_persistence=suppressed,
@@ -173,7 +173,7 @@ def test_queued_checkpoint_recovery_publishes_with_the_foreground_admission(tmp_
             assert not reopened["instanceEntry"].get("sdkHostLifecycle", {}).get("pendingMemoryPublication")
             return
         outcome = await operation
-        if mode in {"replaced", "same-cycle"}:
+        if mode in {"replaced", "same-cycle", "predicted"}:
             assert not checkpoints and not list((workspace / "memory").glob("*.md"))
             if mode == "replaced":
                 assert not requests and not summaries and outcome.failures
