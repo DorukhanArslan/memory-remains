@@ -50,6 +50,7 @@ from memory_remains.consolidation.origins import (
     normalize_ledger_agent_id,
     read_owned_session_tombstones,
 )
+from memory_remains.consolidation.recall import normalize_memory_path
 from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
@@ -486,6 +487,31 @@ def _list_item_column(line: str) -> int | None:
 def _retain_lines(lines: list[str], indices: list[int]) -> str:
     # split("\n") leaves CR on its line. Keep its LF even when removing an unterminated last row.
     return "".join(lines[i] + ("\n" if i + 1 < len(lines) else "") for i in indices)
+
+
+def _retain_corpus_lines(
+    lines: list[str], retained: list[int], cited_through: int
+) -> tuple[str, dict[int, str]]:
+    """Preserve one-based corpus ranges without changing claim keys, signals or lineage."""
+    if not cited_through:
+        return _retain_lines(lines, retained), {}
+    parts = []
+    replacements = {}
+    previous = -1
+    for index in chain(retained, (len(lines),)):
+        # Leave an empty row through the last inclusive citation, including an
+        # unterminated selected tail. Otherwise the next append could inherit it.
+        stop = min(index, cited_through)
+        if previous + 1 < stop:
+            separators = "".join(
+                "\r\n" if lines[i].endswith("\r") else "\n" for i in range(previous + 1, stop)
+            )
+            replacements[index] = separators
+            parts.append(separators)
+        if index < len(lines):
+            parts.append(lines[index] + ("\n" if index + 1 < len(lines) else ""))
+        previous = index
+    return "".join(parts), replacements
 
 
 def _retain_markdown(
@@ -1335,6 +1361,33 @@ def _forget_workspace_memory(
     refusals: list[str] = []
     corpus_dir = workspace / SESSION_CORPUS_RELATIVE_DIR
 
+    recall_path = recall_store_path(workspace)
+    recall_store = read_recall_store(recall_path, now_ms, for_update=True)
+    short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
+
+    def reference_text(value: dict[str, Any]) -> str:
+        return f"{value.get('path')}\n{value.get('snippet')}"
+
+    cited_through: dict[str, int] = {}
+    retained_short_term = []
+    removed_short_term_keys: set[str] = set()
+    for key, value in short_term_entries:
+        if (
+            key not in entry_keys
+            and value.get("key") not in entry_keys
+            and not references_session(reference_text(value), agent_id, session_ids)
+        ):
+            retained_short_term.append((key, value))
+            path = value.get("path")
+            start, end = value.get("startLine"), value.get("endLine")
+            if isinstance(path, str) and type(start) is type(end) is int and 0 < start <= end:
+                relative = Path(normalize_memory_path(path)).as_posix()
+                cited_through[relative] = max(cited_through.get(relative, 0), end)
+        else:
+            removed_short_term_keys.add(key)
+            if isinstance(value.get("key"), str):
+                removed_short_term_keys.add(value["key"])
+
     byte_ranges: list[dict[str, Any]] = []
     corpus_rewrites: list[_Rewrite] = []
     corpus_snippets: set[str] = set()
@@ -1373,11 +1426,13 @@ def _forget_workspace_memory(
                 indexed_snippets.add(indexed)
         if len(retained) != len(lines):
             removed_corpus_lines += len(lines) - len(retained)
-            rewritten = _retain_lines(lines, retained)
             relative = absolute.relative_to(workspace).as_posix()
+            rewritten, separators = _retain_corpus_lines(
+                lines, retained, cited_through.get(relative, 0)
+            )
             remove = not js_trim(rewritten)
             _RangeRecorder(byte_ranges, relative).record(
-                lines, retained, {}, remove_file=remove
+                lines, retained, {} if remove else separators, remove_file=remove
             )
             corpus_rewrites.append(_Rewrite(absolute, relative, rewritten, remove, content))
 
@@ -1426,9 +1481,6 @@ def _forget_workspace_memory(
             removed_memory_lines += scrubbed.removed_lines
 
     now_iso = iso_ms(now_ms)
-    recall_path = recall_store_path(workspace)
-    recall_store = read_recall_store(recall_path, now_ms, for_update=True)
-    short_term_entries = [(key, value) for key, value in recall_store["entries"].items() if isinstance(value, dict)]
     phase_signals = read_phase_signal_store(phase_signal_store_path(workspace), now_ms, for_update=True)
     ingestion_state = read_session_ingestion_state(workspace)
     provenance_records = (
@@ -1444,22 +1496,6 @@ def _forget_workspace_memory(
         ):
             curated_writes[relative_path] = {"relativePath": relative_path, "observedAt": record.observed_at}
 
-    def reference_text(value: dict[str, Any]) -> str:
-        return f"{value.get('path')}\n{value.get('snippet')}"
-
-    retained_short_term = []
-    removed_short_term_keys: set[str] = set()
-    for key, value in short_term_entries:
-        if (
-            key not in entry_keys
-            and value.get("key") not in entry_keys
-            and not references_session(reference_text(value), agent_id, session_ids)
-        ):
-            retained_short_term.append((key, value))
-        else:
-            removed_short_term_keys.add(key)
-            if isinstance(value.get("key"), str):
-                removed_short_term_keys.add(value["key"])
     removed_phase_signal_keys = [
         key
         for key in phase_signals["entries"]

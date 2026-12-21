@@ -100,7 +100,7 @@ The backup reader lists only JSON objects. An object without a text `content` fi
 
 Duplicate object keys make a backup ambiguous and raise `MemoryWriteConflictError` even in a preview. Repair the duplicate keys before retrying. Forget skips unreadable backups, and the backup writer refuses to replace them. If another writer changes the backup after it was read, Forget or the writer raises `MemoryWriteConflictError`. Earlier cleanup steps may already have completed. Review a fresh preview before retrying.
 
-`replacementBytes` counts any bytes inserted to keep adjacent Markdown code intact. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
+`replacementBytes` counts bytes inserted to keep adjacent Markdown code intact or preserve a later corpus citation. Forget removes selected text and preserves line breaks through the last line cited by surviving recall entries. If that range includes a removed final line without a newline, an empty line keeps a later append outside the range. Zero means deletion only. `removeFile: true` means the entire corpus file will be removed. Consult `preview.artifacts` for index and other store changes, and check `preview.refusals` before proceeding.
 
 Use `preview.to_json(include_byte_ranges=True)` for a `byteRanges` array. The default JSON stays compatible with OpenClaw. The ranges omit excerpts, but paths may be sensitive. Keep the report private. A dry run leaves the workspace unchanged. Applying the request plans again, so repeat the preview if the workspace changes before approval.
 
