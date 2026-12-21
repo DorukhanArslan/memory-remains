@@ -41,6 +41,7 @@ from memory_remains.index.embedding_cache import (
     ensure_embedding_cache_schema,
     is_valid_memory_embedding,
     load_memory_embedding_cache,
+    reject_retired_memory_index,
     upsert_memory_embedding_cache,
     validate_memory_embedding_batch,
 )
@@ -102,6 +103,7 @@ from memory_remains.index.publication import (
     PreparedChunk,
     PreparedIndexRevision,
     PreparedSource,
+    check_fts_ownership,
     ensure_publication_schema,
     missing_metadata_sources,
     read_published_rows,
@@ -113,6 +115,7 @@ from memory_remains.index.preparation import (
     resolve_chunk_provenance,
     strip_memory_annotation_carriers,
 )
+from memory_remains.index.source_schema import check_source_schema
 from memory_remains.index.temporal_decay import (
     TemporalDecayConfig,
     apply_temporal_decay_to_hybrid_results,
@@ -508,7 +511,22 @@ class SQLiteMemoryStore:
                 self._flush_lock.notify_all()
 
     def _init_schema(self) -> None:
-        with self.connect() as db:
+        path = self.path.resolve()
+        if path.is_file():
+            # Closing the last writable connection could checkpoint a retired
+            # index even on refusal. Read any outstanding frames first.
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as reader:
+                reader.execute("BEGIN")
+                reject_retired_memory_index(reader)
+                check_fts_ownership(reader, initializing=True)
+                check_source_schema(reader, allow_missing=True)
+        with closing(self.connect()) as db, db:
+            # The cache checks the host layout before the first schema write.
+            # Keep that decision and all initialization under one writer lock.
+            db.execute("BEGIN IMMEDIATE")
+            check_fts_ownership(db, initializing=True)
+            check_source_schema(db, allow_missing=True)
+            ensure_embedding_cache_schema(db)
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS chunks (
@@ -535,7 +553,6 @@ class SQLiteMemoryStore:
                 f"CREATE TABLE IF NOT EXISTS {MEMORY_INDEX_META_TABLE} "
                 "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
             )
-            ensure_embedding_cache_schema(db)
             # Source state is private to this Python schema. An empty source
             # still gets a row so later deletion/reopen decisions are sound.
             db.execute(
@@ -1166,6 +1183,7 @@ class SQLiteMemoryStore:
                 if (previous_workspace != workspace_root or agent is None
                         or agent[0] != normalize_session_agent_id(self.config.agent_id)):
                     raise MemoryIndexRequiresFullReindexError("This index has a different or unknown owner.")
+            check_source_schema(db)
             previous_source_rows = db.execute(
                 f"SELECT source, path, hash, chunk_count, mtime, size FROM {INDEX_SOURCES_TABLE}"
             ).fetchall()
@@ -1329,6 +1347,8 @@ class SQLiteMemoryStore:
                             (snapshots[key].hash, snapshots[key].mtime, snapshots[key].size)}
 
         def refresh_source_metadata(db):
+            if metadata_updates:
+                check_source_schema(db)
             for key in metadata_updates:
                 entry = snapshots[key]
                 updated = db.execute(

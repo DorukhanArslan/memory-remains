@@ -72,6 +72,8 @@ from memory_remains.consolidation.store import (
     read_store_entries,
     recall_store_path,
 )
+from memory_remains.index import publication as index_publication
+from memory_remains.index.source_schema import check_source_schema
 from memory_remains.index.identity import (
     INDEX_ARCHIVE_OWNERS_TABLE,
     INDEX_FORGET_PURGES_TABLE,
@@ -1172,17 +1174,19 @@ def plan_memory_index(
         )
 
     with _index_snapshot(store, db) as db:
+        index_publication.check_fts_ownership(db)
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
         # metadata so we never buffer a whole note or fetch session chunk text.
         completed, pending, removed = _read_purges(db, prior_receipts)
         changed = set(changed_paths)
         removed.update(removed_paths)
+        has_sources = check_source_schema(db, allow_missing=True)
         # A reader may have already published the cleaned files on reopen.
         # Check each source separately. A matching hash only overrides the
         # pending path, never a new change or a direct match for the target.
         clean: set[tuple[str, str]] = set()
-        if pending and _index_table_exists(db, INDEX_SOURCES_TABLE):
+        if pending and has_sources:
             lookup = (
                 f"SELECT source FROM {INDEX_SOURCES_TABLE} "
                 "WHERE source IN ('memory', 'sessions') AND path=? AND hash=?"
@@ -1265,17 +1269,20 @@ def purge_memory_index(
         # Own the write lock before clearing derived state and fencing its
         # next publisher. Older external stores need neither private table.
         db.execute("BEGIN IMMEDIATE")
+        has_sources = check_source_schema(db, allow_missing=True)
         if replan is not None:
             plan = replan(db)
+            has_sources = check_source_schema(db, allow_missing=not has_sources)
         purged = bool(plan.chunks or plan.sources or plan.purge_cache)
         if purged:
+            index_publication.check_fts_ownership(db)
             for batch in _chunk_id_batches(plan.chunks):
                 marks = ",".join("?" * len(batch))
                 db.execute(f"DELETE FROM chunks WHERE id IN ({marks})", batch)
                 db.execute(f"DELETE FROM chunks_fts WHERE id IN ({marks})", batch)
             for path, source in plan.sources:
                 db.execute("DELETE FROM paths_fts WHERE path = ? AND source = ?", (path, source))
-            if _index_table_exists(db, INDEX_SOURCES_TABLE):
+            if has_sources:
                 affected = {*plan.sources, *((path, source) for _id, path, source in plan.chunks)}
                 for path, source in affected:
                     db.execute(
