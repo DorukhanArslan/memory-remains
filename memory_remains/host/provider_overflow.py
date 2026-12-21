@@ -140,7 +140,7 @@ class _QueuedAdmissionRecovery:
         self.checkpoints.extend(additions)
 
 
-def _truncate(session, budget, max_chars, *, protect_trailing=False):
+def _truncate(session, budget, max_chars, *, preserve_sent=False, protect_trailing=False):
     snapshot = session.read()
     manager = TranscriptSessionManager.from_active_branch(snapshot["visibleEvents"])
     before = {e["id"] for e in manager.get_persisted_entries() if "id" in e}
@@ -151,6 +151,7 @@ def _truncate(session, budget, max_chars, *, protect_trailing=False):
         aggregate_budget_chars=aggregate,
         min_keep_chars=RECOVERY_MIN_KEEP_CHARS,
         protect_trailing_tool_results=protect_trailing,
+        preserve_sent_tool_results=preserve_sent,
     )
     rewritten = rewrite_transcript_entries_in_session_manager(
         session_manager=manager,
@@ -484,7 +485,9 @@ class ProviderTurnExecutor:
                     attempt=self._attempt(turn.session),
                     request=error.request,
                     pre_prompt_message_count=guard.last_seen_length or 0,
-                    truncate_tool_results=lambda window, cap: _truncate(branch, window, cap),
+                    truncate_tool_results=lambda window, cap: _truncate(
+                        branch, window, cap, preserve_sent=True
+                    ),
                 )
                 if recovered.preflight_recovery.handled:
                     guard.last_seen_length = len(turn.model_request()["messages"])
@@ -547,7 +550,8 @@ class ProviderTurnExecutor:
                 had_potential_side_effects=any(r.get("memoryMutationOwner") for r in turn._receipts),
             )
             potential = estimate_tool_result_reduction_potential(
-                messages=turn.messages, context_window_tokens=budget, max_chars_override=max_chars
+                messages=turn.messages, context_window_tokens=budget, max_chars_override=max_chars,
+                preserve_sent_tool_results=source is not None,
             )
             args["has_oversized_tool_results"] = (
                 potential.oversized_count > 0 or potential.aggregate_reducible_chars > 0
@@ -578,7 +582,9 @@ class ProviderTurnExecutor:
             retry = decision.should_retry
             if decision.should_truncate_tool_results:
                 trimmed = _truncate(
-                    branch, budget, max_chars, protect_trailing=decision.protect_trailing_tool_results
+                    branch, budget, max_chars,
+                    preserve_sent=source is not None,
+                    protect_trailing=source is None and decision.protect_trailing_tool_results,
                 )
                 truncated = True
                 self._emit("truncation", {"count": trimmed.truncated_count})
