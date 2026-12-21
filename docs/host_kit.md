@@ -40,6 +40,8 @@ If your application already stores history, replace `call_my_llm` in the [HostKi
 | Flush | `record.flush` | Run the requested maintenance turn. Pass its result or error to `complete()`. |
 | Reset | `kit.on_new_session()` | Save the returned session state. An incognito reset returns `saved=None` and writes no session note. |
 
+Complete a flush with the latest state of the session that requested it. The session ID and catalog key must still match. Short keys and their fully qualified forms are equivalent within the workspace agent. If the state belongs to another session, `complete()` raises `ValueError` and leaves the request open. Retry completion with the correct state without repeating writes that already succeeded.
+
 See the [LangGraph guide](integrations/langgraph.md) or the [streaming example](../examples/live_streaming.py) for other model loops.
 
 ## Report unavailable transcript usage
