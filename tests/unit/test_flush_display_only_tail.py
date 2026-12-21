@@ -6,12 +6,18 @@ import pytest
 
 from memory_remains.config import MemoryConfig
 from memory_remains.flags import FeatureFlags
+from memory_remains.flush_token_estimation import estimate_flush_messages_tokens
 from memory_remains.host import HostKit, SessionState
 from memory_remains.memory_flush import (
     build_memory_flush_plan,
     resolve_memory_flush_runtime_accounting,
 )
 from memory_remains.session_catalog import MemorySessionCatalog
+from memory_remains.session_context import (
+    iterate_session_context_messages,
+    project_session_entry_message,
+)
+from memory_remains.session_context_window import iterate_session_context_entries
 
 NOW = 1_790_375_400_000
 WINDOW = 100_000
@@ -139,3 +145,82 @@ def test_excluded_first_kept_entry_does_not_discard_retained_context():
         "tokensBefore": 9, "timestamp": "2026-09-01T00:00:00Z", "firstKeptEntryId": "status",
     }
     assert account([first, kept, summary]).decision.total_tokens == 3
+
+
+@pytest.mark.parametrize("display", [False, True])
+def test_excluded_custom_entry_is_not_projected_or_validated(display):
+    event = activity("custom_message", display=display)
+    assert project_session_entry_message(event) is None
+    # A display-only receipt need not carry a model-message timestamp.
+    del event["timestamp"]
+    assert project_session_entry_message(event) is None
+
+
+@pytest.mark.parametrize("flag", [{}, {"excludeFromContext": False}, {"excludeFromContext": None},
+                                  {"excludeFromContext": 1}, {"excludeFromContext": "true"}])
+def test_visible_custom_entry_requires_no_display_permission(flag):
+    event = activity("custom_message", display=False)
+    del event["excludeFromContext"]
+    event.update(flag)
+    projected = project_session_entry_message(event)
+    assert projected["content"] == "completed"
+    assert list(iterate_session_context_messages([event])) == [projected]
+    assert account([event]).decision.total_tokens == 3
+
+
+def test_hidden_custom_boundary_is_resolved_without_hydrating_its_body():
+    hidden = activity("custom_message", id="first", parentId=None)
+    kept = dict(message("user", "next"), id="kept", parentId="first")
+    summary = {
+        "type": "compaction", "id": "summary", "parentId": "kept",
+        "firstKeptEntryId": "first", "summary": "short", "tokensBefore": 9,
+        "timestamp": "2026-09-01T00:00:00Z",
+    }
+    entries = [hidden, kept, summary]
+    assert [(row["id"], scope) for row, scope in iterate_session_context_entries(entries)] == [
+        ("summary", "current"), ("kept", "retained"),
+    ]
+    reads = []
+
+    def hydrate(row):
+        reads.append(row["id"])
+        return row
+
+    context = list(iterate_session_context_messages(entries, read_entry=hydrate))
+    assert reads == ["summary", "kept"]
+    assert [m["role"] for m in context] == ["compactionSummary", "user"]
+    assert context[-1] == kept["message"]
+
+
+def test_custom_exclusion_discovered_during_hydration_is_respected():
+    stub = activity("custom_message", excludeFromContext=False)
+    hidden = dict(stub, excludeFromContext=True)
+    assert list(iterate_session_context_messages([stub], read_entry=lambda row: hidden)) == []
+
+
+@pytest.mark.parametrize("excluded", [True, False], ids=["excluded", "visible"])
+def test_large_custom_entry_agrees_with_model_continuation_and_flush(tmp_path, excluded):
+    path = tmp_path / "sessions.sqlite"
+    catalog = MemorySessionCatalog(path, clock_ms=lambda: NOW)
+    key, sid = "agent:main:main", "s1"
+    catalog.upsert_session(key, {"sessionId": sid})
+    custom = activity("custom_message", excludeFromContext=excluded)
+    custom["content"] = "x" * 320_000
+    events = [message("user", "next"), custom]
+    before = deepcopy(events)
+    catalog.append_events(sid, events, session_key=key)
+    reopened = MemorySessionCatalog(path, clock_ms=lambda: NOW)
+    snapshot = reopened.read_continuation(sid, session_key=key)
+    assert events == before == snapshot["events"] == snapshot["visibleEvents"]
+    context, model = snapshot["context"]["messages"], snapshot["llmMessages"]
+    assert [row["role"] for row in context] == (["user"] if excluded else ["user", "custom"])
+    assert model[0] == events[0]["message"]
+    assert len(model) == (1 if excluded else 2)
+    if not excluded:
+        assert model[1]["role"] == "user"
+        assert model[1]["content"] == [{"type": "text", "text": custom["content"]}]
+    result = account(snapshot["visibleEvents"])
+    assert result.decision.total_tokens == estimate_flush_messages_tokens(model)
+    assert result.decision.total_tokens == (1 if excluded else 80_001)
+    assert result.decision.should_flush is (not excluded)
+    assert reopened.read_continuation(sid, session_key=key) == snapshot
