@@ -149,7 +149,7 @@ def execute_memory_get_tool(
     agent_session_key: str | None = None,
     sandboxed: bool | None = None,
     execution: MemoryToolDeadlineContext | None = None,
-    on_memory_read: Callable[[Path], None] | None = None,
+    prepare_memory_read: Callable[[Path], Callable[[], None] | None] | None = None,
 ) -> dict:
     """Run ``memory_get`` on raw tool-call params (the model's arguments).
 
@@ -171,7 +171,7 @@ def execute_memory_get_tool(
         agent_session_key=agent_session_key,
         sandboxed=sandboxed,
         execution=execution,
-        on_memory_read=on_memory_read,
+        prepare_memory_read=prepare_memory_read,
     )
 
 
@@ -269,7 +269,7 @@ def memory_get(
     agent_session_key: str | None = None,
     sandboxed: bool | None = None,
     execution: MemoryToolDeadlineContext | None = None,
-    on_memory_read: Callable[[Path], None] | None = None,
+    prepare_memory_read: Callable[[Path], Callable[[], None] | None] | None = None,
 ) -> dict:
     """The tool body (``createMemoryGetTool`` + ``memory-read-tool.ts``).
 
@@ -277,31 +277,39 @@ def memory_get(
     ``code``); ``corpus=wiki`` and ``corpus=all`` add the per-corpus ``corpora``
     metadata. Wiki and combined reads share one absolute 30 s deadline; the
     built-in-only read follows the native unguarded file-reader path.
-    The trusted ``on_memory_read`` callback receives the admitted canonical file
-    only when a successful primary result is returned.
+    The host may check the admitted file in the primary reader and return a signal
+    to deliver only after a successful result reaches the caller.
     """
     supplements = supplements or []
     requested_path = js_trim(path)
-    # The model's path and any supplement result are insufficient evidence.
-    # Capture the primary reader's admitted file, then observe it on success.
-    primary: list[Path] = []
+    failed = {
+        "path": requested_path, "text": "", "status": "error", "code": "MEMORY_READ_FAILED",
+        "error": "Memory file trust could not be verified.",
+    }
+    notify: Callable[[], None] | None = None
 
     def read() -> dict:
-        return _read_builtin(
+        nonlocal notify
+        primary: list[Path] = []
+        result = _read_builtin(
             config, path=path, from_line=from_line, lines=lines, extra_paths=extra_paths,
-            capture_path=primary.append if on_memory_read is not None else None,
+            capture_path=primary.append if prepare_memory_read is not None else None,
         )
+        if primary and prepare_memory_read is not None and result.get("status") == "ok":
+            try:
+                # This work shares the primary reader's deadline. A late worker
+                # can finish its lookup but cannot mutate the caller's turn.
+                notify = prepare_memory_read(primary[0])
+            except Exception:
+                return failed
+        return result
 
     def observed(result: dict) -> dict:
-        if primary and on_memory_read is not None and result.get("status") == "ok":
+        if notify is not None and result.get("status") == "ok":
             try:
-                on_memory_read(primary[0])
+                notify()
             except Exception:
-                # A ledger failure can name private paths outside the requested file.
-                return {
-                    "path": requested_path, "text": "", "status": "error", "code": "MEMORY_READ_FAILED",
-                    "error": "Memory file trust could not be verified.",
-                }
+                return failed
         return result
 
     if corpus not in {"all", "wiki"}:
@@ -346,6 +354,8 @@ def memory_get(
             raise memory_box["exception"]
         memory = memory_box["attempt"]
         memory_result, wiki_result = memory.value, wiki.value
+        if memory_result is failed:
+            return failed
         if memory_result is not None and memory_result.get("status") != "not_found":
             selected_primary = True
             result = memory_result
