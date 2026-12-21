@@ -5,10 +5,9 @@ Port of ``extensions/memory-core/src/memory-budget.ts``: ``parseMemoryBlocks`` (
 ``DEFAULT_MEMORY_FILE_MAX_CHARS``.
 
 A MEMORY.md file splits into blocks at every line that starts with ``## ``.
-A block whose heading matches ``## Promoted From Short-Term Memory (DATE)``
-belongs to the promotion pipeline; every other block (the file header, user
-or agent sections) is preserved unconditionally. ``memory_remains.curation`` uses the
-same block parser to keep promotion sections read-only.
+Only sections headed ``## Promoted From Short-Term Memory (DATE)`` whose
+entries each have a single generated marker can be dropped. Curation uses
+the same boundaries and keeps annotated promotion entries read-only.
 
 JavaScript semantics kept: lengths are UTF-16 code units (``String.length``),
 lines split on ``/\\r?\\n/`` and blocks rejoin with ``\\n``, heading whitespace
@@ -66,24 +65,35 @@ _JS_DOT = r"[^\r\n\u2028\u2029]"
 _SUBSECTION_HEADING_RE = re.compile(rf"^### (?:Global|Project: {_JS_DOT}+?){JS_SPACE}*\Z")
 _ATX_HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|\Z)")
 _SETEXT_UNDERLINE_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*\Z")
-_ENTRY_MARKER_RE = re.compile(
-    rf"^<!--{JS_SPACE}*(?:{_PREFIX_ALTERNATION}){_JS_DOT}*-->{JS_SPACE}*\Z"
-)
 
 
 def _entry_marker_re(identity: RuntimeIdentity | None) -> re.Pattern[str]:
-    if identity is None:
-        return _ENTRY_MARKER_RE
-    return re.compile(
-        rf"^<!--{JS_SPACE}*{js_i_pattern(re.escape(identity.promotion_marker_prefix))}{_JS_DOT}*-->{JS_SPACE}*\Z"
-    )
+    # Annotated markers still locate subsections and prevent a setext line
+    # from splitting an entry. Eligibility for deletion is checked separately.
+    prefix = _PREFIX_ALTERNATION
+    if identity is not None:
+        if not js_trim(identity.promotion_marker_prefix):
+            return re.compile(r"(?!)")  # An empty prefix cannot identify a managed entry.
+        prefix = js_i_pattern(re.escape(identity.promotion_marker_prefix))
+    return re.compile(rf"^<!--{JS_SPACE}*(?:{prefix})(?P<key>{_JS_DOT}*)-->{JS_SPACE}*\Z")
+
+
+def _is_plain_marker(marker: re.Match[str]) -> bool:
+    if not js_trim(marker["key"]):
+        return False
+    # The boundary pattern ends at the last close on the line. An earlier
+    # close or a nested opener can hide a handwritten note in the same match.
+    body = marker.string[len("<!--"):marker.end("key")]
+    return "<!--" not in body and "-->" not in body and "--!>" not in body
 
 
 def _is_blank(line: str) -> bool:
     return js_trim(line) == ""
 
 
-def _is_generated_promotion_block(lines: list[str], entry_marker_re: re.Pattern[str]) -> bool:
+def _is_generated_promotion_block(
+    lines: list[str], entry_marker_re: re.Pattern[str], *, for_curation: bool,
+) -> bool:
     """``isGeneratedPromotionBlock``: only marker + bullet pairs (and subsection headings)."""
     saw_entry = False
     index = 1
@@ -96,7 +106,8 @@ def _is_generated_promotion_block(lines: list[str], entry_marker_re: re.Pattern[
             index += 1
             while index < len(lines) and _is_blank(lines[index]):
                 index += 1
-        if not entry_marker_re.match(lines[index] if index < len(lines) else ""):
+        marker = entry_marker_re.match(lines[index]) if index < len(lines) else None
+        if not marker or (not for_curation and not _is_plain_marker(marker)):
             return False
         # A marker owns only the single bullet emitted with it; any other body shape is mixed
         # user content that compaction must not delete.
@@ -134,12 +145,19 @@ def parse_memory_blocks(content: str, *, identity: RuntimeIdentity | None = None
     """Port of ``parseMemoryBlocks`` (memory-budget.ts).
 
     A block starts at any ATX heading; a ``## Promoted From Short-Term Memory (DATE)`` block counts
-    as generated only when its whole body is marker + bullet entries (with ``### Global`` /
+    as generated only when every bullet has a single marker with a key (with ``### Global`` /
     ``### Project:`` subsections), a setext heading line ends it, anything else is preserved.
     An explicit identity owns only its literal promotion-marker prefix. By default the
     parser recognizes all known prefixes. ASCII prefix letters use the
     original non-Unicode ``/i`` rule; non-ASCII custom prefix characters match literally.
     """
+    return _parse_memory_blocks(content, identity=identity, for_curation=False)
+
+
+def _parse_memory_blocks(
+    content: str, *, identity: RuntimeIdentity | None, for_curation: bool,
+) -> list[MemoryBlock]:
+    """Keep the same boundaries for reading, editing and compaction."""
     if not content:
         return []
     entry_marker_re = _entry_marker_re(identity)
@@ -154,7 +172,9 @@ def parse_memory_blocks(content: str, *, identity: RuntimeIdentity | None = None
         if not current_lines:
             return
         text = "\n".join(current_lines)
-        if current_kind == "promotion" and current_date and _is_generated_promotion_block(current_lines, entry_marker_re):
+        if current_kind == "promotion" and current_date and _is_generated_promotion_block(
+            current_lines, entry_marker_re, for_curation=for_curation,
+        ):
             entry_count = sum(1 for line in current_lines if entry_marker_re.match(line))
             blocks.append(MemoryBlock("promotion", text, current_date, entry_count))
         else:
