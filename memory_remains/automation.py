@@ -491,6 +491,47 @@ def record_automation_job_run(
     return replace(ran, next_run_at_ms=next_at)
 
 
+def _owns_claimed_slot(claim: AutomationJob, current: AutomationJob) -> bool:
+    """An in-flight reschedule owns its replacement slot, even at the same time."""
+    return (
+        current.enabled == claim.enabled
+        and current.next_run_at_ms == claim.next_run_at_ms
+        and current.every_ms == claim.every_ms
+        and current.anchor_ms == claim.anchor_ms
+        and current.calendar_schedule == claim.calendar_schedule
+        and current.options.get("pacing") == claim.options.get("pacing")
+        and (current.options.get("trigger") is None) == (claim.options.get("trigger") is None)
+        and current.runtime_state.get("runningScheduleChangeId") is None
+        and current.runtime_state.get("scheduleActivatedAtMs") == claim.runtime_state.get("scheduleActivatedAtMs")
+    )
+
+
+def _settle_edited_job(
+    current: AutomationJob, completed: AutomationJob, *, owns_slot: bool,
+) -> AutomationJob:
+    """Keep the operator's edits while recording the finished invocation."""
+    state = dict(current.runtime_state)
+    for key in (
+        "runningReceiptId", "runningReceiptSessionKey", "heartbeatWorker", "runningMonitorGeneration",
+        "runningScheduleChangeId", "lastError", "lastDelivered", "lastDeliveryError",
+        "deliverySuppressionReason", "failureAlertIncident",
+    ):
+        state.pop(key, None)
+    state.update({key: val for key, val in completed.runtime_state.items()
+                  if key.startswith(("last", "consecutive")) or key in {"failureAlertIncident", "deliverySuppressionReason"}})
+    if owns_slot:
+        for key in ("startupCatchupAtMs", "admissionDeferred", "forcePreservedNextRunAtMs", "pacedNextRunAtMs"):
+            state.pop(key, None)
+            if key in completed.runtime_state:
+                state[key] = completed.runtime_state[key]
+    return replace(
+        current, running_at_ms=None, last_run_at_ms=completed.last_run_at_ms,
+        updated_at_ms=completed.updated_at_ms, runtime_state=state,
+        enabled=completed.enabled if owns_slot else current.enabled,
+        next_run_at_ms=completed.next_run_at_ms if owns_slot else current.next_run_at_ms,
+    )
+
+
 # --- store interface and default file-backed store ---------------------------------------------
 
 
@@ -1118,31 +1159,24 @@ class FileAutomationStore:
                     candidate = current.options.get("sessionKey")
                     if isinstance(candidate, str) and current.session_target == f"session:{candidate}":
                         session_key = candidate
+                # A metadata edit during a callback leaves this occurrence due
+                # until its receipt advances the original schedule.
+                unchanged = current == claim
+                owns_slot = unchanged or _owns_claimed_slot(claim, current)
+                if not unchanged:
+                    completed = _settle_edited_job(current, completed, owns_slot=owns_slot)
                 if (session_key is not None and current.running_at_ms is not None and completed.updated_at_ms is not None
                         and completed.runtime_state.get("lastRunStatus") in {"ok", "skipped", "error"}):
                     self._append_session_run(data, current, completed, session_key, receipt, reply=reply)
-                if current == claim:
-                    if ((current.calendar_schedule or {}).get("kind") == "at"
-                            and current.options.get("deleteAfterRun") is True and not completed.enabled
-                            and completed.runtime_state.get("lastRunStatus") == "ok"):
-                        del data["jobs"][index]
-                        data.get("heartbeatSchedules", {}).pop(current.id, None)
-                    else:
-                        data["jobs"][index] = completed.to_json()
+                if (owns_slot and (current.calendar_schedule or {}).get("kind") == "at"
+                        and current.options.get("deleteAfterRun") is True and not completed.enabled
+                        and completed.runtime_state.get("lastRunStatus") == "ok"):
+                    del data["jobs"][index]
+                    data.get("heartbeatSchedules", {}).pop(current.id, None)
                 else:
-                    # The latest edit still owns the future slot. Merge only
-                    # the finished invocation's outcome and release our reservation.
-                    state = dict(current.runtime_state)
-                    for key in ("runningReceiptId", "runningReceiptSessionKey", "heartbeatWorker", "runningMonitorGeneration", "lastError", "lastDelivered", "lastDeliveryError",
-                                "deliverySuppressionReason", "failureAlertIncident"):
-                        state.pop(key, None)
-                    state.update({key: val for key, val in completed.runtime_state.items()
-                                  if key.startswith(("last", "consecutive")) or key in {"failureAlertIncident", "deliverySuppressionReason"}})
-                    data["jobs"][index] = replace(current, running_at_ms=None,
-                        last_run_at_ms=completed.last_run_at_ms, updated_at_ms=completed.updated_at_ms,
-                        runtime_state=state).to_json()
+                    data["jobs"][index] = completed.to_json()
                 self._save(data)
-                return current == claim
+                return unchanged
             return False
 
     def save_jobs(
