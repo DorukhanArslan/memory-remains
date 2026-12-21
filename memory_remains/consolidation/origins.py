@@ -478,7 +478,7 @@ class MemoryEntryOriginLedger:
 
     def _delete(
         self, agent_id: str, entry_keys: Sequence[str], session_ids: Sequence[str] | None,
-        include_owner_aliases: bool,
+        include_owner_aliases: bool, *, recheck_index: bool = False, identity: RuntimeIdentity | None = None,
     ) -> int:
         reader = self._open_read(agent_id)
         if reader is None:
@@ -495,6 +495,11 @@ class MemoryEntryOriginLedger:
             db.execute("BEGIN IMMEDIATE")
             try:
                 self._check_route(agent_id)
+                if recheck_index:
+                    # An index publisher can commit after the read-only pruning
+                    # preflight. Read its markers on the deleting connection.
+                    retained = self._indexed_keys_in_database(db, identity)
+                    entry_keys = tuple(key for key in entry_keys if key not in retained)
                 predicate, owner = _owner_predicate(db, agent_id, aliases=include_owner_aliases)
                 sql = f"DELETE FROM memory_entry_origins WHERE {predicate}"
                 params: list[object] = [owner]
@@ -705,18 +710,21 @@ class MemoryEntryOriginLedger:
         if db is None:
             return None
         with closing(db):
-            if not self._table_exists(db, "memory_index_chunks"):
-                return set()
-            keys: set[str] = set()
-            prefixes = PROMOTION_MARKER_PREFIXES if identity is None else (identity.promotion_marker_prefix,)
-            for (text,) in db.execute(
-                "SELECT text FROM memory_index_chunks WHERE source = 'memory' AND ("
-                + " OR ".join("text LIKE ?" for _ in prefixes)
-                + ")",
-                [f"%{prefix}%" for prefix in prefixes],
-            ):
-                keys.update(extract_promotion_markers(text, identity=identity))
-            return keys
+            return self._indexed_keys_in_database(db, identity)
+
+    def _indexed_keys_in_database(self, db: sqlite3.Connection, identity: RuntimeIdentity | None) -> set[str]:
+        if not self._table_exists(db, "memory_index_chunks"):
+            return set()
+        keys: set[str] = set()
+        prefixes = PROMOTION_MARKER_PREFIXES if identity is None else (identity.promotion_marker_prefix,)
+        for (text,) in db.execute(
+            "SELECT text FROM memory_index_chunks WHERE source = 'memory' AND ("
+            + " OR ".join("text LIKE ?" for _ in prefixes)
+            + ")",
+            [f"%{prefix}%" for prefix in prefixes],
+        ):
+            keys.update(extract_promotion_markers(text, identity=identity))
+        return keys
 
 
 class IndexRevisionFence:
@@ -1009,11 +1017,14 @@ def prune_memory_entry_origins(
         with ledger._dispatch([agent_id]):
             indexed = (ledger.indexed_promotion_keys(agent_id) if identity is None
                        else ledger.indexed_promotion_keys(agent_id, identity=identity))
-            ledger.delete(
-                agent_id,
-                [
-                    key
-                    for key in keys
-                    if key not in diary_keys and not (indexed is not None and key in indexed)
-                ],
-            )
+            selected = [key for key in keys if key not in diary_keys and (indexed is None or key not in indexed)]
+            if not selected:
+                continue
+            if ledger._indexed_promotion_keys is not None:
+                # The host owns its external snapshot and may use a different index.
+                ledger.delete(agent_id, selected)
+            else:
+                ledger._delete(
+                    agent_id, selected, session_ids=None, include_owner_aliases=False,
+                    recheck_index=True, identity=identity,
+                )
