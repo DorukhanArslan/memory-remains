@@ -204,6 +204,14 @@ def run_audit(args) -> tuple[dict, int]:
     requested = resolve(args.reference)
     extra = args.command == "full" and requested["commit"] != PIN["commit"]
     pin = resolve("pinned") if extra else requested
+    pr_base = getattr(args, "pr_base", None)
+    if pr_base is not None:
+        from .pr_gate import base_identity
+
+        if not (args.command == "compare" and args.gate and args.fresh
+                and args.reference == "pinned" and not args.previous):
+            raise ValueError("PR replay requires compare --fresh --gate against the accepted pin")
+        base_identity(pr_base)
     source, pin = checkout(pin, None if extra else args.upstream)
     python = python_identity()
     refs = dict(upstream=pin, python=python)
@@ -478,6 +486,19 @@ def run_audit(args) -> tuple[dict, int]:
         reviewProductUnits=len(product_changes),
         complete=False,
     )
+    if pr_base is not None and result in {
+        "NEW_DIFFERENCE", "OPEN_FINDINGS", "OBSERVATIONS_MATCH", "REVIEW_REQUIRED",
+    }:
+        from .pr_gate import comparison, gate_code, replay_base
+
+        parent = replay_base(pr_base, source)
+        write(folder / "base-replay.json", parent)
+        report["pullRequest"] = comparison(
+            parent, observations, safeguards, baseline, contracts, expected,
+        )
+        report["frozenGateExit"] = code
+        code = gate_code(code, result, unresolved, safety_counts, report["pullRequest"])
+        report["pullRequestExit"] = code
     if python_identity() != python or verify(source, pin) != pin:
         raise ValueError("Sources changed during measurement")
     publish(folder, report, up, py, rows, tests, changes, observations)
@@ -496,4 +517,5 @@ def run_audit(args) -> tuple[dict, int]:
         reused=reused,
         changedPython=len(product_changes),
         candidateResults={k: v["counts"] for k, v in model_results.items()},
+        **({"pullRequest": report["pullRequest"], "pullRequestExit": code} if "pullRequest" in report else {}),
     ), code

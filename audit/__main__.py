@@ -51,6 +51,10 @@ def parser() -> argparse.ArgumentParser:
         sub.add_argument(
             "--gate", action="store_true", help="allow review-only warnings for an ordinary PR"
         )
+        if command == "compare":
+            sub.add_argument(
+                "--pr-base", help="also run the pinned probes against the CI merge's first parent"
+            )
         if command in ("full", "monitor"):
             sub.add_argument("--stable", type=Path)
             sub.add_argument("--main", type=Path)
@@ -105,6 +109,15 @@ def main(argv=None) -> int:
                 observed["missingCases"] = sorted(base - observed["cases"].keys())
                 if observed != expected:
                     raise ValueError(f"Observation classification changed for {name}")
+            if "pullRequest" in report:
+                from .pr_gate import comparison
+
+                observed = comparison(
+                    read(args.folder / "base-replay.json"), primary,
+                    read(args.folder / "safety.json"), frozen, report["contracts"], known,
+                )
+                if observed != report["pullRequest"]:
+                    raise ValueError("PR comparison changed")
             for name, expected in report["versionCases"].items():
                 left, right = name.split("-")
                 if (
