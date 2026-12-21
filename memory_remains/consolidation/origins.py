@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sqlite3
@@ -18,6 +19,8 @@ from memory_remains._file_lock import exclusive_file_lock
 from memory_remains.bootstrap._js import js_trim
 from memory_remains.consolidation.markers import PROMOTION_MARKER_PREFIXES, extract_promotion_markers
 from memory_remains.runtime_identity import RuntimeIdentity
+
+_LOG = logging.getLogger(__name__)
 
 OriginClass = Literal["owner", "agent", "untrusted", "system"]
 
@@ -196,6 +199,15 @@ def _checkpoint_small_origin_wal(db: sqlite3.Connection) -> None:
         db.execute(f"PRAGMA busy_timeout = {timeout}")
 
 
+def _after_origin_commit(db: sqlite3.Connection) -> None:
+    try:
+        _checkpoint_small_origin_wal(db)
+    except (OSError, sqlite3.Error) as error:
+        # The transaction already succeeded. Avoid retrying a committed write
+        # or discarding the caller's rollback because maintenance failed.
+        _LOG.warning("The origin transaction committed but its WAL checkpoint failed (%s)", type(error).__name__)
+
+
 class MemoryEntryOriginLedger:
     """The origins ledger of a set of agents; ``path_for_agent`` names each agent's database."""
 
@@ -300,7 +312,7 @@ class MemoryEntryOriginLedger:
             db.execute("BEGIN IMMEDIATE")
             with db:
                 added = self._insert(db, agent_id, origins, entry_key)
-            _checkpoint_small_origin_wal(db)
+            _after_origin_commit(db)
             return added
 
     @staticmethod
@@ -844,7 +856,7 @@ def reserve_memory_entry_origins(
                 rollback.undo.callback(reserved.rollback)
                 reserved.check()
             if claimed and journal == "wal":
-                _checkpoint_small_origin_wal(db)
+                _after_origin_commit(db)
     except BaseException:
         rollback()
         raise
