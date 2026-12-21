@@ -7,7 +7,6 @@ import math
 import os
 from pathlib import Path
 import re
-import stat
 from typing import Any
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_truthy
 from memory_remains.heartbeat import (
@@ -19,6 +18,7 @@ from memory_remains.heartbeat import (
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.redact import capture_sensitive_text_redaction_snapshot, create_sensitive_text_redactor
 from memory_remains.secret_registry import get_secret_redaction_registry_revision
+from memory_remains.session_archive_codec import _read_session_transcript_source
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     is_usage_counted_session_transcript_file_name,
@@ -477,24 +477,7 @@ class MemoryRemainsSessionCorpus:
     def _read_file_source(
         self, file: SessionCorpusFile,
     ) -> tuple[bytes, float, int] | None:
-        info = file.abs_path.lstat()
-        if not stat.S_ISREG(info.st_mode):
-            return None
-        seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
-        mtime_ms = seconds * 1000 + nanos / 1_000_000
-        file_size = info.st_size
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        with os.fdopen(os.open(file.abs_path, flags), "rb") as stream:
-            opened = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(opened.st_mode)
-                    or (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino)):
-                return None
-            raw = stream.read()
-        if file.abs_path.name.endswith(".zst"):
-            from memory_remains.session_archive_codec import decode_session_transcript_bytes
-
-            raw = decode_session_transcript_bytes(raw, compressed=True)
-        return raw, mtime_ms, file_size
+        return _read_session_transcript_source(file.abs_path)
 
     def _render_file_entry(
         self, file: SessionCorpusFile, raw: bytes, mtime_ms: float, file_size: int, *,

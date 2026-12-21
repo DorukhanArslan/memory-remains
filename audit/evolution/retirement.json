@@ -1,0 +1,33 @@
+{
+  "python": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "head": "e3f342a97f426d678c3dc1cb656003ae71567b37",
+  "fact": "The support team meets on Monday afternoons in the east wing.",
+  "phases": [
+    [
+      "light",
+      "completed"
+    ],
+    [
+      "rem",
+      "completed"
+    ],
+    [
+      "deep",
+      "completed"
+    ]
+  ],
+  "stores": {
+    "memory/.dreams/daily-ingestion.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"memory/2026-12-19.md\": {\n      \"mtimeMs\": 1797717174184,\n      \"size\": 62,\n      \"lastDreamingDayIngested\": \"2026-12-19\"\n    }\n  }\n}\n",
+    "memory/.dreams/phase-signals.json": "{\n  \"version\": 1,\n  \"updatedAt\": \"2026-12-19T21:52:54.201Z\",\n  \"entries\": {\n    \"memory:memory/2026-12-19.md:1:2\": {\n      \"key\": \"memory:memory/2026-12-19.md:1:2\",\n      \"lightHits\": 1,\n      \"remHits\": 1,\n      \"lastLightAt\": \"2026-12-19T21:52:54.201Z\",\n      \"lastRemConsideredAt\": \"2026-12-19T21:52:54.201Z\",\n      \"lastRemAt\": \"2026-12-19T21:52:54.201Z\"\n    }\n  }\n}\n",
+    "memory/.dreams/short-term-recall.json": "{\n  \"version\": 1,\n  \"updatedAt\": \"2026-12-19T21:52:54.201Z\",\n  \"entries\": {\n    \"memory:memory/2026-12-19.md:1:2\": {\n      \"key\": \"memory:memory/2026-12-19.md:1:2\",\n      \"path\": \"memory/2026-12-19.md\",\n      \"startLine\": 1,\n      \"endLine\": 2,\n      \"source\": \"memory\",\n      \"snippet\": \"The support team meets on Monday afternoons in the east wing.\",\n      \"recallCount\": 1,\n      \"dailyCount\": 1,\n      \"groundedCount\": 0,\n      \"totalScore\": 1.0128358915773352,\n      \"maxScore\": 0.62,\n      \"firstRecalledAt\": \"2026-12-19T21:52:54.194Z\",\n      \"lastRecalledAt\": \"2026-12-19T21:52:54.201Z\",\n      \"queryHashes\": [\n        \"bb26383891d3\",\n        \"f84d0d0d5448\"\n      ],\n      \"userQueryHashes\": [\n        \"bb26383891d3\"\n      ],\n      \"recallDays\": [\n        \"2026-12-19\"\n      ],\n      \"conceptTags\": [\n        \"support\",\n        \"team\",\n        \"meets\",\n        \"monday\",\n        \"afternoons\",\n        \"east\",\n        \"wing\"\n      ],\n      \"provenance\": {\n        \"originClass\": \"agent\",\n        \"sessionKind\": \"unknown\",\n        \"observedAt\": 1797717174184\n      },\n      \"claimHash\": \"0d4d5ac94bcb\"\n    }\n  }\n}\n"
+  },
+  "recognized_for_retirement": {
+    "typebox": "1.4.5",
+    "sdk": [
+      "memory/.dreams/daily-ingestion.json",
+      "memory/.dreams/phase-signals.json",
+      "memory/.dreams/short-term-recall.json"
+    ],
+    "unknown_field_control": []
+  }
+}

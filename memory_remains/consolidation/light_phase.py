@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, cached_property
 import math
 from pathlib import Path
 import re
@@ -15,7 +15,8 @@ from typing import Any, Literal
 from memory_remains.atomic_publication import commit_memory_content
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end
 from memory_remains.config import MemoryConfig
-from memory_remains.consolidation._util import iso_ms, js_to_fixed, parse_ms, write_json_atomic
+from memory_remains.consolidation._phase_signals import record_phase_signals
+from memory_remains.consolidation._util import iso_ms, js_to_fixed, parse_ms
 from memory_remains.consolidation.artifacts import read_recent_dream_diary_entries
 from memory_remains.consolidation.promotion import (
     _resolve_short_term_source_path_candidates,
@@ -52,11 +53,26 @@ class LightDreamingOptions:
             raise ValueError("dedupe_similarity must be a fraction between 0 and 1")
 
 
-def _similarity(left, right):
-    a, b = tokenize(left), tokenize(right)
-    if not a and not b:
-        return float(js_trim(left).lower() == js_trim(right).lower())
-    return jaccard_similarity(a, b)
+@dataclass(frozen=True)
+class _Snippet:
+    """Skip tokenization for unique paths and literal diary matches."""
+
+    text: str
+
+    @cached_property
+    def tokens(self) -> set[str]:
+        return tokenize(self.text)
+
+    @cached_property
+    def literal(self) -> str:
+        return js_trim(self.text).lower()
+
+    def similarity(self, other: _Snippet) -> float:
+        # Two empty token sets can represent different punctuation or emoji.
+        left, right = self.tokens, other.tokens
+        if not left and not right:
+            return float(self.literal == other.literal)
+        return jaccard_similarity(left, right)
 
 
 def _fresh(entry, signal):
@@ -69,18 +85,18 @@ def _fresh(entry, signal):
 def dedupe_dreaming_entries(entries, threshold):
     """Group similar entries at the same path, preserving the first entry and all source keys."""
     groups = []
+    by_path: dict[str, list[tuple[dict, _Snippet]]] = {}
     for entry in entries:
+        candidates = by_path.setdefault(entry["path"], [])
+        prepared = _Snippet(entry["snippet"])
         group = next(
-            (
-                item
-                for item in groups
-                if item["path"] == entry["path"]
-                and _similarity(item["snippet"], entry["snippet"]) >= threshold
-            ),
+            (item for item, leader in candidates if leader.similarity(prepared) >= threshold),
             None,
         )
         if group is None:
-            groups.append({**deepcopy(entry), "sourceEntryKeys": [entry["key"]]})
+            group = {**deepcopy(entry), "sourceEntryKeys": [entry["key"]]}
+            groups.append(group)
+            candidates.append((group, prepared))
             continue
         group["sourceEntryKeys"].append(entry["key"])
         # Query history and maxScore describe the first source only.
@@ -95,6 +111,29 @@ def dedupe_dreaming_entries(entries, threshold):
         ):
             group["lastRecalledAt"] = entry["lastRecalledAt"]
     return groups
+
+
+def _prioritize_by_diary_coverage(groups: list[dict], diary: list[str]) -> list[dict]:
+    if not groups or not diary:
+        return groups
+
+    def normalize(text):
+        return js_trim(re.sub(JS_SPACE + "+", " ", text.lower()))
+
+    pages = [(normalize(text), _Snippet(text)) for text in diary]
+
+    def covered(entry):
+        text = entry["snippet"]
+        snippet = normalize(text)
+        if not snippet:
+            return False
+        prepared = _Snippet(text)
+        return any(
+            snippet in normalized or prepared.similarity(page) >= 0.35
+            for normalized, page in pages
+        )
+
+    return sorted(groups, key=covered)
 
 
 def entry_average_score(entry):
@@ -223,7 +262,7 @@ def prepare_light_phase(
     with memory_workspace_lock(root, now_ms=now_ms):
         store = read_canonical_recall_store(recall_store_path(root), now_ms, for_publication=True)
         signals_path = phase_signal_store_path(root)
-        signals = read_canonical_phase_signal_store(signals_path, now_ms)
+        signals = read_canonical_phase_signal_store(signals_path, now_ms, for_publication=True)
         entries = filter_recall_entries_within_lookback(
             entries=list(store["entries"].values()), now_ms=now_ms, lookback_days=lookback_days
         )
@@ -245,15 +284,7 @@ def prepare_light_phase(
         diary = read_recent_dream_diary_entries(root, limit=4)
         if recent_diary is not None:
             recent_diary.extend(diary)
-
-        def covered(entry):
-            snippet = js_trim(re.sub(JS_SPACE + "+", " ", entry["snippet"].lower()))
-            return bool(snippet) and any(
-                snippet in text.lower() or _similarity(entry["snippet"], text) >= 0.35
-                for text in diary
-            )
-
-        selected = sorted(groups, key=covered)[:limit]
+        selected = _prioritize_by_diary_coverage(groups, diary)[:limit]
         lines = []
         for entry in selected:
             lines.extend(
@@ -282,23 +313,9 @@ def prepare_light_phase(
         if selected:
             # Publication may invoke a host callback which updates memory under this reentrant lock.
             store = read_canonical_recall_store(recall_store_path(root), now_ms, for_publication=True)
-            signals = read_canonical_phase_signal_store(signals_path, now_ms)
-            for entry in selected:
-                key = entry["key"]
-                if key not in store["entries"]:
-                    continue
-                signal = signals["entries"].setdefault(
-                    key, {"key": key, "lightHits": 0, "remHits": 0}
-                )
-                signal["lightHits"] = min(9999, signal["lightHits"] + 1)
-                signal["lastLightAt"] = now_iso
-                recorded += 1
-            signals["entries"] = {
-                k: s
-                for k, s in signals["entries"].items()
-                if k in store["entries"] and (s["lightHits"] > 0 or s["remHits"] > 0)
-            }
-            signals["updatedAt"] = now_iso
-            write_json_atomic(signals_path, signals)
+            recorded = record_phase_signals(
+                signals_path, (entry["key"] for entry in selected), "light", now_ms, now_iso,
+                known_keys=store["entries"],
+            )
             changed.append(str(signals_path.relative_to(root)))
         return selected, changed, recorded

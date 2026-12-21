@@ -27,8 +27,34 @@ MALFORMED_VECTOR_RESPONSE = (
 )
 
 
+def reject_retired_memory_index(db: sqlite3.Connection) -> None:
+    """Recognize the retired host's three column sets before touching its index."""
+    def columns(table: str) -> set[str]:
+        # Match SQLite's ASCII identifier rules and include generated columns.
+        return {
+            name.lower() if name.isascii() else name
+            for _, name, *_ in db.execute(f"PRAGMA main.table_xinfo({table})")
+        }
+
+    # The earlier Python SDK also used "chunks", with seven columns.
+    if (
+        columns("chunks") == {
+            "id", "path", "source", "start_line", "end_line", "hash",
+            "model", "text", "embedding", "updated_at",
+        }
+        and columns("meta") == {"key", "value"}
+        and columns("files") == {"path", "source", "hash", "mtime", "size"}
+    ):
+        raise RuntimeError(
+            "Retired memory index format detected. Preserve a complete copy of your state and "
+            "configuration, then use OpenClaw 2026.9.7 to migrate a compatible copy of this "
+            "index before retrying the upgrade."
+        )
+
+
 def ensure_embedding_cache_schema(db: sqlite3.Connection) -> None:
     """Create the derived cache without changing existing rows or committing."""
+    reject_retired_memory_index(db)
     db.execute(
         """CREATE TABLE IF NOT EXISTS memory_embedding_cache (
             provider TEXT NOT NULL,

@@ -1,0 +1,200 @@
+{
+  "sdkCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "sdkTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+  "python": "3.12.14",
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "node": "v24.22.1"
+  },
+  "nowMs": 1794182400000,
+  "upstream": {
+    "idle": [
+      true,
+      false,
+      true
+    ],
+    "deferred": {
+      "status": "skipped",
+      "summary": "Automation deferred while its agent is busy",
+      "admissionDeferred": true,
+      "admissionDeferredReason": "busy",
+      "executionStarted": false,
+      "delivered": false,
+      "deliveryAttempted": false
+    },
+    "allowed": [
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "repaired": {
+      "lastRunStatus": "error",
+      "lastError": "cron: job interrupted by gateway restart",
+      "lastDurationMs": 1000,
+      "lastRunAtMs": 1794182400000,
+      "lastDelivered": false,
+      "lastDeliveryStatus": "unknown",
+      "nextRunAtMs": 1794182460000
+    }
+  },
+  "sdk": {
+    "overlap": {
+      "externalProbes": [
+        1794182400000,
+        1794182400000
+      ],
+      "replyTimes": [
+        1794182400000
+      ],
+      "sent": [
+        "The synthetic report is ready."
+      ],
+      "competingClaim": "already-running",
+      "staleCompletionAccepted": false,
+      "receipts": [
+        {
+          "action": "finished",
+          "agentId": "main",
+          "sessionKey": "agent:main:heartbeat",
+          "runAtMs": 1794182400000,
+          "ts": 1794182400000,
+          "durationMs": 0,
+          "status": "ok",
+          "summary": "The synthetic report is ready.",
+          "delivered": true,
+          "deliveryStatus": "delivered",
+          "nextRunAtMs": 1794182460000
+        }
+      ],
+      "nextRunAtMs": 1794182460000,
+      "runningSlotEligible": false
+    },
+    "activity": {
+      "targetDuringProbe": {
+        "jobUnchanged": true,
+        "replyTimes": []
+      },
+      "idle": [
+        true,
+        false,
+        true
+      ],
+      "deferred": {
+        "reason": "Automation deferred while its agent is busy",
+        "sinceMs": 1794182400000,
+        "attempts": 1,
+        "retryAtMs": 1794182430000
+      },
+      "keptOriginalSlot": true,
+      "eligible": [
+        false,
+        true,
+        false,
+        true
+      ],
+      "receiptsBeforeRetry": [],
+      "earlyReplies": [],
+      "replyTimes": [
+        1794182430000
+      ],
+      "sent": [
+        "The synthetic report is ready."
+      ],
+      "receipts": [
+        {
+          "action": "finished",
+          "agentId": "main",
+          "sessionKey": "agent:main:heartbeat",
+          "runAtMs": 1794182430000,
+          "ts": 1794182430000,
+          "durationMs": 0,
+          "status": "ok",
+          "summary": "The synthetic report is ready.",
+          "delivered": true,
+          "deliveryStatus": "delivered",
+          "nextRunAtMs": 1794182490000
+        }
+      ]
+    },
+    "restart": {
+      "failedCompletion": {
+        "sent": [
+          "The synthetic report is ready."
+        ],
+        "receipts": [],
+        "sameProcessRunningAtMs": 1794182400000,
+        "sameReceipt": true,
+        "eligibleOneIntervalLater": false
+      },
+      "repaired": {
+        "lastRunStatus": "error",
+        "lastError": "cron: job interrupted by gateway restart",
+        "lastDurationMs": 1000,
+        "lastDelivered": false,
+        "lastDeliveryStatus": "unknown",
+        "lastRunAtMs": 1794182400000,
+        "nextRunAtMs": 1794182460000
+      },
+      "restartReceipts": [
+        {
+          "action": "finished",
+          "agentId": "main",
+          "sessionKey": "agent:main:heartbeat",
+          "runAtMs": 1794182400000,
+          "ts": 1794182401000,
+          "durationMs": 1000,
+          "status": "error",
+          "error": "cron: job interrupted by gateway restart",
+          "delivered": false,
+          "deliveryStatus": "unknown",
+          "deliveryError": "cron: job interrupted by gateway restart",
+          "nextRunAtMs": 1794182460000
+        }
+      ],
+      "staleCompletionAccepted": false,
+      "replayedAtRestart": [],
+      "nextSlotSent": [
+        "The synthetic report is ready."
+      ],
+      "receipts": [
+        {
+          "action": "finished",
+          "agentId": "main",
+          "sessionKey": "agent:main:heartbeat",
+          "runAtMs": 1794182460000,
+          "ts": 1794182460000,
+          "durationMs": 0,
+          "status": "ok",
+          "summary": "The synthetic report is ready.",
+          "delivered": true,
+          "deliveryStatus": "delivered",
+          "nextRunAtMs": 1794182520000
+        },
+        {
+          "action": "finished",
+          "agentId": "main",
+          "sessionKey": "agent:main:heartbeat",
+          "runAtMs": 1794182400000,
+          "ts": 1794182401000,
+          "durationMs": 1000,
+          "status": "error",
+          "error": "cron: job interrupted by gateway restart",
+          "delivered": false,
+          "deliveryStatus": "unknown",
+          "deliveryError": "cron: job interrupted by gateway restart",
+          "nextRunAtMs": 1794182460000
+        }
+      ]
+    }
+  },
+  "matches": {
+    "idle": true,
+    "deferredReason": true,
+    "allowed": true,
+    "repaired": true
+  }
+}

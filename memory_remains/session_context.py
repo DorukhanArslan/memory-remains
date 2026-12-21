@@ -12,7 +12,7 @@ from typing import Any
 
 from memory_remains.bootstrap._js import js_truthy
 from memory_remains.compaction_replay import _js_number_to_string, strip_compaction_replay_checkpoint
-from memory_remains.session_context_window import iterate_session_context_entries
+from memory_remains.session_context_window import _iterate_session_context_entries
 from memory_remains.session_entry import js_date_parse
 from memory_remains.tools.common import MemoryToolError
 
@@ -104,10 +104,9 @@ def iterate_session_context_messages(
     read_entry: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
 ) -> Iterator[Mapping[str, Any]]:
     """Hydrate only selected entries, retaining reset and compaction semantics."""
-    for entry, context in iterate_session_context_entries(path_entries):
-        if entry.get('type') == 'reset':
+    for hydrated, context in _iterate_session_context_entries(path_entries, read_entry):
+        if hydrated.get('type') == 'reset':
             continue
-        hydrated = read_entry(entry) if read_entry is not None else entry
         if hydrated.get('type') == 'branch_summary' and not js_truthy(hydrated.get('summary')):
             continue
         message = (hydrated['message']

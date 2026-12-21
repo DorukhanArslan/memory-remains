@@ -1,0 +1,1013 @@
+{
+  "sdkCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "sdkTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+  "python": "3.12.14",
+  "sqlite": "3.53.1",
+  "note": "- amber compass\n- cobalt sail\n",
+  "query": "signal",
+  "expectedVectors": {
+    "- amber compass": [
+      1,
+      0
+    ],
+    "- cobalt sail": [
+      0,
+      1
+    ],
+    "signal": [
+      1,
+      0
+    ]
+  },
+  "stages": {
+    "validControl": {
+      "database": "control.sqlite",
+      "reply": "valid",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "documents",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "- amber compass",
+              "- cobalt sail\n"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 1,
+              "embedding": [
+                0,
+                1
+              ]
+            },
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 1,
+        "endLine": 1,
+        "snippet": "- amber compass\n\nSource: MEMORY.md#L1",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            0,
+            1
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        }
+      ],
+      "documentRequests": 1,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": []
+    },
+    "shortControl": {
+      "database": "short.sqlite",
+      "reply": "short",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "documents",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "- amber compass",
+              "- cobalt sail\n"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 1,
+              "embedding": [
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "rejection": {
+        "type": "ValueError",
+        "message": "memory embeddings: malformed vector response (count, dimensions, or coordinates)"
+      },
+      "chunks": [],
+      "cache": [],
+      "documentRequests": 1,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": []
+    },
+    "duplicate": {
+      "database": "sample.sqlite",
+      "reply": "duplicate",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "documents",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "- amber compass",
+              "- cobalt sail\n"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                0,
+                1
+              ]
+            },
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 2,
+        "endLine": 3,
+        "snippet": "- cobalt sail\n\nSource: MEMORY.md#L2-L3",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            0,
+            1
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            1,
+            0
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        }
+      ],
+      "documentRequests": 1,
+      "wrongChunkVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ],
+      "wrongCacheVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ]
+    },
+    "healthyRestart": {
+      "database": "sample.sqlite",
+      "reply": "valid",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 2,
+        "endLine": 3,
+        "snippet": "- cobalt sail\n\nSource: MEMORY.md#L2-L3",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            0,
+            1
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            1,
+            0
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        }
+      ],
+      "documentRequests": 0,
+      "wrongChunkVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ],
+      "wrongCacheVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ]
+    },
+    "forced": {
+      "database": "sample.sqlite",
+      "reply": "valid",
+      "action": "force",
+      "calls": [
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 2,
+        "endLine": 3,
+        "snippet": "- cobalt sail\n\nSource: MEMORY.md#L2-L3",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        }
+      ],
+      "documentRequests": 0,
+      "wrongChunkVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ],
+      "wrongCacheVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ]
+    },
+    "bypass": {
+      "database": "sample.sqlite",
+      "reply": "valid",
+      "action": "bypass",
+      "calls": [
+        {
+          "kind": "documents",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "- amber compass",
+              "- cobalt sail\n"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 1,
+              "embedding": [
+                0,
+                1
+              ]
+            },
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 1,
+        "endLine": 1,
+        "snippet": "- amber compass\n\nSource: MEMORY.md#L1",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            0,
+            1
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        }
+      ],
+      "documentRequests": 1,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ]
+    },
+    "afterBypass": {
+      "database": "sample.sqlite",
+      "reply": "valid",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 1,
+        "endLine": 1,
+        "snippet": "- amber compass\n\nSource: MEMORY.md#L1",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            0,
+            1
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        }
+      ],
+      "documentRequests": 0,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ]
+    },
+    "forcedAgain": {
+      "database": "sample.sqlite",
+      "reply": "valid",
+      "action": "force",
+      "calls": [
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 2,
+        "endLine": 3,
+        "snippet": "- cobalt sail\n\nSource: MEMORY.md#L2-L3",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        }
+      ],
+      "documentRequests": 0,
+      "wrongChunkVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ],
+      "wrongCacheVectors": [
+        "- amber compass",
+        "- cobalt sail"
+      ]
+    },
+    "freshIndex": {
+      "database": "fresh.sqlite",
+      "reply": "valid",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "documents",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "- amber compass",
+              "- cobalt sail\n"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 1,
+              "embedding": [
+                0,
+                1
+              ]
+            },
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 1,
+        "endLine": 1,
+        "snippet": "- amber compass\n\nSource: MEMORY.md#L1",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            0,
+            1
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        }
+      ],
+      "documentRequests": 1,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": []
+    },
+    "freshRestart": {
+      "database": "fresh.sqlite",
+      "reply": "valid",
+      "action": "open",
+      "calls": [
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 1,
+        "endLine": 1,
+        "snippet": "- amber compass\n\nSource: MEMORY.md#L1",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            0,
+            1
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        }
+      ],
+      "documentRequests": 0,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": []
+    },
+    "freshForced": {
+      "database": "fresh.sqlite",
+      "reply": "valid",
+      "action": "force",
+      "calls": [
+        {
+          "kind": "query",
+          "request": {
+            "model": "text-embedding-3-small",
+            "input": [
+              "signal"
+            ],
+            "dimensions": 2
+          },
+          "data": [
+            {
+              "index": 0,
+              "embedding": [
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "status": "valid"
+      },
+      "first": {
+        "path": "MEMORY.md",
+        "startLine": 1,
+        "endLine": 1,
+        "snippet": "- amber compass\n\nSource: MEMORY.md#L1",
+        "score": 0.7,
+        "vectorScore": 1,
+        "textScore": 0.0
+      },
+      "chunks": [
+        {
+          "text": "- amber compass",
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "vector": [
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "text": "- cobalt sail\n",
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "vector": [
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "cache": [
+        {
+          "hash": "00a0e4284daf57c34d5db39d03a6e7ec17944ec3e4ae0331686bf0927776f027",
+          "dimensions": 2,
+          "vector": [
+            0.0,
+            1.0
+          ],
+          "rawHex": "0000000000000000000000000000f03f"
+        },
+        {
+          "hash": "d0a8baa05c65eb73d448a758f162ecab64c00361b0db0de341078164e0543d6e",
+          "dimensions": 2,
+          "vector": [
+            1.0,
+            0.0
+          ],
+          "rawHex": "000000000000f03f0000000000000000"
+        }
+      ],
+      "documentRequests": 0,
+      "wrongChunkVectors": [],
+      "wrongCacheVectors": []
+    }
+  },
+  "reviewSignals": {
+    "duplicateAccepted": true,
+    "duplicatePublished": true,
+    "duplicateCached": true,
+    "wrongChunkAssociations": [
+      "duplicate",
+      "healthyRestart",
+      "forced",
+      "forcedAgain"
+    ],
+    "wrongCacheAssociations": [
+      "duplicate",
+      "healthyRestart",
+      "forced",
+      "bypass",
+      "afterBypass",
+      "forcedAgain"
+    ],
+    "wrongFirstResult": [
+      "duplicate",
+      "healthyRestart",
+      "forced",
+      "forcedAgain"
+    ]
+  }
+}

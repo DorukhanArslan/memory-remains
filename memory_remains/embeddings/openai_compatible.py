@@ -11,6 +11,13 @@ class InvalidEmbeddingResponseError(ValueError):
     code = "INVALID_EMBEDDING_RESPONSE"
 
 
+def _embedding_url(base_url: str, suffix: str = "") -> str:
+    # Preserve the raw query, including repeated keys, empty values and trailing slashes.
+    route = base_url.strip().partition("#")[0]
+    path, separator, query = route.partition("?")
+    return f"{path.rstrip('/')}{suffix}{separator}{query}"
+
+
 def _ordered_vectors(payload: object, count: int, dimensions: int | None) -> list[list[float]]:
     from memory_remains.index.embedding_cache import MALFORMED_VECTOR_RESPONSE, _finite_number
 
@@ -86,7 +93,7 @@ class OpenAICompatibleEmbeddingProvider:
         self.output_dimensions = output_dimensions
         self.api_key = api_key
         self.model = model
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _embedding_url(base_url)
         self.timeout = timeout
         self.max_input_tokens = max_input_tokens
         native = (urlsplit(self.base_url).hostname or "").rstrip(".") == "api.openai.com"
@@ -100,6 +107,10 @@ class OpenAICompatibleEmbeddingProvider:
         # Old index rows and cache hits cannot prove which input owned a vector.
         # Rebuild this adapter's space once, leaving other providers intact.
         identity["responseOrderVersion"] = 1
+        if "?" in self.base_url:
+            # Older clients appended /embeddings to the query, potentially routing
+            # the same configured URL to a different model or tenant.
+            identity["queryRoutingVersion"] = 1
         if self.output_dimensions is not None:
             identity["outputDimensionality"] = self.output_dimensions
         return identity
@@ -111,7 +122,7 @@ class OpenAICompatibleEmbeddingProvider:
         if self.output_dimensions is not None:
             body["dimensions"] = self.output_dimensions
         response = httpx.post(
-            f"{self.base_url}/embeddings",
+            _embedding_url(self.base_url, "/embeddings"),
             headers={"Authorization": f"Bearer {self.api_key}"},
             json=body,
             timeout=self.timeout,
