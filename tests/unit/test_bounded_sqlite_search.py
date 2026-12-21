@@ -47,7 +47,7 @@ def test_scoped_unicode_query_stops_after_three_live_matches(store, stale, match
         if stale:
             _analyze_small_index(db)
         for i in range(64):
-            text = unicodedata.normalize("NFC" if i % 3 else "NFD", "München weather")
+            text = unicodedata.normalize("NFC" if i % 3 else "NFD", "M\u00fcnchen weather")
             _body(db, f"item-{i}", "sessions" if i % 2 else "memory", text)
 
         visits = []
@@ -110,13 +110,13 @@ class _ObservedReader(sqlite3.Connection):
         return super().execute(sql, *args)
 
 
-@pytest.mark.parametrize("query", ["common", "README.md", "成语"])
+@pytest.mark.parametrize("query", ["common", "README.md", "\u6210\u8bed"])
 def test_stale_statistics_do_not_repeat_first_chunk_work(store, query):
     with closing(store.connect()) as db:
         _analyze_small_index(db)
-        db.execute("INSERT INTO paths_fts VALUES ('memory/common/成语/00-empty/README.md','memory')")
+        db.execute("INSERT INTO paths_fts VALUES ('memory/common/\u6210\u8bed/00-empty/README.md','memory')")
         for i in range(64):
-            path = f"memory/common/成语/{i:03}/README.md"
+            path = f"memory/common/\u6210\u8bed/{i:03}/README.md"
             source = "memory" if i % 2 == 0 else "sessions"
             db.execute("INSERT INTO paths_fts VALUES (?,?)", (path, source))
             for part in (2, 1, 0):
