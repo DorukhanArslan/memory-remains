@@ -56,6 +56,10 @@ Use a positive integer in `maxResults` to cap the results returned by `memory_se
 
 If you use the registered search tool directly, call `tool.prepare_arguments(args)` before validating against `tool.parameters` and passing the prepared arguments to `tool.execute()`. The schema requires a positive integer when the count is present. Direct execution without schema validation accepts numeric text and treats `null` as an omitted count.
 
+## Read results during indexing
+
+With `memory_publication="on-search"`, a search can read the last published index while the host updates changed notes in the background. Check `stale`, `warning` and `action` even when the search returns hits. An empty result during an update can miss a newly saved note. Retry after publication. A failed update retains its own diagnostic until recovery. An older search can still carry the warning after a newer search has seen the updated index.
+
 ## Diagnose an unavailable search
 
 If a storage bridge raises an exception with the exact code `SQLITE_READONLY_WORKER_SCOPE_CLOSED`, `memory_search` reports a closed storage scope. Reopen the memory store or restart the host. A second search in the same process can return the cached failure for up to one minute. This diagnostic alone does not trigger a store refresh or index rebuild.
