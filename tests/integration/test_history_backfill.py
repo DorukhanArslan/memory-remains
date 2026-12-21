@@ -814,3 +814,33 @@ def test_private_alias_cannot_share_an_admitted_path_even_with_an_independent_li
     with pytest.raises(sdk.SessionBackfillConflict, match="Ambiguous"):
         _run(tmp_path, [active, private], read=unexpected_read, apply=True)
     assert not list(tmp_path.iterdir())
+
+
+def test_nested_forget_wins_over_a_prepared_diary_update(tmp_path):
+    from memory_remains.atomic_publication import MemoryWriteConflictError
+    from memory_remains.consolidation.artifacts import update_dreams_file
+
+    sources = [_source(), _source("remaining", transcript_source="file")]
+    retained = "Keep this other session intact."
+    events = {"first": [_message()], "remaining": [_message(retained)]}
+    _run(tmp_path, sources, events, apply=True)
+    diary = tmp_path / "DREAMS.md"
+    committed = []
+
+    def update(prior, path):
+        assert path == diary and SENTENCE in prior
+        sdk.forget_memory_entries(
+            config=MemoryConfig(tmp_path), agent_id="main", session_ids=["first"],
+            origins=_ledger(tmp_path), corpus_entries=lambda _: [row.entry for row in sources],
+            now_ms=NOW,
+        )
+        committed.append(diary.read_bytes())
+        assert SENTENCE.encode() not in committed[0]
+        return prior + "\nA new unrelated entry.\n", None
+
+    with pytest.raises(MemoryWriteConflictError):
+        update_dreams_file(tmp_path, update)
+    assert [diary.read_bytes()] == committed
+    update_dreams_file(tmp_path, lambda prior, _: (prior + "\nA new unrelated entry.\n", None))
+    text = diary.read_text(encoding="utf-8")
+    assert SENTENCE not in text and retained in text and text.count("A new unrelated entry.") == 1
