@@ -14,7 +14,7 @@ from typing import Literal
 from memory_remains.atomic_publication import MemoryAtomicPublicationError
 from memory_remains.consolidation.artifact_provenance import (
     MemoryArtifactProvenanceStore,
-    normalize_memory_artifact_relative_path,
+    _provenance_relative_path,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -92,7 +92,7 @@ class MemoryWriteProvenanceObserver:
         relative = os.path.relpath(target, root)
         if not relative or relative == "." or os.path.isabs(relative) or relative == ".." or relative.startswith(f"..{os.sep}"):
             return None
-        return normalize_memory_artifact_relative_path(relative.replace(os.sep, "/"))
+        return _provenance_relative_path(relative.replace(os.sep, "/"))
 
     def prepare_memory_read(self, canonical_path: Path) -> Callable[[], None] | None:
         """Check the file actually read, even if its parent alias has since moved."""
