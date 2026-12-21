@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack, nullcontext
 from itertools import chain
 from pathlib import Path, PurePosixPath
+from string import punctuation
 from typing import Any
 
 from memory_remains.bootstrap._js import js_i_pattern, js_trim
@@ -65,7 +66,13 @@ _RAW_CONVERSATION_SUMMARY_RE = re.compile(js_i_pattern(r"^(?:[-*+]\s*)?Conversat
 _DECEMBER_CONVERSATION_SUMMARY_RE = re.compile(js_i_pattern(
     r"^(?:[-*+]\s*)?Conversation Summary:\s*(?:$|(?:[-*+]\s*)?(?:user|assistant|(?:\*\*)?Session (?:Key|ID)(?:\*\*)?):\s)"
 ))
-_RAW_TRANSCRIPT_TURN_RE = re.compile(js_i_pattern(r"^(?:[-*+]\s*)?(?:user|assistant):\s"))
+# Project Markdown punctuation only around a leading role label. Retain
+# the colon boundary and leave inline code such as `User:` alone.
+_ROLE_MARKS = re.escape(punctuation.replace(":", "").replace("`", ""))
+_TRANSCRIPT_PREFIX_RE = re.compile(rf"(?:[0-9]+\\?[.)]|\[[ xX]\]|[\s{_ROLE_MARKS}])")
+_RAW_TRANSCRIPT_TURN_RE = re.compile(
+    rf"(?ai:user|assistant)[\s{_ROLE_MARKS}]*:[{_ROLE_MARKS}]*\s"
+)
 _MEMORY_FLUSH_PROMPT_RE = re.compile(
     js_i_pattern(
         r"Save important context from this session to the daily memory file\.\s*STRICT RULES:"
@@ -322,7 +329,8 @@ def record_short_term_recalls(
         origin_rows: list[MemoryEntryOrigin] = []
         for result in relevant:
             normalized_path = normalize_memory_path(str(result.get("path") or ""))
-            raw_snippet = normalize_snippet(str(result.get("snippet") or ""))
+            source_snippet = str(result.get("snippet") or "")
+            raw_snippet = normalize_snippet(source_snippet)
             snippet = truncate_short_term_snippet(raw_snippet)
             start_line = to_int(result.get("startLine"), 1)
             end_line = to_int(result.get("endLine"), start_line)
@@ -335,7 +343,7 @@ def record_short_term_recalls(
             ):
                 continue
             if is_contaminated_dreaming_snippet(
-                raw_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
+                source_snippet, allow_transcript_turn_snippet=signal_type != "grounded"
                 and is_short_term_session_corpus_path(normalized_path),
             ):
                 continue
@@ -465,6 +473,15 @@ def record_short_term_recalls(
             entry["conceptTags"] = concept_tags or list(prior.get("conceptTags") or [])
             entry["provenance"] = provenance
             entry["claimHash"] = claim_hash
+            # A repeated daily claim may point at another file. A digest
+            # belongs only to the physical range retained by this entry.
+            daily_hash = prior.get("dailySourceHash") if prior.get("snippet") == snippet else None
+            if signal_type == "daily" and (
+                entry["path"], entry["startLine"], entry["endLine"]
+            ) == (normalized_path, range_start, range_end):
+                daily_hash = result.get("dailySourceHash")
+            if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
+                entry["dailySourceHash"] = daily_hash
             if project_key:
                 entry["projectKey"] = project_key
             if prior.get("promotedAt"):
@@ -626,6 +643,23 @@ def undecorate_search_results(results: Iterable[Mapping[str, Any]]) -> list[dict
     return undecorated
 
 
+def contains_transcript_turn(raw: str) -> bool:
+    """Check role labels on logical lines before the text is flattened."""
+    # A pasted transcript can start with a byte order mark or a logical line
+    # break inside a single Markdown line. Inspect those boundaries before
+    # flattening the claim. Keep breaks after a role label as whitespace.
+    lines = raw.replace("\ufeff", "\n").strip().splitlines(keepends=True)
+    for line in lines:
+        # Consume nested block quotes, headings and list markers only at the
+        # start. An inline mention in an ordinary sentence stays eligible.
+        position = 0
+        while prefix := _TRANSCRIPT_PREFIX_RE.match(line, position):
+            position = prefix.end()
+        if _RAW_TRANSCRIPT_TURN_RE.match(line, position):
+            return True
+    return False
+
+
 def is_contaminated_dreaming_snippet(
     raw: str, *, allow_transcript_turn_snippet: bool = False) -> bool:
     """True for snippets that are pipeline scaffolding rather than memory content.
@@ -636,7 +670,9 @@ def is_contaminated_dreaming_snippet(
     ``Candidate:``/``Reflections:`` narrative lines with confidence, evidence,
     status and recall fields.
     """
-    snippet = normalize_snippet(raw)
+    # Preserve the existing checks for scaffolding with control whitespace.
+    # This projection never becomes claim text.
+    snippet = " ".join(normalize_snippet(raw).split())
     if not snippet:
         return False
     if contains_promotion_marker(snippet):
@@ -647,7 +683,7 @@ def is_contaminated_dreaming_snippet(
     if (
         _RAW_SESSION_METADATA_RE.search(snippet)
         or summary_header.match(snippet)
-        or (not allow_transcript_turn_snippet and _RAW_TRANSCRIPT_TURN_RE.match(snippet))
+        or (not allow_transcript_turn_snippet and contains_transcript_turn(raw))
         or _MEMORY_FLUSH_PROMPT_RE.search(snippet)
         or _PROMOTION_SCORE_METADATA_RE.search(snippet)
     ):
