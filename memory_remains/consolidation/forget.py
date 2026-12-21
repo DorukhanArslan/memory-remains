@@ -54,6 +54,7 @@ from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
     SessionIngestionState,
+    _matches_corpus_owner,
     live_citation_owner,
     read_session_ingestion_state,
     write_session_ingestion_state,
@@ -72,6 +73,7 @@ from memory_remains.index.identity import (
     INDEX_SOURCES_TABLE,
     INDEX_SYNC_TABLE,
 )
+from memory_remains.session_archive_codec import _read_session_transcript_source
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     parse_usage_counted_session_id_from_file_name,
@@ -1209,16 +1211,30 @@ def _selected_lineage_identity(
 def _build_corpus_entry(
     entry: SessionCorpusEntry, on_message: Callable[[object, int], None] | None
 ) -> SessionEntry | None:
-    try:
-        info = os.stat(entry.session_file)
-        text = Path(entry.session_file).read_bytes().decode("utf-8", errors="replace")
-    except OSError:
-        return None
-    seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+    path = Path(entry.session_file)
+    if path.name.endswith(".zst"):
+        # Do not issue observations from a valid prefix of a damaged archive.
+        try:
+            source = _read_session_transcript_source(path)
+            if source is None:
+                return None
+            raw, mtime_ms, _ = source
+            text = raw.decode("utf-8")
+        except Exception:
+            # As in the corpus reader, unreadable inputs supply no transcript facts.
+            return None
+    else:
+        try:
+            info = path.stat()
+            text = path.read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            return None
+        seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+        mtime_ms = seconds * 1000 + nanos / 1e6
     sqlite = entry.transcript_source == "sqlite"
     return build_session_entry(
         records=parse_jsonl_records(text),
-        mtime_ms=seconds * 1000 + nanos / 1e6,
+        mtime_ms=mtime_ms,
         session_kind=entry.session_kind or "unknown",
         generated_by_dreaming_narrative=bool(entry.generated_by_dreaming_narrative),
         generated_by_cron_run=bool(entry.generated_by_cron_run),
@@ -1521,6 +1537,15 @@ def _forget_workspace_memory(
             excluded_session_ids.add(entry.session_id)
             if not selected:
                 continue
+        name = Path(entry.session_file).name
+        if name.endswith(".zst") and (
+            not selected
+            or entry.artifact_kind != "archive-artifact"
+            or entry.transcript_source != "file"
+            or not parse_usage_counted_session_id_from_file_name(name)
+            or not _matches_corpus_owner(entry, agent_id, ledger)
+        ):
+            continue
         if selected or (
             entry.artifact_kind == "archive-artifact" and (not entry.session_kind or entry.session_kind == "unknown")
         ):
