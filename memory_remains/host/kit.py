@@ -106,6 +106,9 @@ from memory_remains.tools.memory_search import (
     MemorySearchToolContext,
 )
 
+_READ_TOOL_NAMES = frozenset({MEMORY_SEARCH_TOOL_NAME, MEMORY_GET_TOOL_NAME})
+_READ_DISABLED = "Memory is disabled for this agent. Enable memory search for this agent, then retry."
+
 # Session kinds that get upstream's minimal system prompt, which has no Memory Recall section
 # (src/agents/system-prompt.ts:202-225 buildMemorySection returns nothing when isMinimal).
 MINIMAL_PROMPT_KINDS = frozenset({"subagent", "cron"})
@@ -428,14 +431,16 @@ class HostKit:
     def tools(self, *, dated_daily_notes: bool = False, intent_audience: IntentAudience | None = None) -> list[dict[str, Any]]:
         """Provider-neutral ``{"name", "description", "parameters"}`` specs of the kit's tools.
 
-        List the read and curation tools. Offer standing intents when the host supplies the current audience.
+        Offer enabled reads, authorized standing intents and permitted curation tools.
         """
-        return [
-            _configured_search_definition(self._memory.config, self._source_policy),
-            memory_get_tool_definition(),
-            *([intent_tool_definition()] if intent_audience is not None else []),
-            *self._curator.tool_definitions(dated_daily_notes=dated_daily_notes),
-        ]
+        tools = []
+        if self._memory.config.effective_flags().memory:
+            tools.append(_configured_search_definition(self._memory.config, self._source_policy))
+            tools.append(memory_get_tool_definition())
+        if intent_audience is not None:
+            tools.append(intent_tool_definition())
+        tools.extend(self._curator.tool_definitions(dated_daily_notes=dated_daily_notes))
+        return tools
 
     def _private_session(self, session: SessionState) -> bool:
         return bool(session.entry.get("incognito")) or _is_private_session(
@@ -493,6 +498,8 @@ class HostKit:
         except ToolCallRefused as refused:
             return refused.payload
         audience = self._intent_audience(session, intent_audience)
+        if name in _READ_TOOL_NAMES and not self._memory.config.effective_flags().memory:
+            return tool_error(name, _READ_DISABLED)
         if name not in {tool["name"] for tool in self.tools(dated_daily_notes=dated_daily_notes, intent_audience=audience)}:
             return tool_error(name, f"tool {name} is not available")
         try:
@@ -572,10 +579,7 @@ class HostKit:
             on_event=on_event,
         )
         if tool is None:
-            raise MemoryToolError(
-                "Memory is disabled for this agent. Enable memory search for this agent, then retry.",
-                tool=MEMORY_SEARCH_TOOL_NAME,
-            )
+            raise MemoryToolError(_READ_DISABLED, tool=MEMORY_SEARCH_TOOL_NAME)
         # The registered tool owns acquisition, owner validation and its complete
         # JSON carrier. The kit's established API returns those actual details.
         result = tool.execute(MEMORY_SEARCH_TOOL_NAME, args)["details"]
