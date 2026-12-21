@@ -15,9 +15,11 @@ from memory_remains.config import MemoryConfig
 from memory_remains.consolidation import session_ingestion as ingestion
 from memory_remains.consolidation._history_batch import (
     PendingSessionBackfill,
+    SessionBackfillBaseline,
     SessionBackfillConflict,
     apply_batch,
     check_pending,
+    checkpoint_state,
     load_checkpoint,
 )
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger, read_owned_session_tombstones
@@ -193,6 +195,82 @@ def execute_session_backfill_batch(
     The host controls continuation and supplies authoritative catalog,
     visibility and provenance facts. A source error aborts the batch.
     """
+    return _execute_batch(
+        config=config,
+        ledger=ledger,
+        provider=provider,
+        now_ms=now_ms,
+        from_day=from_day,
+        to_day=to_day,
+        limit_days=limit_days,
+        timezone=timezone,
+        admission_policy=admission_policy,
+        redact_text=redact_text,
+        apply=apply,
+        rem=rem,
+        baseline=None,
+    )
+
+
+def recover_legacy_session_backfill_batch(
+    *,
+    config: MemoryConfig,
+    ledger: MemoryEntryOriginLedger,
+    provider: SessionBackfillProvider,
+    now_ms: int,
+    baseline: SessionBackfillBaseline,
+    from_day: str | None = None,
+    to_day: str | None = None,
+    limit_days: int = 92,
+    timezone: str | None = None,
+    admission_policy: ingestion.SessionAdmissionPolicy | None = None,
+    redact_text: Callable[[str], str] | None = None,
+) -> str:
+    """Reconstruct a missing receipt from an authenticated pre-import snapshot.
+
+    Use the original bounded apply request. Only the verified receipt is
+    published. Pass its ID to rollback_session_backfill_batch to undo it.
+    """
+    if not isinstance(baseline, SessionBackfillBaseline):
+        raise ValueError("Recovery requires an explicit pre-import baseline")
+    if baseline.agent_id != config.agent_id:
+        raise SessionBackfillConflict("Pre-import baseline belongs to another agent")
+    result = _execute_batch(
+        config=config,
+        ledger=ledger,
+        provider=provider,
+        now_ms=now_ms,
+        from_day=from_day,
+        to_day=to_day,
+        limit_days=limit_days,
+        timezone=timezone,
+        admission_policy=admission_policy,
+        redact_text=redact_text,
+        apply=True,
+        rem=False,
+        baseline=baseline,
+    )
+    if not result.batch_id:
+        raise SessionBackfillConflict("No eligible legacy batch to recover")
+    return result.batch_id
+
+
+def _execute_batch(
+    *,
+    config: MemoryConfig,
+    ledger: MemoryEntryOriginLedger,
+    provider: SessionBackfillProvider,
+    now_ms: int,
+    apply: bool,
+    rem: bool,
+    baseline: SessionBackfillBaseline | None,
+    from_day: str | None = None,
+    to_day: str | None = None,
+    limit_days: int = 92,
+    timezone: str | None = None,
+    admission_policy: ingestion.SessionAdmissionPolicy | None = None,
+    redact_text: Callable[[str], str] | None = None,
+) -> SessionBackfillResult:
     start, end = _day(from_day), _day(to_day)
     if start and end and start > end:
         raise ValueError("from_day must not be after to_day")
@@ -212,6 +290,8 @@ def execute_session_backfill_batch(
     agent = config.agent_id
     check_pending(root)
     checkpoint, state = load_checkpoint(root)
+    if baseline is not None:
+        state = checkpoint_state(baseline.checkpoint)
     admitted = _sources(agent, provider, admission_policy, ledger)
     cap = ingestion._session_file_cap(len(admitted))
     scans = {}
@@ -255,6 +335,8 @@ def execute_session_backfill_batch(
             candidates.extend(scan.candidates)
     bounded = sorted(candidates, key=_order)[: ingestion.SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP]
     days = [(day, list(rows)) for day, rows in groupby(bounded, key=lambda c: c.day)][:limit_days]
+    if baseline is not None and set(baseline.corpus) != {day for day, _ in days}:
+        raise SessionBackfillConflict("Selected days do not match the historical corpus")
     selected = [c for _, rows in days for c in rows]
     counts = tuple((day, len(rows)) for day, rows in days)
     has_more = total > len(selected)
@@ -290,6 +372,8 @@ def execute_session_backfill_batch(
         for candidate in selected:
             state.seen_messages.setdefault(candidate.scope, []).append(candidate.hash)
 
+    # A host index reader may take a ledger lock of its own.
+    indexed = ledger.indexed_promotion_keys(agent) if baseline is not None else None
     with memory_workspace_lock(root):
         check_pending(root)
         # Another operation may have held the workspace lease since the scan.
@@ -298,7 +382,8 @@ def execute_session_backfill_batch(
             if any(read_owned_session_tombstones(ledger.database_path(agent), agent, sorted(selected_ids))):
                 raise SessionBackfillConflict("Session forgotten during backfill")
             batch_id, staged, written = apply_batch(
-                config, ledger, root, days, now_ms, checkpoint, state, rem=rem
+                config, ledger, root, days, now_ms, checkpoint, state,
+                rem=rem, baseline=baseline, indexed=indexed,
             )
     return SessionBackfillResult(counts, has_more, batch_id, staged, written)
 

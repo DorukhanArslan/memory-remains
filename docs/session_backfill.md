@@ -106,7 +106,36 @@ A write can be interrupted after some files have changed. Keep the workspace and
 
 Rollback checks all targets before changing any. The SDK checks retained promotion markers in live Markdown, the surviving diary and consolidation backups before releasing lineage. Shared JSON numbers that cannot round-trip without precision loss stop the operation before publication. If someone edited the owned text, added a dependent citation or phase signal, promoted a claim or changed the affected cursor, preserve the files and reconcile the conflict before retrying. Keep custom indexes consistent with the host's source policy. Default workspace discovery excludes the root dream diary and the internal text and JSON stores. Indexed promotion markers prevent removal of their lineage.
 
-Legacy cleanup, cross-agent imports and arbitrary archives remain outside this API.
+## Recover a missing historical receipt
+
+Use `recover_legacy_session_backfill_batch` only for a completed, SDK-compatible historical apply with a missing receipt. First check the host log for a usable batch ID. If a publication is pending, resolve that interruption before recovering any other batch. A missing receipt alone cannot establish which messages, cursor offsets or diary bytes the import owned.
+
+The host must authenticate the original transcript snapshots, authorized catalog, import time, date window, timezone, admission policy and redaction rules. Supply the raw file bytes from **immediately before that single batch**. The baseline covers the ingestion checkpoint, dream diary, short-term recall store and every affected dated corpus file. A value of `None` asserts that the file was absent. An empty file is `b""`. If a file's history is unknown, stop and reconcile it with the owner. Keep these private inputs out of logs and model-facing tools.
+
+For example, suppose the host's backup shows an existing diary and checkpoint, no recall store and no corpus file for the only selected date. Here `original_request` has the same fields as `request` above, with the original `now_ms`, an authenticated historical provider and that batch's selection options.
+
+```python
+from memory_remains.consolidation import (
+    SessionBackfillBaseline,
+    recover_legacy_session_backfill_batch,
+)
+
+baseline = SessionBackfillBaseline(
+    agent_id=config.agent_id,
+    checkpoint=checkpoint_before,
+    diary=diary_before,
+    recall=None,
+    corpus={"2026-01-01": None},
+)
+batch_id = recover_legacy_session_backfill_batch(**original_request, baseline=baseline)
+save_batch_id(batch_id)
+```
+
+Recovery replays the selection in memory, verifies its insertions, claims, session origins and checkpoint against the current workspace, and publishes only the rollback receipt. The receipt contains no transcript or file backup. Repeating recovery against unchanged inputs returns the same ID. An existing ordinary receipt takes precedence. An ambiguous owner, changed evidence, indexed marker, forgotten session or dependent batch stops recovery.
+
+To undo the verified import, call `rollback_session_backfill_batch(config=config, ledger=ledger, batch_id=batch_id)`. Roll back dependent batches newest first. Recovery can preserve later live hashes following an exact historical prefix. A later backfill receipt in the same scope must be handled first. The SDK also checks a cursor held in place by an earlier excluded day. It never clears a whole agent or archive namespace. After rollback, preview the interval before applying it again.
+
+General diary cleanup, independent evidence pruning, cross-agent imports and arbitrary archives remain outside this recovery operation.
 
 ## Supply live transcripts to a scheduled sweep
 

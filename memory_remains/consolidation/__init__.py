@@ -66,9 +66,11 @@ from memory_remains.consolidation.history import (
     SessionHistorySource,
     SessionHistoryTranscript,
     execute_session_backfill_batch,
+    recover_legacy_session_backfill_batch,
     run_session_backfill,
 )
 from memory_remains.consolidation._history_batch import (
+    SessionBackfillBaseline,
     SessionBackfillConflict,
     rollback_session_backfill_batch,
 )
@@ -174,6 +176,7 @@ __all__ = [
     "MemoryForgetReport",
     "MemorySessionTarget",
     "SessionAdmissionPolicy",
+    "SessionBackfillBaseline",
     "SessionBackfillConflict",
     "SessionBackfillInterrupted",
     "SessionBackfillRun",
@@ -182,6 +185,7 @@ __all__ = [
     "SessionHistorySource",
     "SessionHistoryTranscript",
     "execute_session_backfill_batch",
+    "recover_legacy_session_backfill_batch",
     "run_session_backfill",
     "rollback_session_backfill_batch",
     "SessionArchive",

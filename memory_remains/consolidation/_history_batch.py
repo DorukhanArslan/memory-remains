@@ -6,6 +6,7 @@ ownership proofs and cursor metadata. It never backs up a workspace document.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
@@ -14,6 +15,7 @@ import json
 import math
 from pathlib import Path
 import re
+from types import MappingProxyType
 from typing import Any
 from uuid import uuid4
 
@@ -57,6 +59,32 @@ class SessionBackfillConflict(RuntimeError):
 def _require(condition: bool, message: str = "Backfill ownership conflict") -> None:
     if not condition:
         raise SessionBackfillConflict(message)
+
+
+@dataclass(frozen=True, repr=False)
+class SessionBackfillBaseline:
+    """Trusted file contents immediately before one historical apply.
+
+    None attests that the corresponding file did not exist. Supply every
+    affected corpus day explicitly. The bytes stay in memory during recovery.
+    """
+
+    agent_id: str
+    checkpoint: bytes | None
+    diary: bytes | None
+    recall: bytes | None
+    corpus: Mapping[str, bytes | None]
+
+    def __post_init__(self) -> None:
+        corpus = dict(self.corpus)
+        if not corpus or any(
+            not isinstance(day, str) or date.fromisoformat(day).isoformat() != day for day in corpus
+        ):
+            raise ValueError("Expected pre-import corpus contents keyed by YYYY-MM-DD")
+        for data in (self.checkpoint, self.diary, self.recall, *corpus.values()):
+            if data is not None and not isinstance(data, bytes):
+                raise ValueError("Pre-import contents must be bytes or None for an absent file")
+        object.__setattr__(self, "corpus", MappingProxyType(corpus))
 
 
 def _encode(value: Any) -> bytes:
@@ -140,22 +168,30 @@ class _Change:
 
 def load_checkpoint(root: Path) -> tuple[bytes | None, ingestion.SessionIngestionState]:
     data = _read(root, root / ingestion.SESSION_INGESTION_STATE_RELATIVE_PATH)
+    return data, checkpoint_state(data)
+
+
+def checkpoint_state(data: bytes | None) -> ingestion.SessionIngestionState:
     if data is None:
-        return None, ingestion.SessionIngestionState()
+        return ingestion.SessionIngestionState()
     raw = _load(data)
     state = ingestion.normalize_session_ingestion_state(raw)
     # The tolerant sweep reader can omit malformed rows or trim long histories.
     # A bounded repair must never cause that normalization to reach disk.
     _require(_digest(raw) == _digest(state.to_json()), "Unsupported or ambiguous session checkpoint")
-    return data, state
+    return state
 
 
 def _store(root: Path, path: Path) -> tuple[bytes | None, dict]:
     data = _read(root, path)
+    return data, _store_document(data)
+
+
+def _store_document(data: bytes | None) -> dict:
     obj = _load(data) if data is not None else {"version": 1, "entries": {}}
     _require(obj.get("version") == 1 and isinstance(obj.get("entries"), dict), "Unreadable dreaming store")
     _require(all(isinstance(e, dict) for e in obj["entries"].values()), "Unreadable dreaming row")
-    return data, obj
+    return obj
 
 
 def _receipt_path(root: Path, batch_id: str) -> Path:
@@ -244,9 +280,15 @@ def _checkpoint_change(
     before: bytes | None,
     next_state: ingestion.SessionIngestionState,
     receipt: dict,
+    baseline: SessionBackfillBaseline | None,
+    selected_files: set[str],
 ) -> _Change:
-    live, previous = load_checkpoint(root)
+    live, current = load_checkpoint(root)
     _require(live == before, "Session checkpoint changed during scan")
+    previous = current
+    if baseline is not None:
+        before = baseline.checkpoint
+        previous = checkpoint_state(before)
     old, new = previous.to_json(), next_state.to_json()
     _require(
         len(new["seenMessages"]) <= ingestion.SESSION_INGESTION_MAX_TRACKED_SCOPES
@@ -260,18 +302,31 @@ def _checkpoint_change(
     for group in ("files", "seenMessages"):
         for key, value in new[group].items():
             prior = old[group].get(key)
-            if value == prior:
+            # With an excluded earlier day, only seen hashes may have moved.
+            # Still bind the file cursor so a later advance cannot hide rows
+            # that are about to become eligible for replay.
+            if value == prior and not (group == "files" and key in selected_files):
                 continue
             if group == "files" and prior:
                 _require(
                     "excludedReason" not in prior and bool(re.fullmatch("[a-f0-9]{40,64}", prior["contentHash"])),
                     "Cannot safely rewind a noncanonical checkpoint",
                 )
-            proof[group][_digest(key)] = {
+            evidence = {
                 "hash": _digest(value),
                 "before": _digest(prior),
                 "restore": prior if group == "files" else len(prior or []),
             }
+            if baseline is not None and group == "seenMessages":
+                # Bind the receipt to the entire live row. Keep hashes added
+                # after the verified historical prefix, even in the same scope.
+                hashes = current.seen_messages.get(key, [])
+                _require(hashes[: len(value)] == value, "Historical message identities changed")
+                if len(hashes) > len(value):
+                    evidence["keepFrom"] = len(value)
+                    evidence["hash"] = _digest(hashes)
+                    evidence["before"] = _digest((prior or []) + hashes[len(value) :])
+            proof[group][_digest(key)] = evidence
     # A date boundary can pin the line cursor. New message hashes are the
     # durable progress in that case, and are required for every applied batch.
     _require(bool(proof["seenMessages"]), "Backfill did not advance ingestion history")
@@ -304,13 +359,15 @@ def _diary_lineage(
     agent: str,
     existing: bytes,
     rows: list[MemoryEntryOrigin],
+    *,
+    recovering: bool = False,
 ) -> list[MemoryEntryOrigin]:
     # Repeated text can carry the same day marker across consecutive batches.
     # Reuse it only if the complete set of owning sessions is identical.
     keys = {row.entry_key for row in rows}
     seen = set(extract_promotion_markers(existing.decode("utf-8", errors="replace"))) & keys
     owners = {(row.entry_key, row.session_id) for row in ledger.list(agent, entry_keys=sorted(keys))}
-    checks = {(row.entry_key, row.session_id) for row in rows if row.entry_key in seen}
+    checks = {(row.entry_key, row.session_id) for row in rows if recovering or row.entry_key in seen}
     _require(owners == checks, "Ambiguous existing diary lineage")
     return [row for row in rows if row.entry_key not in seen]
 
@@ -354,6 +411,8 @@ def apply_batch(
     state: ingestion.SessionIngestionState,
     *,
     rem: bool = False,
+    baseline: SessionBackfillBaseline | None = None,
+    indexed: set[str] | None = None,
 ) -> tuple[str | None, int, int]:
     """Preflight the entire batch under the workspace lock and ledger guard."""
     batch_id = uuid4().hex
@@ -387,8 +446,8 @@ def apply_batch(
         rem_preview=render_session_rem if rem else None,
     )
     path = resolve_dreams_path(root)
-    old = _read(root, path)
-    origins = _diary_lineage(ledger, agent, old or b"", origins)
+    old = _read(root, path) if baseline is None else baseline.diary
+    origins = _diary_lineage(ledger, agent, old or b"", origins, recovering=baseline is not None)
     offset, body, written = _diary_insert(old or b"", diary)
     if written:
         _insert(changes, receipt["insertions"], path, old, path.name, offset, body)
@@ -401,9 +460,12 @@ def apply_batch(
         _publish(root, ledger, receipt, changes, origins)
         return batch_id, 0, written
 
-    cursor = _checkpoint_change(root, checkpoint, state, receipt)
+    cursor = _checkpoint_change(
+        root, checkpoint, state, receipt, baseline, {c.state_key for _, group in days for c in group}
+    )
     recall = store.recall_store_path(root)
-    before, document = _store(root, recall)
+    before = _read(root, recall) if baseline is None else baseline.recall
+    document = _store_document(before)
     entries = document["entries"]
     original = set(entries)
     now_iso = iso_ms(now_ms)
@@ -411,7 +473,7 @@ def apply_batch(
     for day, candidates in days:
         relative = f"{ingestion.SESSION_CORPUS_RELATIVE_DIR}/{day}.txt"
         path = root / relative
-        data = _read(root, path)
+        data = _read(root, path) if baseline is None else baseline.corpus[day]
         prefix = data or b""
         newline = b"\n" if prefix and not prefix.endswith(b"\n") else b""
         text = "".join(f"{candidate.rendered}\n" for candidate in candidates)
@@ -459,8 +521,19 @@ def apply_batch(
         "after": _digest(document),
     }
     changes.append(cursor)
+    if baseline is not None:
+        receipt["origins"] = _lineage(_unique_origins(origins))
+        recovered = _recover_receipt(root, ledger, receipt, changes, indexed or set())
+        return recovered, 0, 0
     _publish(root, ledger, receipt, changes, origins)
     return batch_id, staged, written
+
+
+def _unique_origins(origins: list[MemoryEntryOrigin]) -> list[MemoryEntryOrigin]:
+    unique = {}
+    for row in origins:
+        unique.setdefault((row.entry_key, row.session_id), row)
+    return list(unique.values())
 
 
 def _publish(
@@ -471,13 +544,13 @@ def _publish(
     origins: list[MemoryEntryOrigin],
 ) -> None:
     agent, batch_id = receipt["agent"], receipt["id"]
-    unique = {}
-    for row in origins:
-        unique.setdefault((row.entry_key, row.session_id), row)
-    rows = list(unique.values())
+    rows = _unique_origins(origins)
     receipt["origins"] = _lineage(rows)
     keys = list(receipt["origins"])
-    _require(not ledger.list(agent, entry_keys=keys), "Backfill would share existing lineage")
+    _require(
+        not ledger.list(agent, entry_keys=keys, include_owner_aliases=True),
+        "Backfill would share existing lineage",
+    )
     _check_retained_markers(root, keys, remaining={})
     complete = _receipt_path(root, batch_id)
     _require(_read(root, complete) is None)
@@ -516,7 +589,9 @@ def _undo_checkpoint(root: Path, proof: dict, interrupted: bool) -> _Change:
             if group == "files":
                 previous = evidence["restore"]
             else:
-                previous = current[: evidence["restore"]] or None
+                prefix = current[: evidence["restore"]]
+                suffix = current[evidence["keepFrom"] :] if "keepFrom" in evidence else []
+                previous = (prefix + suffix) or None
             _require(_digest(previous) == evidence["before"])
             if previous is None:
                 del doc[group][key]
@@ -577,6 +652,127 @@ def _undo_insert(root: Path, name: str, proof: dict, expected: str | None) -> _C
     return _Change(path, data, None if not remaining and proof["created"] else remaining)
 
 
+def _preflight_rollback(
+    root: Path,
+    ledger: MemoryEntryOriginLedger,
+    receipt: dict,
+    indexed: set[str],
+    *,
+    interrupted: bool = False,
+    rewind: dict | None = None,
+) -> tuple[list[_Change], list[MemoryEntryOrigin], dict]:
+    """Recheck every target before adopting or executing a receipt."""
+    agent = receipt["agent"]
+    rewind = rewind or {}
+    _require(not indexed.intersection(receipt["origins"]), "Backfill lineage is indexed")
+    forgotten = {_digest(row.session_id) for row in ledger.list_session_tombstones(agent)}
+    _require(not forgotten.intersection(receipt["sessions"]), "Session forgotten since backfill")
+    insertions = {
+        name: _undo_insert(root, name, proof, rewind.get(name, proof["before"]) if interrupted else None)
+        for name, proof in receipt["insertions"].items()
+    }
+    changes = list(insertions.values())
+    if receipt.get("mode") == "rem":
+        _require(
+            len(insertions) == 1 and next(iter(insertions)) in DREAMS_FILENAMES
+            and "checkpoint" not in receipt and "recall" not in receipt,
+            "Invalid REM receipt",
+        )
+    else:
+        _require("mode" not in receipt, "Unknown backfill receipt mode")
+        changes[:0] = [
+            _undo_checkpoint(root, receipt["checkpoint"], interrupted),
+            _undo_recall(root, receipt["recall"], receipt["insertions"], interrupted),
+        ]
+    keys = list(receipt["origins"])
+    _check_retained_markers(
+        root, keys, remaining={change.path: change.after for change in insertions.values()}
+    )
+    rows = ledger.list(agent, entry_keys=keys, include_owner_aliases=True)
+    session_ids = sorted({row.session_id for row in rows})
+    _require(
+        not any(read_owned_session_tombstones(ledger.database_path(agent), agent, session_ids)),
+        "Session forgotten since backfill",
+    )
+    _require((interrupted and not rows) or _lineage(rows) == receipt["origins"], "Backfill lineage changed")
+    surviving = {name: _digest(change.after) for name, change in insertions.items()}
+    return changes, rows, surviving
+
+
+def _check_recovery_dependencies(root: Path, receipt: dict) -> str | None:
+    """Find an identical adoption and protect newer batches that depend on it."""
+    journal = root / _JOURNAL
+    if not journal.exists():
+        return None
+    matched = None
+    scopes = receipt["checkpoint"]["seenMessages"]
+    for path in journal.iterdir():
+        if not re.fullmatch(r"[a-f0-9]{32}\.json", path.name):
+            continue
+        data = _read(root, path)
+        _require(data is not None, "Receipt disappeared during recovery")
+        existing = _receipt(data)
+        _require(existing["id"] == path.stem, "Mismatched receipt identity")
+        if existing == {**receipt, "id": path.stem}:
+            _require(matched is None, "Duplicate recovery receipts")
+            matched = path.stem
+            continue
+        owner = path.stem if existing["agent"] == receipt["agent"] else None
+        if existing["origins"].keys() & receipt["origins"].keys():
+            raise SessionBackfillConflict("An existing receipt owns this backfill", batch_id=owner)
+        # A journaled suffix is not independent live traffic. Removing an
+        # earlier slice would also shift the offsets in later file receipts.
+        tracked = existing.get("checkpoint", {}).get("seenMessages", {})
+        ranges = existing["insertions"]
+        if any(
+            tracked[key]["restore"] >= scopes[key]["restore"]
+            for key in scopes.keys() & tracked.keys()
+        ) or any(
+            ranges[name]["offset"] >= proof["offset"]
+            for name, proof in receipt["insertions"].items() if name in ranges
+        ):
+            raise SessionBackfillConflict("Undo the dependent backfill batch first", batch_id=owner)
+    return matched
+
+
+def _recover_receipt(
+    root: Path,
+    ledger: MemoryEntryOriginLedger,
+    receipt: dict,
+    changes: list[_Change],
+    indexed: set[str],
+) -> str:
+    """Adopt a verified historical apply without publishing the replay itself."""
+    _require(bool(receipt["recall"]["entries"]), "No attributable grounded claims")
+    receipt["recovered"] = True
+    existing = _check_recovery_dependencies(root, receipt)
+    for change in changes:
+        if (
+            change.path.name in DREAMS_FILENAMES
+            or change.path.parent == root / ingestion.SESSION_CORPUS_RELATIVE_DIR
+        ):
+            # Verify even the bytes before the generated insertion. Rollback
+            # later permits independent edits outside that verified range.
+            live = _read(root, change.path)
+            _require(
+                live is not None and change.after is not None and live.startswith(change.after),
+                "Historical text does not match the replay",
+            )
+    _preflight_rollback(root, ledger, receipt, indexed)
+    if existing is not None:
+        return existing
+    batch_id = receipt["id"]
+    encoded = _encode({**receipt, "checksum": _digest(receipt)})
+    path = _receipt_path(root, batch_id)
+    try:
+        _Change(path, None, encoded).publish(root)
+    except OSError:
+        # A failure after the atomic rename can lose only the acknowledgement.
+        if _read(root, path) != encoded:
+            raise
+    return batch_id
+
+
 def rollback_session_backfill_batch(
     *,
     config: MemoryConfig,
@@ -610,42 +806,16 @@ def rollback_session_backfill_batch(
             and receipt["database"] == _digest(str(ledger.database_path(agent).resolve())),
             "Batch does not belong to this recovery request",
         )
-        _require(not indexed.intersection(receipt["origins"]), "Backfill lineage is indexed")
-        forgotten = {_digest(row.session_id) for row in ledger.list_session_tombstones(agent)}
-        _require(not forgotten.intersection(receipt["sessions"]), "Session forgotten since backfill")
-        interrupted = pending is not None
-        insertions = {
-            name: _undo_insert(root, name, proof, rewind.get(name, proof["before"]) if interrupted else None)
-            for name, proof in receipt["insertions"].items()
-        }
-        changes = list(insertions.values())
-        if receipt.get("mode") == "rem":
-            _require(
-                len(insertions) == 1 and next(iter(insertions)) in DREAMS_FILENAMES
-                and "checkpoint" not in receipt and "recall" not in receipt,
-                "Invalid REM receipt",
-            )
-        else:
-            _require("mode" not in receipt, "Unknown backfill receipt mode")
-            changes[:0] = [
-                _undo_checkpoint(root, receipt["checkpoint"], interrupted),
-                _undo_recall(root, receipt["recall"], receipt["insertions"], interrupted),
-            ]
+        if receipt.get("recovered"):
+            _check_recovery_dependencies(root, receipt)
+        changes, rows, surviving = _preflight_rollback(
+            root, ledger, receipt, indexed, interrupted=pending is not None, rewind=rewind
+        )
         keys = list(receipt["origins"])
-        _check_retained_markers(
-            root, keys, remaining={change.path: change.after for change in insertions.values()}
-        )
-        rows = ledger.list(agent, entry_keys=keys)
-        session_ids = sorted({row.session_id for row in rows})
-        _require(
-            not any(read_owned_session_tombstones(ledger.database_path(agent), agent, session_ids)),
-            "Session forgotten since backfill",
-        )
-        _require((interrupted and not rows) or _lineage(rows) == receipt["origins"], "Backfill lineage changed")
         # A user can add unrelated diary text or edit a corpus prefix after
         # apply. Persist the planned surviving bytes' digests before undoing
         # anything so a retry recognizes those edits after an interrupted undo.
-        receipt["rewind"] = {name: _digest(change.after) for name, change in insertions.items()}
+        receipt["rewind"] = surviving
         encoded = _encode({**receipt, "checksum": _digest(receipt)})
         _Change(root / _PENDING, pending, encoded).publish(root)
         for change in changes:
