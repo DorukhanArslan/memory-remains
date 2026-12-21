@@ -72,6 +72,7 @@ class _ICU:
         self.close_breaker = _function(common, "ubrk_close", None, ptr)
         self.lower = _function(common, "u_strToLower", _I32, _U16, _I32, _U16, _I32, ctypes.c_char_p, _STATUS)
         self.upper = _function(common, "u_strToUpper", _I32, _U16, _I32, _U16, _I32, ctypes.c_char_p, _STATUS)
+        self.fold_case = _function(common, "u_foldCase", _I32, _I32, ctypes.c_uint32)
         self.category = _function(common, "u_charType", ctypes.c_int8, _I32)
         self.script = _function(common, "uscript_getScript", _I32, _I32, _STATUS)
         self.script_name = _function(common, "uscript_getShortName", ctypes.c_char_p, _I32)
@@ -115,6 +116,19 @@ def character_category(char: str) -> int:
 def is_letter_or_number(char: str) -> bool:
     category = character_category(char)
     return 1 <= category <= 5 or 9 <= category <= 11
+
+
+@lru_cache(maxsize=2048)
+def _fold_character(char: str) -> str:
+    # U_FOLD_CASE_DEFAULT preserves the distinction between i, İ and ı.
+    return chr(_icu().fold_case(ord(char), 0))
+
+
+def simple_case_fold(text: str) -> str:
+    """Apply the one-code-point Unicode folding used by ECMAScript /iu."""
+    if text.isascii():
+        return text.lower()
+    return "".join(map(_fold_character, text))
 
 
 @lru_cache(maxsize=2048)
