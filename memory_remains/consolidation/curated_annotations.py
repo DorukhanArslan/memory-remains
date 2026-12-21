@@ -87,16 +87,29 @@ def extract_project_keys_from_curated_entry(text: str) -> CuratedProjectAnnotati
     )
 
 
-def filter_curated_project_entries(content: str, active: set[str]) -> str:
-    """Keep global entries and valid entries for which the host supplies every project key."""
-    if not _PROJECT_OPENER.search(content):
-        return content
-    lines = content.split("\n")
+def iter_curated_project_entries(lines: list[str]) -> Iterator[tuple[int, int, CuratedProjectAnnotations]]:
+    """Use the same original line spans to evaluate prompt and edit visibility."""
     boundaries = [0, *(i for i in range(1, len(lines)) if curated_markdown_entry_kind(lines[i])), len(lines)]
-    kept = []
     for start, end in zip(boundaries, boundaries[1:]):
-        entry = "\n".join(lines[start:end])
-        annotations = extract_project_keys_from_curated_entry(entry)
-        if annotations.valid and active.issuperset(annotations.keys):
-            kept.append(entry)
+        yield start, end, extract_project_keys_from_curated_entry("\n".join(lines[start:end]))
+
+
+def filter_curated_project_entries(
+    content: str, active: set[str], *, hidden_lines: frozenset[int] = frozenset(),
+) -> str:
+    """Apply project scope to original entries before omitting any profile lines.
+
+    A status comment can belong to the previous project entry. Dropping that
+    entry first could leave a superseded directive without its marker. Conversely,
+    dropping annotated bullets first could expose their private continuations.
+    """
+    if not _PROJECT_OPENER.search(content):
+        if not hidden_lines:
+            return content
+        return "\n".join(line for i, line in enumerate(content.split("\n")) if i not in hidden_lines)
+    lines = content.split("\n")
+    kept = []
+    for start, end, annotation in iter_curated_project_entries(lines):
+        if annotation.valid and active.issuperset(annotation.keys):
+            kept.extend(lines[i] for i in range(start, end) if i not in hidden_lines)
     return "\n".join(kept)
