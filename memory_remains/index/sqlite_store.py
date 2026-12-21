@@ -1228,7 +1228,7 @@ class SQLiteMemoryStore:
                     assert_owner(db)
                     upsert_memory_embedding_cache(
                         db, enabled=self.embedding_cache_enabled, provider=provider, provider_key=provider_key,
-                        max_entries=EMBEDDING_CACHE_MAX_ENTRIES,
+                        max_entries=EMBEDDING_CACHE_MAX_ENTRIES, provider_identities=identities,
                         entries=[{"hash": chunk_refs[item["index"]]["hash"], "embedding": value}
                                  for item, value in zip(batch, generated, strict=True)],
                     )
