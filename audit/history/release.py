@@ -15,7 +15,7 @@ from equivalence.targets.current.compare import PIN
 from equivalence.targets.current.coverage import SUITES, run_release_suites
 
 from .archive import ROOT
-from .check_cases import CATALOG, changes
+from .check_cases import CATALOG, catalog, changes
 
 
 def review(coverage: dict, catalog: dict[str, str]) -> dict:
@@ -64,7 +64,8 @@ def review(coverage: dict, catalog: dict[str, str]) -> dict:
 
 def report(measurement: dict, reference: dict) -> dict:
     coverage = measurement["releaseCoverage"]
-    catalog = json.loads(CATALOG.read_bytes())
+    cases = catalog()
+    payload = json.dumps(cases, sort_keys=True, separators=(",", ":")).encode("ascii")
     if coverage["testTree"] != git(ROOT, "rev-parse", measurement["sdk"]["commit"] + ":tests"):
         raise ValueError("Release report is associated with the wrong Git test tree")
     return {
@@ -74,8 +75,10 @@ def report(measurement: dict, reference: dict) -> dict:
         "focusedSha256": hashlib.sha256(
             Path(__file__).with_name("focused.py").read_bytes()
         ).hexdigest(),
-        "catalogSha256": hashlib.sha256(CATALOG.read_bytes()).hexdigest(),
-        "caseReview": review(coverage, catalog["cases"]),
+        "frozenCatalogSha256": hashlib.sha256(CATALOG.read_bytes()).hexdigest(),
+        "caseCatalog": cases,
+        "catalogSha256": hashlib.sha256(payload).hexdigest(),
+        "caseReview": review(coverage, cases),
     }
 
 
