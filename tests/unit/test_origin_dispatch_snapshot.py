@@ -363,3 +363,31 @@ def test_two_oversized_filters_preserve_the_owner_and_intersection(tmp_path, jou
     assert set(source.list("main")) == set(retained)
     assert len(source.list(" Main ")) == int(not aliases)
     assert len(source.list("main.")) == 1
+
+
+@pytest.mark.parametrize("change", ["symlink", "relative", "replacement", "missing"])
+def test_owned_marker_iterator_keeps_its_dispatched_database(tmp_path, monkeypatch, change):
+    from pathlib import Path
+
+    from memory_remains.consolidation.origins import read_owned_session_tombstones
+
+    first, second = tmp_path / "first", tmp_path / "second"
+    for root, sid in ((first, "forgotten"), (second, "other")):
+        _fixed(root / "ledger").record_session_tombstones("main", [sid], created_at=NOW)
+    alias = tmp_path / "alias"
+    alias.symlink_to(first, target_is_directory=True)
+    monkeypatch.chdir(first)
+    selected = Path("ledger") if change == "relative" else alias / "ledger"
+    pending = read_owned_session_tombstones(selected, "main", ["forgotten"])
+    monkeypatch.chdir(second)
+    if change == "symlink":
+        alias.unlink()
+        alias.symlink_to(second, target_is_directory=True)
+    if change in {"replacement", "missing"}:
+        (first / "ledger").rename(tmp_path / "retired")
+        if change == "replacement":
+            (second / "ledger").rename(first / "ledger")
+        with pytest.raises(RuntimeError, match="origin.*changed"):
+            list(pending)
+    else:
+        assert [row.session_id for row in pending] == ["forgotten"]
