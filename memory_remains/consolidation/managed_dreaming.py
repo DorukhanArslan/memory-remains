@@ -16,7 +16,11 @@ from memory_remains.config import MemoryConfig
 from memory_remains.consolidation._util import iso_ms
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.artifacts import update_dreams_file
-from memory_remains.consolidation.dream_narrative import DreamNarrative, combine_dream_narratives
+from memory_remains.consolidation.dream_narrative import (
+    DEFAULT_NARRATIVE_TIMEOUT_MS,
+    DreamNarrative,
+    combine_dream_narratives,
+)
 from memory_remains.consolidation.dreaming import DreamingIngestion, ingest_phase_signals, publish_dreaming_phase
 from memory_remains.consolidation.dreaming_repair import repair_dreaming_recall
 from memory_remains.consolidation.light_phase import LightDreamingOptions, _managed_phase_block, _publish
@@ -31,6 +35,8 @@ from memory_remains.consolidation.rem_phase import RemDreamingOptions
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 
 DREAMING_EVENT_TEXT = "__openclaw_memory_core_short_term_promotion_dream__"
+# OpenClaw's resolveAgentTimeoutMs uses this timer-safe maximum for zero.
+_MAX_TIMER_TIMEOUT_MS = 2_147_000_000
 _LOG = logging.getLogger(__name__)
 _DIARY_JOBS = ThreadPoolExecutor(thread_name_prefix="dream-diary")
 
@@ -48,6 +54,8 @@ class DreamingWorkspace:
 
 @dataclass(frozen=True)
 class ManagedDreamingOptions:
+    """Trusted host settings. The completion callback enforces the requested diary timeout."""
+
     policy: DeepDreamingPolicy = field(default_factory=DeepDreamingPolicy)
     light: LightDreamingOptions = field(default_factory=LightDreamingOptions)
     rem: RemDreamingOptions = field(default_factory=RemDreamingOptions)
@@ -59,6 +67,18 @@ class ManagedDreamingOptions:
     storage_mode: str = "separate"
     separate_reports: bool = False
     model: str | None = None
+    narrative_timeout_seconds: int = DEFAULT_NARRATIVE_TIMEOUT_MS // 1000
+
+    def __post_init__(self):
+        seconds = self.narrative_timeout_seconds
+        if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds < 0:
+            raise ValueError("narrative_timeout_seconds must be a nonnegative integer")
+
+    @property
+    def narrative_timeout_ms(self) -> int:
+        if self.narrative_timeout_seconds == 0:
+            return _MAX_TIMER_TIMEOUT_MS
+        return min(self.narrative_timeout_seconds * 1000, _MAX_TIMER_TIMEOUT_MS)
 
 
 def _is_managed_turn(trigger, body):
@@ -223,7 +243,9 @@ def run_managed_dreaming_turn(
                 failed_phase("deep", error)
         if prepared:
             try:
-                status = combine_dream_narratives(prepared).publish(root, owner, complete, now, options.timezone, dispatch)
+                status = combine_dream_narratives(prepared).publish(
+                    root, owner, complete, now, options.timezone, dispatch, timeout_ms=options.narrative_timeout_ms,
+                )
             except Exception as error:
                 workspace_failed = True
                 logger.error("Dream diary publication failed (%s)", type(error).__name__)
