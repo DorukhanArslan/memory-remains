@@ -40,7 +40,7 @@ FACT = "Cobalt account renewal"
     ({"sessionKey": ORDINARY}, RECALL_KEY, True),
     ({"sessionKey": ""}, RECALL_KEY, True),
     ({"sessionId": RECALL_ID + "\n"}, None, True),
-    ({"sessionId": "active-memory-K-12345678"}, None, True),
+    ({"sessionId": "active-memory-\u212a-12345678"}, None, True),
     ({"sessionId": "active-memory--12345678"}, None, True),
     ({"sessionId": "active-memory-xx-1234567g"}, None, True),
     ({"sessionId": RECALL_ID + "0"}, None, True),

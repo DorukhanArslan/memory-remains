@@ -12,7 +12,7 @@ def test_sql_prepares_each_bound_literal_once_and_retains_fallback_support(tmp_p
     folder = tmp_path / "memory"
     folder.mkdir()
     for index in range(16):
-        (folder / f"visit東京β-{index}.md").write_text("Travel note.", encoding="utf-8")
+        (folder / f"visit\u6771\u4eac\u03b2-{index}.md").write_text("Travel note.", encoding="utf-8")
 
     original = ranking._fold_literal
     calls = Counter()
@@ -24,25 +24,25 @@ def test_sql_prepares_each_bound_literal_once_and_retains_fallback_support(tmp_p
     with Memory.from_workspace(tmp_path, initialize=False) as memory:
         monkeypatch.setattr(ranking, "_fold_literal", measured)
         with memory.store.connect() as db:
-            rows = memory.store.search_path_candidates("東京 β", limit=20, db=db)
+            rows = memory.store.search_path_candidates("\u6771\u4eac \u03b2", limit=20, db=db)
             assert len(rows) == 16
-            assert calls["東京"] == calls["β"] == 1
+            assert calls["\u6771\u4eac"] == calls["\u03b2"] == 1
             # SQL error recovery can bind literals absent from the original plans.
             assert db.execute(
                 "SELECT memory_normalized_contains(?, ?), memory_normalized_contains(?, ?)",
-                ("cafe\u0301", "CAFÉ", "ıris", "iris"),
+                ("cafe\u0301", "CAF\u00c9", "\u0131ris", "iris"),
             ).fetchone() == (1, 0)
             assert db.execute(
                 "SELECT memory_normalized_contains(NULL, ?), memory_normalized_contains(?, NULL)",
-                ("β", "東京"),
+                ("\u03b2", "\u6771\u4eac"),
             ).fetchone() == (0, 0)
-            again = memory.store.search_path_candidates("東京", limit=20, db=db)
-            assert len(again) == 16 and calls["東京"] == 2
+            again = memory.store.search_path_candidates("\u6771\u4eac", limit=20, db=db)
+            assert len(again) == 16 and calls["\u6771\u4eac"] == 2
 
 
 def test_impossible_word_lengths_do_not_require_case_folding(monkeypatch):
     text = "".join(chr(0x4E00 + i) for i in range(3500))
-    query = ranking.prepare_query_matchers("東京 report")
+    query = ranking.prepare_query_matchers("\u6771\u4eac report")
     original = ranking.simple_case_fold
 
     def measured(value):
@@ -59,13 +59,13 @@ def test_impossible_word_lengths_do_not_require_case_folding(monkeypatch):
 @pytest.mark.parametrize(
     ("value", "term"),
     [
-        ("cafe\u0301", "CAFÉ"),
-        ("a\u0318\u0301", "Á\u0318"),
+        ("cafe\u0301", "CAF\u00c9"),
+        ("a\u0318\u0301", "\u00c1\u0318"),
         ("\U000105d2\u0307", "\U000105c9"),  # Todhri, Unicode 16
         ("\U00011382\U000113c9", "\U00011383"),  # Tulu-Tigalari, Unicode 16
         ("\ud801\udc00", "\U00010428"),  # explicit UTF-16 pair
         ("\ud800A", "\ud800a"),
-        ("\0Σ", "\0ς"),
+        ("\0\u03a3", "\0\u03c2"),
     ],
 )
 def test_fast_and_pinned_normalization_agree(value, term, monkeypatch):
