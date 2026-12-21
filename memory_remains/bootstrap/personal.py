@@ -70,6 +70,11 @@ def _read_profile(
         current = catalog.resolve_profile_id(profile.profile_id)
         if not _valid(current) or current != canonical or catalog.has_multiple_session_sharing_identities() is not True:
             return None
+        # Refreshing the set of sharing identities can retire the selected
+        # profile while the workspace still has multiple users.
+        confirmed = catalog.resolve_profile_id(profile.profile_id)
+        if not _valid(confirmed) or confirmed != canonical:
+            return None
         for directory, name, before in paths:
             now = os.stat(name, dir_fd=directory, follow_symlinks=False)
             if not os.path.samestat(now, before):
