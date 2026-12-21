@@ -94,3 +94,35 @@ def test_python_metadata_retains_legacy_json_encodings_and_errors(serialize):
     circular["self"] = circular
     with pytest.raises(ValueError, match="Circular"):
         serialize(circular)
+
+
+def test_only_tool_text_uses_the_model_number_range(serialize):
+    values = [2**53 - 1, 2**53 + 1, -(2**53 + 1), 10**21, 10**400]
+    original = list(values)
+    payload = {"values": values}
+    result = serialize(payload)
+    assert result["details"] is payload
+    assert result["details"]["values"] is values
+    assert values == original and all(type(value) is int for value in values)
+    assert result["content"][0]["text"] == (
+        '{"values":[9007199254740991,9007199254740992,-9007199254740992,1e+21,null]}'
+    )
+
+
+def test_numeric_metadata_uses_number_values_without_custom_formatting(serialize):
+    class Count(int):
+        def __str__(self):
+            return "37 objects"
+
+    class Rate(float):
+        def __repr__(self):
+            return "a quarter"
+
+        def __abs__(self):
+            return self
+
+    count, rate = Count(37), Rate(0.25)
+    result = serialize({"meta": [count, rate]})
+    assert result["details"]["meta"][0] is count
+    assert result["details"]["meta"][1] is rate
+    assert result["content"][0]["text"] == '{"meta":[37,0.25]}'

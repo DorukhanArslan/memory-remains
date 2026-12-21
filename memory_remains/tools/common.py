@@ -47,11 +47,10 @@ _MISSING = object()
 
 def memory_tool_json_result(payload: Any) -> dict[str, Any]:
     """OpenClaw jsonResult uses compact JSON.stringify text and the original details."""
-    try:
-        text = js_stringify(payload)
-    except (TypeError, RecursionError):
-        # Let the standard encoder normalize Python-only keys or reject circular inputs.
-        text = js_stringify(json.loads(js_json_stringify(payload)))
+    # The standard encoder handles Python keys, tuples, numeric subclasses and cycles.
+    # JSON.parse reads all integers as binary64. Only the wire copy may lose precision.
+    projected = json.loads(js_json_stringify(payload), parse_int=float)
+    text = js_stringify(projected)
     return {"content": [{"type": "text", "text": text}], "details": payload}
 
 
