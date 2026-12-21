@@ -102,3 +102,13 @@ The same option works with `Memory.from_workspace()`, `HostKit.open()` and `Host
 Dreaming uses saved evidence without calling a chat model. Your app still decides which messages to save and supplies a model if it calls `record_session_summary()`. To control the schedule yourself, leave automatic dreaming off and use [`memory_remains.consolidation`](../memory_remains/consolidation/__init__.py). The existing `HostKit` option `dreaming_enabled=True` only records tool recalls.
 
 If your host imports an OpenClaw configuration, see [Dreaming settings for a scheduled host](dreaming_plugin_settings.md) for plugin selection and opt-out behavior.
+
+### Claim text and upgrades
+
+Dreaming uses OpenClaw’s whitespace rules for new claim identifiers and promoted text. A byte order mark (U+FEFF) acts as whitespace. NEXT LINE (U+0085) remains part of the claim. A leading byte order mark cannot hide a user or assistant turn from the daily note filter. The SDK also keeps its existing filter for turns preceded by control characters such as NEXT LINE.
+
+Daily scans and historical imports skip transcript lines before combining notes. The filter recognizes user and assistant labels inside Markdown lists, block quotes, headings and nested emphasis. Before promoting a claim, the SDK checks the original source range for embedded user and assistant turns. A turn separated from a note by a Unicode line break can share its Markdown line number. If an edit adds a new logical line within the same Markdown line, the SDK skips the expanded candidate before sending text to a consolidation model. Record a fresh claim to include new content.
+
+Long notes can exceed the daily limit of 280 UTF-16 units or the recall limit of 800. For longer daily spans and claims with a heading or list parent, the SDK keeps an optional `dailySourceHash` of the full source alongside the original claim key. Interactive and grounded recalls use the existing full claim hash. A matching prefix alone cannot authorize promotion of unseen text, even if an edit removes a logical line break. A contextual heading can help identify a daily claim without appearing in the promoted source range. If the heading or list parent takes up the entire snippet, it cannot authorize the unseen body. If an older daily record lacks the digest, import the current note again to verify its full text.
+
+Opening a workspace leaves existing claim keys and their session origins in place. An older identifier can coexist with a new one if the earlier SDK normalized that text differently. Preserve the original keys when handling session deletion or interpreting historical promotion markers. [Recall and promotion tests](../tests/parity/test_recall_whitespace.py)
