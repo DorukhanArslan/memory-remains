@@ -1,7 +1,9 @@
 """Read transcript archives without changing the decoded JSONL bytes."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
+import stat
 import sys
 
 
@@ -42,3 +44,23 @@ def decode_session_transcript_bytes(
     if not decoder.eof:
         raise ValueError("Incomplete Zstandard transcript archive")
     return bytes(decoded)
+
+
+def _read_session_transcript_source(path: Path) -> tuple[bytes, float, int] | None:
+    """Read the same regular file that was inspected, retaining its original mtime and size."""
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        return None
+    seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+    mtime_ms = seconds * 1000 + nanos / 1_000_000
+    file_size = info.st_size
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(opened.st_mode)
+                or (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino)):
+            return None
+        raw = stream.read()
+    if path.name.endswith(".zst"):
+        raw = decode_session_transcript_bytes(raw, compressed=True)
+    return raw, mtime_ms, file_size

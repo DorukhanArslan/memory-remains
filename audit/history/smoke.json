@@ -1,0 +1,2871 @@
+{
+  "mode": "smoke",
+  "target": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0",
+    "tagObject": "954b84b17c2f0807611c6fce33d3db9679688775"
+  },
+  "npmIntegrity": "sha512-kiLslVY0s4TYONEdWJUfab2sIbHmOQA3QaQNRrQT+lT0EfAXD+SoiZ4w+G6GOInBFd4/VEeQaKAkqmiYypyI7A==",
+  "sdk": {
+    "commit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "tree": "fe7c9774378de322eef4221e96c4cd3450100909",
+    "comparisonTree": "0fe5e269d83f68cc3760b5a5597a642cc6e548e7"
+  },
+  "fixtureSha256": "dc37f427578b25b95410ed0612d23dff2f64a99db16239657e21c0c3c6ab4bb3",
+  "memoryFixtureSha256": "2ca640835258a0487ce2cc2a818a5c7568750c03926b0e69d669ead6b4cd5321",
+  "forgetRefreshFixtureSha256": "7bf18b55cb941c15245558efdcfeadecd526881f2cece251e41cdc32adc47222",
+  "retrievalFixtureSha256": "7614f6935c37c4bbe7eac128558a13b6bcc1b147755537375acb278e37a59a89",
+  "toolFixtureSha256": "267551c38fbc1887a6d1b8ea82b4e909706921e9585f19e2777f2596e1e7b678",
+  "sessionIndexFixtureSha256": "977845d5832a8404cd51db7e7b97a4b76e70a674b11f253170105e96d3c8a66f",
+  "providerRedactionFixtureSha256": "e28aed104b9aefff0328b6d0f8ddecef9da6d65326850d011277eae1b8fb5aef",
+  "providerToolResultsMasked": {
+    "sdk": true,
+    "openclaw": false
+  },
+  "toolSurfaces": {
+    "openclaw": {
+      "compactionAllowedCompleted": {
+        "definitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "replayAllowlist": [
+          "lookup_day",
+          "lookup_room"
+        ]
+      },
+      "compactionAllowedPending": {
+        "definitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "replayAllowlist": [
+          "lookup_day",
+          "lookup_room"
+        ]
+      },
+      "compactionRefusedCompleted": {
+        "definitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "replayAllowlist": [
+          "lookup_day"
+        ]
+      },
+      "compactionRefusedPending": {
+        "definitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "replayAllowlist": [
+          "lookup_day"
+        ]
+      }
+    },
+    "sdk": {
+      "compactionAllowedCompleted": {
+        "foregroundDefinitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "summaryRequestFields": [
+          "messages",
+          "previous_summary",
+          "split_turn"
+        ]
+      },
+      "compactionAllowedPending": {
+        "foregroundDefinitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "summaryRequestFields": [
+          "messages",
+          "previous_summary",
+          "split_turn"
+        ]
+      },
+      "compactionRefusedCompleted": {
+        "foregroundDefinitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "summaryRequestFields": [
+          "messages",
+          "previous_summary",
+          "split_turn"
+        ]
+      },
+      "compactionRefusedPending": {
+        "foregroundDefinitions": [
+          "lookup_day",
+          "lookup_room"
+        ],
+        "summaryRequestFields": [
+          "messages",
+          "previous_summary",
+          "split_turn"
+        ]
+      }
+    }
+  },
+  "scope": "session history, restart, compaction, workspace files, keyword, vector and hybrid search, citations, forget during refresh, repair, promotion, provider tool redaction and background session indexing",
+  "fullScopePassed": false,
+  "observations": {
+    "history": {
+      "status": "matched",
+      "openclaw": {
+        "events": [
+          {
+            "type": "session",
+            "id": "history",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "main-note",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Keep the meeting on Monday.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "side-note",
+            "parentId": "main-note",
+            "appendMode": "side",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Explore a Tuesday alternative.",
+              "timestamp": 2
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "selected",
+            "parentId": "main-note",
+            "type": "leaf",
+            "targetId": "main-note"
+          }
+        ],
+        "visible": [
+          "main-note"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Keep the meeting on Monday.",
+              "timestamp": 1
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      },
+      "sdk": {
+        "events": [
+          {
+            "type": "session",
+            "id": "history",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "main-note",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Keep the meeting on Monday.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "side-note",
+            "parentId": "main-note",
+            "appendMode": "side",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Explore a Tuesday alternative.",
+              "timestamp": 2
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "selected",
+            "parentId": "main-note",
+            "type": "leaf",
+            "targetId": "main-note"
+          }
+        ],
+        "visible": [
+          "main-note"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Keep the meeting on Monday.",
+              "timestamp": 1
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      }
+    },
+    "overlappingReads": {
+      "status": "matched",
+      "openclaw": {
+        "peer": [
+          "history",
+          "main-note",
+          "side-note",
+          "selected"
+        ],
+        "afterClose": [
+          "history",
+          "main-note",
+          "side-note",
+          "selected"
+        ]
+      },
+      "sdk": {
+        "peer": [
+          "history",
+          "main-note",
+          "side-note",
+          "selected"
+        ],
+        "afterClose": [
+          "history",
+          "main-note",
+          "side-note",
+          "selected"
+        ]
+      }
+    },
+    "restart": {
+      "status": "matched",
+      "openclaw": {
+        "events": [
+          {
+            "type": "session",
+            "id": "restart",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "request",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "settled",
+            "parentId": "request",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          }
+        ],
+        "visible": [
+          "request",
+          "settled"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            },
+            {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      },
+      "sdk": {
+        "events": [
+          {
+            "type": "session",
+            "id": "restart",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "request",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "settled",
+            "parentId": "request",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          }
+        ],
+        "visible": [
+          "request",
+          "settled"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            },
+            {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      }
+    },
+    "restartAdmission": {
+      "status": "matched",
+      "openclaw": [
+        "Ask the calendar helper.",
+        "The helper confirmed Monday."
+      ],
+      "sdk": [
+        "Ask the calendar helper.",
+        "The helper confirmed Monday."
+      ]
+    },
+    "followup": {
+      "status": "matched",
+      "openclaw": {
+        "events": [
+          {
+            "type": "session",
+            "id": "followup",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "request",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "settled",
+            "parentId": "request",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          }
+        ],
+        "visible": [
+          "request",
+          "settled"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            },
+            {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      },
+      "sdk": {
+        "events": [
+          {
+            "type": "session",
+            "id": "followup",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "request",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "settled",
+            "parentId": "request",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          }
+        ],
+        "visible": [
+          "request",
+          "settled"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ask the calendar helper.",
+              "timestamp": 1
+            },
+            {
+              "role": "user",
+              "content": "The helper confirmed Monday.",
+              "timestamp": 2,
+              "idempotencyKey": "result-1",
+              "provenance": {
+                "kind": "inter_session",
+                "sourceTool": "subagent_settle"
+              }
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      }
+    },
+    "followupAdmission": {
+      "status": "matched",
+      "openclaw": [
+        "Ask the calendar helper."
+      ],
+      "sdk": [
+        "Ask the calendar helper."
+      ]
+    },
+    "compaction": {
+      "status": "matched",
+      "openclaw": {
+        "events": [
+          {
+            "type": "session",
+            "id": "compaction",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "old",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "An early draft.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "kept",
+            "parentId": "old",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Keep the Monday agenda.",
+              "timestamp": 2
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "checkpoint",
+            "parentId": "kept",
+            "type": "compaction",
+            "summary": "The draft is complete.",
+            "firstKeptEntryId": "kept",
+            "tokensBefore": 240
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "after",
+            "parentId": "checkpoint",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Prepare the invitation.",
+              "timestamp": 3
+            }
+          }
+        ],
+        "visible": [
+          "old",
+          "kept",
+          "checkpoint",
+          "after"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "compactionSummary",
+              "summary": "The draft is complete.",
+              "tokensBefore": 240,
+              "timestamp": 1796601600000
+            },
+            {
+              "role": "user",
+              "content": "Keep the Monday agenda.",
+              "timestamp": 2
+            },
+            {
+              "role": "user",
+              "content": "Prepare the invitation.",
+              "timestamp": 3
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      },
+      "sdk": {
+        "events": [
+          {
+            "type": "session",
+            "id": "compaction",
+            "version": 4,
+            "timestamp": "2026-12-07T00:00:00.000Z"
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "old",
+            "parentId": null,
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "An early draft.",
+              "timestamp": 1
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "kept",
+            "parentId": "old",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Keep the Monday agenda.",
+              "timestamp": 2
+            }
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "checkpoint",
+            "parentId": "kept",
+            "type": "compaction",
+            "summary": "The draft is complete.",
+            "firstKeptEntryId": "kept",
+            "tokensBefore": 240
+          },
+          {
+            "timestamp": "2026-12-07T00:00:00.000Z",
+            "id": "after",
+            "parentId": "checkpoint",
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": "Prepare the invitation.",
+              "timestamp": 3
+            }
+          }
+        ],
+        "visible": [
+          "old",
+          "kept",
+          "checkpoint",
+          "after"
+        ],
+        "context": {
+          "messages": [
+            {
+              "role": "compactionSummary",
+              "summary": "The draft is complete.",
+              "tokensBefore": 240,
+              "timestamp": 1796601600000
+            },
+            {
+              "role": "user",
+              "content": "Keep the Monday agenda.",
+              "timestamp": 2
+            },
+            {
+              "role": "user",
+              "content": "Prepare the invitation.",
+              "timestamp": 3
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      }
+    },
+    "compactionAppend": {
+      "status": "matched",
+      "openclaw": {
+        "checkpoint": {
+          "type": "compaction",
+          "id": "<new-checkpoint>",
+          "parentId": "after",
+          "timestamp": "2026-12-07T00:00:00.000Z",
+          "summary": "The meeting is on Monday.",
+          "firstKeptEntryId": "after",
+          "tokensBefore": 120
+        },
+        "context": {
+          "messages": [
+            {
+              "role": "compactionSummary",
+              "summary": "The meeting is on Monday.",
+              "tokensBefore": 120,
+              "timestamp": 1796601600000
+            },
+            {
+              "role": "user",
+              "content": "Prepare the invitation.",
+              "timestamp": 3
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      },
+      "sdk": {
+        "checkpoint": {
+          "type": "compaction",
+          "id": "<new-checkpoint>",
+          "parentId": "after",
+          "timestamp": "2026-12-07T00:00:00.000Z",
+          "summary": "The meeting is on Monday.",
+          "firstKeptEntryId": "after",
+          "tokensBefore": 120
+        },
+        "context": {
+          "messages": [
+            {
+              "role": "compactionSummary",
+              "summary": "The meeting is on Monday.",
+              "tokensBefore": 120,
+              "timestamp": 1796601600000
+            },
+            {
+              "role": "user",
+              "content": "Prepare the invitation.",
+              "timestamp": 3
+            }
+          ],
+          "thinkingLevel": "off",
+          "model": null
+        }
+      }
+    },
+    "compactionAllowedCompleted": {
+      "status": "matched",
+      "openclaw": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_lookup_room",
+            "name": "lookup_room",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_room",
+            "toolName": "lookup_room",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Library"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      },
+      "sdk": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_lookup_room",
+            "name": "lookup_room",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_room",
+            "toolName": "lookup_room",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Library"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      }
+    },
+    "compactionAllowedPending": {
+      "status": "matched",
+      "openclaw": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_lookup_room",
+            "name": "lookup_room",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_room",
+            "toolName": "lookup_room",
+            "isError": true,
+            "content": [
+              {
+                "type": "text",
+                "text": "aborted"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      },
+      "sdk": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_lookup_room",
+            "name": "lookup_room",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_room",
+            "toolName": "lookup_room",
+            "isError": true,
+            "content": [
+              {
+                "type": "text",
+                "text": "aborted"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      }
+    },
+    "compactionRefusedCompleted": {
+      "status": "matched",
+      "openclaw": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_lookup_room",
+            "name": "lookup_room",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_room",
+            "toolName": "lookup_room",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Library"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      },
+      "sdk": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_lookup_room",
+            "name": "lookup_room",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_room",
+            "toolName": "lookup_room",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Library"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      }
+    },
+    "compactionRefusedPending": {
+      "status": "matched",
+      "openclaw": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      },
+      "sdk": {
+        "outcome": "compacted",
+        "toolHistory": [
+          {
+            "type": "toolCall",
+            "id": "call_lookup_day",
+            "name": "lookup_day",
+            "arguments": {
+              "day": "Monday"
+            }
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "call_lookup_day",
+            "toolName": "lookup_day",
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Monday"
+              }
+            ]
+          }
+        ],
+        "executions": []
+      }
+    },
+    "fileDiscovery": {
+      "status": "matched",
+      "openclaw": [
+        "MEMORY.md",
+        "memory/2026-04-01.md",
+        "memory/2026-04-02.md",
+        "memory/2026-04-05.md"
+      ],
+      "sdk": [
+        "MEMORY.md",
+        "memory/2026-04-01.md",
+        "memory/2026-04-02.md",
+        "memory/2026-04-05.md"
+      ]
+    },
+    "excerpt": {
+      "status": "matched",
+      "openclaw": {
+        "path": "MEMORY.md",
+        "text": "Keep the cedar notebook."
+      },
+      "sdk": {
+        "path": "MEMORY.md",
+        "text": "Keep the cedar notebook."
+      }
+    },
+    "keywordSearch": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/2026-04-02.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "The market sells cherries near the glacier.\n",
+          "score": 0.3859499128030262
+        },
+        {
+          "path": "memory/2026-04-01.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "The boundary durable note records a glacier expedition.\n",
+          "score": 0.3742720173769045
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/2026-04-02.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "The market sells cherries near the glacier.\n",
+          "score": 0.3859499128030262
+        },
+        {
+          "path": "memory/2026-04-01.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "The boundary durable note records a glacier expedition.\n",
+          "score": 0.3742720173769045
+        }
+      ]
+    },
+    "citations": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "citation": "memory/2026-04-02.md#L1-L2",
+          "snippet": "The market sells cherries near the glacier.\n\nSource: memory/2026-04-02.md#L1-L2"
+        },
+        {
+          "citation": "memory/2026-04-01.md#L1-L2",
+          "snippet": "The boundary durable note records a glacier expedition.\n\nSource: memory/2026-04-01.md#L1-L2"
+        }
+      ],
+      "sdk": [
+        {
+          "citation": "memory/2026-04-02.md#L1-L2",
+          "snippet": "The market sells cherries near the glacier.\n\nSource: memory/2026-04-02.md#L1-L2"
+        },
+        {
+          "citation": "memory/2026-04-01.md#L1-L2",
+          "snippet": "The boundary durable note records a glacier expedition.\n\nSource: memory/2026-04-01.md#L1-L2"
+        }
+      ]
+    },
+    "forgetContent": {
+      "status": "matched",
+      "openclaw": {
+        "content": "Keep this sentence.\r\nKeep this line.\n",
+        "removedEntries": 0,
+        "removedLines": 1
+      },
+      "sdk": {
+        "content": "Keep this sentence.\r\nKeep this line.\n",
+        "removedLines": 1,
+        "removedEntries": 0
+      }
+    },
+    "repair": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "changed": true,
+          "removedInvalidEntries": 0,
+          "removedDanglingEntries": 1,
+          "removedOverflowEntries": 0,
+          "rewroteStore": true,
+          "removedStaleLock": false
+        },
+        {
+          "changed": false,
+          "removedInvalidEntries": 0,
+          "removedDanglingEntries": 0,
+          "removedOverflowEntries": 0,
+          "rewroteStore": false,
+          "removedStaleLock": false
+        }
+      ],
+      "sdk": [
+        {
+          "removedDanglingEntries": 1,
+          "removedOverflowEntries": 0,
+          "changed": true,
+          "removedInvalidEntries": 0,
+          "rewroteStore": true,
+          "removedStaleLock": false
+        },
+        {
+          "removedDanglingEntries": 0,
+          "removedOverflowEntries": 0,
+          "changed": false,
+          "removedInvalidEntries": 0,
+          "rewroteStore": false,
+          "removedStaleLock": false
+        }
+      ]
+    },
+    "promotionRanking": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "key": "boundary",
+          "path": "memory/2026-04-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "score": 0.6080951484430731
+        }
+      ],
+      "sdk": [
+        {
+          "key": "boundary",
+          "path": "memory/2026-04-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "score": 0.6080951484430731
+        }
+      ]
+    },
+    "promotionWrite": {
+      "status": "matched",
+      "openclaw": {
+        "appended": 1,
+        "reconciledExisting": 0,
+        "applied": [
+          "boundary"
+        ],
+        "content": "# Long-term notes\n\nKeep the cedar notebook.\n\n## Promoted From Short-Term Memory (2026-04-03)\n\n<!-- openclaw-memory-promotion:boundary -->\n- The boundary durable note records a glacier expedition. [score=0.608 signals=6 recalls=4 avg=0.500 source=memory/2026-04-01.md:1-1] <!-- trigger: glacier, boundary, durable --> <!-- importance: 6 -->\n"
+      },
+      "sdk": {
+        "appended": 1,
+        "reconciledExisting": 0,
+        "applied": [
+          "boundary"
+        ],
+        "content": "# Long-term notes\n\nKeep the cedar notebook.\n\n## Promoted From Short-Term Memory (2026-04-03)\n\n<!-- openclaw-memory-promotion:boundary -->\n- The boundary durable note records a glacier expedition. [score=0.608 signals=6 recalls=4 avg=0.500 source=memory/2026-04-01.md:1-1] <!-- trigger: glacier, boundary, durable --> <!-- importance: 6 -->\n"
+      }
+    },
+    "forgetWorkspace": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "report": {
+            "agentId": "main",
+            "dryRun": true,
+            "sessionIds": [
+              "forgotten-note"
+            ],
+            "participantMatches": [],
+            "sessionResolutions": [
+              {
+                "sessionId": "forgotten-note",
+                "source": "unresolved"
+              }
+            ],
+            "entryKeys": [],
+            "mixedLineageEntryKeys": [],
+            "untargetableEntryKeys": [
+              "boundary"
+            ],
+            "curatedWrites": [],
+            "artifacts": {
+              "memoryFiles": 1,
+              "memoryEntries": 1,
+              "memoryLines": 0,
+              "sessionCorpusFiles": 0,
+              "sessionCorpusLines": 0,
+              "indexChunks": 1,
+              "indexSources": 0,
+              "ftsRows": 1,
+              "vectorRows": 0,
+              "embeddingCacheRows": 0,
+              "shortTermEntries": 0,
+              "seenHashScopes": 0,
+              "backups": 0,
+              "originRows": 0
+            },
+            "refusals": []
+          },
+          "content": "# Session ID: forgotten-note\nPrivate diary excerpt.\n# Keep\nPublic entry.\n"
+        },
+        {
+          "report": {
+            "agentId": "main",
+            "dryRun": false,
+            "sessionIds": [
+              "forgotten-note"
+            ],
+            "participantMatches": [],
+            "sessionResolutions": [
+              {
+                "sessionId": "forgotten-note",
+                "source": "unresolved"
+              }
+            ],
+            "entryKeys": [],
+            "mixedLineageEntryKeys": [],
+            "untargetableEntryKeys": [
+              "boundary"
+            ],
+            "curatedWrites": [],
+            "artifacts": {
+              "memoryFiles": 1,
+              "memoryEntries": 1,
+              "memoryLines": 0,
+              "sessionCorpusFiles": 0,
+              "sessionCorpusLines": 0,
+              "indexChunks": 1,
+              "indexSources": 0,
+              "ftsRows": 1,
+              "vectorRows": 0,
+              "embeddingCacheRows": 0,
+              "shortTermEntries": 0,
+              "seenHashScopes": 0,
+              "backups": 0,
+              "originRows": 0
+            },
+            "refusals": []
+          },
+          "content": "# Keep\nPublic entry.\n"
+        }
+      ],
+      "sdk": [
+        {
+          "report": {
+            "agentId": "main",
+            "dryRun": true,
+            "sessionIds": [
+              "forgotten-note"
+            ],
+            "participantMatches": [],
+            "sessionResolutions": [
+              {
+                "sessionId": "forgotten-note",
+                "source": "unresolved"
+              }
+            ],
+            "entryKeys": [],
+            "mixedLineageEntryKeys": [],
+            "untargetableEntryKeys": [
+              "boundary"
+            ],
+            "curatedWrites": [],
+            "artifacts": {
+              "memoryFiles": 1,
+              "memoryEntries": 1,
+              "memoryLines": 0,
+              "sessionCorpusFiles": 0,
+              "sessionCorpusLines": 0,
+              "indexChunks": 1,
+              "indexSources": 0,
+              "ftsRows": 1,
+              "vectorRows": 0,
+              "embeddingCacheRows": 0,
+              "shortTermEntries": 0,
+              "seenHashScopes": 0,
+              "backups": 0,
+              "originRows": 0
+            },
+            "refusals": []
+          },
+          "content": "# Session ID: forgotten-note\nPrivate diary excerpt.\n# Keep\nPublic entry.\n"
+        },
+        {
+          "report": {
+            "agentId": "main",
+            "dryRun": false,
+            "sessionIds": [
+              "forgotten-note"
+            ],
+            "participantMatches": [],
+            "sessionResolutions": [
+              {
+                "sessionId": "forgotten-note",
+                "source": "unresolved"
+              }
+            ],
+            "entryKeys": [],
+            "mixedLineageEntryKeys": [],
+            "untargetableEntryKeys": [
+              "boundary"
+            ],
+            "curatedWrites": [],
+            "artifacts": {
+              "memoryFiles": 1,
+              "memoryEntries": 1,
+              "memoryLines": 0,
+              "sessionCorpusFiles": 0,
+              "sessionCorpusLines": 0,
+              "indexChunks": 1,
+              "indexSources": 0,
+              "ftsRows": 1,
+              "vectorRows": 0,
+              "embeddingCacheRows": 0,
+              "shortTermEntries": 0,
+              "seenHashScopes": 0,
+              "backups": 0,
+              "originRows": 0
+            },
+            "refusals": []
+          },
+          "content": "# Keep\nPublic entry.\n"
+        }
+      ]
+    },
+    "forgetBeforeRefresh": {
+      "status": "matched",
+      "openclaw": {
+        "target": [
+          "memory/reminder.md"
+        ],
+        "control": [
+          "memory/calendar.md"
+        ]
+      },
+      "sdk": {
+        "target": [
+          "memory/reminder.md"
+        ],
+        "control": [
+          "memory/calendar.md"
+        ]
+      }
+    },
+    "forgetDuringRefresh": {
+      "status": "matched",
+      "openclaw": {
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      },
+      "sdk": {
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      }
+    },
+    "forgetAfterRefresh": {
+      "status": "matched",
+      "openclaw": {
+        "refresh": "revisionConflict",
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      },
+      "sdk": {
+        "refresh": "revisionConflict",
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      }
+    },
+    "forgetAfterReopen": {
+      "status": "matched",
+      "openclaw": {
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      },
+      "sdk": {
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      }
+    },
+    "forgetAfterRetry": {
+      "status": "matched",
+      "openclaw": {
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      },
+      "sdk": {
+        "target": [],
+        "control": [
+          "memory/calendar.md"
+        ]
+      }
+    },
+    "vectorSemantic": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 1,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.7999999970197678,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 1.0,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.7999999970197678,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "vectorMixed": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 1,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.7999999970197678,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 1.0,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.7999999970197678,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "vectorTie": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/bulbs.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+          "score": 1,
+          "citation": "memory/bulbs.md#L1",
+          "source": "memory"
+        },
+        {
+          "path": "memory/greenhouse.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "Spring bulbs grow near the gate each year.\n\nSource: memory/greenhouse.md#L1",
+          "score": 1,
+          "citation": "memory/greenhouse.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/bulbs.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+          "score": 1.0,
+          "citation": "memory/bulbs.md#L1",
+          "source": "memory"
+        },
+        {
+          "path": "memory/greenhouse.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "Spring bulbs grow near the gate each year.\n\nSource: memory/greenhouse.md#L1",
+          "score": 1.0,
+          "citation": "memory/greenhouse.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "vectorDated": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/2026-01-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+          "score": 0.5,
+          "citation": "memory/2026-01-01.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/2026-01-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+          "score": 0.5,
+          "citation": "memory/2026-01-01.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "vectorThreshold": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 1,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 1.0,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        }
+      ]
+    },
+    "vectorOblique": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.9270994663238525,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.922631561756134,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.9270994663238525,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.922631561756134,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "vectorEmpty": {
+      "status": "matched",
+      "openclaw": [],
+      "sdk": []
+    },
+    "vectorReopen": {
+      "status": "matched",
+      "openclaw": {
+        "Semantic": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 1,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.7999999970197678,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Mixed": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 1,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.7999999970197678,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Tie": [
+          {
+            "path": "memory/bulbs.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+            "score": 1,
+            "citation": "memory/bulbs.md#L1",
+            "source": "memory"
+          },
+          {
+            "path": "memory/greenhouse.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "Spring bulbs grow near the gate each year.\n\nSource: memory/greenhouse.md#L1",
+            "score": 1,
+            "citation": "memory/greenhouse.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Dated": [
+          {
+            "path": "memory/2026-01-01.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+            "score": 0.5,
+            "citation": "memory/2026-01-01.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Threshold": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 1,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          }
+        ],
+        "Oblique": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.9270994663238525,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.922631561756134,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Empty": []
+      },
+      "sdk": {
+        "Semantic": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 1.0,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.7999999970197678,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Mixed": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 1.0,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.7999999970197678,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Tie": [
+          {
+            "path": "memory/bulbs.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+            "score": 1.0,
+            "citation": "memory/bulbs.md#L1",
+            "source": "memory"
+          },
+          {
+            "path": "memory/greenhouse.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "Spring bulbs grow near the gate each year.\n\nSource: memory/greenhouse.md#L1",
+            "score": 1.0,
+            "citation": "memory/greenhouse.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Dated": [
+          {
+            "path": "memory/2026-01-01.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+            "score": 0.5,
+            "citation": "memory/2026-01-01.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Threshold": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 1.0,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          }
+        ],
+        "Oblique": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.9270994663238525,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.922631561756134,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Empty": []
+      }
+    },
+    "hybridSemantic": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.7,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.5599999979138374,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.7,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.5599999979138374,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "hybridMixed": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.8089119617179339,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        },
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.7,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.8089119617179339,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        },
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.7,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        }
+      ]
+    },
+    "hybridTie": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/bulbs.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+          "score": 0.7,
+          "citation": "memory/bulbs.md#L1",
+          "source": "memory"
+        },
+        {
+          "path": "memory/seedlings.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The seedlings need morning sunlight.\n\nSource: memory/seedlings.md#L1",
+          "score": 0.7,
+          "citation": "memory/seedlings.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/bulbs.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+          "score": 0.7,
+          "citation": "memory/bulbs.md#L1",
+          "source": "memory"
+        },
+        {
+          "path": "memory/seedlings.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The seedlings need morning sunlight.\n\nSource: memory/seedlings.md#L1",
+          "score": 0.7,
+          "citation": "memory/seedlings.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "hybridDated": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/2026-01-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+          "score": 0.35,
+          "citation": "memory/2026-01-01.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/2026-01-01.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+          "score": 0.35,
+          "citation": "memory/2026-01-01.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "hybridThreshold": {
+      "status": "matched",
+      "openclaw": [],
+      "sdk": []
+    },
+    "hybridOblique": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.6489696264266968,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.6458420932292938,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ],
+      "sdk": [
+        {
+          "path": "memory/cycling.md",
+          "startLine": 1,
+          "endLine": 2,
+          "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+          "score": 0.6489696264266968,
+          "citation": "memory/cycling.md#L1-L2",
+          "source": "memory"
+        },
+        {
+          "path": "memory/tools.md",
+          "startLine": 1,
+          "endLine": 1,
+          "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+          "score": 0.6458420932292938,
+          "citation": "memory/tools.md#L1",
+          "source": "memory"
+        }
+      ]
+    },
+    "hybridEmpty": {
+      "status": "matched",
+      "openclaw": [],
+      "sdk": []
+    },
+    "hybridReopen": {
+      "status": "matched",
+      "openclaw": {
+        "Semantic": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.7,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.5599999979138374,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Mixed": [
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.8089119617179339,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          },
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.7,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          }
+        ],
+        "Tie": [
+          {
+            "path": "memory/bulbs.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+            "score": 0.7,
+            "citation": "memory/bulbs.md#L1",
+            "source": "memory"
+          },
+          {
+            "path": "memory/seedlings.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The seedlings need morning sunlight.\n\nSource: memory/seedlings.md#L1",
+            "score": 0.7,
+            "citation": "memory/seedlings.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Dated": [
+          {
+            "path": "memory/2026-01-01.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+            "score": 0.35,
+            "citation": "memory/2026-01-01.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Threshold": [],
+        "Oblique": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.6489696264266968,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.6458420932292938,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Empty": []
+      },
+      "sdk": {
+        "Semantic": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.7,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.5599999979138374,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Mixed": [
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.8089119617179339,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          },
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.7,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          }
+        ],
+        "Tie": [
+          {
+            "path": "memory/bulbs.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "Spring bulbs grow near the gate.\n\nSource: memory/bulbs.md#L1",
+            "score": 0.7,
+            "citation": "memory/bulbs.md#L1",
+            "source": "memory"
+          },
+          {
+            "path": "memory/seedlings.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The seedlings need morning sunlight.\n\nSource: memory/seedlings.md#L1",
+            "score": 0.7,
+            "citation": "memory/seedlings.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Dated": [
+          {
+            "path": "memory/2026-01-01.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The blueprints are stored upstairs.\n\nSource: memory/2026-01-01.md#L1",
+            "score": 0.35,
+            "citation": "memory/2026-01-01.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Threshold": [],
+        "Oblique": [
+          {
+            "path": "memory/cycling.md",
+            "startLine": 1,
+            "endLine": 2,
+            "snippet": "I patched the bicycle inner tube.\nThe wheel held air overnight.\n\nSource: memory/cycling.md#L1-L2",
+            "score": 0.6489696264266968,
+            "citation": "memory/cycling.md#L1-L2",
+            "source": "memory"
+          },
+          {
+            "path": "memory/tools.md",
+            "startLine": 1,
+            "endLine": 1,
+            "snippet": "The puncture repair kit is in the shed.\n\nSource: memory/tools.md#L1",
+            "score": 0.6458420932292938,
+            "citation": "memory/tools.md#L1",
+            "source": "memory"
+          }
+        ],
+        "Empty": []
+      }
+    },
+    "redactionOpenAI": {
+      "status": "expectedDeviation",
+      "openclaw": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        }
+      },
+      "sdk": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        }
+      }
+    },
+    "redactionOpenRouter": {
+      "status": "expectedDeviation",
+      "openclaw": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        }
+      },
+      "sdk": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        }
+      }
+    },
+    "redactionAnthropic": {
+      "status": "expectedDeviation",
+      "openclaw": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        }
+      },
+      "sdk": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        }
+      }
+    },
+    "redactionGoogle": {
+      "status": "expectedDeviation",
+      "openclaw": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtureCedarRiverStone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": true
+        }
+      },
+      "sdk": {
+        "live": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "history": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        },
+        "replay": {
+          "content": [
+            [
+              {
+                "type": "text",
+                "text": "Public note: fixtur\u2026tone. End of note."
+              }
+            ]
+          ],
+          "rawValuePresent": false
+        }
+      }
+    },
+    "sessionIndexPublicationTiming": {
+      "status": "matched",
+      "openclaw": [
+        {
+          "atMs": 3000,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        },
+        {
+          "atMs": 4999,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        },
+        {
+          "atMs": 5000,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        },
+        {
+          "atMs": 32999,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        }
+      ],
+      "sdk": [
+        {
+          "atMs": 3000,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        },
+        {
+          "atMs": 4999,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        },
+        {
+          "atMs": 5000,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        },
+        {
+          "atMs": 32999,
+          "hits": {
+            "cobalt": [],
+            "saffron": [],
+            "juniper": [],
+            "amber": []
+          }
+        }
+      ]
+    },
+    "sessionIndexAfterQuietPeriod": {
+      "status": "matched",
+      "openclaw": {
+        "cobalt": [
+          "sessions/main/iris.jsonl"
+        ],
+        "saffron": [
+          "sessions/main/maple.jsonl"
+        ],
+        "juniper": [
+          "sessions/main/iris.jsonl"
+        ],
+        "amber": []
+      },
+      "sdk": {
+        "cobalt": [
+          "sessions/main/iris.jsonl"
+        ],
+        "saffron": [
+          "sessions/main/maple.jsonl"
+        ],
+        "juniper": [
+          "sessions/main/iris.jsonl"
+        ],
+        "amber": []
+      }
+    },
+    "sessionIndexWhileClosed": {
+      "status": "matched",
+      "openclaw": {
+        "cobalt": [
+          "sessions/main/iris.jsonl"
+        ],
+        "saffron": [
+          "sessions/main/maple.jsonl"
+        ],
+        "juniper": [
+          "sessions/main/iris.jsonl"
+        ],
+        "amber": []
+      },
+      "sdk": {
+        "cobalt": [
+          "sessions/main/iris.jsonl"
+        ],
+        "saffron": [
+          "sessions/main/maple.jsonl"
+        ],
+        "juniper": [
+          "sessions/main/iris.jsonl"
+        ],
+        "amber": []
+      }
+    },
+    "sessionIndexAfterReopen": {
+      "status": "matched",
+      "openclaw": {
+        "cobalt": [
+          "sessions/main/iris.jsonl"
+        ],
+        "saffron": [
+          "sessions/main/maple.jsonl"
+        ],
+        "juniper": [
+          "sessions/main/iris.jsonl"
+        ],
+        "amber": [
+          "sessions/main/iris.jsonl"
+        ]
+      },
+      "sdk": {
+        "cobalt": [
+          "sessions/main/iris.jsonl"
+        ],
+        "saffron": [
+          "sessions/main/maple.jsonl"
+        ],
+        "juniper": [
+          "sessions/main/iris.jsonl"
+        ],
+        "amber": [
+          "sessions/main/iris.jsonl"
+        ]
+      }
+    },
+    "sessionIndexBeforeRestartQuietPeriod": {
+      "status": "matched",
+      "openclaw": [],
+      "sdk": []
+    },
+    "sessionIndexActiveTurn": {
+      "status": "matched",
+      "openclaw": [
+        [],
+        [],
+        [
+          "sessions/main/iris.jsonl"
+        ]
+      ],
+      "sdk": [
+        [],
+        [],
+        [
+          "sessions/main/iris.jsonl"
+        ]
+      ]
+    },
+    "sessionIndexContinuousWrites": {
+      "status": "matched",
+      "openclaw": [
+        [],
+        [
+          "sessions/main/maple.jsonl"
+        ]
+      ],
+      "sdk": [
+        [],
+        [
+          "sessions/main/maple.jsonl"
+        ]
+      ]
+    },
+    "sessionIndexMissedNotification": {
+      "status": "matched",
+      "openclaw": [
+        [],
+        [
+          "sessions/main/iris.jsonl"
+        ]
+      ],
+      "sdk": [
+        [],
+        [
+          "sessions/main/iris.jsonl"
+        ]
+      ]
+    }
+  }
+}

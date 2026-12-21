@@ -307,8 +307,7 @@ def _next_cron(expr: str, tz: object, now_ms: float) -> int | None:
     return None
 
 
-def _stagger(schedule: dict, expr: str) -> int:
-    raw = schedule.get("staggerMs")
+def _explicit_stagger(raw: object) -> int | None:
     if isinstance(raw, str):
         text = js_trim(raw)
         if re.fullmatch(r"[+]?[0-9]+", text):
@@ -319,6 +318,13 @@ def _stagger(schedule: dict, expr: str) -> int:
             return 0
         if 0 < raw <= _MAX_TIMESTAMP:
             return math.floor(raw)
+    return None
+
+
+def _stagger(schedule: dict, expr: str) -> int:
+    explicit = _explicit_stagger(schedule.get("staggerMs"))
+    if explicit is not None:
+        return explicit
     fields = expr.split()
     if len(fields) == 6 and fields[0] == "0":
         fields = fields[1:]

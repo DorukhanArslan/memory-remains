@@ -1,0 +1,134 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+  "pythonTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+  "pythonVersion": "3.12.14",
+  "driverSha256": "b8e5f42575bd779e2586d8b69afbcf56f825f893dc8c0d429ada4ec111aa42dc",
+  "nowMs": 1796428800000,
+  "query": "review",
+  "observations": [
+    {
+      "id": "strict-control",
+      "input": {
+        "path": "memory/2026-12-04.md",
+        "snippet": "User: review",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [],
+      "python": [],
+      "status": "MATCH"
+    },
+    {
+      "id": "strict-bom",
+      "input": {
+        "path": "memory/2026-12-04.md",
+        "snippet": "\ufeffUser: review",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [],
+      "python": [
+        "5a2f125c95ec"
+      ],
+      "status": "MISMATCH"
+    },
+    {
+      "id": "nested",
+      "input": {
+        "path": "memory/2026-10-01.md/other.md",
+        "snippet": "review",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [],
+      "python": [
+        "61e62b213a1a"
+      ],
+      "status": "MISMATCH"
+    },
+    {
+      "id": "backup",
+      "input": {
+        "path": "memory/.dreams/session-corpus/2026-12-04.txt.bak",
+        "snippet": "User: review",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [],
+      "python": [
+        "648bf5132549"
+      ],
+      "status": "MISMATCH"
+    },
+    {
+      "id": "corpus-control",
+      "input": {
+        "path": "memory/.dreams/session-corpus/2026-12-04.txt",
+        "snippet": "User: review",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [
+        "648bf5132549"
+      ],
+      "python": [
+        "648bf5132549"
+      ],
+      "status": "MATCH"
+    },
+    {
+      "id": "bom-claim",
+      "input": {
+        "path": "memory/2026-12-04.md",
+        "snippet": "Review\ufeffdraft",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [
+        "6a9bff251881"
+      ],
+      "python": [
+        "d8f94ee9730c"
+      ],
+      "status": "MISMATCH"
+    },
+    {
+      "id": "next-line-claim",
+      "input": {
+        "path": "memory/2026-12-04.md",
+        "snippet": "Review\u0085draft",
+        "source": "memory",
+        "score": 1,
+        "startLine": 1,
+        "endLine": 1
+      },
+      "upstream": [
+        "00ca7e0e4fba"
+      ],
+      "python": [
+        "6a9bff251881"
+      ],
+      "status": "MISMATCH"
+    }
+  ]
+}

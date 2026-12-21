@@ -1,0 +1,107 @@
+{
+  "embedding-order": {
+    "severity": "P1",
+    "impact": "The OpenAI-compatible adapter accepts duplicate, one-based, negative, boolean and out-of-range indices. A malformed response can associate the wrong vector with a memory. A valid positional response raises KeyError.",
+    "recommendation": "Distinguish positional and indexed batches. Validate count, coordinates and the complete index permutation before any cache write. Check existing cache trust separately.",
+    "complexity": "M",
+    "regression": "Replay embedding-order against real parser and mock transport. Require zero publication for invalid batches, correct order for valid batches, and a cache reopen check."
+  },
+  "embedding-split": {
+    "severity": "P1",
+    "impact": "A recoverable aggregate token-limit failure aborts the Python request. A declared two-item cap takes five calls instead of four for five items.",
+    "recommendation": "Honor unambiguous server item limits and recognize aggregate token exhaustion. Preserve accepted sub-batches and bound retries.",
+    "complexity": "M",
+    "regression": "Replay embedding-split and compare request lengths, completion callbacks, order and errors. Verify cancellation and invalid responses never trigger size retries."
+  },
+  "search-arguments": {
+    "severity": "P1",
+    "impact": "The limit alias survives Python argument preparation. A caller can get default-sized retrieval or a rejected extra property.",
+    "recommendation": "Apply maxResults, max_results, then limit precedence by key presence. Remove consumed aliases and keep invalid higher-priority values for validation.",
+    "complexity": "S",
+    "regression": "Replay search-arguments and assert the downstream manager receives the intended bound. Reject invalid winners and retain the existing closed schema."
+  },
+  "keywords": {
+    "severity": "P1",
+    "impact": "A mixed Han and ASCII query loses an embedded technical term and gains a false bigram. Byte order marks and next-line controls also split differently.",
+    "recommendation": "Preserve script runs and use ECMAScript whitespace in keyword expansion. Verify the actual fallback result order on an indexed fixture.",
+    "complexity": "S",
+    "regression": "Replay keywords and the archived OR fallback catalog. Test that separated Han characters never form a bigram across an ASCII term."
+  },
+  "recall-prompt": {
+    "severity": "P1",
+    "impact": "The model receives a broad retrieval instruction even when the turn already answers the question. It lacks the pinned distinction between optional corpus absence and a top-level failure.",
+    "recommendation": "Align the conditional retrieval and disclosure policy with the pin. Review the later move into tool descriptions separately, including deferred tools.",
+    "complexity": "S",
+    "regression": "Replay all recall-prompt tool and citation modes. Verify the final assembled host prompt together with the actual tool descriptions."
+  },
+  "contamination": {
+    "severity": "P2",
+    "impact": "A byte order mark before a user turn prevents Python from recognizing the transcript prefix in strict mode. The predicate admits text that upstream marks as contaminated.",
+    "recommendation": "Align snippet normalization before contamination checks. Trace each caller before deciding whether previously stored candidates need review.",
+    "complexity": "M",
+    "regression": "Replay contamination including both transcript policies. Confirm strict rejection at ingestion and at promotion with byte order marks and ordinary spaces."
+  },
+  "claim": {
+    "severity": "P2",
+    "impact": "Whitespace differences change the digest input for logically similar claim text. Repeated evidence may split or combine under different claim keys.",
+    "recommendation": "Define the shared whitespace contract and plan migration for persisted claim keys and their lineage before changing normalization.",
+    "complexity": "M",
+    "regression": "Replay claim and check key continuity, duplicate prevention, provenance and forget propagation when reopening an older store."
+  },
+  "promotion-text": {
+    "severity": "P3",
+    "impact": "A leading byte order mark prevents removal of a Markdown list prefix and can change the displayed promoted text.",
+    "recommendation": "Use the shared snippet normalization contract before marker removal and truncation.",
+    "complexity": "S",
+    "regression": "Replay promotion-text and verify rendered Markdown, including list syntax and UTF-16 cut points."
+  },
+  "dream-dedupe": {
+    "severity": "P2",
+    "impact": "Python combines maximum scores and distinct query hashes across similar entries. The grouped metadata can imply more varied evidence than the first representative carries.",
+    "recommendation": "Choose the aggregate semantics explicitly after tracing scoring and diary consumers. Keep source keys for every contributing entry.",
+    "complexity": "M",
+    "regression": "Replay dream-dedupe at the threshold and across paths. Check downstream phase reports and promotion eligibility with the same inputs."
+  },
+  "dream-policy": {
+    "severity": "P2",
+    "impact": "A full OpenClaw config can disable dreaming on the selected memory slot while the Python deep-policy resolver still enables it.",
+    "recommendation": "Honor the selected plugin's explicit settings or reject unsupported slot configurations in the import adapter. Preserve the separate SDK opt-in.",
+    "complexity": "M",
+    "regression": "Replay dream-policy with slot overrides and fallback to the core entry. Test that a disabled imported setting cannot schedule a managed sweep."
+  },
+  "recall-path": {
+    "severity": "P2",
+    "impact": "A directory named like a dated note and a corpus backup can pass the Python short-term path predicate.",
+    "recommendation": "Anchor the date and extension to the same final component and preserve explicit dreaming exclusions. Check each caller's file filters.",
+    "complexity": "S",
+    "regression": "Replay recall-path and corpus-path. Include nested valid notes, suffixes, backup files and lookalike folders in indexing and ingestion tests."
+  },
+  "corpus-path": {
+    "severity": "P2",
+    "impact": "A file ending in .txt.bak is classified as session corpus material by the Python helper. The fixture does not establish actual ingestion.",
+    "recommendation": "Require the complete session corpus filename and a strict end anchor. Coordinate this change with short-term path eligibility.",
+    "complexity": "S",
+    "regression": "Replay corpus-path and exercise the scanner with valid .txt and .md files alongside backups and trailing control characters."
+  },
+  "intent-expiry": {
+    "severity": "P2",
+    "impact": "The two runtimes accept different date formats and invalid calendar days. Identical reminder requests can be armed on one side and rejected on the other.",
+    "recommendation": "Choose a documented timestamp grammar. Evaluate rejecting invalid calendar days as a product safeguard before adopting Date.parse rollover.",
+    "complexity": "S",
+    "regression": "Replay intent-expiry and confirm persisted expiration and firing at the exact boundary after restart."
+  },
+  "artifact-path": {
+    "severity": "P3",
+    "impact": "The Python provenance helper recognizes a personal profile path ending in a newline. This isolated classification does not establish access or disclosure.",
+    "recommendation": "Use a strict full-string match for the personal profile path and check read and write policy consistency.",
+    "complexity": "S",
+    "regression": "Replay artifact-path with trailing LF and other control characters and inspect the actual file authorization boundary."
+  },
+  "search-unavailable": {
+    "severity": "P3",
+    "impact": "Python gives a provider diagnosis for a closed worker scope. Three further differences describe Python host operations in place of OpenClaw administrative commands.",
+    "recommendation": "Preserve host-appropriate recovery instructions. Determine whether the closed-worker code can arrive in supported Python adapters and classify it separately where reachable.",
+    "complexity": "S",
+    "regression": "Replay search-unavailable, including complete nested debug fields, closed storage, quota, timeout and migration. Verify guidance is actionable in each host."
+  }
+}

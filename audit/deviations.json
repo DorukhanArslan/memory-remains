@@ -1,0 +1,177 @@
+[
+  {
+    "id": "DEV-PRIV-001",
+    "domain": "privacy",
+    "description": "Registered tool-result secrets stay masked in the SDK",
+    "rationale": "Retain the protection. Review the old exception if the native implementation begins masking too.",
+    "upstream": "In the retained four-route fixture, native model callbacks, history and replay retain the synthetic value. Native registration itself works in the direct logging call.",
+    "python": "The SDK masks that value at all three boundaries. This records the accepted historical contract, independent of any current replay.",
+    "mappings": [
+      "PRIV-001"
+    ],
+    "symbols": [
+      "src/agents/session-tool-result-guard-wrapper.ts#guardSessionManager:366",
+      "src/logging/redact.ts#redactSensitiveText:653",
+      "memory_remains/redact.py#redact_model_visible_tool_payload_text:2203",
+      "memory_remains/secret_registry.py#redact_registered_secret_values:221"
+    ],
+    "contracts": [],
+    "tests": [
+      "tests/equivalence/test_current_target.py",
+      "equivalence/targets/current/provider-redaction.probe.ts",
+      "equivalence/targets/current/provider_redaction.py"
+    ],
+    "evidence": [
+      "docs/openclaw-2026-12-4.md line 37 explicitly accepts exactly four route observations."
+    ],
+    "reference": "v2026.12.4",
+    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "decision": "APPROVED",
+    "source": "docs/openclaw-2026-12-4.md#release-boundaries",
+    "lastVerified": {
+      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "method": "decision source review"
+    },
+    "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
+  },
+  {
+    "id": "DEV-HOST-004",
+    "domain": "bootstrap",
+    "description": "Authenticated personal overlays require host integration",
+    "rationale": "Keep host identity authority. Publish a safe authenticated overlay adapter contract and fail closed on identity changes.",
+    "upstream": "Prepare the identity catalog, validate a canonical single path segment, reject aliases and recheck identity after the read.",
+    "python": "Python accepts a host-supplied personal_user marker. It does not look up the human identity or recheck a catalog merge.",
+    "mappings": [
+      "HOST-004"
+    ],
+    "symbols": [
+      "src/agents/workspace-personal-bootstrap.ts#loadPersonalUserBootstrapFile:17",
+      "memory_remains/bootstrap/files.py#WorkspaceBootstrapFile:53"
+    ],
+    "contracts": [],
+    "tests": [
+      "tests/unit/test_bootstrap_files.py",
+      "upstream:src/agents/workspace-bootstrap.test-utils.ts",
+      "upstream:src/agents/bootstrap-files.personal.test.ts"
+    ],
+    "evidence": [
+      "Explicit in memory_remains/bootstrap/files.py, lines 1-10 and 53-59."
+    ],
+    "reference": "v2026.12.4",
+    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "decision": "NEEDS_REVIEW",
+    "source": "memory_remains/bootstrap/files.py:53",
+    "lastVerified": {
+      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "method": "decision source review"
+    },
+    "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
+  },
+  {
+    "id": "DEV-HOST-010",
+    "domain": "automation",
+    "description": "Opt-in heartbeat worker owns local admission",
+    "rationale": "Keep the opt-in worker and document ownership and crash recovery.",
+    "upstream": "Gateway job execution tests active hours and idleOnly and can wait and recheck before admission.",
+    "python": "The SDK rechecks target occupancy after the external probe and reserves a local job before execution. It cannot observe unrelated host processes without integration.",
+    "mappings": [
+      "HOST-010"
+    ],
+    "symbols": [
+      "src/cron/service/timer-execution.ts#executeJobCore:49",
+      "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler._try_run:218"
+    ],
+    "contracts": [],
+    "tests": [
+      "tests/unit/test_heartbeat_scheduler.py",
+      "tests/unit/test_heartbeat_idle.py"
+    ],
+    "evidence": [
+      "PR #123 added the worker. PR #124 added default idle admission and target recheck."
+    ],
+    "reference": "v2026.12.4",
+    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "decision": "NEEDS_REVIEW",
+    "source": "https://github.com/DorukhanArslan/memory-remains/pull/123",
+    "lastVerified": {
+      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "method": "decision source review"
+    },
+    "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
+  },
+  {
+    "id": "DEV-LIFE-008",
+    "domain": "dreaming",
+    "description": "Automatic Dreaming batches SDK events per handle",
+    "rationale": "Keep automatic scheduling as an SDK feature. Document the clock, drainage and durability contract and add opt-in durable scheduling only after product review.",
+    "upstream": "The pin reconciles a managed cron job and accepts the internal sentinel during heartbeat or cron. It defaults to an enabled managed schedule at 03:00.",
+    "python": "SDK activation is off by default. The first eligible signal starts a fixed 30-second window, and close drains outstanding work for that handle. The worker submits a synthetic heartbeat for one workspace without a completion callback.",
+    "mappings": [
+      "LIFE-008"
+    ],
+    "symbols": [
+      "memory_remains/consolidation/automatic.py#_DreamQueue.submit:42",
+      "memory_remains/consolidation/automatic.py#_DreamQueue.close:56",
+      "memory_remains/consolidation/automatic.py#_DreamQueue._work:66",
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149",
+      "memory_remains/client.py#Memory.from_workspace:93",
+      "memory_remains/host/kit.py#HostKit._refresh_flush_index:396"
+    ],
+    "contracts": [],
+    "tests": [
+      "tests/unit/test_automatic_dreaming.py",
+      "tests/unit/test_host_automatic_dreaming.py"
+    ],
+    "evidence": [
+      "fa50f910, merged as d51d9a60. The lifecycle and shutdown responsibilities are documented in docs/usage.md."
+    ],
+    "reference": "v2026.12.4",
+    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "decision": "PROPOSED",
+    "source": "https://github.com/DorukhanArslan/memory-remains/pull/125",
+    "lastVerified": {
+      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "method": "decision source review"
+    },
+    "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
+  },
+  {
+    "id": "DEV-HOST-011",
+    "domain": "automation",
+    "description": "Intent expiry parsers accept different calendar forms",
+    "rationale": "Specify the permitted timestamp grammar and zone policy. Retain strict invalid-date rejection pending decision.",
+    "upstream": "Date.parse rolls 2030-02-30 into March and rejects compact 20300102. A zone-free local datetime depends on the Node time zone.",
+    "python": "datetime.fromisoformat rejects February 30, accepts compact ISO and assigns UTC to naive timestamps.",
+    "mappings": [
+      "HOST-011"
+    ],
+    "symbols": [
+      "extensions/memory-core/src/standing-intents-tool.ts#parseExpiry:62",
+      "memory_remains/standing_intents.py#StandingIntentStore.create:137"
+    ],
+    "contracts": [
+      "intent-expiry"
+    ],
+    "tests": [
+      "tests/unit/test_standing_intent_host.py",
+      "upstream:extensions/memory-core/src/standing-intents.test.ts"
+    ],
+    "evidence": [
+      "Present at the pin. No introduction commit established."
+    ],
+    "reference": "v2026.12.4",
+    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "decision": "PROPOSED",
+    "source": "audit/reviews/host.json",
+    "lastVerified": {
+      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+      "method": "decision source review"
+    },
+    "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
+  }
+]

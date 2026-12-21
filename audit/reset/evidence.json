@@ -1,0 +1,5433 @@
+{
+  "cases": {
+    "daily-quiet": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [],
+        "at": "2026-07-22T00:00:03.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "idle-quiet": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [],
+        "at": "2026-07-22T00:00:03.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "daily-idle-turn": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:05.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "idle-daily-turn": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:05.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "idle-assistant": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:04.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "daily-placed-quiet": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "pending",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "background"
+                }
+              ],
+              "provider": "openclaw",
+              "model": "automation-result",
+              "excludeFromContext": true,
+              "openclawModelPlacement": "pending"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": "pending",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:02.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "a1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u3",
+            "message": {
+              "role": "user",
+              "content": "u3"
+            },
+            "parentId": "a2",
+            "timestamp": "2026-07-22T00:00:05.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a3",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a3"
+                }
+              ]
+            },
+            "parentId": "u3",
+            "timestamp": "2026-07-22T00:00:06.000Z"
+          },
+          {
+            "type": "custom",
+            "id": "placement",
+            "customType": "openclaw.background-result-placement",
+            "data": {
+              "afterEntryId": "a3",
+              "resultEntryIds": [
+                "pending"
+              ]
+            },
+            "parentId": "a3",
+            "timestamp": "2026-07-22T00:00:07.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:08.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [],
+        "at": "2026-07-22T00:00:09.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "idle-placed-turn": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "pending",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "background"
+                }
+              ],
+              "provider": "openclaw",
+              "model": "automation-result",
+              "excludeFromContext": true,
+              "openclawModelPlacement": "pending"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": "pending",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:02.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "a1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u3",
+            "message": {
+              "role": "user",
+              "content": "u3"
+            },
+            "parentId": "a2",
+            "timestamp": "2026-07-22T00:00:05.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a3",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a3"
+                }
+              ]
+            },
+            "parentId": "u3",
+            "timestamp": "2026-07-22T00:00:06.000Z"
+          },
+          {
+            "type": "custom",
+            "id": "placement",
+            "customType": "openclaw.background-result-placement",
+            "data": {
+              "afterEntryId": "a3",
+              "resultEntryIds": [
+                "pending"
+              ]
+            },
+            "parentId": "a3",
+            "timestamp": "2026-07-22T00:00:07.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:08.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u4",
+            "message": {
+              "role": "user",
+              "content": "u4"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:09.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a4",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a4"
+                }
+              ]
+            },
+            "parentId": "u4",
+            "timestamp": "2026-07-22T00:00:10.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:11.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "idle-full-window": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u3",
+            "message": {
+              "role": "user",
+              "content": "u3"
+            },
+            "parentId": "a2",
+            "timestamp": "2026-07-22T00:00:05.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a3",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a3"
+                }
+              ]
+            },
+            "parentId": "u3",
+            "timestamp": "2026-07-22T00:00:06.000Z"
+          },
+          {
+            "type": "message",
+            "id": "u4",
+            "message": {
+              "role": "user",
+              "content": "u4"
+            },
+            "parentId": "a3",
+            "timestamp": "2026-07-22T00:00:07.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a4",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a4"
+                }
+              ]
+            },
+            "parentId": "u4",
+            "timestamp": "2026-07-22T00:00:08.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:09.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "daily-compaction-only": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          },
+          {
+            "type": "compaction",
+            "summary": "summary",
+            "tokensBefore": 99,
+            "firstKeptEntryId": "u1",
+            "id": "summary",
+            "parentId": "a1",
+            "timestamp": "2026-07-22T00:00:02.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:03.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "daily-reset-then-compaction": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          },
+          {
+            "type": "compaction",
+            "summary": "summary",
+            "tokensBefore": 99,
+            "firstKeptEntryId": "u1",
+            "id": "summary",
+            "parentId": "a2",
+            "timestamp": "2026-07-22T00:00:05.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:06.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "manual-reset": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:05.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "reset",
+          "context": "clear"
+        }
+      }
+    ],
+    "manual-new": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u2",
+            "message": {
+              "role": "user",
+              "content": "u2"
+            },
+            "parentId": "r1",
+            "timestamp": "2026-07-22T00:00:03.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a2",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a2"
+                }
+              ]
+            },
+            "parentId": "u2",
+            "timestamp": "2026-07-22T00:00:04.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:05.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "new",
+          "context": "clear"
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "idle",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [],
+        "at": "2026-07-22T00:00:03.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "reset",
+          "context": "preserve-tail"
+        }
+      }
+    ],
+    "cron": [
+      {
+        "added": [
+          {
+            "type": "message",
+            "id": "u1",
+            "message": {
+              "role": "user",
+              "content": "u1"
+            },
+            "parentId": null,
+            "timestamp": "2026-07-22T00:00:00.000Z"
+          },
+          {
+            "type": "message",
+            "id": "a1",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "a1"
+                }
+              ]
+            },
+            "parentId": "u1",
+            "timestamp": "2026-07-22T00:00:01.000Z"
+          }
+        ],
+        "at": "2026-07-22T00:00:02.000Z",
+        "request": {
+          "boundaryId": "r1",
+          "reason": "daily",
+          "context": "preserve-tail"
+        }
+      },
+      {
+        "added": [],
+        "at": "2026-07-22T00:00:03.000Z",
+        "request": {
+          "boundaryId": "r2",
+          "reason": "cron-stale",
+          "context": "preserve-tail"
+        }
+      }
+    ]
+  },
+  "runs": {
+    "frozen": {
+      "commit": "e3f342a97f426d678c3dc1cb656003ae71567b37",
+      "tree": "0b78501acd518adce07c6d14261ffdea5fe60d78",
+      "node": "v24.22.1",
+      "typescript": "5.9.3",
+      "sources": {
+        "src/config/sessions/session-reset-boundary-event.ts": "6570fb72c30ac407c70076e6c6fe3c19637a0b4a3e4b4a1ea76d60f63c1078ec",
+        "packages/agent-core/src/harness/session/session.ts": "73a76c9ac67881547b04fda1cb9c145c811079f717a0c6b42bb8ac3570bdd07c",
+        "packages/normalization-core/src/record-coerce.ts": "6435f91a87c98f761538473c9d0f452cbc53425d8f1876fca15b5ec444ebb78b",
+        "src/config/sessions/transcript-tree.ts": "b822364839eb71ada9e29b9e6b08c5df45c1134a360db922427f4b2b448a2c4b",
+        "packages/normalization-core/src/string-coerce.ts": "4ad3709798b5dc3bbd95d978ce08f1c34abfab15b076f7593d81b013289c2dc5",
+        "src/config/sessions/transcript-replay.ts": "b6ac4516e008d5a835d2424ef0f10c43f0379b2253233c3727c981921e803120",
+        "packages/agent-core/src/harness/session/background-result-placement.ts": "f4509074acd8b52424d173b5e5da666d6bd5583ed44217c25e4f355ed7397f99",
+        "packages/agent-core/src/harness/session/tool-result-pairing.ts": "0c1ac1ed83fb9a7205c14cd17c9ad66375309e05d9a3037801dcf64574dfa8c0",
+        "packages/agent-core/src/operator-messages.ts": "01713286afcc3be0f3ba54b6f9c677f83f35f0bc824e16ae9fd865264d8b1280",
+        "packages/agent-core/src/harness/session/transcript-model.ts": "04ca3bbceb9dac5e5066460d73fa5fd9101f02c3e94130c71b6a18d3c2602674",
+        "packages/agent-core/src/harness/session/tool-pairing-facts.ts": "93ac36d66ae778aca6c4550cd916b8779431439e2c42d47cd9b7e6b543890073"
+      },
+      "observations": {
+        "daily-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "idle-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "daily-idle-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "idle-daily-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "idle-assistant": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "daily-placed-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "placement",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "idle-placed-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "placement",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a4",
+              "reason": "idle",
+              "firstKeptEntryId": "u3"
+            },
+            "visible": [
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1",
+              "u4",
+              "a4",
+              "r2"
+            ]
+          }
+        ],
+        "idle-full-window": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a4",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "u4",
+              "a4",
+              "r2"
+            ]
+          }
+        ],
+        "daily-compaction-only": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "summary",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "summary",
+              "r1"
+            ]
+          }
+        ],
+        "daily-reset-then-compaction": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "summary",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "summary",
+              "r2"
+            ]
+          }
+        ],
+        "manual-reset": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "reset"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "manual-new": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "new"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "recovery": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "reset",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "cron": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "cron-stale",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ]
+      },
+      "sdkConsumingNativeBoundaries": {
+        "daily-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-idle-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-daily-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-assistant": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-placed-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          }
+        ],
+        "idle-placed-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          }
+        ],
+        "idle-full-window": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-compaction-only": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-reset-then-compaction": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "manual-reset": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "manual-new": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "recovery": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "cron": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ]
+      }
+    },
+    "patch": {
+      "commit": "3d0a5649586fae896e3e5097d74cb9264614fe3f",
+      "tree": "9a2d4ec785f8ff84c99b7d999fa6c31b119cfd12",
+      "node": "v24.22.1",
+      "typescript": "5.9.3",
+      "sources": {
+        "src/config/sessions/session-reset-boundary-event.ts": "8f8060c64281ddd4846be0cff9e1993839cea34eaab30e3855611f72d4d1a5d7",
+        "packages/agent-core/src/harness/session/session.ts": "73a76c9ac67881547b04fda1cb9c145c811079f717a0c6b42bb8ac3570bdd07c",
+        "packages/normalization-core/src/record-coerce.ts": "6435f91a87c98f761538473c9d0f452cbc53425d8f1876fca15b5ec444ebb78b",
+        "src/config/sessions/transcript-tree.ts": "b822364839eb71ada9e29b9e6b08c5df45c1134a360db922427f4b2b448a2c4b",
+        "packages/normalization-core/src/string-coerce.ts": "4ad3709798b5dc3bbd95d978ce08f1c34abfab15b076f7593d81b013289c2dc5",
+        "src/config/sessions/transcript-replay.ts": "b6ac4516e008d5a835d2424ef0f10c43f0379b2253233c3727c981921e803120",
+        "packages/agent-core/src/harness/session/background-result-placement.ts": "f4509074acd8b52424d173b5e5da666d6bd5583ed44217c25e4f355ed7397f99",
+        "packages/agent-core/src/harness/session/tool-result-pairing.ts": "0c1ac1ed83fb9a7205c14cd17c9ad66375309e05d9a3037801dcf64574dfa8c0",
+        "packages/agent-core/src/operator-messages.ts": "01713286afcc3be0f3ba54b6f9c677f83f35f0bc824e16ae9fd865264d8b1280",
+        "packages/agent-core/src/harness/session/transcript-model.ts": "04ca3bbceb9dac5e5066460d73fa5fd9101f02c3e94130c71b6a18d3c2602674",
+        "packages/agent-core/src/harness/session/tool-pairing-facts.ts": "93ac36d66ae778aca6c4550cd916b8779431439e2c42d47cd9b7e6b543890073"
+      },
+      "observations": {
+        "daily-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "daily"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "idle-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "idle"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "daily-idle-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "idle-daily-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "idle-assistant": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "idle"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "daily-placed-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "placement",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "daily"
+            },
+            "visible": [],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "idle-placed-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "placement",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a4",
+              "reason": "idle",
+              "firstKeptEntryId": "u4"
+            },
+            "visible": [
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1",
+              "u4",
+              "a4",
+              "r2"
+            ]
+          }
+        ],
+        "idle-full-window": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a4",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "u4",
+              "a4",
+              "r2"
+            ]
+          }
+        ],
+        "daily-compaction-only": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "summary",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "summary",
+              "r1"
+            ]
+          }
+        ],
+        "daily-reset-then-compaction": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "summary",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "summary",
+              "r2"
+            ]
+          }
+        ],
+        "manual-reset": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "reset"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "manual-new": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "new"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "recovery": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "reset",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "cron": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "cron-stale",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ]
+      },
+      "sdkConsumingNativeBoundaries": {
+        "daily-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-idle-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-daily-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-assistant": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-placed-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-placed-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-full-window": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-compaction-only": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-reset-then-compaction": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "manual-reset": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "manual-new": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "recovery": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "cron": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ]
+      }
+    },
+    "later": {
+      "commit": "ae4a44527dc6a3cad635ce422dfee75491e865cc",
+      "tree": "382adf8affc8d023d5084df777086ae895895b3f",
+      "node": "v24.22.1",
+      "typescript": "5.9.3",
+      "sources": {
+        "src/config/sessions/session-reset-boundary-event.ts": "8f8060c64281ddd4846be0cff9e1993839cea34eaab30e3855611f72d4d1a5d7",
+        "packages/agent-core/src/harness/session/session.ts": "73a76c9ac67881547b04fda1cb9c145c811079f717a0c6b42bb8ac3570bdd07c",
+        "packages/normalization-core/src/record-coerce.ts": "6435f91a87c98f761538473c9d0f452cbc53425d8f1876fca15b5ec444ebb78b",
+        "src/config/sessions/transcript-tree.ts": "b822364839eb71ada9e29b9e6b08c5df45c1134a360db922427f4b2b448a2c4b",
+        "packages/normalization-core/src/string-coerce.ts": "4ad3709798b5dc3bbd95d978ce08f1c34abfab15b076f7593d81b013289c2dc5",
+        "src/config/sessions/transcript-replay.ts": "b6ac4516e008d5a835d2424ef0f10c43f0379b2253233c3727c981921e803120",
+        "packages/agent-core/src/harness/session/background-result-placement.ts": "f4509074acd8b52424d173b5e5da666d6bd5583ed44217c25e4f355ed7397f99",
+        "packages/agent-core/src/harness/session/tool-result-pairing.ts": "0c1ac1ed83fb9a7205c14cd17c9ad66375309e05d9a3037801dcf64574dfa8c0",
+        "packages/agent-core/src/operator-messages.ts": "01713286afcc3be0f3ba54b6f9c677f83f35f0bc824e16ae9fd865264d8b1280",
+        "packages/agent-core/src/harness/session/transcript-model.ts": "04ca3bbceb9dac5e5066460d73fa5fd9101f02c3e94130c71b6a18d3c2602674",
+        "packages/agent-core/src/harness/session/tool-pairing-facts.ts": "93ac36d66ae778aca6c4550cd916b8779431439e2c42d47cd9b7e6b543890073"
+      },
+      "observations": {
+        "daily-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "daily"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "idle-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "idle"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "daily-idle-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "idle-daily-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "idle-assistant": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "idle"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "daily-placed-quiet": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "placement",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "daily"
+            },
+            "visible": [],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "idle-placed-turn": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "placement",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "background"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a4",
+              "reason": "idle",
+              "firstKeptEntryId": "u4"
+            },
+            "visible": [
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "pending",
+              "u1",
+              "a1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "placement",
+              "r1",
+              "u4",
+              "a4",
+              "r2"
+            ]
+          }
+        ],
+        "idle-full-window": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a4",
+              "reason": "idle",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "u3",
+              "a3",
+              "u4",
+              "a4",
+              "r2"
+            ]
+          }
+        ],
+        "daily-compaction-only": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "summary",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "summary",
+              "r1"
+            ]
+          }
+        ],
+        "daily-reset-then-compaction": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "summary",
+              "reason": "daily",
+              "firstKeptEntryId": "u2"
+            },
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "summary",
+              "r2"
+            ]
+          }
+        ],
+        "manual-reset": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "reset"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "manual-new": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "a2",
+              "reason": "new"
+            },
+            "visible": [],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "u2",
+              "a2",
+              "r2"
+            ]
+          }
+        ],
+        "recovery": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "idle",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "reset",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ],
+        "cron": [
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r1",
+              "parentId": "a1",
+              "reason": "daily",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1"
+            ]
+          },
+          {
+            "boundary": {
+              "type": "reset",
+              "id": "r2",
+              "parentId": "r1",
+              "reason": "cron-stale",
+              "firstKeptEntryId": "u1"
+            },
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "eventIds": [
+              "u1",
+              "a1",
+              "r1",
+              "r2"
+            ]
+          }
+        ]
+      },
+      "sdkConsumingNativeBoundaries": {
+        "daily-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-idle-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-daily-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-assistant": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-placed-quiet": [
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-placed-turn": [
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": false
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "idle-full-window": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u3"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a3"
+                  }
+                ]
+              ],
+              [
+                "user",
+                "u4"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a4"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-compaction-only": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "daily-reset-then-compaction": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u2"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a2"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "manual-reset": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "manual-new": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [],
+            "sameRoleAndContent": true
+          }
+        ],
+        "recovery": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ],
+        "cron": [
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          },
+          {
+            "visible": [
+              [
+                "user",
+                "u1"
+              ],
+              [
+                "assistant",
+                [
+                  {
+                    "type": "text",
+                    "text": "a1"
+                  }
+                ]
+              ]
+            ],
+            "sameRoleAndContent": true
+          }
+        ]
+      }
+    }
+  },
+  "changedScenarios": [
+    "daily-quiet",
+    "idle-quiet",
+    "daily-idle-turn",
+    "idle-daily-turn",
+    "idle-assistant",
+    "daily-placed-quiet",
+    "idle-placed-turn",
+    "daily-reset-then-compaction"
+  ],
+  "sdk": {
+    "version": "3.12.14",
+    "packageTree": "fe7c9774378de322eef4221e96c4cd3450100909",
+    "sources": {
+      "memory_remains/session_context.py": "2d49f144e70ec1612e5d112161fd5c9c1cabf60c4c5dfbcd3fab8ee3152b6a3f",
+      "memory_remains/session_context_window.py": "4493fb3f93ece8ce231a5758b22b5ee91dfa6c1e9e3a9f7115a7a85fbba504b1"
+    }
+  }
+}

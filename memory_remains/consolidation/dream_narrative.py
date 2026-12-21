@@ -13,7 +13,7 @@ from typing import Any
 from memory_remains._intl_zone_names import en_us_short_time_zone_name
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end, truncate_utf16_safe, utf16_len
 from memory_remains.consolidation.artifacts import (
-    diary_context_entries, update_dreams_file,
+    FALLBACK_NARRATIVE, diary_context_entries, update_dreams_file,
 )
 from memory_remains.consolidation.store import (
     read_canonical_recall_store, recall_store_path,
@@ -24,7 +24,6 @@ DEFAULT_NARRATIVE_TIMEOUT_MS = 60_000
 _LOG = logging.getLogger(__name__)
 _START = "<!-- openclaw:dreaming:diary:start -->"
 _END = "<!-- openclaw:dreaming:diary:end -->"
-_FALLBACK = "A memory trace surfaced, but details were unavailable in this run."
 _SYSTEM_PROMPT = """You are keeping a dream diary. Write a single entry in first person.
 
 Voice & tone:
@@ -108,7 +107,9 @@ def append_narrative_entry(
 
 def append_fallback_narrative(workspace: Path, now_ms: int, timezone: str | None) -> None:
     try:
-        append_narrative_entry(workspace=workspace, narrative=_FALLBACK, now_ms=now_ms, timezone=timezone)
+        append_narrative_entry(
+            workspace=workspace, narrative=FALLBACK_NARRATIVE, now_ms=now_ms, timezone=timezone
+        )
     except Exception as error:
         _LOG.warning("Dream fallback diary publication failed: %s", type(error).__name__)
 

@@ -1,0 +1,1185 @@
+[
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation-projects.test.ts#memory consolidation project groups.<describe>.rejects groups whose code-applied aggregate exceeds the memory budget",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_deep_file_limit_also_blocks_oversized_fallback"
+    ],
+    "coverage": "partial",
+    "reason": "The byte-independent character cap prevents a write and permits later retry. No aggregate of separate project groups is constructed."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation.test.ts#memory consolidation.<describe>.derives mutually exclusive counters from validated rewrite operations",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_enabled_consolidation_rewrites_memory_with_preimage_and_history",
+      "tests/unit/test_deep_consolidation.py#test_deep_loss_limit_controls_replacement_of_prior_entries"
+    ],
+    "coverage": "partial",
+    "reason": "An added entry counter and a merged entry are checked separately. Mutually exclusive counters across one composite rewrite remain open."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation.test.ts#memory consolidation.<describe>.falls back to append-only promotion when the consolidation model fails",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_rejected_plan_falls_back_to_the_deterministic_section"
+    ],
+    "coverage": "partial",
+    "reason": "Bad model JSON triggers deterministic fallback without preimages. A failed subagent status is a different failure channel."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation.test.ts#memory consolidation.<describe>.hard-excludes untrusted and system candidates before prompt construction",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_untrusted_origin_is_filtered_when_consolidation_is_active"
+    ],
+    "coverage": "partial",
+    "reason": "A system-origin candidate cannot reach the model or promotion. Mixed trusted and untrusted candidates in one prompt require a separate test."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation.test.ts#memory consolidation.<describe>.keeps a token straddling the character cap on a word boundary",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_deep_snippet_limit_bounds_the_prompt_and_the_committed_entry"
+    ],
+    "coverage": "partial",
+    "reason": "Both bound snippets before committing. The four-character fixture does not assert the full straddling-token rule."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation.test.ts#memory consolidation.<describe>.keeps consolidation history bounded and attached to each operation's lineage",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_enabled_consolidation_rewrites_memory_with_preimage_and_history"
+    ],
+    "coverage": "partial",
+    "reason": "A successful rewrite has history, preimage and marker. History truncation over many operations is not exercised."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-consolidation.test.ts#memory consolidation.<describe>.uses append fallback when MEMORY.md changes during the subagent turn",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_memory_changed_during_planning_skips_with_a_history_note"
+    ],
+    "coverage": "partial",
+    "reason": "Changing the file inside the model callback preserves the concurrent addition, records the skip and appends the fallback. Python appends to the prior content, whereas upstream replaces it."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-phases.test.ts#memory-core dreaming phases.<describe>.keeps explicitly untrusted traces out of light and REM narratives",
+    "python": [
+      "tests/integration/test_managed_dreaming_source.py#test_managed_turn_gates_and_published_phases",
+      "tests/unit/test_flush_provenance_and_ingestion.py#test_untrusted_daily_only_note_is_not_staged"
+    ],
+    "coverage": "partial",
+    "reason": "The paired untrusted profile excludes the fact from phase output and signals. The upstream mixed trace also requires an approved snippet to survive."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-phases.test.ts#memory-core dreaming phases.<describe>.normalizes and deduplicates stored concept tags before REM reflections",
+    "python": [
+      "tests/unit/test_canonical_promotion_stores.py#test_normalized_snippets_paths_lists_and_projects_keep_source_omission_semantics"
+    ],
+    "coverage": "partial",
+    "reason": "The canonical reader deduplicates mixed-case tags. The downstream REM reflection text is not checked."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-phases.test.ts#memory-core dreaming phases.<describe>.records policy exclusions and keeps forgotten sessions excluded after policy removal and resweeps",
+    "python": [
+      "tests/unit/test_flush_provenance_and_ingestion.py#test_a_rem_sweep_ingests_sessions_and_skips_forgotten_ones"
+    ],
+    "coverage": "partial",
+    "reason": "An already forgotten session is skipped during REM ingestion. The original exclusion policy is not removed and replayed."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-sweep-narrative.test.ts#dreaming sweep diary publication.<describe>.publishes one entry for Light/REM with deep promotion=%s",
+    "python": [
+      "tests/integration/test_managed_dreaming_source.py#test_managed_turn_gates_and_published_phases"
+    ],
+    "coverage": "partial",
+    "reason": "The paired diary and promotion profiles inspect model calls, files and signals. The same timeout and consolidation calls for both promotion states are not asserted."
+  },
+  {
+    "id": "extensions/memory-core/src/dreaming-sweep-narrative.test.ts#dreaming sweep diary publication.<describe>.publishes prepared Light material when REM report publication fails",
+    "python": [
+      "tests/integration/test_managed_dreaming_source.py#test_managed_turn_gates_and_published_phases"
+    ],
+    "coverage": "paired",
+    "reason": "The paired failed-report profile blocks the REM directory and checks the surviving model call plus files."
+  },
+  {
+    "id": "extensions/memory-core/src/flush-plan.test.ts#buildMemoryFlushPlan.<describe>.sizes its reserve and maintenance headroom to a %i-token context window",
+    "python": [
+      "tests/unit/test_memory_flush_plan.py#test_build_memory_flush_plan_derives_reserve_and_soft_threshold_from_the_window"
+    ],
+    "coverage": "partial",
+    "reason": "The 8,000-token row is identical. Python tests additional small and large windows, omitting the exact 32,768 and 128,000 rows."
+  },
+  {
+    "id": "extensions/memory-core/src/memory-forget-recovery.test.ts#memory forget phase-signal failures.<describe>.retains retry evidence after $failure row deletion fails",
+    "python": [
+      "tests/unit/test_forget_embedding_cache.py#test_failed_cache_purge_keeps_the_tombstone_for_an_explicit_retry"
+    ],
+    "coverage": "partial",
+    "reason": "Both preserve retry evidence after a failed purge. The Python injected fault is in cache deletion rather than phase or recall row deletion."
+  },
+  {
+    "id": "extensions/memory-core/src/memory-forget.test.ts#memory forget.<describe>.previews an unresolved session without creating the absent agent store",
+    "python": [
+      "tests/unit/test_forget_and_fence.py#test_dry_run_touches_nothing"
+    ],
+    "coverage": "partial",
+    "reason": "Dry-run leaves the file, origin, revision and tombstone state unchanged. The Python ledger already exists so absent-store creation is not tested."
+  },
+  {
+    "id": "extensions/memory-core/src/memory-forget.test.ts#memory forget.<describe>.previews and forgets sessions without fetching unrelated session bodies",
+    "python": [
+      "tests/unit/test_forget_and_fence.py#test_dry_run_touches_nothing",
+      "tests/unit/test_forget_and_fence.py#test_forget_purges_the_index_rows_of_rewritten_files"
+    ],
+    "coverage": "partial",
+    "reason": "Previews and index purges are exercised separately. No counter checks whether unrelated session bodies were read."
+  },
+  {
+    "id": "extensions/memory-core/src/memory-forget.test.ts#memory forget.<describe>.purges an archived-only session selected by its session ID",
+    "python": [
+      "tests/unit/test_forget_and_fence.py#test_selectors_resolve_against_instances_archives_and_dates",
+      "tests/unit/test_session_archive_codec.py#test_compat_archive_reopen_strict_freshness_and_forget"
+    ],
+    "coverage": "partial",
+    "reason": "Archive selector resolution and tombstone visibility after reopen are checked separately. The end-to-end archived-only purge and curated preservation remain open."
+  },
+  {
+    "id": "extensions/memory-core/src/memory-forget.test.ts#memory forget.<describe>.removes staged backfill entries when their source session is forgotten",
+    "python": [],
+    "coverage": "missing",
+    "reason": "No equivalent stage-then-forget backfill test was found. The Python SDK has no matching staged backfill command."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/file-watcher.lifecycle.test.ts#Memory observation lifecycle.<describe>.retains new dirty facts behind slow indexing without a zero-delay timer spin",
+    "python": [
+      "tests/unit/test_managed_memory_watcher.py#test_newer_file_fact_during_actual_uncommitted_publication_gets_followup_coverage"
+    ],
+    "coverage": "partial",
+    "reason": "A second edit while the first transaction is held must be published. There is no virtual timer count to detect spin."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/file-watcher.lifecycle.test.ts#Memory observation lifecycle.<describe>.shares roots across agents, fans out selected events, and joins the last release",
+    "python": [
+      "tests/unit/test_managed_memory_watcher.py#test_close_joins_a_real_watch_worker_and_its_original_publication"
+    ],
+    "coverage": "partial",
+    "reason": "Closing waits for the real publication worker. Shared observer fanout and last-release accounting are not reproduced."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.project-ranking.test.ts#hybrid project ranking.<describe>.filters invalid tags without mutating entries during ranking",
+    "python": [
+      "tests/unit/test_importance_project_ranking.py#test_modifier_owners_preserve_all_fields_and_do_not_mutate_inputs",
+      "tests/unit/test_hybrid_scoring.py#test_invalid_stored_project_annotation_is_excluded_even_without_an_active_project"
+    ],
+    "coverage": "partial",
+    "reason": "The score multiplier and immutable input score are checked separately from invalid tag filtering. No row-reference assertion."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.project-ranking.test.ts#hybrid project ranking.<describe>.prepares active membership once across exact scoring and diverse reranking",
+    "python": [
+      "tests/unit/test_hybrid_scoring.py#test_exact_path_tiers_keep_project_confidence_after_mmr_and_weighting",
+      "tests/integration/test_hybrid_ranking_source.py#test_rank_and_select_on_shared_candidates"
+    ],
+    "coverage": "partial",
+    "reason": "Project confidence and diverse ordering interact, but there is no iterator count for prepared membership on 1,000 keys."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.bm25RankToScore is monotonic and clamped",
+    "python": [
+      "tests/parity/test_search_algorithms.py#test_bm25_rank_to_score_matches_upstream_formula"
+    ],
+    "coverage": "partial",
+    "reason": "Both signs are sampled in Python. The zero pivot, near-one saturation and monotonic sequence are absent."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.bm25RankToScore preserves FTS5 BM25 relevance ordering",
+    "python": [
+      "tests/parity/test_search_algorithms.py#test_bm25_rank_to_score_matches_upstream_formula"
+    ],
+    "coverage": "partial",
+    "reason": "The negative rank has a numeric check but there is no three-way FTS5 ordering assertion."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.does not let MMR-ranked keyword-only hits displace strict results",
+    "python": [
+      "tests/unit/test_hybrid_scoring.py#test_selector_strict_window_owns_capacity_and_lexical_identity_includes_source",
+      "tests/integration/test_hybrid_ranking_source.py#test_rank_and_select_on_shared_candidates"
+    ],
+    "coverage": "partial",
+    "reason": "Strict slots outrank lexical fallback and a separate paired fixture exercises MMR. The exact adversarial order and two-slot limit are missing."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.fills lexical spare slots only with nonnegative completed scores ($vectorScore)",
+    "python": [
+      "tests/unit/test_hybrid_scoring.py#test_selector_all_lexical_fallback_excludes_negative_scores_but_keeps_zero",
+      "tests/unit/test_december_hybrid_scoring.py#test_selection_keeps_completed_keyword_hit_and_hides_private_score"
+    ],
+    "coverage": "partial",
+    "reason": "Zero and negative lexical scores are separated, and completed keyword hits are checked separately from a full strict window."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.keeps exact path identifiers ahead after decay, oversized weights, and MMR",
+    "python": [
+      "tests/unit/test_hybrid_scoring.py#test_exact_path_tiers_keep_project_confidence_after_mmr_and_weighting"
+    ],
+    "coverage": "partial",
+    "reason": "Both keep exact hits ahead through MMR. Python uses a high-scoring competing body and omits temporal decay."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.keeps null importance neutral and deterministically boosts important entries",
+    "python": [
+      "tests/unit/test_hybrid_scoring.py#test_importance_floor_and_bounds_adjust_combined_score_only"
+    ],
+    "coverage": "partial",
+    "reason": "Importance bounds, neutral null and a 1.25 boost are exercised at vector score 1. The upstream fixture uses 0.8."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.keeps relevant old notes eligible through decay and MMR",
+    "python": [
+      "tests/unit/test_december_hybrid_scoring.py#test_selection_keeps_completed_keyword_hit_and_hides_private_score",
+      "tests/integration/test_hybrid_ranking_source.py#test_rank_and_select_on_shared_candidates"
+    ],
+    "coverage": "partial",
+    "reason": "Pre-decay eligibility survives low confidence. The paired matrix separates date decay from MMR instead of checking them together."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.mergeHybridResults prefers keyword snippet when ids overlap",
+    "python": [
+      "tests/parity/test_search_algorithms.py#test_hybrid_merge_combines_vector_and_keyword_scores",
+      "tests/unit/test_hybrid_scoring.py#test_overlap_keeps_vector_identity_but_uses_keyword_snippet_and_fills_nullish_annotations"
+    ],
+    "coverage": "partial",
+    "reason": "The parity test uses distinct snippets but lower keyword confidence, missing the cap at the best vector score. The metadata test gives both snippets identical text."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.puts keyword scores on the vector scale before weighting them",
+    "python": [
+      "tests/unit/test_december_hybrid_scoring.py#test_keyword_scores_are_scaled_only_against_returnable_entries",
+      "tests/integration/test_hybrid_ranking_source.py#test_rank_and_select_on_shared_candidates"
+    ],
+    "coverage": "partial",
+    "reason": "Invalid project annotations must not set the scale. Python checks private scores and paired rows, without this exact mix of ranked and unranked path scores."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/hybrid.test.ts#memory hybrid helpers.<describe>.removes the text-weight discount only from vector-only non-text media",
+    "python": [],
+    "coverage": "missing",
+    "reason": "No test for vector-only media credit was found. The SDK lacks the non-text path switch needed to construct this case."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/index.test.ts#memory index.<describe>.indexes multimodal files only from extra paths",
+    "python": [
+      "tests/unit/test_storage_boundaries.py#test_multimodal_option_only_expands_explicit_extra_root_discovery"
+    ],
+    "coverage": "partial",
+    "reason": "Only explicit media-root discovery is tested. Inline media byte packaging, provider dispatch, index rows and image or audio queries remain untested."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts#memory embedding cache.<describe>.falls back to plain oldest-first order without preferred identities or a published index, and prefers every listed identity",
+    "python": [
+      "tests/unit/test_embedding_cache.py#test_capacity_reserves_before_insert_and_evicts_globally_by_age_then_rowid"
+    ],
+    "coverage": "partial",
+    "reason": "Checks the age and row ID fallback across identities. No preferred live-index identity set."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts#memory embedding cache.<describe>.keeps the last value across cache batches and rolls back an interrupted publication",
+    "python": [
+      "tests/unit/test_embedding_cache.py#test_last_duplicate_occurrence_controls_vector_order_and_capacity",
+      "tests/unit/test_embedding_cache.py#test_encoding_failure_rolls_back_eviction_and_partial_rows_in_a_caller_transaction"
+    ],
+    "coverage": "partial",
+    "reason": "Tests last-wins ordering and rollback on encoding failure. Does not interrupt a multi-batch publication after earlier batches commit."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts#memory embedding cache.<describe>.loads a multi-batch request with %i canonical hits before consulting aliases",
+    "python": [
+      "tests/unit/test_embedding_cache.py#test_first_identity_owns_the_hash_even_when_its_cache_row_is_invalid",
+      "tests/unit/test_embedding_cache.py#test_cache_load_batches_fit_a_bounded_sqlite_parameter_limit"
+    ],
+    "coverage": "partial",
+    "reason": "Alias priority and an 805-hash load are asserted in separate tests. No canonical-hit sweep across the batch boundary."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts#memory embedding cache.<describe>.regenerates $name cache data while respecting provider alias priority",
+    "python": [
+      "tests/unit/test_embedding_cache.py#test_first_identity_owns_the_hash_even_when_its_cache_row_is_invalid",
+      "tests/unit/test_embedding_cache.py#test_null_legacy_dimensions_are_accepted_but_oversized_or_corrupt_rows_are_not"
+    ],
+    "coverage": "partial",
+    "reason": "Tests precedence of a corrupt canonical row over a good alias and malformed payloads. No complete regeneration matrix."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts#memory embedding cache.<describe>.rejects invalid cached dimensions without changing rows and regenerates them in place",
+    "python": [
+      "tests/unit/test_embedding_cache.py#test_null_legacy_dimensions_are_accepted_but_oversized_or_corrupt_rows_are_not",
+      "tests/integration/test_embedding_cache_source.py#test_embedding_reuse_and_dimension_repair"
+    ],
+    "coverage": "partial",
+    "reason": "Covers malformed rows and a paired wrong-dimension rebuild. Exact invalid dimension variants and pre-repair contents differ."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-cache.test.ts#memory embedding cache.<describe>.reserves capacity before replacement: $name",
+    "python": [
+      "tests/unit/test_embedding_cache.py#test_capacity_reserves_before_insert_and_evicts_globally_by_age_then_rowid",
+      "tests/unit/test_embedding_cache.py#test_capacity_update_republishes_incoming_hash_without_losing_newest_unrelated_row"
+    ],
+    "coverage": "partial",
+    "reason": "Reserves before insert and checks replacement retention. The complete upstream capacity table is not replayed."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.aborts an in-progress retry delay without starting another provider request",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_abort_during_retry_wait_prevents_another_provider_call"
+    ],
+    "coverage": "partial",
+    "reason": "Cancellation during the wait keeps the call count at one and preserves the exception. Python uses a callback and cannot check virtual timer disposal."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.budgets multibyte text and structured inline data by their actual UTF-8 bytes",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_byte_budget_preserves_items_and_source_unicode"
+    ],
+    "coverage": "partial",
+    "reason": "Multibyte UTF-8 sizing is exercised, including an unpaired surrogate. There is no structured inline data budget case."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.fails fast for structured permanent quota without a cooldown: %j",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_retry_classification_respects_explicit_status_and_quota"
+    ],
+    "coverage": "partial",
+    "reason": "A 429 with a permanent quota code dispatches once and does not sleep. Other nested quota representations need replay."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.keeps %s 5xx failures on the short retry budget",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_retry_classification_respects_explicit_status_and_quota"
+    ],
+    "coverage": "partial",
+    "reason": "Three attempts are asserted for a numeric 503. There is no long retry hint or sweep of profiles."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.keeps query-path hostile cooldown waits within the interactive retry budget",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_query_retry_after_has_one_shared_eight_second_wait_budget"
+    ],
+    "coverage": "partial",
+    "reason": "The query path spends exactly eight seconds across two delays. A hostile sixty-second server hint is not supplied."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.keeps small files in a single embedding batch",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_byte_budget_preserves_items_and_source_unicode"
+    ],
+    "coverage": "partial",
+    "reason": "Two small inputs fill one batch exactly. The upstream fixture packs four chunks."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.retries transient rate limit and 5xx errors",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_retry_classification_respects_explicit_status_and_quota",
+      "tests/unit/test_embedding_policy.py#test_real_query_retries_without_adding_query_cache_entries"
+    ],
+    "coverage": "partial",
+    "reason": "Checks repeated 503 failures and eventual success on a real query. The sequence of two different retryable categories is absent."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.splits large files across multiple embedding batches",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_real_refresh_preserves_distinct_source_requests_and_byte_budget"
+    ],
+    "coverage": "partial",
+    "reason": "A real reindex splits a large input with a byte cap and distinct source requests. The upstream fixture requires exactly two batches."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-embedding-policy.test.ts#memory embedding policy.<describe>.splits only provider errors with an explicit numeric embedding item limit",
+    "python": [
+      "tests/unit/test_embedding_policy.py#test_item_cap_split_requires_original_whole_count_boundary"
+    ],
+    "coverage": "partial",
+    "reason": "The predicate separates numeric count limits from per-item and malformed limits. This does not exercise actual recursive request dispatch."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-search.postgres.test.ts#PostgreSQL memory search worker.<skipIf>.ranks trigram similarity before limits for body and path substring queries",
+    "python": [],
+    "coverage": "missing",
+    "reason": "No PostgreSQL path and body similarity ranking before the candidate limit can be exercised by the SQLite SDK tests."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager-search.unicode-query.test.ts#memory keyword query Unicode forms.<describe>.keeps short canonical trigram terms in substring fallback",
+    "python": [
+      "tests/integration/test_cjk_retrieval_source.py#test_default_multilingual_search_and_optional_trigram"
+    ],
+    "coverage": "partial",
+    "reason": "The paired default search is contrasted with upstream trigram output. It omits canonical accent forms, combining marks and the zero-score fallback on the Python side."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.aborts instead of downgrading an existing semantic index to FTS-only",
+    "python": [
+      "tests/integration/test_provider_selection_source.py#test_embedding_provider_selection"
+    ],
+    "coverage": "paired",
+    "reason": "A forced refresh with no provider rejects and preserves the original vector index in the paired test. The reported provider field is not compared."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.forces provider-none memory to FTS-only when vector config is omitted",
+    "python": [
+      "tests/unit/test_flags.py#test_fts_only_works_without_embedding_provider",
+      "tests/integration/test_provider_selection_source.py#test_embedding_provider_selection"
+    ],
+    "coverage": "partial",
+    "reason": "A keyword-only hit has no provider model in the SDK. No assertion on an omitted vector setting and native provider-construction count."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.keeps a reopened semantic index valid before discovering the provider model",
+    "python": [
+      "tests/unit/test_managed_index_identity_phase.py#test_reopened_diagnostics_stay_unknown_until_the_actual_public_query"
+    ],
+    "coverage": "partial",
+    "reason": "A reopened store reports valid identity before the first real query. No direct provider constructor spy."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.keeps explicit providers fail-closed when a runtime query embedding fails",
+    "python": [
+      "tests/integration/test_provider_selection_source.py#test_embedding_provider_selection"
+    ],
+    "coverage": "paired",
+    "reason": "A successful index followed by an explicit provider query failure is rejected in both implementations. The paired check records rejection as a boolean."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.keeps explicit required providers fail-closed when construction fails",
+    "python": [
+      "tests/integration/test_provider_selection_source.py#test_embedding_provider_selection",
+      "tests/unit/test_flags.py#test_missing_embedding_provider_raises_before_creating_any_file"
+    ],
+    "coverage": "partial",
+    "reason": "The paired required-provider branch rejects and verifies zero rows. Upstream also retries via search and asserts the missing credential message."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.removes chunks and FTS rows when the dirty source file is already deleted",
+    "python": [
+      "tests/unit/test_managed_memory_watcher.py#test_external_create_edit_atomic_rename_and_delete_publish_actual_sql_without_search",
+      "tests/integration/test_index_watch_source.py#test_watcher_publishes_without_search_and_keeps_reopened_rows"
+    ],
+    "coverage": "partial",
+    "reason": "Both check disappearance of source content on deletion. The exact raw FTS row count and extension admission are outside these observations."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts#memory manager FTS-only reindex.<describe>.uses keyword search when provider construction fails against an existing semantic index",
+    "python": [
+      "tests/integration/test_provider_selection_source.py#test_embedding_provider_selection",
+      "tests/unit/test_flags.py#test_missing_optional_provider_preserves_vectors_and_refuses_stale_or_foreign_reads"
+    ],
+    "coverage": "partial",
+    "reason": "Paired fallback paths remain readable on an existing semantic index. Diagnostic credential masking and status fields are outside this projection."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/mmr.test.ts#$name",
+    "python": [
+      "tests/unit/test_mmr.py#test_equal_score_ties_keep_first_seen_order_after_choosing_diverse_snippet",
+      "tests/unit/test_mmr.py#test_december_mmr_recognizes_same_cyrillic_word_despite_punctuation"
+    ],
+    "coverage": "partial",
+    "reason": "Equal-score order after diversity and script-aware duplicates are covered. The NFC kana case, mixed-script distractor and full score sequence remain open."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/mmr.test.ts#compares token sets and falls back to literal equality for empty token sets",
+    "python": [
+      "tests/unit/test_mmr.py#test_diversity_recognizes_trimmed_duplicate_empty_token_snippets"
+    ],
+    "coverage": "partial",
+    "reason": "Literal equality after trimming is observable indirectly through duplicate demotion. No numeric Jaccard assertion."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/mmr.test.ts#tokenizes CJK in stable term order",
+    "python": [
+      "tests/parity/test_search_algorithms.py#test_mmr_tokenizer_handles_ascii_and_cjk",
+      "tests/unit/test_mmr.py#test_december_tokenizer_preserves_word_marks_and_cjk_boundaries"
+    ],
+    "coverage": "partial",
+    "reason": "The Python assertions compare set membership and word boundaries. Ordered CJK terms around a non-word separator remain unchecked."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/temporal-decay.test.ts#ranks %j with filesystem age %s and expected scores %j",
+    "python": [
+      "tests/unit/test_hybrid_scoring.py#test_memory_timestamp_map_is_authoritative_even_empty_and_does_not_replace_evergreen_dates",
+      "tests/unit/test_hybrid_scoring.py#test_indexed_timestamp_uses_native_integer_millisecond_time_clip",
+      "tests/integration/test_hybrid_ranking_source.py#test_rank_and_select_on_shared_candidates"
+    ],
+    "coverage": "partial",
+    "reason": "Covers indexed versus file time, evergreen root and session timestamps. Selectively evergreen extra paths and the full absolute path matrix need replay."
+  },
+  {
+    "id": "extensions/memory-core/src/memory/watch-policy.test.ts#selects configured patterns and multimodal files while pruning unrelated descendants",
+    "python": [
+      "tests/unit/test_storage_boundaries.py#test_multimodal_option_only_expands_explicit_extra_root_discovery"
+    ],
+    "coverage": "partial",
+    "reason": "The Python fixture selects images under an explicit root. Watch notifications, mixed media and descendant-pruning logic remain outside this test."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.cross-agent.test.ts#filterMemorySearchHitsBySessionVisibility across agents.<describe>.does not keep owner-qualified cross-agent hits that collide with a scoped stem",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_owner_qualified_peer_and_incognito_rows_do_not_bypass_scope"
+    ],
+    "coverage": "partial",
+    "reason": "The peer and owner share a stem and only the owner is admitted. The Python test uses self and agent scopes rather than all plus explicit inter-agent permissions."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.allows recognized explicit private sessions with persisted direct metadata",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_shared_anchor_alias_and_explicit_without_direct_metadata_fail_closed"
+    ],
+    "coverage": "partial",
+    "reason": "A private explicit anchor allows a direct conversation only after persisted direct metadata is added. Exact session identities differ."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.applies canonical-main tree visibility with sandboxed=$sandboxed",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_sandbox_clamp_and_real_persisted_child_lineage"
+    ],
+    "coverage": "partial",
+    "reason": "Sandbox and persisted child lineage are covered. A canonical-main tree with the exact upstream visibility matrix remains open."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.denies a metadata-less generated explicit model-run transcript",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_shared_anchor_alias_and_explicit_without_direct_metadata_fail_closed"
+    ],
+    "coverage": "partial",
+    "reason": "A metadata-less explicit anchor fails closed. The upstream case concerns a generated model-run target."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.denies recall when the anchor transcript also has a shared group alias",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_shared_anchor_alias_and_explicit_without_direct_metadata_fail_closed",
+      "tests/integration/test_session_visibility_source.py#test_visibility_for_current_and_archived_hits"
+    ],
+    "coverage": "paired",
+    "reason": "A direct anchor sharing a session ID with a group alias yields no hits in the paired shared-alias case."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.denies trusted conversation recall when the anchor is shared, mismatched, or sandboxed",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_private_recall_requires_valid_requester_and_all_aliases_private",
+      "tests/integration/test_session_visibility_source.py#test_visibility_for_current_and_archived_hits"
+    ],
+    "coverage": "partial",
+    "reason": "Wrong-anchor and shared-alias cases are paired. The sandbox denial is asserted only in Python."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.does not load session history for memory-only hits with configured recall",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_invalid_recall_keeps_only_configured_memory_and_lazy_memory_only_path"
+    ],
+    "coverage": "partial",
+    "reason": "A failing lazy loader guards the memory-only path. Unlike the upstream test, that call omits configured conversation recall."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.drops sessions-sourced hits when requester key is missing (fail closed)",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_no_requester_is_not_authority_but_native_default_all_allows_same_agent",
+      "tests/integration/test_session_visibility_source.py#test_visibility_for_current_and_archived_hits"
+    ],
+    "coverage": "paired",
+    "reason": "Anonymous visibility retains only ordinary memory in paired live and archive filtering."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.preserves ordinary memory while denying unauthorized configured transcript recall",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_invalid_recall_keeps_only_configured_memory_and_lazy_memory_only_path"
+    ],
+    "coverage": "python-only",
+    "reason": "Configured recall denies the session hit and preserves the ordinary memory row."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.rejects a transcript when one alias is private and another alias is shared",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_private_recall_requires_valid_requester_and_all_aliases_private"
+    ],
+    "coverage": "python-only",
+    "reason": "An extra group key for the same source path blocks private recall but leaves ordinary search intact."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#filterMemorySearchHitsBySessionVisibility.<describe>.restricts trusted sessions-only recall to transcript hits",
+    "python": [
+      "tests/integration/test_session_visibility_source.py#test_visibility_for_current_and_archived_hits",
+      "tests/unit/test_session_visibility.py#test_invalid_recall_keeps_only_configured_memory_and_lazy_memory_only_path"
+    ],
+    "coverage": "partial",
+    "reason": "The paired private case restricts configured recall to sessions. The Python unit checks invalid recall contexts separately."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#reset-generation session search visibility.<describe>.allows an archived reset generation of the private anchor conversation",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_recall_live_anchor_uses_real_reset_cutoff_and_archives_keep_distinct_rules",
+      "tests/integration/test_session_visibility_source.py#test_visibility_for_current_and_archived_hits"
+    ],
+    "coverage": "paired",
+    "reason": "The private anchor reset archive is included and a deleted archive is excluded in the paired fixture."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#reset-generation session search visibility.<describe>.denies an archived deleted generation from another private conversation",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_recall_live_anchor_uses_real_reset_cutoff_and_archives_keep_distinct_rules",
+      "tests/integration/test_session_visibility_source.py#test_visibility_for_current_and_archived_hits"
+    ],
+    "coverage": "partial",
+    "reason": "Python rejects a deleted anchor archive. The different-conversation archive in the paired data is a reset, so deletion for another conversation remains untested."
+  },
+  {
+    "id": "extensions/memory-core/src/session-search-visibility.test.ts#reset-generation session search visibility.<describe>.handles a $name live SQLite reset-generation hit",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_recall_live_anchor_uses_real_reset_cutoff_and_archives_keep_distinct_rules"
+    ],
+    "coverage": "partial",
+    "reason": "Hits straddling an actual reset are filtered by the retained entry. Edge generations in the parameterized source case require separate replay."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion-memory-write.test.ts#completes the restore across short writes before truncating",
+    "python": [
+      "tests/unit/test_atomic_promotion_writes.py#test_real_promotion_fallback_restores_preimage_before_rethrowing",
+      "tests/integration/test_memory_safeguards.py#test_interrupted_promotion_restores_original_bytes_before_retry"
+    ],
+    "coverage": "partial",
+    "reason": "Restoration after an interrupted write is verified. The upstream test specifically forces additional short writes during restoration."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion-memory-write.test.ts#still creates a missing memory file (first promotion)",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_first_promotion_write_bootstraps_long_term_memory_header_like_openclaw",
+      "tests/parity/test_short_term_promotion_parity.py#test_first_promotion_write_matches_openclaw_bytes"
+    ],
+    "coverage": "python-only",
+    "reason": "Both initial creation and exact promoted content are asserted with a hardcoded compatibility fixture."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion-memory-write.test.ts#uses the checked in-place fallback when the parent rejects a sibling temp file",
+    "python": [
+      "tests/unit/test_atomic_promotion_writes.py#test_real_promotion_caller_opts_into_readonly_directory_in_place_fallback"
+    ],
+    "coverage": "python-only",
+    "reason": "The real writer falls back in place on sibling creation refusal and the test verifies the resulting text, mode and absence of temporary files."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion-scoring.test.ts#short-term promotion score calibration.<describe>.keeps the minimum score boundary inclusive",
+    "python": [
+      "tests/unit/test_promotion_ranking_options.py#test_score_gate_includes_the_exact_weighted_score"
+    ],
+    "coverage": "python-only",
+    "reason": "The exact-score check includes equality and rejects the next representable float. Python derives the boundary from its own score, so a formula drift could pass."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion-scoring.test.ts#short-term promotion score calibration.<describe>.preserves only unambiguous $name legacy query diversity",
+    "python": [
+      "tests/unit/test_canonical_promotion_stores.py#test_legacy_diversity_is_preserved_only_for_unambiguous_recall_rows"
+    ],
+    "coverage": "partial",
+    "reason": "The normalizer recovers query hashes only for recall-only legacy evidence. The upstream test also gates the resulting ranked candidate count."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion-scoring.test.ts#short-term promotion score calibration.<describe>.separates repeated durable facts from filler and high-signal one-offs",
+    "python": [
+      "tests/parity/test_dreaming_parity.py#test_deep_dreaming_runs_promotion",
+      "tests/parity/test_dreaming_parity.py#test_deep_dreaming_does_not_promote_single_weak_recall"
+    ],
+    "coverage": "partial",
+    "reason": "Checks a supported promotion and a weak rejection separately. Does not verify the upstream score distribution over a mixed cohort."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.MEMORY.md atomic promotion write.<describe>.preserves the existing MEMORY.md when the promotion write fails mid-flight",
+    "python": [
+      "tests/integration/test_memory_safeguards.py#test_interrupted_promotion_restores_original_bytes_before_retry",
+      "tests/unit/test_atomic_promotion_writes.py#test_real_promotion_fallback_restores_preimage_before_rethrowing"
+    ],
+    "coverage": "partial",
+    "reason": "Typed write interruption is simulated with restoration of the original bytes. The full promotion retry and resulting recall state are not established by the low-level writer tests."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.MEMORY.md budget compaction (#73691).<describe>.defers promotion when preserved content leaves no room in the file budget",
+    "python": [
+      "tests/unit/test_deep_consolidation.py#test_deep_file_limit_also_blocks_oversized_fallback"
+    ],
+    "coverage": "partial",
+    "reason": "An over-budget attempt rejects the candidate without writing and succeeds after retry. The exact cap and consolidation call count differ."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.MEMORY.md budget compaction (#73691).<describe>.leaves MEMORY.md untouched when total stays within memoryFileMaxChars",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_promotion_run_leaves_memory_unchanged_before_append_when_budget_fits"
+    ],
+    "coverage": "partial",
+    "reason": "The existing prefix stays intact and a new snippet is appended. The mode and compacted date assertions are absent."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.UTF-16 snippet bounds.<describe>.stores a complete-code-point short-term recall snippet",
+    "python": [
+      "tests/unit/test_canonical_promotion_stores.py#test_utf16_snippet_cap_does_not_split_a_pair_and_input_remains_unchanged"
+    ],
+    "coverage": "partial",
+    "reason": "The normalization cap avoids a split surrogate pair. Upstream writes an actual recall, so a later truncation could still fail."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.applies promotion candidates to MEMORY.md and marks them promoted",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_second_promotion_apply_reconciles_existing_marker_without_duplicate_like_openclaw",
+      "tests/parity/test_short_term_promotion_parity.py#test_ranking_skips_promoted_at_entry_like_openclaw",
+      "tests/unit/test_promotion_ranking_options.py#test_include_promoted_retains_the_original_promotion_timestamp"
+    ],
+    "coverage": "partial",
+    "reason": "File marker reconciliation, promoted-row filtering and timestamp retention are tested independently. A single write-to-rank transition with complete metadata is missing."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.audits and repairs dangling recall entries and their phase signals",
+    "python": [
+      "tests/unit/test_short_term_repair_versions.py#test_dangling_repair_preserves_unrelated_december_phase_signals"
+    ],
+    "coverage": "partial",
+    "reason": "One dangling key and its signal disappear. The extra unrelated signal in the upstream fixture has no separate counterpart, and a constant true branch disables the alternate assertion."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.audits and repairs invalid store metadata plus stale locks",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_repair_removes_invalid_entries_and_stale_lock"
+    ],
+    "coverage": "partial",
+    "reason": "Covers invalid rows, rewrite and stale lock removal. Python uses a file lock and does not verify the same upstream issue array."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.boosts deep ranking when light/rem phase signals reinforce a candidate",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_candidate_output_includes_score_components_and_phase_boost"
+    ],
+    "coverage": "partial",
+    "reason": "The boost must be positive but the score may remain equal in Python. Upstream also requires a ranking inversion and exact signal counts."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.does not rank contaminated dreaming snippets from an existing short-term store",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_ranking_skips_contaminated_dreaming_snippet_like_openclaw"
+    ],
+    "coverage": "python-only",
+    "reason": "An existing contaminated entry yields no ranked candidates in both test designs."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.excludes staged and generated REM recalls while keeping ordinary reflections",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_record_short_term_recalls_ignores_contaminated_dreaming_snippet_like_openclaw",
+      "tests/parity/test_short_term_promotion_parity.py#test_ranking_skips_contaminated_dreaming_snippet_like_openclaw"
+    ],
+    "coverage": "partial",
+    "reason": "Checks that contaminated snippets are excluded. No positive control for ordinary reflections in the same batch."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.lets recency half-life tune the temporal score",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_ranking_uses_recency_half_life_days_like_openclaw"
+    ],
+    "coverage": "partial",
+    "reason": "Checks one half-life for an entry aged seven days. It cannot detect an implementation that always gives the same score at a second half-life."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.preserves a replacement lock when the expected stale entry is no longer current",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_changed_stale_lock_is_not_unlinked_during_steal"
+    ],
+    "coverage": "partial",
+    "reason": "A replacement token survives stale lock acquisition. The check is on a file path instead of a keyed SQLite entry."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.ranks repeated recalls with query diversity, concept tags, and spaced consolidation",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_candidate_output_includes_score_components_and_phase_boost",
+      "tests/unit/test_promotion_ranking_options.py#test_rank_exposes_six_score_components_and_retains_phase_boost_in_evaluations"
+    ],
+    "coverage": "partial",
+    "reason": "Both inspect score components and phase boost. Replaying real recalls on separate days with exact query and tag assertions is still needed."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.reclaims a stale sqlite lock when its owner is definitely dead",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_stale_short_term_lock_is_repaired"
+    ],
+    "coverage": "partial",
+    "reason": "Both recover a stale owner. The Python filesystem lock fixture cannot exercise SQLite dead-owner proof."
+  },
+  {
+    "id": "extensions/memory-core/src/short-term-promotion.test.ts#short-term promotion.<describe>.uses dreaming timezone for recall-day bucketing and promotion headers",
+    "python": [
+      "tests/parity/test_short_term_promotion_parity.py#test_promotion_header_uses_dreaming_timezone_like_openclaw",
+      "tests/unit/test_search_recall_owner.py#test_factory_default_records_raw_surfaced_hit_once_with_actual_event_and_timezone"
+    ],
+    "coverage": "partial",
+    "reason": "The header and local-day event are asserted on different fixtures. The promoted-today statistic is not part of these checks."
+  },
+  {
+    "id": "extensions/memory-core/src/standing-intents.async.test.ts#standing-intent admitted operations.<describe>.serializes concurrent matching inside the original fire-budget transaction",
+    "python": [
+      "tests/unit/test_standing_intent_host.py#test_only_one_worker_claims_the_last_fire_and_private_sessions_do_not_write"
+    ],
+    "coverage": "partial",
+    "reason": "The final fire can be claimed by only one of two workers. The original SQLite transaction and exact persisted fire count are not asserted."
+  },
+  {
+    "id": "extensions/memory-core/src/standing-intents.test.ts#standing intents.<describe>.creates an intent with maxFires=%j",
+    "python": [
+      "tests/integration/test_standing_intents_source.py#test_ordinary_reminder_lifecycle"
+    ],
+    "coverage": "partial",
+    "reason": "The paired lifecycle creates and lists explicit one- and two-fire limits. All default and validation cases are not represented."
+  },
+  {
+    "id": "extensions/memory-core/src/standing-intents.test.ts#standing intents.<describe>.derives typed conversation, channel, anywhere, sender, and anyone scopes",
+    "python": [
+      "tests/integration/test_standing_intents_source.py#test_ordinary_reminder_lifecycle"
+    ],
+    "coverage": "partial",
+    "reason": "The paired lifecycle includes a conversation-scoped intent. The full typed scope and audience matrix is absent."
+  },
+  {
+    "id": "extensions/memory-core/src/standing-intents.test.ts#standing intents.<describe>.keeps provider, conversation, sender, and account identities namespaced",
+    "python": [
+      "tests/integration/test_standing_intents_source.py#test_ordinary_reminder_lifecycle",
+      "tests/integration/test_standing_intents_source.py#test_agent_wide_management_and_sender_scoped_firing"
+    ],
+    "coverage": "partial",
+    "reason": "Both exercise account, room and sender isolation. The paired actors share the same provider, so a provider-only collision is untested."
+  },
+  {
+    "id": "extensions/memory-core/src/standing-intents.test.ts#standing intents.<describe>.matches %j only on turns containing its terms",
+    "python": [
+      "tests/integration/test_standing_intents_source.py#test_ordinary_reminder_lifecycle"
+    ],
+    "coverage": "partial",
+    "reason": "The paired lifecycle checks a partial word, exact term and non-Latin trigger plus post-match states. The complete upstream term table differs."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.citations.test.ts#memory tools.<describe>.$name",
+    "python": [
+      "tests/integration/test_memory_tools.py#test_memory_search_corpus_all_balances_memory_and_supplements"
+    ],
+    "coverage": "partial",
+    "reason": "The blended result test checks a five-slot balanced response, not the full table of corpus quotas and exact ordered paths."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.citations.test.ts#memory tools.<describe>.persists only surfaced raw recall evidence before citation formatting",
+    "python": [
+      "tests/unit/test_search_recall_owner.py#test_factory_default_records_raw_surfaced_hit_once_with_actual_event_and_timezone",
+      "tests/unit/test_search_recall_owner.py#test_only_primary_hits_remaining_after_corpus_blending_earn_recalls"
+    ],
+    "coverage": "partial",
+    "reason": "The raw snippet and citation checks are separate from the blended, surfaced-only assertion. Upstream combines these with annotation stripping."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.citations.test.ts#memory tools.<describe>.revokes retained memory tools when live config disables memory",
+    "python": [
+      "tests/unit/test_search_factory.py#test_december_loaded_tool_observes_live_policy_on_every_execution",
+      "tests/unit/test_get_factory.py#test_live_revocation_precedes_raw_argument_validation"
+    ],
+    "coverage": "partial",
+    "reason": "Both loaded tools raise after live revocation. The Python factory also has an earlier lazy-load failure path with an unavailable envelope. No joint zero-call counter."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.citations.test.ts#memory tools.<describe>.surfaces a warning when an unregistered wiki corpus is explicitly requested",
+    "python": [
+      "tests/unit/test_search_contract_boundaries.py#test_missing_supplement_warning_only_when_wiki_is_the_only_requested_corpus"
+    ],
+    "coverage": "partial",
+    "reason": "Same unregistered warning and corpus metadata are asserted on the composition helper. The full search envelope is not compared."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.postgres.test.ts#PostgreSQL memory_search product flows.<skipIf>.uses configured trigram body and path substring search at the public tool",
+    "python": [],
+    "coverage": "missing",
+    "reason": "No PostgreSQL public-tool trigram test. The separate CJK SQLite contrast observes only the upstream trigram mode."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.recall-tracking.test.ts#does not block tool results on slow best-effort recall writes",
+    "python": [
+      "tests/unit/test_search_recall_owner.py#test_factory_persistence_is_off_reply_path_and_event_failure_does_not_change_search"
+    ],
+    "coverage": "python-only",
+    "reason": "The search returns while the persistence callback is blocked. The test then joins the worker and checks one recall."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.recall-tracking.test.ts#does not load recall tracking when dreaming is disabled",
+    "python": [
+      "tests/unit/test_search_recall_owner.py#test_direct_retrieval_and_explicit_factory_off_remain_without_recall_side_effects"
+    ],
+    "coverage": "partial",
+    "reason": "No durable recall and no event when disabled. Import and module load counts remain untested."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.recall-tracking.test.ts#preserves recall time and timezone across the first lazy import",
+    "python": [
+      "tests/unit/test_search_recall_owner.py#test_factory_default_records_raw_surfaced_hit_once_with_actual_event_and_timezone"
+    ],
+    "coverage": "partial",
+    "reason": "Checks the UTC event time and local recall day using a fixed clock. No delayed lazy import is simulated."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory tool schemas.<describe>.describes search as evidence-driven without repeating supplied recall",
+    "python": [
+      "tests/unit/test_search_factory.py#test_factory_definition_includes_configured_sources_and_is_independent"
+    ],
+    "coverage": "partial",
+    "reason": "The definition test checks configured sources and self-consistency. It would allow the evidence and no-repeat instructions to disappear."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory tool schemas.<describe>.normalizes aliases and prioritizes explicit caps: %j",
+    "python": [
+      "tests/unit/test_search_factory.py#test_argument_preparation_copies_aliases_and_keeps_invalid_camel_values",
+      "tests/unit/test_memory_search_params.py#test_snake_case_alias_applies_only_when_the_camel_key_is_absent"
+    ],
+    "coverage": "partial",
+    "reason": "Camel case precedence and snake case rewriting are asserted. The limit alias and the six upstream combinations can regress undetected."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory tool schemas.<describe>.rejects invalid result caps: %j",
+    "python": [
+      "tests/unit/test_search_factory.py#test_prepared_invalid_camel_value_is_still_rejected_by_the_real_tool",
+      "tests/unit/test_memory_search_params.py#test_rejects_non_positive_integer_max_results"
+    ],
+    "coverage": "partial",
+    "reason": "The Python tests reject invalid maxResults in execution. They do not apply the upstream schema to prepared limit, null and competing aliases."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search corpus labels.<describe>.does not expose recall-only sessions to ordinary search",
+    "python": [
+      "tests/unit/test_search_deadline_contract.py#test_disabled_session_search_does_not_admit_a_deadline_or_backend",
+      "tests/unit/test_session_visibility.py#test_source_policy_controls_real_index_admission_and_ordinary_queries"
+    ],
+    "coverage": "partial",
+    "reason": "Disabled session search is denied before backend admission. No assertion excludes sessions_search advice for recall-only configuration."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search corpus labels.<describe>.does not let corpus=all broaden implicitly indexed recall transcripts",
+    "python": [
+      "tests/unit/test_session_visibility.py#test_source_policy_controls_real_index_admission_and_ordinary_queries"
+    ],
+    "coverage": "partial",
+    "reason": "An indexed transcript stays invisible to ordinary searches under remember-across-conversations. The exact all-corpus dispatch arguments remain unchecked."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search corpus labels.<describe>.restricts trusted $corpus recall to its authorized source",
+    "python": [
+      "tests/unit/test_search_factory.py#test_trusted_conversation_recall_restricts_model_requested_corpus"
+    ],
+    "coverage": "partial",
+    "reason": "A trusted sessions-only host overrides a model request for memory. Test does not check the inverse override or inspect search source arguments."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search unavailable payloads.<describe>.allows an immediate retry after aborting a search at its deadline",
+    "python": [
+      "tests/integration/test_search_deadline_source.py#test_deadline_and_retry_match_pinned_search",
+      "tests/unit/test_memory_search_deadline.py#test_timeout_allows_an_immediate_provider_retry"
+    ],
+    "coverage": "paired",
+    "reason": "Both sides exercise a timed-out search followed immediately by a successful retry. The differential projection omits abort-signal identity."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search unavailable payloads.<describe>.does not classify provider errors by wording: %s",
+    "python": [
+      "tests/unit/test_search_deadline_contract.py#test_message_and_copied_properties_do_not_forge_deadline_provenance"
+    ],
+    "coverage": "partial",
+    "reason": "Checks that error text alone cannot forge a timeout. The second closed-scope string and delayed retry call count are not repeated."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search unavailable payloads.<describe>.propagates caller cancellation during %s without cooldown",
+    "python": [
+      "tests/unit/test_search_deadline_contract.py#test_parent_abort_keeps_exception_identity_and_does_not_record_cooldown"
+    ],
+    "coverage": "partial",
+    "reason": "Python verifies cancellation reason identity and absence of cooldown while searching. Pending manager acquisition and cleanup need separate tests."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search unavailable payloads.<describe>.rejects an unknown corpus before searching",
+    "python": [
+      "tests/unit/test_search_contract_boundaries.py#test_corpus_trims_but_does_not_fold_or_widen_invalid_values"
+    ],
+    "coverage": "partial",
+    "reason": "Checks exact rejection text on the reader. No proof that no manager was acquired by the tool."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search unavailable payloads.<describe>.reports actionable unavailability for $error",
+    "python": [
+      "tests/unit/test_memory_search_deadline.py#test_unavailable_result_classifies_quota_and_sqlite_reasons"
+    ],
+    "coverage": "partial",
+    "reason": "Checks quota and missing SQLite warnings, including the compatibility runtime identity. No failing acquisition through both factories."
+  },
+  {
+    "id": "extensions/memory-core/src/tools.test.ts#memory_search unavailable payloads.<describe>.withholds paused-index hits without starting a tool-owned rebuild",
+    "python": [
+      "tests/unit/test_memory_index_identity.py#test_paused_search_records_no_cooldown_and_still_searches_supplements"
+    ],
+    "coverage": "partial",
+    "reason": "Paused memory cannot displace supplemental results. This does not count sync calls on a memory-only request."
+  },
+  {
+    "id": "src/agents/agent-tools.memory-flush-append-write.test.ts#%s append.<each>.rejects %s, then accepts a delta",
+    "python": [
+      "tests/unit/test_flush_exact_append.py#test_replayed_flush_refuses_the_whole_write_before_provenance",
+      "tests/integration/test_flush_append_source.py#test_append_and_trust_match_tagged_daily_writer"
+    ],
+    "coverage": "partial",
+    "reason": "Replay rejection and a subsequent valid delta are compared. There is no sandbox bridge parity for every partial-window variant."
+  },
+  {
+    "id": "src/agents/agent-tools.memory-flush-append-write.test.ts#does not append when cancelled during provenance preparation",
+    "python": [
+      "tests/unit/test_flush_exact_append.py#test_authority_failure_after_provenance_reservation_rolls_back_without_bytes"
+    ],
+    "coverage": "python-only",
+    "reason": "Cancellation after provenance reservation leaves original bytes and no record. The exception identity and atomic rollback are inspected."
+  },
+  {
+    "id": "src/agents/agent-tools.memory-flush-append-write.test.ts#returns the write schema only for the allowed file",
+    "python": [
+      "tests/integration/test_flush_append_source.py#test_append_and_trust_match_tagged_daily_writer"
+    ],
+    "coverage": "partial",
+    "reason": "Paired writes compare receipts and both files after an unauthorized target and valid append. JSON schema validation and the base-writer spy are omitted."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.builds a concise agent notice without raw truncation diagnostics",
+    "python": [
+      "tests/unit/test_bootstrap_budget.py#test_truncation_warning_lines_and_notice_are_verbatim"
+    ],
+    "coverage": "python-only",
+    "reason": "The exact user-facing notice is asserted as a literal, shared across both runtime identities."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.builds truncation report metadata from analysis + warning decision",
+    "python": [
+      "tests/unit/test_host_kit_before_turn.py#test_december_bootstrap_repeats_the_prompt_notice_but_logs_each_file_revision_once"
+    ],
+    "coverage": "partial",
+    "reason": "The host inspects report fields, totals and origin. No direct reproduction of every analysis and warning metadata property."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.composes configured limits, ordered injection stats, and warning state",
+    "python": [
+      "tests/unit/test_bootstrap_budget.py#test_total_limit_is_a_cause_only_when_the_remaining_budget_bound_the_file",
+      "tests/unit/test_host_kit_before_turn.py#test_before_turn_folds_signatures_and_the_bootstrap_turn_into_the_session"
+    ],
+    "coverage": "partial",
+    "reason": "Checks total exhaustion and warning state across real turns. No single assertion links all limits, ordered statistics and truncation causes."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.derives names for path-only files supplied by bootstrap hooks",
+    "python": [
+      "tests/unit/test_bootstrap_budget.py#test_injection_stats_match_by_path_only"
+    ],
+    "coverage": "partial",
+    "reason": "A blank name derives from the path. The Python path-only item has no injected text, so the eight-character positive case is open."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.distinguishes lower per-file and exhausted total limits for USER.md",
+    "python": [
+      "tests/unit/test_bootstrap_budget.py#test_user_md_has_a_fixed_4000_char_cap",
+      "tests/unit/test_bootstrap_budget.py#test_budget_analysis_reports_the_effective_file_limit_and_user_cap_lines",
+      "tests/unit/test_bootstrap_budget.py#test_total_limit_is_a_cause_only_when_the_remaining_budget_bound_the_file"
+    ],
+    "coverage": "partial",
+    "reason": "Both the USER cap and the lower per-file limit are tested. The total budget case uses SOUL rather than USER as the exhausted file."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.gives a budget-dropped file zero injected chars when a sibling shares its basename",
+    "python": [
+      "tests/unit/test_bootstrap_budget.py#test_injection_stats_match_by_path_only"
+    ],
+    "coverage": "partial",
+    "reason": "The second file sharing a basename gets zero injected characters. No assertion on total-limit cause or both origin records here."
+  },
+  {
+    "id": "src/agents/bootstrap-budget.test.ts#bootstrap budget.<describe>.warns on repeated truncation while bounding distinct signature history",
+    "python": [
+      "tests/unit/test_bootstrap_budget.py#test_once_mode_retains_one_signature_across_repeated_warnings",
+      "tests/unit/test_host_kit_before_turn.py#test_december_bootstrap_repeats_the_prompt_notice_but_logs_each_file_revision_once"
+    ],
+    "coverage": "partial",
+    "reason": "Repeated truncation preserves a signature and shows the notice again. No overflow of the distinct-signature history is forced."
+  },
+  {
+    "id": "src/agents/bootstrap-files.memory-core.test.ts#classifies %s paths without trusting aliases, missing files, or local decoys",
+    "python": [
+      "tests/unit/test_bootstrap_classification.py#test_realpath_escape_and_missing_paths_never_gain_the_agent_default",
+      "tests/unit/test_bootstrap_classification.py#test_canonical_file_target_uses_its_own_recorded_relative_path"
+    ],
+    "coverage": "partial",
+    "reason": "Realpath escape, missing files and canonical ownership are checked locally. Remote decoys remain outside the SDK test."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#makeBootstrapWarn.<describe>.deduplicates repeated warnings for the same session and message",
+    "python": [
+      "tests/unit/test_host_kit_before_turn.py#test_december_bootstrap_repeats_the_prompt_notice_but_logs_each_file_revision_once"
+    ],
+    "coverage": "partial",
+    "reason": "The full host logs truncation once per file revision. The upstream test checks repeated session and message keys."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#resolveBootstrapContextForRun.<describe>.keeps bootstrap context empty in lightweight scheduled mode",
+    "python": [
+      "tests/unit/test_host_kit_heartbeat.py#test_light_context_injects_no_bootstrap_file"
+    ],
+    "coverage": "partial",
+    "reason": "A lightweight heartbeat has no files or injected facts. Scheduled and heartbeat admission are separate entry points."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#resolveBootstrapFilesForRun.<describe>.dedupes hook-injected bootstrap paths relative to the workspace",
+    "python": [
+      "tests/unit/test_bootstrap_files.py#test_dedupe_reports_blank_paths_like_sanitize_bootstrap_files"
+    ],
+    "coverage": "python-only",
+    "reason": "Relative and absolute references to the same workspace file deduplicate to the first content."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#resolveBootstrapFilesForRun.<describe>.drops malformed hook files with missing/invalid paths",
+    "python": [
+      "tests/unit/test_bootstrap_files.py#test_dedupe_reports_blank_paths_like_sanitize_bootstrap_files"
+    ],
+    "coverage": "partial",
+    "reason": "A blank hook path produces the expected warning. Upstream also covers missing and malformed fields in a single hook call."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#resolveBootstrapFilesForRun.<describe>.filters root provenance %s/%s",
+    "python": [
+      "tests/unit/test_bootstrap_classification.py#test_actual_recorded_quarantine_excludes_memory_and_preserves_file_order",
+      "tests/unit/test_bootstrap_classification.py#test_complete_workspace_context_uses_the_same_real_provenance_store"
+    ],
+    "coverage": "partial",
+    "reason": "A real quarantine excludes root memory, retains workspace context and preserves order. The entire provenance decision matrix is not replayed."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#resolveBootstrapFilesForRun.<describe>.remote memory = %s.<each>.filters root aliases but preserves nested memory for $mode",
+    "python": [
+      "tests/unit/test_bootstrap_files.py#test_shared_sessions_drop_the_root_memory_file",
+      "tests/integration/test_bootstrap_workspace_source.py#test_workspace_files_for_six_session_and_budget_cases"
+    ],
+    "coverage": "partial",
+    "reason": "Shared sessions withhold root memory while preserving a nested path. The gateway decoy and root aliases in every mode still require dedicated checks."
+  },
+  {
+    "id": "src/agents/bootstrap-files.test.ts#resolveContextInjectionMode.<describe>.resolves injection mode for %s/%s",
+    "python": [
+      "tests/unit/test_bootstrap_files.py#test_context_injection_modes"
+    ],
+    "coverage": "partial",
+    "reason": "The runtime mode matrix is exercised directly. It does not resolve per-agent overrides from a host configuration file."
+  },
+  {
+    "id": "src/auto-reply/reply/memory-flush-plan.test.ts#caps reserve and maintenance headroom for an 8000-token context window",
+    "python": [
+      "tests/unit/test_memory_flush_plan.py#test_build_memory_flush_plan_derives_reserve_and_soft_threshold_from_the_window"
+    ],
+    "coverage": "partial",
+    "reason": "Both require a 2,000-token reserve and 3,000-token soft threshold at 8,000 tokens. The upstream assertion uses the host resolver."
+  },
+  {
+    "id": "src/auto-reply/reply/memory-flush-plan.test.ts#returns null when memory flush is disabled",
+    "python": [
+      "tests/unit/test_flush_runtime_accounting.py#test_host_disabled_flush_config_and_explicit_size_threshold"
+    ],
+    "coverage": "partial",
+    "reason": "The disabled host produces no flush request. The upstream test additionally asserts no plugin invocation."
+  }
+]

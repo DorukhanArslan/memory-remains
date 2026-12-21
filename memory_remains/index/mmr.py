@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from typing import TypeVar
 
 from memory_remains._icu import lowercase, normalize_nfc
@@ -45,89 +44,65 @@ def jaccard_similarity(set_a: set[str], set_b: set[str]) -> float:
     return 0.0 if union_size == 0 else intersection_size / union_size
 
 
+def _prepare_text(text: str) -> tuple[set[str], str | None]:
+    tokens = tokenize(text)
+    return tokens, None if tokens else lowercase(js_trim(text or ""))
+
+
+def _similarity(left: tuple[set[str], str | None], right: tuple[set[str], str | None]) -> float:
+    if not left[0] and not right[0]:
+        return float(left[1] == right[1])
+    return jaccard_similarity(left[0], right[0])
+
+
 def text_similarity(content_a: str, content_b: str) -> float:
-    return jaccard_similarity(tokenize(content_a), tokenize(content_b))
+    return _similarity(_prepare_text(content_a), _prepare_text(content_b))
 
 
 def compute_mmr_score(relevance: float, max_similarity: float, lambda_: float) -> float:
     return lambda_ * relevance - (1 - lambda_) * max_similarity
 
 
-def _max_similarity_to_selected(
-    item: dict,
-    selected_items: Iterable[dict],
-    token_cache: dict[str, set[str]],
-) -> float:
-    max_similarity = 0.0
-    item_tokens = token_cache.get(str(item["id"]), tokenize(str(item.get("content", ""))))
-
-    for selected in selected_items:
-        selected_tokens = token_cache.get(
-            str(selected["id"]),
-            tokenize(str(selected.get("content", ""))),
-        )
-        max_similarity = max(max_similarity, jaccard_similarity(item_tokens, selected_tokens))
-
-    return max_similarity
+def _mmr_order(scores: list[float], snippets: list[str], weight: float) -> list[int]:
+    """Keep one prepared text and running maximum per input position."""
+    prepared = [_prepare_text(text) for text in snippets]
+    minimum = min(scores)
+    spread = max(scores) - minimum
+    relevance = [(score - minimum) / spread if spread else 1.0 for score in scores]
+    similarities = [0.0] * len(scores)
+    remaining = list(range(len(scores)))
+    order: list[int] = []
+    while remaining:
+        best = None
+        best_value = float("-inf")
+        for index in remaining:
+            value = compute_mmr_score(relevance[index], similarities[index], weight)
+            if value > best_value or (
+                value == best_value and scores[index] > (scores[best] if best is not None else float("-inf"))
+            ):
+                best_value, best = value, index
+        if best is None:
+            break
+        order.append(best)
+        remaining.remove(best)
+        for index in remaining:
+            similarity = _similarity(prepared[index], prepared[best])
+            similarities[index] = max(similarities[index], similarity)
+    return order
 
 
 def mmr_rerank(items: list[T], *, enabled: bool = False, lambda_: float = 0.7) -> list[T]:
+    """Rerank dictionary entries without using a storage key as a text identity."""
     if not enabled or len(items) <= 1:
         return list(items)
 
-    clamped_lambda = max(0.0, min(1.0, lambda_))
-    if clamped_lambda == 1:
+    weight = max(0.0, min(1.0, lambda_))
+    if weight == 1:
         return sorted(items, key=lambda item: float(item["score"]), reverse=True)
 
-    token_cache = {str(item["id"]): tokenize(str(item.get("content", ""))) for item in items}
-
     scores = [float(item["score"]) for item in items]
-    max_score = max(scores)
-    min_score = min(scores)
-    score_range = max_score - min_score
-
-    def normalize_score(score: float) -> float:
-        if score_range == 0:
-            return 1.0
-        return (score - min_score) / score_range
-
-    selected: list[T] = []
-    remaining = list(items)
-
-    while remaining:
-        best_item: T | None = None
-        best_mmr_score = float("-inf")
-
-        for candidate in remaining:
-            normalized_relevance = normalize_score(float(candidate["score"]))
-            max_similarity = _max_similarity_to_selected(candidate, selected, token_cache)
-            mmr_score = compute_mmr_score(
-                normalized_relevance,
-                max_similarity,
-                clamped_lambda,
-            )
-
-            best_original_score = (
-                float(best_item["score"]) if best_item is not None else float("-inf")
-            )
-            if mmr_score > best_mmr_score or (
-                mmr_score == best_mmr_score and float(candidate["score"]) > best_original_score
-            ):
-                best_mmr_score = mmr_score
-                best_item = candidate
-
-        if best_item is None:
-            break
-
-        selected.append(best_item)
-        remaining.remove(best_item)
-
-    return selected
-
-
-def _normalize_lower(text: str) -> str:
-    trimmed = js_trim(text or "")
-    return lowercase(trimmed)
+    snippets = [str(item.get("content", "")) for item in items]
+    return [items[i] for i in _mmr_order(scores, snippets, weight)]
 
 
 def apply_mmr_to_hybrid_results(
@@ -138,47 +113,8 @@ def apply_mmr_to_hybrid_results(
         return results
     if not enabled or len(results) <= 1:
         return list(results)
-    weight = lambda_
-    if weight == 1:
+    if lambda_ == 1:
         return sorted(results, key=lambda item: item.score, reverse=True)
-    prepared = []
-    for item in results:
-        tokens = tokenize(item.snippet)
-        prepared.append(
-            {
-                "item": item,
-                "score": item.score,
-                "tokens": tokens,
-                "empty_text": _normalize_lower(item.snippet) if not tokens else None,
-                "relevance": 0.0,
-                "max_similarity": 0.0,
-            }
-        )
-    max_score = max(entry["score"] for entry in prepared)
-    min_score = min(entry["score"] for entry in prepared)
-    score_range = max_score - min_score
-    for entry in prepared:
-        entry["relevance"] = 1.0 if score_range == 0 else (entry["score"] - min_score) / score_range
-    remaining = list(prepared)
-    selected = []
-    while remaining:
-        best = None
-        best_mmr = float("-inf")
-        for candidate in remaining:
-            mmr = compute_mmr_score(candidate["relevance"], candidate["max_similarity"], weight)
-            best_score = best["score"] if best is not None else float("-inf")
-            if mmr > best_mmr or (mmr == best_mmr and candidate["score"] > best_score):
-                best_mmr = mmr
-                best = candidate
-        if best is None:
-            break
-        selected.append(best["item"])
-        remaining.remove(best)
-        for candidate in remaining:
-            if not candidate["tokens"] and not best["tokens"]:
-                similarity = float(candidate["empty_text"] == best["empty_text"])
-            else:
-                similarity = jaccard_similarity(candidate["tokens"], best["tokens"])
-            if similarity > candidate["max_similarity"]:
-                candidate["max_similarity"] = similarity
-    return selected
+    scores = [item.score for item in results]
+    snippets = [item.snippet for item in results]
+    return [results[i] for i in _mmr_order(scores, snippets, lambda_)]

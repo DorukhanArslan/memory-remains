@@ -1,0 +1,1553 @@
+{
+  "commits": {
+    "03e891dae20dfae9caf6f7c820e1ff1ac56a5fc4": {
+      "additions": 9,
+      "assessment": "changed JavaScript layout, same parsed syntax",
+      "deletions": 233,
+      "different_emission": [
+        "extensions/memory-core/src/short-term-promotion-memory-write.ts"
+      ],
+      "different_syntax": [],
+      "edits_sha256": "875a558c46ff833d488645b0d2c5ffbd453705912fdbe37a1d5d576a14a69132",
+      "patch_id": "8a890266a4fa9675c0c31da5b89adfeb301a992c",
+      "paths": [
+        "extensions/memory-core/src/session-backfill.ts",
+        "extensions/memory-core/src/session-ingestion.ts",
+        "extensions/memory-core/src/session-search-visibility.cross-agent.test.ts",
+        "extensions/memory-core/src/session-search-visibility.ts",
+        "extensions/memory-core/src/short-term-promotion-apply.ts",
+        "extensions/memory-core/src/short-term-promotion-artifacts.ts",
+        "extensions/memory-core/src/short-term-promotion-memory-write.test.ts",
+        "extensions/memory-core/src/short-term-promotion-memory-write.ts",
+        "extensions/memory-core/src/short-term-promotion-metadata.test.ts",
+        "extensions/memory-core/src/short-term-promotion-metadata.ts",
+        "extensions/memory-core/src/short-term-promotion-provenance.test.ts",
+        "extensions/memory-core/src/short-term-promotion-record.ts",
+        "extensions/memory-core/src/short-term-promotion-recording.test.ts",
+        "extensions/memory-core/src/short-term-promotion-rehydrate.ts",
+        "extensions/memory-core/src/short-term-promotion-scoring.test.ts",
+        "extensions/memory-core/src/short-term-promotion-store.ts",
+        "extensions/memory-core/src/short-term-promotion-types.ts",
+        "extensions/memory-core/src/short-term-promotion-utils.ts",
+        "extensions/memory-core/src/short-term-promotion.test.ts",
+        "extensions/memory-core/src/short-term-promotion.ts",
+        "extensions/memory-core/src/standing-intents-kernel.ts",
+        "extensions/memory-core/src/standing-intents-model.ts",
+        "extensions/memory-core/src/standing-intents-search.ts",
+        "extensions/memory-core/src/standing-intents.async.test.ts",
+        "extensions/memory-core/src/standing-intents.test.ts",
+        "extensions/memory-core/src/standing-intents.ts",
+        "extensions/memory-core/src/standing-intents.worker.ts",
+        "extensions/memory-core/src/test-helpers.ts",
+        "extensions/memory-core/src/workspace-file-mode.ts",
+        "extensions/memory-core/src/workspace-path-classifier.ts"
+      ],
+      "same_edits": []
+    },
+    "086c2d7acca4201c1400a8989011c893e53c4d11": {
+      "additions": 127,
+      "assessment": "test or fixture change",
+      "deletions": 154,
+      "edits_sha256": "56957adf05f76725c154ce9c15cb4059c6f4d0864289a845ff7538d223b9341e",
+      "patch_id": "52f5f90f94bd3d008e4f1ed913e23937ef99353d",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-publication-admission.test.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-admission.test.ts"
+      ],
+      "same_edits": []
+    },
+    "0d6e343000e83c3c864cd3d3819188541de62195": {
+      "additions": 148,
+      "assessment": "test or fixture change",
+      "deletions": 208,
+      "edits_sha256": "709faba9337699c10618620a6145b195db81b1c4dbd1cf110d3a6885fac14c2b",
+      "patch_id": "314fb33a7541b0c8bbc037ab3020aa4c327172d2",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-keyword-fixture.test-support.ts",
+        "extensions/memory-core/src/memory/manager-search.unicode-query.test.ts"
+      ],
+      "same_edits": []
+    },
+    "1120e3d441affc52825582aae7b84f74140497b9": {
+      "additions": 112,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 74,
+      "edits_sha256": "a12c028fe45edd13d2f31eb55cef114334664f128290d630bc406f28d1b8a6a4",
+      "patch_id": "527773c7c59993ef1786270624ff5a999b04f8ed",
+      "paths": [
+        "extensions/memory-core/src/session-backfill.test.ts",
+        "extensions/memory-core/src/session-backfill.ts",
+        "extensions/memory-core/src/session-ingestion.ts"
+      ],
+      "same_edits": [
+        "9cc8506614ef03e6031a5f7096c820e7b4c4c1b5"
+      ]
+    },
+    "12eb8c01fe4044a995e37d578e9454fbdc9b8c0b": {
+      "additions": 166,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 8,
+      "edits_sha256": "2a6e68795eb8765e19d35058f0c0dc6e03769af04c2ec211e3aabb39edbb6f43",
+      "patch_id": "9c49db9890126a489df98152c362445b877b7178",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-close-observation-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.ts",
+        "extensions/memory-core/src/memory/manager-sync-base.ts",
+        "extensions/memory-core/src/memory/manager.ts"
+      ],
+      "same_edits": [
+        "705c010cc9c528edf06b20cbd56b9c92cae152b9"
+      ]
+    },
+    "1790ec33591fd89baf5b3f12242ad55b88c6f8f0": {
+      "additions": 93,
+      "assessment": "test or fixture change",
+      "deletions": 167,
+      "edits_sha256": "8fadec9938f0b75d90bd175ebb66349c6370db6db3a9de01092e6591a5e9bb45",
+      "patch_id": "9b5f30af6c568f55f2b6507c14fddb97ca76cfc6",
+      "paths": [
+        "packages/memory-host-sdk/src/host/batch-upload.test.ts",
+        "packages/memory-host-sdk/src/host/post-json.test.ts",
+        "packages/memory-host-sdk/src/host/response-snippet.test-harness.ts",
+        "packages/memory-host-sdk/src/host/response-snippet.test.ts"
+      ],
+      "same_edits": []
+    },
+    "184992f7d7af03aa9c9c7d08ec2a6d90e2886ec6": {
+      "additions": 235,
+      "assessment": "test or fixture change",
+      "deletions": 558,
+      "edits_sha256": "e6ef2137ad42eda23a19e98f7f0991acaa894b4ac60e3f979919041b04177701",
+      "patch_id": "1596f4056adfc5e19b7d3e2fba3e64988a4d8b24",
+      "paths": [
+        "extensions/memory-core/src/dreaming-consolidation.test.ts",
+        "extensions/memory-core/src/memory-forget.sources.test.ts",
+        "extensions/memory-core/src/memory/manager-cache-rebuild.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.concurrency.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
+        "extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle-leases.test.ts",
+        "extensions/memory-core/src/memory/manager-reads.test.ts",
+        "extensions/memory-core/src/memory/manager-retrieval-offthread.test.ts",
+        "extensions/memory-core/src/memory/manager-search-bootstrap.test.ts",
+        "extensions/memory-core/src/memory/manager-session-delta.test.ts",
+        "extensions/memory-core/src/memory/manager-shadow-write.test.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.interval.test.ts",
+        "extensions/memory-core/src/memory/manager-vector-warning.test.ts",
+        "extensions/memory-core/src/memory/paused-deadline.test.ts",
+        "extensions/memory-core/src/memory/temporal-decay.test.ts",
+        "extensions/memory-core/src/rem-evidence.test.ts",
+        "extensions/memory-core/src/short-term-promotion-recording.test.ts",
+        "extensions/memory-core/src/short-term-promotion.test.ts"
+      ],
+      "same_edits": []
+    },
+    "1aa6ad9fbba343166b6a7000fb465499c0bc6096": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 41,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "d759a032c3e377cd35454267af1ca43006f7dfde1ad644a78edfee89fbbd921a",
+      "patch_id": "01b9618617fee86fff1a8c2904dd41fb6608bca7",
+      "paths": [
+        "src/hooks/bundled/session-memory/capture.test.ts",
+        "src/hooks/bundled/session-memory/capture.ts",
+        "src/hooks/bundled/session-memory/capture.worker.ts",
+        "src/hooks/bundled/session-memory/handler.test.ts",
+        "src/hooks/bundled/session-memory/handler.ts",
+        "src/hooks/bundled/session-memory/transcript.ts"
+      ],
+      "same_edits": []
+    },
+    "1d823ecb640480569c085fbe4706d194f4bd2001": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 9,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "f9c9e29e243e2d221337b37769519e1ff281148220f8914a03f60a8396a310d1",
+      "patch_id": "eceeaf16594ff24469c38200e7033bb4b301abd7",
+      "paths": [
+        "extensions/memory-core/src/cli.test.ts",
+        "extensions/memory-core/src/dreaming-phases.test.ts",
+        "extensions/memory-core/src/dreaming-phases.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.ts",
+        "extensions/memory-core/src/rem-evidence.ts",
+        "extensions/memory-core/src/short-term-promotion.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.ts"
+      ],
+      "same_edits": []
+    },
+    "1e42567f5976d9882be5a7e9db0be0fc05d57207": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 13,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "5fb2cb8cf3a721f78243acb70ad1879e49b79852702b991bbe6bbbe7609764f0",
+      "patch_id": "a775faf789efea1ba5c6559a09f34c36f61f9cb8",
+      "paths": [
+        "packages/memory-host-sdk/src/host/chunk-budget.test.ts",
+        "packages/memory-host-sdk/src/host/error-utils.ts",
+        "packages/memory-host-sdk/src/host/internal.test.ts",
+        "packages/memory-host-sdk/src/host/internal.ts",
+        "packages/memory-host-sdk/src/host/memory-path-postgres.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-catalog.ts",
+        "packages/memory-host-sdk/src/host/session-entry-render.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus-policy.ts"
+      ],
+      "same_edits": []
+    },
+    "1ec721649575848b1f0924e3adf52fc7099fa623": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 49,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "004692e8327a98c1591fe563276b012647eb757958f02a6633719d6a00d11e89",
+      "patch_id": "8fddcfdcb324a5dbf32fd95cfaee2b3d14389722",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory-runtime.ts",
+        "src/auto-reply/reply/agent-runner-memory-transcript-context.test.ts",
+        "src/auto-reply/reply/agent-runner-memory-transcript-context.ts",
+        "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.test-support.ts",
+        "src/auto-reply/reply/agent-runner-memory.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.tools.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.ts",
+        "src/auto-reply/reply/agent-runner-memory.types.ts"
+      ],
+      "same_edits": []
+    },
+    "2069352f4dce7a998d18087f20d2427296e98465": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 132,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "bc5567608f51a0f0bc7d1fdf289bf6d1088cd79fada7ce5358cfe5cd10c0b952",
+      "patch_id": "4dcc05857d4c6058e01f5941f004eeaae8d66e33",
+      "paths": [
+        "packages/memory-host-sdk/src/host/azure-api-version-request.ts",
+        "packages/memory-host-sdk/src/host/backend-config.ts",
+        "packages/memory-host-sdk/src/host/batch-error-utils.ts",
+        "packages/memory-host-sdk/src/host/batch-http.test.ts",
+        "packages/memory-host-sdk/src/host/batch-http.ts",
+        "packages/memory-host-sdk/src/host/batch-output.test.ts",
+        "packages/memory-host-sdk/src/host/batch-output.ts",
+        "packages/memory-host-sdk/src/host/batch-provider-common.ts",
+        "packages/memory-host-sdk/src/host/batch-response-error.ts",
+        "packages/memory-host-sdk/src/host/batch-runner.test.ts",
+        "packages/memory-host-sdk/src/host/batch-runner.ts",
+        "packages/memory-host-sdk/src/host/batch-status.test.ts",
+        "packages/memory-host-sdk/src/host/batch-status.ts",
+        "packages/memory-host-sdk/src/host/batch-upload.ts",
+        "packages/memory-host-sdk/src/host/batch-utils.ts",
+        "packages/memory-host-sdk/src/host/embedding-chunk-limits.ts",
+        "packages/memory-host-sdk/src/host/embedding-input-limits.ts",
+        "packages/memory-host-sdk/src/host/embedding-inputs.ts",
+        "packages/memory-host-sdk/src/host/embedding-model-limits.ts",
+        "packages/memory-host-sdk/src/host/embedding-provider-adapter-utils.ts",
+        "packages/memory-host-sdk/src/host/embedding-vector.ts",
+        "packages/memory-host-sdk/src/host/embedding-vectors.ts",
+        "packages/memory-host-sdk/src/host/embeddings-debug.ts",
+        "packages/memory-host-sdk/src/host/embeddings-model-normalize.test.ts",
+        "packages/memory-host-sdk/src/host/embeddings-model-normalize.ts",
+        "packages/memory-host-sdk/src/host/embeddings-remote-client.test.ts",
+        "packages/memory-host-sdk/src/host/embeddings-remote-client.ts",
+        "packages/memory-host-sdk/src/host/embeddings-remote-fetch.ts",
+        "packages/memory-host-sdk/src/host/embeddings-remote-provider.ts",
+        "packages/memory-host-sdk/src/host/embeddings.types.ts"
+      ],
+      "same_edits": []
+    },
+    "2241e72c91ee76bb45a97fb384d0e3e43463c1f3": {
+      "additions": 71,
+      "assessment": "test or fixture change",
+      "deletions": 133,
+      "edits_sha256": "ce6120abf0684d2d5a5ea272a9ad94dadf3655614b792a50b4b5bca77999c271",
+      "patch_id": "56d511248e61f924e740b947601310e37446f1b4",
+      "paths": [
+        "extensions/memory-core/src/dreaming-consolidation-projects.test.ts",
+        "extensions/memory-core/src/memory/hybrid.test.ts",
+        "extensions/memory-core/src/short-term-promotion.test.ts"
+      ],
+      "same_edits": []
+    },
+    "26f82dff20b82ba16315aad2fe27146e3134c9a3": {
+      "additions": 160,
+      "assessment": "same path edits, different Git patch ID",
+      "deletions": 102,
+      "edits_sha256": "b27feae20f4eecc2187197568845d12aaa50ed1bb57bd2511a9d51f3c73c139d",
+      "patch_id": "b2698370e12a3665c0272a98c4616e48d38db8c0",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.ts",
+        "src/auto-reply/reply/memory-flush-failure.ts",
+        "src/auto-reply/reply/memory-flush-outcome.ts"
+      ],
+      "same_edits": [
+        "915262888f1eb999f9b855e14529beb4a86016a8"
+      ]
+    },
+    "28c317c4aa4634b37843d3c2f5e8a4cf4ebc29be": {
+      "additions": 33,
+      "assessment": "same path edits, different Git patch ID",
+      "deletions": 1,
+      "edits_sha256": "139ae35d585ec915c418b5bc7ddc940451889189731a421229929d6668231736",
+      "patch_id": "edc37e7f481fb5a5bc6d9754664f2d18125a7a22",
+      "paths": [
+        "packages/memory-host-sdk/src/host/internal.test.ts",
+        "packages/memory-host-sdk/src/host/internal.ts"
+      ],
+      "same_edits": [
+        "387d6d61a4b885c10a9a7afa81e7a15c51695f65"
+      ]
+    },
+    "2940699d554ba3f0034f7fd367637a3943f883a7": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 16,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "cdf2a5c5f85f3f350489e1cf3e6f086e194fc330a710e349fc4b15331f1d3302",
+      "patch_id": "80aac8909c6363e5fb9b1414b40714f83c3387b7",
+      "paths": [
+        "src/agents/memory-search.ts"
+      ],
+      "same_edits": []
+    },
+    "2a03308f2bb9b9b4dc1dd2e14646b97b061e886c": {
+      "additions": 676,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 53,
+      "edits_sha256": "fbf7af4e32704dd72cb5993c346308e5b4934d1d8fb51e9032f9eb31d42beba0",
+      "patch_id": "334b027d7d9bd5ceda6866adfd1034fcca89b149",
+      "paths": [
+        "extensions/memory-core/src/cli-status.runtime.ts",
+        "extensions/memory-core/src/embedding-refusal-real-transport.test.ts",
+        "extensions/memory-core/src/memory/generic-embedding-provider.integration.test.ts",
+        "extensions/memory-core/src/memory/manager-database-context.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal.ts",
+        "extensions/memory-core/src/memory/manager-index-metadata.ts",
+        "extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle-leases.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle.ts",
+        "extensions/memory-core/src/memory/manager-publication-postgres.ts",
+        "extensions/memory-core/src/memory/manager-publication-task.ts",
+        "extensions/memory-core/src/memory/manager-publication.worker.ts",
+        "extensions/memory-core/src/memory/manager-retrieval-read.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.ts",
+        "extensions/memory-core/src/memory/manager-status-state.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager.ts"
+      ],
+      "same_edits": [
+        "7bc8bc441880d3c2511aa0ce261f9426201cea29"
+      ]
+    },
+    "2b91c7417b021d29081d567baf9f2165a8200815": {
+      "additions": 2,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 1,
+      "edits_sha256": "9e38a6aa05d9000570beb44faf2deac2a0f31db2e5652980c3ec8a6e9771a21c",
+      "patch_id": "2a2ba76a1e9308affee86e2601fdba3869e00dec",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts"
+      ],
+      "same_edits": [
+        "df2ae8153cbfdf884f823267d82b30d2a229d6b7"
+      ]
+    },
+    "2ff32dbd6c1eacebdf93a6fc3c4921d6dc4e15ee": {
+      "additions": 20,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 21,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "e38495fa269cea7900e6131ef14b24eee0eae2af8eaeb22b8e6957738a284fb0",
+      "patch_id": "9965ce923046e936db47d9adb85bbd7f713f14fe",
+      "paths": [
+        "extensions/memory-core/src/dreaming-dreams-file.ts",
+        "extensions/memory-core/src/dreaming-phases.test.ts",
+        "extensions/memory-core/src/memory-budget.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.test.ts",
+        "extensions/memory-core/src/memory/manager-search-vector.test.ts",
+        "extensions/memory-core/src/memory/manager-search.ts",
+        "extensions/memory-core/src/short-term-promotion-apply.ts",
+        "extensions/memory-core/src/short-term-promotion-recording.test.ts",
+        "extensions/memory-core/src/short-term-promotion-rehydrate.ts",
+        "packages/memory-host-sdk/src/host/curated-annotations.test.ts",
+        "packages/memory-host-sdk/src/host/embeddings-remote-client.ts",
+        "src/agents/memory-search.ts",
+        "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.test.ts",
+        "src/hooks/bundled/session-memory/handler.ts"
+      ],
+      "same_edits": []
+    },
+    "3452f90bbd55d47a3cf79d76ac02cfb219907fba": {
+      "additions": 29,
+      "assessment": "test or fixture change",
+      "deletions": 34,
+      "edits_sha256": "eeb0efc736250ffb7975a776c8b62a47b6bcdc079ab41fcbaef8e3f05b81725e",
+      "patch_id": "06f06cc5e673bb64cb702c643639320aa32fd1c3",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-session-scheduling.test.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test-support.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test.ts"
+      ],
+      "same_edits": []
+    },
+    "36e8b4fb655dcd029ce175a8476141d5b4c77aaf": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 30,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "7d27795c9b783b2e49031ba6f7c05d47e9c69c0fbd7f50348a0565d1faa66202",
+      "patch_id": "daf19fedcdf4aad96b87a2b9e919e5def25903b7",
+      "paths": [
+        "src/auto-reply/reply/memory-flush-outcome.ts",
+        "src/auto-reply/reply/memory-flush-plan.ts",
+        "src/auto-reply/reply/memory-flush-prepare.ts",
+        "src/auto-reply/reply/memory-flush-session.ts",
+        "src/auto-reply/reply/memory-flush.ts"
+      ],
+      "same_edits": []
+    },
+    "3766eb4f08428f3a6332073f09626bac5b98f56f": {
+      "additions": 5,
+      "assessment": "changed emitted JavaScript syntax",
+      "deletions": 55,
+      "different_emission": [
+        "extensions/memory-core/src/tools.ts"
+      ],
+      "different_syntax": [
+        "extensions/memory-core/src/tools.ts"
+      ],
+      "edits_sha256": "619c49c960451769d35ac80acfbba52c6044de6e56592607a6f26c633dcf2b63",
+      "patch_id": "7f839101599bfebdc30c3e0a27b7c8a08f5d0d7f",
+      "paths": [
+        "extensions/memory-core/src/remote/memory-files-worker.ts",
+        "extensions/memory-core/src/remote/memory-watch.worker.test.ts",
+        "extensions/memory-core/src/remote/memory-watch.worker.ts",
+        "extensions/memory-core/src/remote/memory-worker.test-support.ts",
+        "extensions/memory-core/src/runtime-provider.test.ts",
+        "extensions/memory-core/src/runtime-provider.ts",
+        "extensions/memory-core/src/tools.citations.test.ts",
+        "extensions/memory-core/src/tools.index-upgrade.test.ts",
+        "extensions/memory-core/src/tools.local-fallback.test.ts",
+        "extensions/memory-core/src/tools.postgres.test.ts",
+        "extensions/memory-core/src/tools.shared.ts",
+        "extensions/memory-core/src/tools.test-helpers.ts",
+        "extensions/memory-core/src/tools.ts"
+      ],
+      "same_edits": []
+    },
+    "383a020ff11af9530b7d6a020c745a2ae2c53117": {
+      "additions": 1,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 74,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "9ff2026588e183ce9fe41f8e554e6be44ad4afee1430fcdcb10dff14671d99a4",
+      "patch_id": "60b375955a3cb1ac9e3db70a033cbdb9be60b425",
+      "paths": [
+        "extensions/memory-core/index.ts",
+        "extensions/memory-core/src/active-memory-recall-session.ts",
+        "extensions/memory-core/src/chunking-upgrade-real-transport.test.ts",
+        "extensions/memory-core/src/cli-index-search.runtime.ts",
+        "extensions/memory-core/src/cli-memory-slot.ts",
+        "extensions/memory-core/src/cli-rem.runtime.ts",
+        "extensions/memory-core/src/cli-reset.runtime.ts",
+        "extensions/memory-core/src/cli-runtime-common.test.ts",
+        "extensions/memory-core/src/cli-runtime-common.ts",
+        "extensions/memory-core/src/cli-status.runtime.ts",
+        "extensions/memory-core/src/cli.memory-slot.test.ts",
+        "extensions/memory-core/src/cli.test.ts",
+        "extensions/memory-core/src/cli.ts",
+        "extensions/memory-core/src/concept-vocabulary.ts",
+        "extensions/memory-core/src/config.test.ts",
+        "extensions/memory-core/src/doctor-agent-config.ts",
+        "extensions/memory-core/src/doctor-health.test.ts",
+        "extensions/memory-core/src/doctor-health.ts",
+        "extensions/memory-core/src/dreaming-consolidation-artifacts.ts",
+        "extensions/memory-core/src/dreaming-consolidation-candidates.ts",
+        "extensions/memory-core/src/dreaming-consolidation.test.ts",
+        "extensions/memory-core/src/dreaming-consolidation.ts",
+        "extensions/memory-core/src/dreaming-cron-contract.ts",
+        "extensions/memory-core/src/dreaming-cron.ts",
+        "extensions/memory-core/src/dreaming-dreams-file.test.ts"
+      ],
+      "same_edits": []
+    },
+    "387d6d61a4b885c10a9a7afa81e7a15c51695f65": {
+      "additions": 33,
+      "assessment": "same path edits, different Git patch ID",
+      "deletions": 1,
+      "edits_sha256": "139ae35d585ec915c418b5bc7ddc940451889189731a421229929d6668231736",
+      "patch_id": "473106a6bdb688103f0e1e1a20004ca0d0328e95",
+      "paths": [
+        "packages/memory-host-sdk/src/host/internal.test.ts",
+        "packages/memory-host-sdk/src/host/internal.ts"
+      ],
+      "same_edits": [
+        "28c317c4aa4634b37843d3c2f5e8a4cf4ebc29be"
+      ]
+    },
+    "3d71dfa9e0f32369bd89e7aa4a11b9af0b99ddb3": {
+      "additions": 2,
+      "assessment": "test or fixture change",
+      "deletions": 116,
+      "edits_sha256": "694a750399c18e7e2c8e2f262a8c20bda2d2a8b99597cafbffe81607b267537e",
+      "patch_id": "534b6616c284469f7a0dcfc685d0fd5ef012fc41",
+      "paths": [
+        "extensions/memory-core/src/cli.test.ts",
+        "extensions/memory-core/src/memory/manager.borrowed-connection.test.ts",
+        "extensions/memory-core/src/test-helpers.ts"
+      ],
+      "same_edits": []
+    },
+    "4036b5f74806b8f3478d702024625bbeb5fab5cd": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 146,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "d874b14ae5d904c7ff936b0eff9d430261738d3180793f85de41d1e6423bcf0e",
+      "patch_id": "b4a7af82e7c8a6498525744977a1c1b48a8bdca6",
+      "paths": [
+        "packages/memory-host-sdk/src/host/session-entry-projection.ts",
+        "packages/memory-host-sdk/src/host/session-entry-render.ts",
+        "packages/memory-host-sdk/src/host/session-files-large-export.test.ts",
+        "packages/memory-host-sdk/src/host/session-files-yield.test.ts",
+        "packages/memory-host-sdk/src/host/session-files.provenance.test.ts",
+        "packages/memory-host-sdk/src/host/session-files.test.ts",
+        "packages/memory-host-sdk/src/host/session-files.ts",
+        "packages/memory-host-sdk/src/host/session-memory-authority.ts",
+        "packages/memory-host-sdk/src/host/session-memory-sync.test.ts",
+        "packages/memory-host-sdk/src/host/session-reset-recall-read.worker.ts",
+        "packages/memory-host-sdk/src/host/session-reset-recall.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus-policy.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus.test.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus.types.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus.worker.ts"
+      ],
+      "same_edits": []
+    },
+    "40cb752ca78699c9d3e1766cbc971a0360a4930a": {
+      "additions": 152,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 88,
+      "edits_sha256": "36075f0787070930cb6c593a6cc094d3c872a5ccf8c7fc37b9ec82159f3ac405",
+      "patch_id": "b45fee0d33f23de43b04d50b54c4f125c38c571a",
+      "paths": [
+        "extensions/memory-core/src/dreaming-phases.test.ts",
+        "extensions/memory-core/src/dreaming-phases.ts",
+        "extensions/memory-core/src/dreaming-sweep-narrative.test.ts",
+        "extensions/memory-core/src/dreaming-sweep-phases.ts",
+        "extensions/memory-core/src/dreaming.ts"
+      ],
+      "same_edits": [
+        "7ff72b54d93a2bd588548f43e717a39216b1c70f"
+      ]
+    },
+    "4327bce466fe904d342dca8fe8644ec861b5c7d2": {
+      "additions": 3,
+      "assessment": "changed JavaScript layout, same parsed syntax",
+      "deletions": 327,
+      "different_emission": [
+        "extensions/memory-core/src/memory/fixtures/manager-search-knn-child.fixture.mjs",
+        "extensions/memory-core/src/memory/manager-db-kernel.ts"
+      ],
+      "different_syntax": [],
+      "edits_sha256": "a688a440a37d8609312c0e92db089d670b24d76f400e9d30261edfb33b6c798c",
+      "patch_id": "95b80713587a6e65d5714d67bc3f19f614332580",
+      "paths": [
+        "extensions/memory-core/src/memory/active-memory-session-sources.ts",
+        "extensions/memory-core/src/memory/background-context.test-support.ts",
+        "extensions/memory-core/src/memory/embedding-local-service.ts",
+        "extensions/memory-core/src/memory/embeddings.ts",
+        "extensions/memory-core/src/memory/file-watcher.lifecycle.test.ts",
+        "extensions/memory-core/src/memory/file-watcher.ts",
+        "extensions/memory-core/src/memory/fixtures/manager-search-knn-child.fixture.mjs",
+        "extensions/memory-core/src/memory/generic-embedding-provider.integration.test.ts",
+        "extensions/memory-core/src/memory/hybrid.test.ts",
+        "extensions/memory-core/src/memory/hybrid.ts",
+        "extensions/memory-core/src/memory/index.test.ts",
+        "extensions/memory-core/src/memory/keyword-query.ts",
+        "extensions/memory-core/src/memory/lifecycle.ts",
+        "extensions/memory-core/src/memory/local-file-watcher.integration.test.ts",
+        "extensions/memory-core/src/memory/local-file-watcher.ts",
+        "extensions/memory-core/src/memory/manager-active-memory-retrieval.test.ts",
+        "extensions/memory-core/src/memory/manager-cache-rebuild.test.ts",
+        "extensions/memory-core/src/memory/manager-cache-retention.test-support.ts",
+        "extensions/memory-core/src/memory/manager-candidate-repair.test.ts",
+        "extensions/memory-core/src/memory/manager-chunk-writer.test.ts",
+        "extensions/memory-core/src/memory/manager-chunk-writer.ts",
+        "extensions/memory-core/src/memory/manager-close-observation-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-compatible-index-upgrade.test.ts",
+        "extensions/memory-core/src/memory/manager-cpu-worker-runtime.ts",
+        "extensions/memory-core/src/memory/manager-database-admission.ts",
+        "extensions/memory-core/src/memory/manager-database-context.ts",
+        "extensions/memory-core/src/memory/manager-db-kernel.ts",
+        "extensions/memory-core/src/memory/manager-db.test.ts",
+        "extensions/memory-core/src/memory/manager-db.ts",
+        "extensions/memory-core/src/memory/manager-duplicate-chunks.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-batch-progress.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache-dimensions.integration.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache-rebuild.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache-retire.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache-retire.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache-retire.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-cache.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.concurrency.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.test.ts"
+      ],
+      "same_edits": []
+    },
+    "44106ae080a55641c6bf75db12488f660e695eab": {
+      "additions": 82,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 29,
+      "edits_sha256": "d373ab3636943017a010605e2eea0282d851ad3d77c50f2bad1a46fd4a0a0342",
+      "patch_id": "fb2db9f94f90b9a35f8bfc18560e83d0aea5902f",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-index-preparation.test.ts",
+        "extensions/memory-core/src/memory/manager-index-preparation.ts",
+        "extensions/memory-core/src/memory/manager-search-upgrade.test.ts",
+        "packages/memory-host-sdk/src/host/markdown-chunks.ts"
+      ],
+      "same_edits": [
+        "d958155ca742cfe6f1adbeb15d65b6b6b96bf0f8"
+      ]
+    },
+    "445cd3e249304271a4d41bf6c85eb220d1ade730": {
+      "additions": 86,
+      "assessment": "test or fixture change",
+      "deletions": 111,
+      "edits_sha256": "be8289663741fa213a9d983b1dc98be0804f5d1c66a9f7740267b2d293edd1d6",
+      "patch_id": "e20e5f3b42f51be7cd5125158023628a270ac764",
+      "paths": [
+        "packages/memory-host-sdk/src/host/batch-upload.test.ts",
+        "packages/memory-host-sdk/src/host/post-json.test.ts",
+        "packages/memory-host-sdk/src/host/response-snippet.test-harness.ts",
+        "packages/memory-host-sdk/src/host/response-snippet.test.ts"
+      ],
+      "same_edits": []
+    },
+    "48f0976a12da74717e79f19c0696304600405db0": {
+      "additions": 61,
+      "assessment": "test or fixture change",
+      "deletions": 0,
+      "edits_sha256": "9d375650549b5e6b6e5d550581d323cd274daa9559172eb3d64d54234eab8430",
+      "patch_id": "7df3b86c9e3969a9a0a980251b481ea6abd50ae9",
+      "paths": [
+        "extensions/memory-core/src/memory-forget.test.ts"
+      ],
+      "same_edits": []
+    },
+    "4962b332755aba32f820ab50c8901e682f3987df": {
+      "additions": 25,
+      "assessment": "test or fixture change",
+      "deletions": 55,
+      "edits_sha256": "55a40fdd19f027e95a39514eb572c3ac79834dd0d5ae5daa4d61093e7dd50b63",
+      "patch_id": "4cdef252bf0180506163b867e8e6a51a839a2e37",
+      "paths": [
+        "extensions/memory-core/src/dreaming-phases.test.ts",
+        "extensions/memory-core/src/memory/index.test.ts",
+        "extensions/memory-core/src/short-term-promotion.test.ts"
+      ],
+      "same_edits": []
+    },
+    "49f0d91137647e2c70357937bd027b9709c49070": {
+      "additions": 20,
+      "assessment": "test or fixture change",
+      "deletions": 0,
+      "edits_sha256": "86a08fed0d49ca68375a2c5ad3382814ef60ebc020bfede6015744e735f1ec7f",
+      "patch_id": "71b85b6a1f8ff9bef48b92a8ba9ef79de67e0c9b",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-workspace-files.test.ts"
+      ],
+      "same_edits": []
+    },
+    "4ae1969649957ccd82cdaf51ff15fecef6e04d89": {
+      "additions": 2,
+      "assessment": "test or fixture change",
+      "deletions": 2,
+      "edits_sha256": "71c2c62c8ae96b1677948e30c6597aa3f9b15d9445e945c683b627ca0b7007ca",
+      "patch_id": "e1965e609df6ac17647c8d2ffc209c12b2e6df21",
+      "paths": [
+        "src/auto-reply/reply/memory-flush-plan.test.ts"
+      ],
+      "same_edits": []
+    },
+    "5b33ee79d2a5a8fb1e4d00627d05f5f6cf78ca7e": {
+      "additions": 30,
+      "assessment": "test or fixture change",
+      "deletions": 23,
+      "edits_sha256": "c6dcfa86561de83158f1dbebf7beea958b0102d9c3b214ca7ceab8e28ba12532",
+      "patch_id": "570c561bc90a9154c952cec6c691f216d4849031",
+      "paths": [
+        "packages/memory-host-sdk/src/host/batch-http.test.ts"
+      ],
+      "same_edits": []
+    },
+    "5df0dd1873be7fa520620ce7165dd5b0482fc7b0": {
+      "additions": 56,
+      "assessment": "test or fixture change",
+      "deletions": 16,
+      "edits_sha256": "b42ba0bc32f9728f6f81ca21189cd79981047d354cb67e9594175d2a18067b6e",
+      "patch_id": "dc33c23237551b7825547ad9589e200498d8bfb1",
+      "paths": [
+        "packages/memory-host-sdk/src/host/chunk-budget.test.ts"
+      ],
+      "same_edits": []
+    },
+    "6217e30bc104db259972c6380a946423e67170fd": {
+      "additions": 62,
+      "assessment": "test or fixture change",
+      "deletions": 15,
+      "edits_sha256": "274efc84f8b6c15f59ebd6a89c2d5f7264423460c14fca69b000293b8bb01472",
+      "patch_id": "d355c9231d12d274f4c26e4e0a28fe0bf8ada54c",
+      "paths": [
+        "extensions/memory-core/src/short-term-promotion-memory-write.test.ts"
+      ],
+      "same_edits": []
+    },
+    "6aad83cc91f07cb03c4e605e25f9ffd4ba4f6558": {
+      "additions": 2,
+      "assessment": "test or fixture change",
+      "deletions": 0,
+      "edits_sha256": "dbb5893b392f344627469502d1c964624b6e7adaa7af79caa5dda9082404c1ea",
+      "patch_id": "87583b9b95f9bd32237aeb927a4696cf8644bbb3",
+      "paths": [
+        "extensions/memory-core/src/memory/embeddings.test.ts"
+      ],
+      "same_edits": []
+    },
+    "6e162d11fc78d9a0be6e4ec3575fdaa76c6c3eff": {
+      "additions": 2,
+      "assessment": "changed JavaScript layout, same parsed syntax",
+      "deletions": 176,
+      "different_emission": [
+        "extensions/memory-core/src/dreaming-repair.ts"
+      ],
+      "different_syntax": [],
+      "edits_sha256": "dc4c5f5591181a3813a4825481fd1c7729565d5eb2e793c65994b5f878424822",
+      "patch_id": "ec1a230684295edf651183002e7a1443a4963494",
+      "paths": [
+        "extensions/memory-core/src/dreaming-dreams-file.ts",
+        "extensions/memory-core/src/dreaming-ingestion-state.ts",
+        "extensions/memory-core/src/dreaming-markdown.ts",
+        "extensions/memory-core/src/dreaming-narrative.ts",
+        "extensions/memory-core/src/dreaming-phase-types.ts",
+        "extensions/memory-core/src/dreaming-phases.test.ts",
+        "extensions/memory-core/src/dreaming-phases.ts",
+        "extensions/memory-core/src/dreaming-repair.ts",
+        "extensions/memory-core/src/dreaming-shared.test.ts",
+        "extensions/memory-core/src/dreaming-shared.ts",
+        "extensions/memory-core/src/dreaming-snippet-dedupe.test.ts",
+        "extensions/memory-core/src/dreaming-snippet-dedupe.ts",
+        "extensions/memory-core/src/dreaming-startup-cleanup.test.ts",
+        "extensions/memory-core/src/dreaming-startup-lifecycle.test.ts",
+        "extensions/memory-core/src/dreaming-state.test.ts",
+        "extensions/memory-core/src/dreaming-state.ts",
+        "extensions/memory-core/src/dreaming-sweep-narrative.test.ts",
+        "extensions/memory-core/src/dreaming-sweep-phases.ts",
+        "extensions/memory-core/src/dreaming.ts",
+        "extensions/memory-core/src/embedding-refusal-real-transport.test.ts",
+        "extensions/memory-core/src/flush-plan.test.ts",
+        "extensions/memory-core/src/memory-budget-append.ts",
+        "extensions/memory-core/src/memory-budget-config.ts",
+        "extensions/memory-core/src/memory-budget.test.ts",
+        "extensions/memory-core/src/memory-budget.ts",
+        "extensions/memory-core/src/memory-corpus.test.ts",
+        "extensions/memory-core/src/memory-corpus.ts",
+        "extensions/memory-core/src/memory-entry-origins-delete.ts",
+        "extensions/memory-core/src/memory-entry-origins-fault.test-support.ts",
+        "extensions/memory-core/src/memory-entry-origins-task.ts",
+        "extensions/memory-core/src/memory-entry-origins.test.ts",
+        "extensions/memory-core/src/memory-entry-origins.ts",
+        "extensions/memory-core/src/memory-entry-origins.worker.ts",
+        "extensions/memory-core/src/memory-forget-content.ts"
+      ],
+      "same_edits": []
+    },
+    "705c010cc9c528edf06b20cbd56b9c92cae152b9": {
+      "additions": 166,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 8,
+      "edits_sha256": "2a6e68795eb8765e19d35058f0c0dc6e03769af04c2ec211e3aabb39edbb6f43",
+      "patch_id": "9c49db9890126a489df98152c362445b877b7178",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-close-observation-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-policy.ts",
+        "extensions/memory-core/src/memory/manager-sync-base.ts",
+        "extensions/memory-core/src/memory/manager.ts"
+      ],
+      "same_edits": [
+        "12eb8c01fe4044a995e37d578e9454fbdc9b8c0b"
+      ]
+    },
+    "74bfa3aaf00dfc9f9a8e9852b8351a6b58097d3e": {
+      "additions": 36,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 5,
+      "edits_sha256": "80d3c0d0f257c64f551ed37a81eb58c7add6de3665b90f10739d24f81ef37c04",
+      "patch_id": "e0d9f55168f311d90ccbffebb993f46af32ec082",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-session-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager-session-sync-state.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test.ts"
+      ],
+      "same_edits": [
+        "fcba24911f6405778cfbe74547656349a9df34c4"
+      ]
+    },
+    "7bc8bc441880d3c2511aa0ce261f9426201cea29": {
+      "additions": 676,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 53,
+      "edits_sha256": "fbf7af4e32704dd72cb5993c346308e5b4934d1d8fb51e9032f9eb31d42beba0",
+      "patch_id": "334b027d7d9bd5ceda6866adfd1034fcca89b149",
+      "paths": [
+        "extensions/memory-core/src/cli-status.runtime.ts",
+        "extensions/memory-core/src/embedding-refusal-real-transport.test.ts",
+        "extensions/memory-core/src/memory/generic-embedding-provider.integration.test.ts",
+        "extensions/memory-core/src/memory/manager-database-context.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal.ts",
+        "extensions/memory-core/src/memory/manager-index-metadata.ts",
+        "extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle-leases.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle.ts",
+        "extensions/memory-core/src/memory/manager-publication-postgres.ts",
+        "extensions/memory-core/src/memory/manager-publication-task.ts",
+        "extensions/memory-core/src/memory/manager-publication.worker.ts",
+        "extensions/memory-core/src/memory/manager-retrieval-read.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.ts",
+        "extensions/memory-core/src/memory/manager-status-state.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager.ts"
+      ],
+      "same_edits": [
+        "2a03308f2bb9b9b4dc1dd2e14646b97b061e886c"
+      ]
+    },
+    "7ff72b54d93a2bd588548f43e717a39216b1c70f": {
+      "additions": 152,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 88,
+      "edits_sha256": "36075f0787070930cb6c593a6cc094d3c872a5ccf8c7fc37b9ec82159f3ac405",
+      "patch_id": "b45fee0d33f23de43b04d50b54c4f125c38c571a",
+      "paths": [
+        "extensions/memory-core/src/dreaming-phases.test.ts",
+        "extensions/memory-core/src/dreaming-phases.ts",
+        "extensions/memory-core/src/dreaming-sweep-narrative.test.ts",
+        "extensions/memory-core/src/dreaming-sweep-phases.ts",
+        "extensions/memory-core/src/dreaming.ts"
+      ],
+      "same_edits": [
+        "40cb752ca78699c9d3e1766cbc971a0360a4930a"
+      ]
+    },
+    "816a267d577b9c58310340c5f66c22175fef0cb4": {
+      "additions": 249,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 27,
+      "edits_sha256": "30dc544b434680edcc25a7f2ed1eb55ef2b8ee38a8576c38829ca58a42dfc4bf",
+      "patch_id": "b3c019f64c27eaa6d27f34c67d2d23fcced5081b",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-close-observation-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-reindex-resume.test.ts",
+        "extensions/memory-core/src/memory/manager-search-maintenance.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.test.ts",
+        "extensions/memory-core/src/memory/manager-sync-base.ts",
+        "extensions/memory-core/src/memory/manager.ts"
+      ],
+      "same_edits": [
+        "f6662a2df6cda292f5201b81185d719edf56313f"
+      ]
+    },
+    "83af2eff60193cd9e1c175b5d2e7ed13487ec799": {
+      "additions": 3,
+      "assessment": "changed JavaScript layout, same parsed syntax",
+      "deletions": 180,
+      "different_emission": [
+        "extensions/memory-core/src/migration/doctor-memory-sidecar-import.ts"
+      ],
+      "different_syntax": [],
+      "edits_sha256": "acff3080d89e598040fc80f46d0a6ec216d903a393fc9dfe94522dcc6ef36d9d",
+      "patch_id": "66d42c012dc142671216cfc5c25aff48b6ea57a4",
+      "paths": [
+        "extensions/memory-core/src/memory-forget-fault.test-support.ts",
+        "extensions/memory-core/src/memory-forget-index-read.ts",
+        "extensions/memory-core/src/memory-forget-kernel.ts",
+        "extensions/memory-core/src/memory-forget-planning-observer.worker.test-support.ts",
+        "extensions/memory-core/src/memory-forget-recovery.test.ts",
+        "extensions/memory-core/src/memory-forget-worker.ts",
+        "extensions/memory-core/src/memory-forget.postgres.test.ts",
+        "extensions/memory-core/src/memory-forget.sources.test.ts",
+        "extensions/memory-core/src/memory-forget.test-helpers.ts",
+        "extensions/memory-core/src/memory-forget.test.ts",
+        "extensions/memory-core/src/memory-forget.ts",
+        "extensions/memory-core/src/memory-index-revision.worker.ts",
+        "extensions/memory-core/src/memory-rebuild-notice.ts",
+        "extensions/memory-core/src/memory-rewrite.ts",
+        "extensions/memory-core/src/memory-search-operation.test.ts",
+        "extensions/memory-core/src/memory-search-operation.ts",
+        "extensions/memory-core/src/memory-search-tool-query.ts",
+        "extensions/memory-core/src/memory-session-tombstones.ts",
+        "extensions/memory-core/src/memory-tool-contract.ts",
+        "extensions/memory-core/src/memory-tool-manager.test-mocks.ts",
+        "extensions/memory-core/src/memory-workspace-lock.ts",
+        "extensions/memory-core/src/migration/doctor-dreaming-cron.ts",
+        "extensions/memory-core/src/migration/doctor-dreaming-state.ts",
+        "extensions/memory-core/src/migration/doctor-host-event-sources.ts",
+        "extensions/memory-core/src/migration/doctor-host-events.ts",
+        "extensions/memory-core/src/migration/doctor-memory-reindex-shadows.ts",
+        "extensions/memory-core/src/migration/doctor-memory-sidecar-import.ts",
+        "extensions/memory-core/src/migration/doctor-memory-sidecar.ts",
+        "extensions/memory-core/src/migration/dreaming-cron-classifier.ts",
+        "extensions/memory-core/src/ollama-digest-real-transport.test.ts",
+        "extensions/memory-core/src/rem-evidence.ts",
+        "extensions/memory-core/src/session-backfill-gateway.runtime.ts",
+        "extensions/memory-core/src/session-backfill-lifecycle.ts",
+        "extensions/memory-core/src/session-backfill.test.ts"
+      ],
+      "same_edits": []
+    },
+    "915262888f1eb999f9b855e14529beb4a86016a8": {
+      "additions": 160,
+      "assessment": "same path edits, different Git patch ID",
+      "deletions": 102,
+      "edits_sha256": "b27feae20f4eecc2187197568845d12aaa50ed1bb57bd2511a9d51f3c73c139d",
+      "patch_id": "219507e3434a35251d7cf5a96836dabf46911dbb",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts",
+        "src/auto-reply/reply/agent-runner-memory.ts",
+        "src/auto-reply/reply/memory-flush-failure.ts",
+        "src/auto-reply/reply/memory-flush-outcome.ts"
+      ],
+      "same_edits": [
+        "26f82dff20b82ba16315aad2fe27146e3134c9a3"
+      ]
+    },
+    "9286c053fda25ef91d7d335f749ee804ecdfa362": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 269,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "ed9a70123d660c284e12d86c067662b769575248734b3429c62d795858ae3084",
+      "patch_id": "edb6b24f69f0e5b054ebe211a97446b00779717a",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-source-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager-status-presence.test.ts",
+        "extensions/memory-core/src/memory/manager-status-presence.ts",
+        "extensions/memory-core/src/memory/manager-status-state.ts",
+        "extensions/memory-core/src/memory/manager-sync-base.ts",
+        "extensions/memory-core/src/memory/manager-sync-control.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.interval.test.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test-support.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.test-support.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager-sync-outcome.ts",
+        "extensions/memory-core/src/memory/manager-sync-yield.test.ts",
+        "extensions/memory-core/src/memory/manager-temporal-ranking.test.ts",
+        "extensions/memory-core/src/memory/manager-vector-rebuild-state.ts",
+        "extensions/memory-core/src/memory/manager-vector-warning.test.ts",
+        "extensions/memory-core/src/memory/manager-watch-ops.ts",
+        "extensions/memory-core/src/memory/manager-worker-reads.test.ts",
+        "extensions/memory-core/src/memory/manager-workspace-files.test.ts",
+        "extensions/memory-core/src/memory/manager.borrowed-connection.test.ts",
+        "extensions/memory-core/src/memory/manager.cache-duplicate-retirement.test.ts",
+        "extensions/memory-core/src/memory/manager.fts-only-reindex.test.ts",
+        "extensions/memory-core/src/memory/manager.reindex-recovery.test.ts",
+        "extensions/memory-core/src/memory/manager.ts",
+        "extensions/memory-core/src/memory/manager.watcher-config.test.ts",
+        "extensions/memory-core/src/memory/manager.watcher-filesystem.test.ts",
+        "extensions/memory-core/src/memory/memory-index-symlink.e2e.test.ts",
+        "extensions/memory-core/src/memory/memory-path-provenance.ts",
+        "extensions/memory-core/src/memory/mmr.ts",
+        "extensions/memory-core/src/memory/openai-compatible-proxy.e2e.test.ts",
+        "extensions/memory-core/src/memory/paused-deadline.ts",
+        "extensions/memory-core/src/memory/project-ranking.ts",
+        "extensions/memory-core/src/memory/search-deadline.test.ts",
+        "extensions/memory-core/src/memory/search-deadline.ts",
+        "extensions/memory-core/src/memory/search-manager.ts",
+        "extensions/memory-core/src/memory/source-filter.ts",
+        "extensions/memory-core/src/memory/temporal-decay.ts",
+        "extensions/memory-core/src/memory/test-runtime-mocks.ts",
+        "extensions/memory-core/src/memory/tokenize.ts",
+        "extensions/memory-core/src/memory/unicode-query.test-support.ts",
+        "extensions/memory-core/src/memory/watch-policy.ts",
+        "extensions/memory-core/src/memory/watch-settle.ts",
+        "extensions/memory-core/src/memory/watcher-test-support.ts"
+      ],
+      "same_edits": []
+    },
+    "93da4c23ec7ea13c75027eef20fe68c4e9fd9ce7": {
+      "additions": 36,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 3,
+      "edits_sha256": "625ccf63f25feb2270a28661b5c8de132946ab0a515fcf2c83263f464f18c55b",
+      "patch_id": "cb8ecc9696d6b56dd53b66d198ff641d104a666e",
+      "paths": [
+        "extensions/memory-core/src/memory/watch-policy.test.ts",
+        "extensions/memory-core/src/memory/watch-policy.ts"
+      ],
+      "same_edits": [
+        "ed382ee0c653859f2b377e758a6ee9faddebb07e"
+      ]
+    },
+    "96321adfa73dfa867064d6e67cc6584b180f4300": {
+      "additions": 1,
+      "assessment": "changed JavaScript layout, same parsed syntax",
+      "deletions": 81,
+      "different_emission": [
+        "src/memory-host-sdk/dreaming.ts"
+      ],
+      "different_syntax": [],
+      "edits_sha256": "6a51df06e50146ab4a3e4ca4e6cb4e43babc62437ce2728361bc7a14374c9f90",
+      "patch_id": "589d61b821d1cb5162418bb35105534ba450b9d1",
+      "paths": [
+        "src/memory-host-sdk/dreaming.test.ts",
+        "src/memory-host-sdk/dreaming.ts",
+        "src/memory-host-sdk/engine-storage.ts",
+        "src/memory-host-sdk/event-store.ts",
+        "src/memory-host-sdk/event-types.ts",
+        "src/memory-host-sdk/events.ts",
+        "src/memory-host-sdk/host/config-utils.ts",
+        "src/memory-host-sdk/host/types.ts",
+        "src/memory-host-sdk/multimodal.ts",
+        "src/memory-host-sdk/secret.ts",
+        "src/memory-host-sdk/status.ts",
+        "src/memory/memory-artifact-provenance.test.ts",
+        "src/memory/memory-artifact-provenance.ts",
+        "src/memory/root-memory-files.ts"
+      ],
+      "same_edits": []
+    },
+    "986ad151d1231eb7e4c2512c55888c137fc2d3bb": {
+      "additions": 9,
+      "assessment": "test or fixture change",
+      "deletions": 27,
+      "edits_sha256": "612da31255a90c4a72f6b3039ea3fb5d48abec8c19d9f86e0b08e0730ec306eb",
+      "patch_id": "c2904cb1516e987dafba3f2c30b2a2c08aeba1ff",
+      "paths": [
+        "packages/memory-host-sdk/src/host/azure-api-version-request.test.ts",
+        "packages/memory-host-sdk/src/host/internal.test.ts",
+        "packages/memory-host-sdk/src/host/query-expansion.test.ts",
+        "packages/memory-host-sdk/src/host/session-files-reset-revision.test.ts",
+        "packages/memory-host-sdk/src/host/session-files.windows-ownership.test.ts"
+      ],
+      "same_edits": []
+    },
+    "9aea44a998fa889b333f548d5d7fd10406ea55f4": {
+      "additions": 4,
+      "assessment": "test or fixture change",
+      "deletions": 9,
+      "edits_sha256": "e6e17986d8763449a85f0022976efed17bff1fdcf5782270eb38399efa1d038e",
+      "patch_id": "f36a11a279b2aa4ca6908324387f737c9219594c",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.accounting.test.ts"
+      ],
+      "same_edits": []
+    },
+    "9c6e3ad01cb2e56d1f6b729347c2c9cd4c1685c1": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 73,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "7e9810a739a28528c582fa5eb4197dcdbdf10af5dea8bd2ff602fa76c2e842dd",
+      "patch_id": "1b29e72d9d321e8acd6c0bf47cbddf4f30c2dc51",
+      "paths": [
+        "packages/memory-host-sdk/src/engine-storage.ts",
+        "packages/memory-host-sdk/src/host/memory-path-postgres.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-admission.test.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-base.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-fts-reconcile.test.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-provenance.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-recall.ts",
+        "packages/memory-host-sdk/src/host/memory-schema-storage-migration.ts",
+        "packages/memory-host-sdk/src/host/memory-schema.ts",
+        "packages/memory-host-sdk/src/host/memory-search-schema.ts",
+        "packages/memory-host-sdk/src/host/sqlite.ts"
+      ],
+      "same_edits": []
+    },
+    "9cc8506614ef03e6031a5f7096c820e7b4c4c1b5": {
+      "additions": 112,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 74,
+      "edits_sha256": "a12c028fe45edd13d2f31eb55cef114334664f128290d630bc406f28d1b8a6a4",
+      "patch_id": "527773c7c59993ef1786270624ff5a999b04f8ed",
+      "paths": [
+        "extensions/memory-core/src/session-backfill.test.ts",
+        "extensions/memory-core/src/session-backfill.ts",
+        "extensions/memory-core/src/session-ingestion.ts"
+      ],
+      "same_edits": [
+        "1120e3d441affc52825582aae7b84f74140497b9"
+      ]
+    },
+    "9e071be44e10610a6d97e77752726d6723743970": {
+      "additions": 11,
+      "assessment": "test or fixture change",
+      "deletions": 1,
+      "edits_sha256": "b4d46d63ee87c031e11ad9c1725139fe284316b77eec469e5952fd9ae70c3090",
+      "patch_id": "a075d795d1c50b9143d9193bd97945e8d722e693",
+      "paths": [
+        "extensions/memory-core/src/memory/local-file-watcher.integration.test.ts"
+      ],
+      "same_edits": []
+    },
+    "9e6a184badfb29be6966d67519a709599963b31f": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 316,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "33cc3655a61c046bcc98189a534d0c610bbd7ef2ebc2892f8fdc9c78034130b1",
+      "patch_id": "c0744f3db251c61ff83cc180cf4523c551095bba",
+      "paths": [
+        "packages/memory-host-sdk/src/engine-embeddings.ts",
+        "packages/memory-host-sdk/src/engine-foundation.ts",
+        "packages/memory-host-sdk/src/engine-sessions.ts",
+        "packages/memory-host-sdk/src/host/chunk-budget.test.ts",
+        "packages/memory-host-sdk/src/host/concurrency.ts",
+        "packages/memory-host-sdk/src/host/config-utils.ts",
+        "packages/memory-host-sdk/src/host/curated-annotations.test.ts",
+        "packages/memory-host-sdk/src/host/curated-annotations.ts",
+        "packages/memory-host-sdk/src/host/error-utils.ts",
+        "packages/memory-host-sdk/src/host/fs-utils.ts",
+        "packages/memory-host-sdk/src/host/internal.test.ts",
+        "packages/memory-host-sdk/src/host/internal.ts",
+        "packages/memory-host-sdk/src/host/markdown-chunks.ts",
+        "packages/memory-host-sdk/src/host/memory-recall-metadata.test.ts",
+        "packages/memory-host-sdk/src/host/memory-recall-metadata.ts",
+        "packages/memory-host-sdk/src/host/multimodal.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-agent.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-auth.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-config.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-io.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-kysely.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-memory.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-network.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-paths.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-session.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-sqlite.ts",
+        "packages/memory-host-sdk/src/host/openclaw-runtime-workspace.ts",
+        "packages/memory-host-sdk/src/host/post-json.test.ts",
+        "packages/memory-host-sdk/src/host/post-json.ts",
+        "packages/memory-host-sdk/src/host/query-expansion.test.ts",
+        "packages/memory-host-sdk/src/host/query-expansion.ts",
+        "packages/memory-host-sdk/src/host/read-file-shared.test.ts",
+        "packages/memory-host-sdk/src/host/read-file-shared.ts",
+        "packages/memory-host-sdk/src/host/read-file.test.ts",
+        "packages/memory-host-sdk/src/host/read-file.ts",
+        "packages/memory-host-sdk/src/host/read-retry.test.ts",
+        "packages/memory-host-sdk/src/host/read-retry.ts",
+        "packages/memory-host-sdk/src/host/remote-http.ts",
+        "packages/memory-host-sdk/src/host/response-snippet.test-harness.ts",
+        "packages/memory-host-sdk/src/host/response-snippet.ts",
+        "packages/memory-host-sdk/src/host/search-deadline-control.ts",
+        "packages/memory-host-sdk/src/host/search-manager.types.ts",
+        "packages/memory-host-sdk/src/host/secret-input.ts",
+        "packages/memory-host-sdk/src/host/status-format.ts",
+        "packages/memory-host-sdk/src/host/types.ts",
+        "packages/memory-host-sdk/src/host/workspace-files.ts",
+        "packages/memory-host-sdk/src/memory-entry-origins.ts",
+        "packages/memory-host-sdk/src/multimodal.ts",
+        "packages/memory-host-sdk/src/query.ts",
+        "packages/memory-host-sdk/src/runtime-core.ts",
+        "packages/memory-host-sdk/src/runtime-files.ts",
+        "packages/memory-host-sdk/src/secret.ts",
+        "packages/memory-host-sdk/src/status.ts"
+      ],
+      "same_edits": []
+    },
+    "a502596768954b0f79b7cf64a32f23db0158bc46": {
+      "additions": 1,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 293,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "1810215e07b64890dee8f6c25287f3c1d11d19f639297c965592a6d851d62362",
+      "patch_id": "fe8741e98e43738de560453fca1b76ac7bd06198",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-retrieval-offthread.test.ts",
+        "extensions/memory-core/src/memory/manager-retrieval-read.ts",
+        "extensions/memory-core/src/memory/manager-runtime-loader.ts",
+        "extensions/memory-core/src/memory/manager-schema-admission.test.ts",
+        "extensions/memory-core/src/memory/manager-search-keyword.ts",
+        "extensions/memory-core/src/memory/manager-search-knn-subprocess.test.ts",
+        "extensions/memory-core/src/memory/manager-search-maintenance.ts",
+        "extensions/memory-core/src/memory/manager-search-monotonicity.test.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.test.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.ts",
+        "extensions/memory-core/src/memory/manager-search-path.test.ts",
+        "extensions/memory-core/src/memory/manager-search-postgres-predecessor.test-support.ts",
+        "extensions/memory-core/src/memory/manager-search-postgres.ts",
+        "extensions/memory-core/src/memory/manager-search-rebuild.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-search-reindex-backoff.test.ts",
+        "extensions/memory-core/src/memory/manager-search-retrieval.ts",
+        "extensions/memory-core/src/memory/manager-search-scorer.ts",
+        "extensions/memory-core/src/memory/manager-search-shared.ts",
+        "extensions/memory-core/src/memory/manager-search-upgrade.test.ts",
+        "extensions/memory-core/src/memory/manager-search-vector.test.ts",
+        "extensions/memory-core/src/memory/manager-search-vector.ts",
+        "extensions/memory-core/src/memory/manager-search-worker.test.ts",
+        "extensions/memory-core/src/memory/manager-search.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-search.test.ts",
+        "extensions/memory-core/src/memory/manager-search.ts",
+        "extensions/memory-core/src/memory/manager-search.unicode-query.test.ts",
+        "extensions/memory-core/src/memory/manager-search.worker.ts",
+        "extensions/memory-core/src/memory/manager-session-delta.test.ts",
+        "extensions/memory-core/src/memory/manager-session-delta.ts",
+        "extensions/memory-core/src/memory/manager-session-exclusions.test.ts",
+        "extensions/memory-core/src/memory/manager-session-export-equivalence.test.ts",
+        "extensions/memory-core/src/memory/manager-session-index-preparation.test.ts",
+        "extensions/memory-core/src/memory/manager-session-index-preparation.ts",
+        "extensions/memory-core/src/memory/manager-session-scheduling.test.ts",
+        "extensions/memory-core/src/memory/manager-session-single-compute.test.ts",
+        "extensions/memory-core/src/memory/manager-session-stream-search.test.ts",
+        "extensions/memory-core/src/memory/manager-session-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager-session-sync-state.ts",
+        "extensions/memory-core/src/memory/manager-session-update-race.test.ts",
+        "extensions/memory-core/src/memory/manager-shadow-task.ts",
+        "extensions/memory-core/src/memory/manager-shadow-write.test.ts",
+        "extensions/memory-core/src/memory/manager-source-index-kernel.test.ts",
+        "extensions/memory-core/src/memory/manager-source-index-kernel.ts",
+        "extensions/memory-core/src/memory/manager-source-state.ts"
+      ],
+      "same_edits": []
+    },
+    "a7b8454abf0d7f5e5061eef1205f6c54985d9e44": {
+      "additions": 7,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 3,
+      "edits_sha256": "97db329ab4f126d3dc6e7dc0caf4e48db2b10c9108e344b2e828fcf611222565",
+      "patch_id": "2e111566a62685322483fecfcbcac242aa67eff3",
+      "paths": [
+        "packages/memory-host-sdk/src/host/search-deadline-control.test.ts"
+      ],
+      "same_edits": [
+        "f7b15e7845ac2b9e8764986c64ce8614266345d3"
+      ]
+    },
+    "b5023a7aaa85b8df05818b8ab69824cd375ac1d4": {
+      "additions": 0,
+      "assessment": "test or fixture change",
+      "deletions": 43,
+      "edits_sha256": "9f8b744c9cbfbc7553e8d4a94e6ef5e5eb2e9c65d05001c91c5471959d22eba4",
+      "patch_id": "a16c79b64d1df39843da7fc493fffdf7436a1596",
+      "paths": [
+        "extensions/memory-core/src/cli.test.ts"
+      ],
+      "same_edits": []
+    },
+    "b80a6028a832816651826faf6e7c8f4741d2e6cd": {
+      "additions": 4,
+      "assessment": "test or fixture change",
+      "deletions": 22,
+      "edits_sha256": "51189aaa2c84976ed816acaf1015d3bacc79aa2dd131977d6284e8d53d2baf86",
+      "patch_id": "48468aafc831600c4b488735716ee5bebfd1f4f0",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test-support.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test.ts",
+        "extensions/memory-core/src/session-backfill.test.ts",
+        "packages/memory-host-sdk/src/host/session-files-archive-identity.test.ts",
+        "packages/memory-host-sdk/src/host/session-files.test.ts",
+        "packages/memory-host-sdk/src/host/session-transcript-corpus.test.ts"
+      ],
+      "same_edits": []
+    },
+    "bfec61fe6b03f945d8c9722724edafdcf1cd0e8a": {
+      "additions": 92,
+      "assessment": "test or fixture change",
+      "deletions": 220,
+      "edits_sha256": "18b87356b52ee031463012354c1cde979087b373d2f81dbd6d78debd6c58f4e7",
+      "patch_id": "8ae12ba7a1b42cc7281608d59e72f56fa6105fe7",
+      "paths": [
+        "src/memory/memory-artifact-copy.test.ts",
+        "src/memory/memory-artifact-provenance.test.ts"
+      ],
+      "same_edits": []
+    },
+    "c2ac7407ebabf90aa6de9e04f39212a3790b604b": {
+      "additions": 75,
+      "assessment": "same path edits, different Git patch ID",
+      "deletions": 38,
+      "edits_sha256": "aacc070447070713d14ad0ab87de8abd9bb9db25e21864df458d92192a4cfd96",
+      "patch_id": "318de069a27f4ea95fa55e2725dc73a6cedf4e69",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory-runtime.ts",
+        "src/auto-reply/reply/agent-runner-memory.ts",
+        "src/auto-reply/reply/agent-runner-memory.types.ts"
+      ],
+      "same_edits": [
+        "df828a90c9bc6eb9f9fed898b1f6df5db8975200"
+      ]
+    },
+    "c629704b30c137421f8e834966fdd6deb437b4f0": {
+      "additions": 4,
+      "assessment": "test or fixture change",
+      "deletions": 4,
+      "edits_sha256": "65942c67e7920b33c57f59d603fec3da2a974e9a253dfd1ab2d3510b6c6228b6",
+      "patch_id": "fbea4cd782b067355f6a36cb8a8dcf85665728bc",
+      "paths": [
+        "packages/memory-host-sdk/src/host/session-memory-sync.test.ts"
+      ],
+      "same_edits": []
+    },
+    "c759ecb160a6320c0bbe6c9e18aba3689d412c06": {
+      "additions": 1,
+      "assessment": "test or fixture change",
+      "deletions": 0,
+      "edits_sha256": "a5bc6b842c3186936c9a24bb7f6bb327cede1e9274a1de220dea5b9cb871482d",
+      "patch_id": "ac728b601c331ba05cf20f48f5adfaf3235f039d",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.test-support.ts"
+      ],
+      "same_edits": []
+    },
+    "d07728a4cac2e3c0948c18f5e0e1e41e94e791b1": {
+      "additions": 0,
+      "assessment": "test or fixture change",
+      "deletions": 5,
+      "edits_sha256": "90b82327092999a1b398d2332d4d815395fbe47137d3b2fdd92a0a3468fbfaf6",
+      "patch_id": "3a02c0e37c3242cceca5f1c4a4fb935d9d32978e",
+      "paths": [
+        "packages/memory-host-sdk/src/host/internal.test.ts"
+      ],
+      "same_edits": []
+    },
+    "d958155ca742cfe6f1adbeb15d65b6b6b96bf0f8": {
+      "additions": 82,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 29,
+      "edits_sha256": "d373ab3636943017a010605e2eea0282d851ad3d77c50f2bad1a46fd4a0a0342",
+      "patch_id": "fb2db9f94f90b9a35f8bfc18560e83d0aea5902f",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-index-preparation.test.ts",
+        "extensions/memory-core/src/memory/manager-index-preparation.ts",
+        "extensions/memory-core/src/memory/manager-search-upgrade.test.ts",
+        "packages/memory-host-sdk/src/host/markdown-chunks.ts"
+      ],
+      "same_edits": [
+        "44106ae080a55641c6bf75db12488f660e695eab"
+      ]
+    },
+    "df2ae8153cbfdf884f823267d82b30d2a229d6b7": {
+      "additions": 2,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 1,
+      "edits_sha256": "9e38a6aa05d9000570beb44faf2deac2a0f31db2e5652980c3ec8a6e9771a21c",
+      "patch_id": "2a2ba76a1e9308affee86e2601fdba3869e00dec",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts"
+      ],
+      "same_edits": [
+        "2b91c7417b021d29081d567baf9f2165a8200815"
+      ]
+    },
+    "df828a90c9bc6eb9f9fed898b1f6df5db8975200": {
+      "additions": 75,
+      "assessment": "same path edits, different Git patch ID",
+      "deletions": 38,
+      "edits_sha256": "aacc070447070713d14ad0ab87de8abd9bb9db25e21864df458d92192a4cfd96",
+      "patch_id": "74eb06102f2cb0018d5297f50d1e3a77542180fb",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory-runtime.ts",
+        "src/auto-reply/reply/agent-runner-memory.ts",
+        "src/auto-reply/reply/agent-runner-memory.types.ts"
+      ],
+      "same_edits": [
+        "c2ac7407ebabf90aa6de9e04f39212a3790b604b"
+      ]
+    },
+    "e01789dc725090067dd246c2f561d322ffea2f44": {
+      "additions": 1,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 284,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "23716d09e3fcb4bf4176d8d19a375574d41f1a608ba36fc1b923b5c6505f8ab9",
+      "patch_id": "beccff76ca60a1ad9b06b598bba346f331d6ef8f",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-embedding-policy.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal-ops.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal.test.ts",
+        "extensions/memory-core/src/memory/manager-embedding-refusal.ts",
+        "extensions/memory-core/src/memory/manager-embedding-vectors.ts",
+        "extensions/memory-core/src/memory/manager-evergreen-retrieval.test.ts",
+        "extensions/memory-core/src/memory/manager-index-generation-lease.ts",
+        "extensions/memory-core/src/memory/manager-index-metadata.ts",
+        "extensions/memory-core/src/memory/manager-index-preparation.ts",
+        "extensions/memory-core/src/memory/manager-index-read.test.ts",
+        "extensions/memory-core/src/memory/manager-index-read.ts",
+        "extensions/memory-core/src/memory/manager-index-source.ts",
+        "extensions/memory-core/src/memory/manager-index.test-support.ts",
+        "extensions/memory-core/src/memory/manager-index.worker.ts",
+        "extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
+        "extensions/memory-core/src/memory/manager-memory-delta.test.ts",
+        "extensions/memory-core/src/memory/manager-memory-source-race.test.ts",
+        "extensions/memory-core/src/memory/manager-postgres-reindex.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle-fallback.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-provider-lifecycle.ts",
+        "extensions/memory-core/src/memory/manager-provider-runtime-facts.ts",
+        "extensions/memory-core/src/memory/manager-publication-admission.test.ts",
+        "extensions/memory-core/src/memory/manager-publication-autocommit.test.ts",
+        "extensions/memory-core/src/memory/manager-publication-observer.test-support.ts",
+        "extensions/memory-core/src/memory/manager-publication-postgres.ts",
+        "extensions/memory-core/src/memory/manager-publication-print-once.test.ts",
+        "extensions/memory-core/src/memory/manager-publication-rows.ts",
+        "extensions/memory-core/src/memory/manager-publication-settlement.test.ts",
+        "extensions/memory-core/src/memory/manager-publication-task.ts",
+        "extensions/memory-core/src/memory/manager-publication-transfer.test.ts",
+        "extensions/memory-core/src/memory/manager-publication-transfer.ts",
+        "extensions/memory-core/src/memory/manager-publication.postgres.test.ts",
+        "extensions/memory-core/src/memory/manager-publication.ts",
+        "extensions/memory-core/src/memory/manager-publication.worker.ts",
+        "extensions/memory-core/src/memory/manager-rebuild-boundary.test.ts",
+        "extensions/memory-core/src/memory/manager-rebuild-embeddings.ts",
+        "extensions/memory-core/src/memory/manager-registry.test.ts",
+        "extensions/memory-core/src/memory/manager-registry.ts",
+        "extensions/memory-core/src/memory/manager-reindex-lock.ts",
+        "extensions/memory-core/src/memory/manager-reindex-ops.ts",
+        "extensions/memory-core/src/memory/manager-reindex-resume.test.ts",
+        "extensions/memory-core/src/memory/manager-reindex-state.ts",
+        "extensions/memory-core/src/memory/manager-retrieval-facts.test.ts"
+      ],
+      "same_edits": []
+    },
+    "ed382ee0c653859f2b377e758a6ee9faddebb07e": {
+      "additions": 36,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 3,
+      "edits_sha256": "625ccf63f25feb2270a28661b5c8de132946ab0a515fcf2c83263f464f18c55b",
+      "patch_id": "cb8ecc9696d6b56dd53b66d198ff641d104a666e",
+      "paths": [
+        "extensions/memory-core/src/memory/watch-policy.test.ts",
+        "extensions/memory-core/src/memory/watch-policy.ts"
+      ],
+      "same_edits": [
+        "93da4c23ec7ea13c75027eef20fe68c4e9fd9ce7"
+      ]
+    },
+    "f52c3367d877f9cbb1f9ab5f0f84862567b1127d": {
+      "additions": 1,
+      "assessment": "test or fixture change",
+      "deletions": 0,
+      "edits_sha256": "0e443791ef50e0245a91c8dbf2d708a65f22ec41fc567a8abdc83809e90032d9",
+      "patch_id": "29c7f827670f35ab76718cad1d65fca4c8f47d52",
+      "paths": [
+        "src/auto-reply/reply/agent-runner-memory.test-support.ts"
+      ],
+      "same_edits": []
+    },
+    "f6662a2df6cda292f5201b81185d719edf56313f": {
+      "additions": 249,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 27,
+      "edits_sha256": "30dc544b434680edcc25a7f2ed1eb55ef2b8ee38a8576c38829ca58a42dfc4bf",
+      "patch_id": "b3c019f64c27eaa6d27f34c67d2d23fcced5081b",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-close-observation-lifecycle.test.ts",
+        "extensions/memory-core/src/memory/manager-reindex-resume.test.ts",
+        "extensions/memory-core/src/memory/manager-search-maintenance.ts",
+        "extensions/memory-core/src/memory/manager-search-orchestration.test.ts",
+        "extensions/memory-core/src/memory/manager-sync-base.ts",
+        "extensions/memory-core/src/memory/manager.ts"
+      ],
+      "same_edits": [
+        "816a267d577b9c58310340c5f66c22175fef0cb4"
+      ]
+    },
+    "f6ff18f336ad8f8856a1c324b06c77e8c1244362": {
+      "additions": 6,
+      "assessment": "test or fixture change",
+      "deletions": 4,
+      "edits_sha256": "3ab338bf5672b1a5d89a9272b9404a68d2d4e8ce90b5f273c415d0cc051f78f4",
+      "patch_id": "7b2f545da3972c7f1c204b97dfe178161503a0ec",
+      "paths": [
+        "extensions/memory-core/src/memory/local-file-watcher.integration.test.ts"
+      ],
+      "same_edits": []
+    },
+    "f7254f322cee3224fb3fe1476b886c7c91aa60e3": {
+      "additions": 0,
+      "assessment": "identical emitted JavaScript",
+      "deletions": 2,
+      "different_emission": [],
+      "different_syntax": [],
+      "edits_sha256": "2c308a8f7c9317f5ec65e9b9e269f2a3ec95246bbfcba127994f5c08f058e190",
+      "patch_id": "d19812f653933d7bd1f6866375127e16ba026df6",
+      "paths": [
+        "src/agents/embedded-agent-runner/run/memory-flush-prefix.ts"
+      ],
+      "same_edits": []
+    },
+    "f7b15e7845ac2b9e8764986c64ce8614266345d3": {
+      "additions": 7,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 3,
+      "edits_sha256": "97db329ab4f126d3dc6e7dc0caf4e48db2b10c9108e344b2e828fcf611222565",
+      "patch_id": "2e111566a62685322483fecfcbcac242aa67eff3",
+      "paths": [
+        "packages/memory-host-sdk/src/host/search-deadline-control.test.ts"
+      ],
+      "same_edits": [
+        "a7b8454abf0d7f5e5061eef1205f6c54985d9e44"
+      ]
+    },
+    "fcba24911f6405778cfbe74547656349a9df34c4": {
+      "additions": 36,
+      "assessment": "same path edits and Git patch ID",
+      "deletions": 5,
+      "edits_sha256": "80d3c0d0f257c64f551ed37a81eb58c7add6de3665b90f10739d24f81ef37c04",
+      "patch_id": "e0d9f55168f311d90ccbffebb993f46af32ec082",
+      "paths": [
+        "extensions/memory-core/src/memory/manager-session-sync-ops.ts",
+        "extensions/memory-core/src/memory/manager-session-sync-state.ts",
+        "extensions/memory-core/src/memory/manager-sync-ops.startup-catchup.test.ts"
+      ],
+      "same_edits": [
+        "74bfa3aaf00dfc9f9a8e9852b8351a6b58097d3e"
+      ]
+    }
+  },
+  "compiled_pairs": 490,
+  "typescript": "5.9.3"
+}

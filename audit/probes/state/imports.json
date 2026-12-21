@@ -1,0 +1,19 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "driverSha256": "ab602ba89797e659be20d29d075a0f537e1335bcfc392142b6796aeecd517889",
+  "oracleSha256": "ba2f719c0947da587841e7a8723644de033d6e523269145ef912f1ef6a3a73aa",
+  "adapterSha256": "898a486f7ffa3d842ecafe58a624f30cde68e877a668a3fe56493200fe762744",
+  "requestsSha256": "9b05638e2adb1642e7e267f8dcae24b7767e00313e87c1e3c4a57371b91cd780",
+  "isolatedSha256": "0ed02c2528809f4fa7a886979f0ffe0ecea1c1d82b8c1af1475fe4c78f38754d",
+  "nativeSha256": "0ed02c2528809f4fa7a886979f0ffe0ecea1c1d82b8c1af1475fe4c78f38754d",
+  "contracts": 34,
+  "cases": 340,
+  "differences": []
+}

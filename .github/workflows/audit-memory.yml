@@ -1,0 +1,98 @@
+name: Memory compatibility audit
+
+on:
+  pull_request:
+    paths:
+      - 'audit/**'
+      - '**/*.py'
+      - 'memory_remains/**'
+      - 'memory_core/**'
+      - 'equivalence/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'demo/**'
+      - 'uv.lock'
+      - 'pyproject.toml'
+      - '.github/workflows/**'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      reference:
+        description: Trusted OpenClaw tag or pinned
+        type: string
+        required: true
+        default: pinned
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      TZ: UTC
+      UV_PYTHON: '3.12'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # Check ancestry when GitHub regenerates the proposal on a newer main.
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12.14'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.1'
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: '0.9.18'
+      - name: Install locked audit dependencies
+        run: |
+          uv sync --frozen
+          npm ci --prefix audit --ignore-scripts --no-audit --no-fund
+          npm ci --prefix audit/probes --ignore-scripts --no-audit --no-fund
+      - name: Test contracts, review schemas and invalidation
+        run: |
+          uv run --frozen python -m audit check
+          uv run --frozen pytest -q audit/tests audit/history audit/automatic audit/surface audit/heartbeat
+          uv run --frozen python -m audit.history.check_cases
+      - name: Compare locked behavior and report changed Python units
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          uv run --frozen python -m audit compare --gate --fresh \
+            --pr-base "$BASE_SHA" --pr-head "$HEAD_SHA" --out .audit/result
+      - name: Discover upstream changes without executing candidate code
+        if: github.event_name == 'schedule'
+        run: uv run --frozen python -m audit monitor --out .audit/result
+      - name: Run full comparison and candidate replays
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REFERENCE: ${{ inputs.reference }}
+        run: uv run --frozen python -m audit full --reference "$REFERENCE" --out .audit/result
+      - name: Validate completed artifacts and expose review debt
+        if: always() && hashFiles('.audit/result/manifest.json') != ''
+        run: |
+          uv run --frozen python -m audit verify .audit/result
+          jq '{result,complete,pullRequest,pullRequestExit,frozenGateExit,counts:.classification.counts,reviewProductUnits,stale:(.stale|length),unresolved,changes}' .audit/result/report.json >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.frozenGateExit == 1 and .pullRequestExit == 0' .audit/result/report.json; then
+            echo "::warning::An unresolved finding on the PR base differs from the historical observation. Full parity remains blocked."
+          fi
+          if jq -e '.result == "REVIEW_REQUIRED" or (.stale|length) > 0' .audit/result/report.json; then
+            echo "::warning::Changed or unmapped units require review. Inspect product-changes.json."
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: memory-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .audit/result/
+          retention-days: 30
+          if-no-files-found: warn
