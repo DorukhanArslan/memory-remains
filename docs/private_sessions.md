@@ -47,6 +47,14 @@ An independent visibility reader can veto recording even when the workspace cata
 
 These safeguards describe SDK host behavior. The [pinned OpenClaw search tool](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/tools.ts#L448-L478) submits surfaced primary hits when Dreaming is enabled. That code alone does not establish how a Gateway chooses a private session's store.
 
+## Deletion and session-derived recall
+
+When a host submits a memory hit derived from a conversation to `record_short_term_recalls`, supply its `sessionOrigin` and the same `origins` ledger used for Forget. A hit without a session origin remains anonymous. For compatibility, a call without a ledger still accepts a supplied origin as an anonymous hit. Forget cannot follow that missing link.
+
+The host chooses the database. Inside that database, Forget, ingestion and recall compare agent IDs after trimming surrounding whitespace and converting to lowercase. Session IDs and punctuation stay distinct. Use the same database mapping for each spelling of an agent ID. The SDK never searches another database to find a matching owner.
+
+A deletion marker prevents a new recall entry and suppresses observer details for the forgotten source, including skipped hits. Paths outside the workspace are also omitted from recall events. These checks govern recording. A separately authorized search of a surviving shared note can still return it.
+
 ## Keep Active Memory prompts out of search
 
 An Active Memory recall run can search permitted conversations. Its own prompt stays out of the session index. The SDK recognizes the [OpenClaw recall ID, key suffix and plugin owner](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/active-memory-recall-session.ts). Quoting a recall ID in an ordinary note or conversation has no effect.

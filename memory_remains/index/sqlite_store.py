@@ -12,13 +12,13 @@ import sqlite3
 import stat
 import threading
 import time
-import unicodedata
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import closing, contextmanager, nullcontext
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
+from memory_remains._icu import character_category, normalize_nfc, normalize_nfd
 from memory_remains.cancellation import CancellationSignal
 from memory_remains.tools.deadline import MemorySearchDeadlineControl
 from memory_remains.config import DEFAULT_MEMORY_WATCH_DEBOUNCE_MS, MemoryConfig
@@ -71,8 +71,8 @@ from memory_remains.index.keyword_search import (
     keyword_hit_sort_key,
     limit_keyword_search_hits,
     merge_keyword_search_hits,
-    normalized_literal_contains,
     prepare_exact_path_matcher,
+    prepare_literal_contains,
     prepare_query_matchers,
     score_fallback_keyword_result,
 )
@@ -1282,7 +1282,7 @@ class SQLiteMemoryStore:
                     assert_owner(db)
                     upsert_memory_embedding_cache(
                         db, enabled=self.embedding_cache_enabled, provider=provider, provider_key=provider_key,
-                        max_entries=EMBEDDING_CACHE_MAX_ENTRIES,
+                        max_entries=EMBEDDING_CACHE_MAX_ENTRIES, provider_identities=identities,
                         entries=[{"hash": chunk_refs[item["index"]]["hash"], "embedding": value}
                                  for item, value in zip(batch, generated, strict=True)],
                     )
@@ -2226,11 +2226,12 @@ class SQLiteMemoryStore:
             lambda value: match_exact_path(value) if isinstance(value, str) else 0,
             deterministic=True,
         )
-        db.create_function("memory_normalized_contains", 2, _normalized_contains, deterministic=True)
+        plans = _path_plans(query)
+        contains = prepare_literal_contains([term for _, terms, _ in plans for term in terms])
+        db.create_function("memory_normalized_contains", 2, contains, deterministic=True)
         explicit_headroom = exact_path_limit is not None
         exact_limit = max(0, math.floor(limit if exact_path_limit is None else exact_path_limit))
         patterns = build_exact_path_candidate_patterns(exact_path_query)
-        plans = _path_plans(query)
         match_query, initial_terms, _ = plans[0] if plans else (None, [], query)
         path_filter = source_filter.and_sql.replace("c.", "paths_fts.")
         bounded_snippet = type(snippet_max_chars) is int and 0 < snippet_max_chars <= 2**53 - 1
@@ -2397,7 +2398,9 @@ def _path_tokens(value: str) -> list[str]:
     tokens: list[str] = []
     current: list[str] = []
     for character in value:
-        if character == "_" or unicodedata.category(character)[0] in {"L", "M", "N"}:
+        # ICU categories 1..11 cover letters, marks and numbers. A newer
+        # letter must reach the literal predicate even on older Python builds.
+        if character == "_" or 1 <= character_category(character) <= 11:
             current.append(character)
         elif current:
             tokens.append("".join(current))
@@ -2405,10 +2408,6 @@ def _path_tokens(value: str) -> list[str]:
     if current:
         tokens.append("".join(current))
     return tokens
-
-
-def _normalized_contains(value: object, term: object) -> int:
-    return normalized_literal_contains(value, term)
 
 
 def _path_plans(query: str) -> list[tuple[str | None, list[str], str]]:
@@ -2421,9 +2420,7 @@ def _path_plans(query: str) -> list[tuple[str | None, list[str], str]]:
     first_match = build_fts_query(query)
     plans: list[tuple[str | None, list[str], str]] = [(first_match, [], query)]
     seen = {json.dumps([plans[0][0], []])}
-    for form in dict.fromkeys(
-        (unicodedata.normalize("NFC", query), unicodedata.normalize("NFD", query))
-    ):
+    for form in dict.fromkeys((normalize_nfc(query), normalize_nfd(query))):
         tokens = [token for token in _path_tokens(form) if js_trim(token)]
         substring_terms = [token for token in tokens if not token.isascii()]
         if not substring_terms:
