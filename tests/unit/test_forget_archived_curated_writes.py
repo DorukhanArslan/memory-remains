@@ -88,12 +88,12 @@ def test_selected_live_and_archived_writes_match_without_an_observer(tmp_path, s
 
 def test_registered_owner_wins_over_archive_basename_and_frames_are_one_transcript(tmp_path):
     path = tmp_path / f"renamed.jsonl.deleted.{STAMP}.zst"
-    body = ARCHIVED.replace(b"archive.md", "café.md".encode())
-    split = body.index("é".encode()) + 1
+    body = ARCHIVED.replace(b"archive.md", "caf\u00e9.md".encode())
+    split = body.index("\u00e9".encode()) + 1
     original = _compress(body[:split]) + _compress(body[split:] + ARCHIVED)
     path.write_bytes(original)
     _exercise(tmp_path, [_entry(path)], [
-        ("memory/archive.md", OBSERVED + 1), ("memory/café.md", OBSERVED + 1),
+        ("memory/archive.md", OBSERVED + 1), ("memory/caf\u00e9.md", OBSERVED + 1),
     ])
     assert path.read_bytes() == original
 
