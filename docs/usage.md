@@ -80,9 +80,26 @@ update = curator.upsert_user_directive(
 )
 ```
 
-The curator keeps both entries and their dates in the root `USER.md`. The old entry is marked superseded. Automatic workspace prompts and refreshed search indexes omit superseded bullets and their status comments. They also omit status comments above current directives. Citations keep the original line numbers. Explicit reads through `memory.get("USER.md")` still include the stored history.
+By default the curator keeps both entries and their dates in the root `USER.md`. The old entry is marked superseded. Automatic workspace prompts and refreshed search indexes omit superseded bullets and their status comments. They also omit status comments above current directives. Citations keep the original line numbers. Explicit reads through `memory.get("USER.md")` still include the stored history.
 
-The SDK recognizes a dated status comment above a top-level `- ` bullet. Plain bullets, examples in code blocks and unrelated text remain visible. Repeating an existing plain bullet leaves the file unchanged. Edit plain bullets or directives with continuation lines directly. The curator refuses ambiguous replacements.
+The SDK recognizes a dated status comment above a top-level `- ` bullet. Plain bullets, examples in code blocks and unrelated text remain visible. Repeating an existing plain bullet leaves the file unchanged. In the default `history` mode, edit plain bullets directly.
+
+### Store only the current preference
+
+Select `current` when the host can discard the previous wording of a preference. Pass the policy on each call to `memory.curator` or use `HostKit(memory, curation_policy=policy)` for model tools. Tool arguments cannot select this policy.
+
+```python
+from memory_remains.curation import CurationPolicy
+
+policy = CurationPolicy.for_layout(user_directive_mode="current")
+curator = memory.curator(policy=policy)
+curator.upsert_user_directive("Use metric units.")
+curator.upsert_user_directive("Use SI units.", supersede="Use metric units.")
+```
+
+The example leaves one plain `- Use SI units.` bullet. An explicit replacement updates a unique, single-line plain or active bullet in place and removes its associated active marker. It writes no date, archive or daily note. An existing file is never migrated in bulk. Previously superseded entries remain stored and filtered as before. If you switch back to `history`, the discarded wording cannot be recovered from this operation.
+
+Edit duplicates, indented or multiline entries, session citations and session-owned sections directly. The curator refuses ambiguous replacements.
 
 For a project-specific preference, include the same project keys in the replacement. The curator refuses edits that would change project visibility, match a malformed project annotation or move a project comment onto another entry. These annotations control inclusion in workspace prompts. The host remains responsible for authorizing direct searches and file reads.
 
