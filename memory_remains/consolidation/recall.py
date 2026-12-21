@@ -275,7 +275,18 @@ def record_short_term_recalls(
     query = js_trim(query)
     if not query:
         return 0
-    memory_results = [r for r in results if r.get("source", "memory") == "memory"]
+    # Capture the same hit for the tombstone check, lineage and publication.
+    # The host lookup and workspace guard can both let the caller resume.
+    memory_results = []
+    for result in results:
+        if result.get("source", "memory") != "memory":
+            continue
+        hit = dict(result)
+        for field in ("sessionOrigin", "provenance"):
+            nested = hit.get(field)
+            if isinstance(nested, Mapping):
+                hit[field] = dict(nested)
+        memory_results.append(hit)
     relevant = [r for r in memory_results if is_short_term_memory_path(str(r.get("path") or ""))]
     skipped_hits = (
         [r for r in memory_results if not is_short_term_memory_path(str(r.get("path") or ""))]

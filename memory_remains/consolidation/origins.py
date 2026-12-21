@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import os
 import re
 import sqlite3
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack, closing, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock, get_ident
 from typing import Literal, Protocol
+from weakref import finalize
 
 from memory_remains._file_lock import exclusive_file_lock
 from memory_remains.bootstrap._js import js_trim
 from memory_remains.consolidation.markers import PROMOTION_MARKER_PREFIXES, extract_promotion_markers
 from memory_remains.runtime_identity import RuntimeIdentity
+
+_LOG = logging.getLogger(__name__)
 
 OriginClass = Literal["owner", "agent", "untrusted", "system"]
 
@@ -49,6 +57,7 @@ _INDEX_STATE_SCHEMA = """CREATE TABLE IF NOT EXISTS memory_index_state (
 
 # Four bindings per row stay below SQLite's historical 999-variable default.
 TOMBSTONE_INSERT_BATCH_SIZE = 128
+_ORIGIN_WAL_CHECKPOINT_LIMIT_BYTES = 1024 * 1024
 
 
 def normalize_ledger_agent_id(value: str) -> str:
@@ -73,14 +82,27 @@ class MemorySessionTombstone:
 def read_owned_session_tombstones(
     path: Path, agent_id: str, session_ids: Sequence[str],
 ) -> Iterator[MemorySessionTombstone]:
-    """Read markers by ledger identity, including case variants, in bounded batches."""
-    if not session_ids or not path.exists():
-        return
+    """Capture the database and requested IDs before returning the marker iterator."""
+    selected = tuple(dict.fromkeys(session_ids))
+    if not selected:
+        return iter(())
+    route = _OriginRoute(path.resolve())
+    route.checked_path()
+    if route.identity is None:
+        return iter(())
+    return _read_owned_session_tombstones(route, agent_id, selected)
+
+
+def _read_owned_session_tombstones(
+    route: _OriginRoute, agent_id: str, session_ids: tuple[str, ...],
+) -> Iterator[MemorySessionTombstone]:
+    path = route.checked_path()
     agent = normalize_ledger_agent_id(agent_id)
     # The host catalog has a table of the same name with a different schema.
     # Never create an origins table or copy markers into that catalog.
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
         db.execute("BEGIN")
+        route.checked_path()
         if db.execute(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones' COLLATE NOCASE"
         ).fetchone() is None:
@@ -92,8 +114,9 @@ def read_owned_session_tombstones(
         }
         if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
             return
-        for start in range(0, len(session_ids), 500):
-            batch = session_ids[start:start + 500]
+        size = min(500, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+        for start in range(0, len(session_ids), size):
+            batch = session_ids[start:start + size]
             marks = ",".join("?" * len(batch))
             for row in db.execute(
                 "SELECT session_id, agent_id, reason, created_at FROM memory_session_tombstones "
@@ -151,6 +174,95 @@ def _owner_predicate(
     return "memory_ledger_owner(agent_id) = ?", owner
 
 
+def _selection(
+    db: sqlite3.Connection,
+    column: Literal["session_id", "entry_key"],
+    selected: Sequence[str] | None,
+    params: list[object],
+) -> str:
+    """Filter both dimensions in one statement, including owner bindings in the budget."""
+    if selected is None:
+        return ""
+    if not selected:
+        return " AND 0"
+    available = db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER) - len(params)
+    if len(selected) <= min(500, available):
+        params.extend(selected)
+        return f" AND {column} IN ({','.join('?' * len(selected))})"
+    # Keep a single snapshot, stable SQL ordering and one atomic DELETE. A
+    # connection-local set also preserves embedded NULs on older SQLite builds.
+    function = f"memory_selected_{column}"
+    db.create_function(function, 1, frozenset(selected).__contains__, deterministic=True)
+    return f" AND {function}({column})"
+
+
+def _checkpoint_small_origin_wal(db: sqlite3.Connection) -> None:
+    # A pending rollback can keep a connection open and prevent SQLite's
+    # usual last-close checkpoint. Do not wait for locks or start a large
+    # checkpoint on behalf of a shared database.
+    if db.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+        return
+    path = db.execute("PRAGMA database_list").fetchone()[2]
+    try:
+        size = Path(path + "-wal").stat().st_size
+    except FileNotFoundError:
+        return
+    if not 0 < size <= _ORIGIN_WAL_CHECKPOINT_LIMIT_BYTES:
+        return
+    timeout = int(db.execute("PRAGMA busy_timeout").fetchone()[0])
+    db.execute("PRAGMA busy_timeout = 0")
+    try:
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    finally:
+        db.execute(f"PRAGMA busy_timeout = {timeout}")
+
+
+def _after_origin_commit(db: sqlite3.Connection) -> None:
+    try:
+        _checkpoint_small_origin_wal(db)
+    except (OSError, sqlite3.Error) as error:
+        # The transaction already succeeded. Avoid retrying a committed write
+        # or discarding the caller's rollback because maintenance failed.
+        _LOG.warning("The origin transaction committed but its WAL checkpoint failed (%s)", type(error).__name__)
+
+
+@dataclass
+class _OriginRoute:
+    """A host choice for one operation. Keep the first database observed at this path."""
+
+    path: Path
+    identity: os.stat_result | None = None
+
+    def checked_path(self) -> Path:
+        try:
+            current = self.path.stat()
+        except FileNotFoundError:
+            if self.identity is not None:
+                raise RuntimeError("Memory origin database changed during dispatch") from None
+        else:
+            if self.identity is None:
+                self.identity = current
+            elif not os.path.samestat(self.identity, current):
+                raise RuntimeError("Memory origin database changed during dispatch")
+        return self.path
+
+
+def _execution_owner() -> tuple[int, int, int | None]:
+    # A copied context must not carry the caller's database into another
+    # thread, asyncio task or forked process (which can reuse the thread ID).
+    try:
+        task = asyncio.current_task()
+    except RuntimeError:
+        task = None
+    return os.getpid(), get_ident(), id(task) if task is not None else None
+
+
+@dataclass
+class _DispatchedOrigins:
+    owner: tuple[int, int, int | None]
+    routes: dict[str, _OriginRoute]
+
+
 class MemoryEntryOriginLedger:
     """The origins ledger of a set of agents; ``path_for_agent`` names each agent's database."""
 
@@ -162,18 +274,63 @@ class MemoryEntryOriginLedger:
     ) -> None:
         self._path_for_agent = path_for_agent
         self._indexed_promotion_keys = indexed_promotion_keys
+        self._routes: ContextVar[_DispatchedOrigins | None] = ContextVar("origin_routes", default=None)
 
     # -- connections --------------------------------------------------------------------
 
+    def _active_routes(self) -> dict[str, _OriginRoute]:
+        current = self._routes.get()
+        return current.routes if current is not None and current.owner == _execution_owner() else {}
+
     def database_path(self, agent_id: str) -> Path:
+        active = self._active_routes()
+        if agent_id in active:
+            return active[agent_id].checked_path()
         return Path(self._path_for_agent(agent_id))
+
+    @contextmanager
+    def _dispatch(self, agent_ids: Iterable[str]) -> Iterator[None]:
+        """Select each host database once for a compound operation and its nested calls."""
+        agents = tuple(dict.fromkeys(agent_ids))
+        previous = self._active_routes()
+        if all(agent in previous for agent in agents):
+            yield
+            return
+        selected = previous.copy()
+        for agent in agents:
+            if agent not in selected:
+                route = _OriginRoute(self.database_path(agent).resolve())
+                route.checked_path()
+                selected[agent] = route
+        token = self._routes.set(_DispatchedOrigins(_execution_owner(), selected))
+        try:
+            yield
+        finally:
+            self._routes.reset(token)
+            # A context copied by a callback must not retain a completed operation.
+            selected.clear()
+
+    def _check_route(self, agent_id: str) -> None:
+        route = self._active_routes().get(agent_id)
+        if route is not None:
+            route.checked_path()
 
     def _open_write(self, agent_id: str) -> sqlite3.Connection:
         path = self.database_path(agent_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        db = sqlite3.connect(path, isolation_level=None, timeout=30)
-        db.execute(_SCHEMA)
-        return db
+        route = self._active_routes().get(agent_id)
+        if route is not None and route.identity is not None:
+            db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=30)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            db = sqlite3.connect(path, isolation_level=None, timeout=30)
+        try:
+            if route is not None:
+                route.checked_path()
+            db.execute(_SCHEMA)
+            return db
+        except BaseException:
+            db.close()
+            raise
 
     def _open_read(self, agent_id: str) -> sqlite3.Connection | None:
         path = self.database_path(agent_id)
@@ -202,6 +359,8 @@ class MemoryEntryOriginLedger:
         Forget includes case and whitespace variants in the selected ledger.
         Promotion and rollback keep the exact spelling of the original writer.
         """
+        session_ids = None if session_ids is None else tuple(session_ids)
+        entry_keys = None if entry_keys is None else tuple(entry_keys)
         if session_ids is not None and len(session_ids) == 0:
             return []
         if entry_keys is not None and len(entry_keys) == 0:
@@ -229,13 +388,8 @@ class MemoryEntryOriginLedger:
             f"FROM memory_entry_origins WHERE {predicate}"
         )
         params: list[object] = [owner]
-        # Binding counts are bounded the way upstream's callers bound them; chunk long lists.
-        if session_ids is not None:
-            sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
-            params.extend(session_ids)
-        if entry_keys is not None:
-            sql += f" AND entry_key IN ({','.join('?' * len(entry_keys))})"
-            params.extend(entry_keys)
+        sql += _selection(db, "session_id", session_ids, params)
+        sql += _selection(db, "entry_key", entry_keys, params)
         sql += " ORDER BY entry_key ASC, session_id ASC"
         return [_row_to_origin(row) for row in db.execute(sql, params)]
 
@@ -253,44 +407,60 @@ class MemoryEntryOriginLedger:
         ``entry_key`` re-keys every origin onto one entry (how a merged entry inherits its
         parents' sessions). An existing ``(entry_key, agent_id, session_id)`` row is kept.
         """
+        origins = tuple(origins)
         if not origins:
             return []
         with closing(self._open_write(agent_id)) as db:
             db.execute("BEGIN IMMEDIATE")
-            try:
-                added: list[MemoryEntryOrigin] = []
-                for origin in origins:
-                    if origin.agent_id != agent_id:
-                        raise ValueError("memory entry origin belongs to another agent")
-                    key = entry_key if entry_key is not None else origin.entry_key
-                    cursor = db.execute(
-                        "INSERT INTO memory_entry_origins "
-                        "(entry_key, agent_id, session_id, session_key, origin_class, observed_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (entry_key, agent_id, session_id) DO NOTHING",
-                        (
-                            key,
-                            origin.agent_id,
-                            origin.session_id,
-                            origin.session_key,
-                            origin.origin_class,
-                            origin.observed_at,
-                        ),
+            with db:
+                added = self._insert(db, agent_id, origins, entry_key)
+                self._check_route(agent_id)
+            _after_origin_commit(db)
+            return added
+
+    @staticmethod
+    def _insert(
+        db: sqlite3.Connection, agent_id: str, origins: Iterable[MemoryEntryOrigin], entry_key: str | None,
+    ) -> list[MemoryEntryOrigin]:
+        added: list[MemoryEntryOrigin] = []
+        claimed = False
+        for origin in origins:
+            claimed = True
+            if origin.agent_id != agent_id:
+                raise ValueError("memory entry origin belongs to another agent")
+            key = entry_key if entry_key is not None else origin.entry_key
+            cursor = db.execute(
+                "INSERT INTO memory_entry_origins "
+                "(entry_key, agent_id, session_id, session_key, origin_class, observed_at) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (entry_key, agent_id, session_id) DO NOTHING",
+                (
+                    key,
+                    origin.agent_id,
+                    origin.session_id,
+                    origin.session_key,
+                    origin.origin_class,
+                    origin.observed_at,
+                ),
+            )
+            if cursor.rowcount == 1:
+                added.append(
+                    MemoryEntryOrigin(
+                        key,
+                        origin.agent_id,
+                        origin.session_id,
+                        origin.session_key,
+                        origin.origin_class,
+                        origin.observed_at,
                     )
-                    if cursor.rowcount == 1:
-                        added.append(
-                            MemoryEntryOrigin(
-                                key,
-                                origin.agent_id,
-                                origin.session_id,
-                                origin.session_key,
-                                origin.origin_class,
-                                origin.observed_at,
-                            )
-                        )
-                db.execute("COMMIT")
-            except BaseException:
-                db.execute("ROLLBACK")
-                raise
+                )
+        if claimed and not added:
+            # A second publisher can adopt an existing reservation even when
+            # INSERT ... DO NOTHING changed no rows. Make this a real commit
+            # visible to the first publisher's data_version, without updating
+            # any origin, firing UPDATE triggers or changing the host version.
+            # The caller owns the writer transaction throughout both steps.
+            version = int(db.execute("PRAGMA user_version").fetchone()[0])
+            db.execute(f"PRAGMA user_version = {version}")
         return added
 
     def delete(
@@ -304,6 +474,15 @@ class MemoryEntryOriginLedger:
         """Remove selected rows. Forget alone requests the original owner's aliases."""
         if not entry_keys or (session_ids is not None and len(session_ids) == 0):
             return 0
+        entry_keys = tuple(entry_keys)
+        session_ids = None if session_ids is None else tuple(session_ids)
+        with self._dispatch([agent_id]):
+            return self._delete(agent_id, entry_keys, session_ids, include_owner_aliases)
+
+    def _delete(
+        self, agent_id: str, entry_keys: Sequence[str], session_ids: Sequence[str] | None,
+        include_owner_aliases: bool, *, recheck_index: bool = False, identity: RuntimeIdentity | None = None,
+    ) -> int:
         reader = self._open_read(agent_id)
         if reader is None:
             return 0
@@ -311,22 +490,26 @@ class MemoryEntryOriginLedger:
             if not self._table_exists(reader, "memory_entry_origins"):
                 return 0
             if not self._read(
-                reader, agent_id, session_ids, list(entry_keys), include_owner_aliases=include_owner_aliases,
+                reader, agent_id, session_ids, entry_keys, include_owner_aliases=include_owner_aliases,
             ):
                 return 0
+        # A missing or replaced file cannot inherit the preflight selection.
         with closing(self._open_write(agent_id)) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
+                self._check_route(agent_id)
+                if recheck_index:
+                    # An index publisher can commit after the read-only pruning
+                    # preflight. Read its markers on the deleting connection.
+                    retained = self._indexed_keys_in_database(db, identity)
+                    entry_keys = tuple(key for key in entry_keys if key not in retained)
                 predicate, owner = _owner_predicate(db, agent_id, aliases=include_owner_aliases)
-                sql = (
-                    f"DELETE FROM memory_entry_origins WHERE {predicate} "
-                    f"AND entry_key IN ({','.join('?' * len(entry_keys))})"
-                )
-                params: list[object] = [owner, *entry_keys]
-                if session_ids is not None:
-                    sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
-                    params.extend(session_ids)
+                sql = f"DELETE FROM memory_entry_origins WHERE {predicate}"
+                params: list[object] = [owner]
+                sql += _selection(db, "session_id", session_ids, params)
+                sql += _selection(db, "entry_key", entry_keys, params)
                 removed = db.execute(sql, params).rowcount
+                self._check_route(agent_id)
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
@@ -342,8 +525,9 @@ class MemoryEntryOriginLedger:
         A ledger may serve multiple workspaces. Lock each database only once, in path order,
         even when two agents share it or writers receive the same agents in reverse order.
         """
-        databases = {self.database_path(agent).resolve() for agent in agent_ids}
-        with ExitStack() as locks:
+        agents = tuple(dict.fromkeys(agent_ids))
+        with self._dispatch(agents), ExitStack() as locks:
+            databases = {self.database_path(agent) for agent in agents}
             for path in sorted(databases):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 guard = path.with_name(path.name + ".recall.guard")
@@ -355,6 +539,7 @@ class MemoryEntryOriginLedger:
         self, agent_id: str, session_ids: Sequence[str] | None = None
     ) -> list[MemorySessionTombstone]:
         """Read this ledger owner's markers, retaining their spelling and exact session IDs."""
+        session_ids = None if session_ids is None else tuple(session_ids)
         if session_ids is not None and len(session_ids) == 0:
             return []
         db = self._open_read(agent_id)
@@ -369,9 +554,7 @@ class MemoryEntryOriginLedger:
                 f"WHERE {predicate}"
             )
             params: list[object] = [owner]
-            if session_ids is not None:
-                sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
-                params.extend(session_ids)
+            sql += _selection(db, "session_id", session_ids, params)
             sql += " ORDER BY session_id ASC"
             return [MemorySessionTombstone(*row) for row in db.execute(sql, params)]
 
@@ -409,6 +592,7 @@ class MemoryEntryOriginLedger:
                         ).rowcount
                 if recorded > 0:
                     db.execute("UPDATE memory_index_state SET revision = revision + 1 WHERE id = 1")
+                self._check_route(agent_id)
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
@@ -450,8 +634,9 @@ class MemoryEntryOriginLedger:
                     return False
                 retry_owner = normalize_ledger_agent_id(agent_id)
                 advance = fence_existing
-                for start in range(0, len(unique), TOMBSTONE_INSERT_BATCH_SIZE):
-                    batch = unique[start : start + TOMBSTONE_INSERT_BATCH_SIZE]
+                size = min(TOMBSTONE_INSERT_BATCH_SIZE, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+                for start in range(0, len(unique), size):
+                    batch = unique[start : start + size]
                     marks = ",".join("?" * len(batch))
                     owners = dict(db.execute(
                         f"SELECT session_id, agent_id FROM memory_session_tombstones WHERE session_id IN ({marks})",
@@ -474,6 +659,7 @@ class MemoryEntryOriginLedger:
                         "INSERT INTO memory_index_state (id, revision) VALUES (1, 1) "
                         "ON CONFLICT(id) DO UPDATE SET revision = revision + 1"
                     )
+                self._check_route(agent_id)
                 db.execute("COMMIT")
             except BaseException:
                 if db.in_transaction:
@@ -527,18 +713,21 @@ class MemoryEntryOriginLedger:
         if db is None:
             return None
         with closing(db):
-            if not self._table_exists(db, "memory_index_chunks"):
-                return set()
-            keys: set[str] = set()
-            prefixes = PROMOTION_MARKER_PREFIXES if identity is None else (identity.promotion_marker_prefix,)
-            for (text,) in db.execute(
-                "SELECT text FROM memory_index_chunks WHERE source = 'memory' AND ("
-                + " OR ".join("text LIKE ?" for _ in prefixes)
-                + ")",
-                [f"%{prefix}%" for prefix in prefixes],
-            ):
-                keys.update(extract_promotion_markers(text, identity=identity))
-            return keys
+            return self._indexed_keys_in_database(db, identity)
+
+    def _indexed_keys_in_database(self, db: sqlite3.Connection, identity: RuntimeIdentity | None) -> set[str]:
+        if not self._table_exists(db, "memory_index_chunks"):
+            return set()
+        keys: set[str] = set()
+        prefixes = PROMOTION_MARKER_PREFIXES if identity is None else (identity.promotion_marker_prefix,)
+        for (text,) in db.execute(
+            "SELECT text FROM memory_index_chunks WHERE source = 'memory' AND ("
+            + " OR ".join("text LIKE ?" for _ in prefixes)
+            + ")",
+            [f"%{prefix}%" for prefix in prefixes],
+        ):
+            keys.update(extract_promotion_markers(text, identity=identity))
+        return keys
 
 
 class IndexRevisionFence:
@@ -633,24 +822,107 @@ def _conflict_message(expected: int | None, live: int | None) -> str:
     )
 
 
+class _OriginRollback:
+    """Keep each reserved SQLite connection available until the caller settles once."""
+
+    def __init__(self) -> None:
+        self.connections = ExitStack()
+        self.undo = ExitStack()
+        self._lock = Lock()
+        # Public callers may still discard the callback after publication.
+        self._release = finalize(self, self.connections.close)
+
+    def close(self) -> None:
+        """Keep the committed rows and release all handles."""
+        with self._lock:
+            self._release()
+
+    def __call__(self) -> None:
+        with self._lock:
+            if self._release.alive:
+                try:
+                    # Attempt every independent database even if one has changed.
+                    self.undo.close()
+                finally:
+                    self._release()
+
+
+@dataclass
+class _ReservedOrigins:
+    ledger: MemoryEntryOriginLedger
+    agents: list[str]
+    identity: os.stat_result
+    db: sqlite3.Connection
+    version: int
+    batches: list[list[MemoryEntryOrigin]]
+
+    def check(self) -> None:
+        try:
+            current = (self.ledger.database_path(agent).stat() for agent in self.agents)
+            same = all(
+                os.path.samestat(self.identity, item) and item.st_nlink == self.identity.st_nlink
+                for item in current
+            )
+        except FileNotFoundError:
+            same = False
+        # data_version is meaningful only on the same open connection. A
+        # delete and reinsert can reproduce even the rowid and every value.
+        if not same or self.db.execute("PRAGMA data_version").fetchone()[0] != self.version:
+            raise RuntimeError("Memory origin database changed during reservation")
+
+    def rollback(self) -> None:
+        with self.ledger._dispatch(self.agents):
+            for rows in reversed(self.batches):
+                self.check()
+                with self.db:
+                    self.db.execute("BEGIN IMMEDIATE")
+                    self.check()
+                    removed = self.db.executemany(
+                        "DELETE FROM memory_entry_origins WHERE entry_key = ? AND agent_id = ? "
+                        "AND session_id = ? AND session_key IS ? AND origin_class = ? AND observed_at = ?",
+                        ((r.entry_key, r.agent_id, r.session_id, r.session_key, r.origin_class, r.observed_at)
+                         for r in rows),
+                    ).rowcount
+                    if removed != len(rows):
+                        raise RuntimeError("Memory origin rows changed during reservation")
+                    self.check()
+
+
+def _check_hardlink_journal(path: Path) -> None:
+    # Different names for one inode can give SQLite independent WAL files.
+    # Probe only the journal mode. A read-only, no-lock probe cannot attach a
+    # WAL and fails closed before a second set of sidecars can be created.
+    # Do not open the file with ordinary Python I/O. Closing that descriptor
+    # can release SQLite locks held elsewhere in this process.
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&nolock=1", uri=True)) as probe:
+            mode = probe.execute("PRAGMA journal_mode").fetchone()[0]
+    except sqlite3.OperationalError as error:
+        raise RuntimeError("Cannot verify a hardlinked memory origin database outside WAL mode") from error
+    if mode == "wal":
+        raise RuntimeError("Cannot reserve a hardlinked memory origin database in WAL mode")
+
+
 def reserve_memory_entry_origins(
     ledger: MemoryEntryOriginLedger,
     *,
     agent_ids: Iterable[str],
     previous_memory: str,
     operations: Sequence[ConsolidationOriginOperation],
-) -> Callable[[], None]:
+) -> _OriginRollback:
     """``reserveMemoryEntryOrigins``: give each candidate the sessions of its parents; return the rollback.
 
     The parents of an operation are its candidate key and the key of the marker line above each of
     its prior entries in ``previous_memory``. Agents are visited in sorted order. A failure rolls
     back what was reserved and re-raises; the returned callback rolls back a successful reserve
-    (newest first), removing only the rows this call added.
+    (newest first), removing only the rows this call added. Call its close() method after
+    publication to release the connections without undoing the reservation.
     """
     previous_lines = previous_memory.replace("\r\n", "\n").split("\n")
     operation_parents = []
     for operation in operations:
-        parent_keys = {operation.candidate_key}
+        candidate_key = operation.candidate_key
+        parent_keys = {candidate_key}
         for entry in operation.prior_entries:
             entry_index = next(
                 (index for index, line in enumerate(previous_lines) if js_trim(line) == entry), -1
@@ -661,30 +933,62 @@ def reserve_memory_entry_origins(
             parent_key = js_trim(match.group(1)) if match else ""
             if parent_key:
                 parent_keys.add(parent_key)
-        operation_parents.append((operation, parent_keys))
+        operation_parents.append((candidate_key, parent_keys))
     affected_keys = list(dict.fromkeys(key for _op, keys in operation_parents for key in keys))
-    reservations: list[tuple[str, list[str], list[str]]] = []
-
-    def rollback() -> None:
-        for agent_id, entry_keys, session_ids in reversed(reservations):
-            ledger.delete(agent_id, entry_keys, session_ids)
-
-    try:
-        for agent_id in sorted(set(agent_ids)):
-            origins = ledger.list(agent_id, entry_keys=affected_keys)
-            for operation, parent_keys in operation_parents:
-                added = ledger.record(
-                    agent_id,
-                    [origin for origin in origins if origin.entry_key in parent_keys],
-                    entry_key=operation.candidate_key,
-                )
-                if added:
-                    reservations.append(
-                        (agent_id, [operation.candidate_key], [origin.session_id for origin in added])
-                    )
-    except BaseException:
-        rollback()
-        raise
+    rollback = _OriginRollback()
+    if not affected_keys:
+        return rollback
+    # Hardlinks as well as symlinks share a transaction and version.
+    owners: dict[tuple[int, int], tuple[Path, os.stat_result, list[str]]] = {}
+    agents_to_reserve = sorted(set(agent_ids))
+    with ledger._dispatch(agents_to_reserve):
+        for agent in agents_to_reserve:
+            path = ledger.database_path(agent)
+            try:
+                identity = path.stat()
+            except FileNotFoundError:
+                continue
+            file_id = (identity.st_dev, identity.st_ino)
+            _, _, group = owners.setdefault(file_id, (path, identity, []))
+            group.append(agent)
+        try:
+            for path, identity, agents in owners.values():
+                if identity.st_nlink > 1:
+                    _check_hardlink_journal(path)
+                db = rollback.connections.enter_context(closing(sqlite3.connect(
+                    path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=30,
+                    check_same_thread=False,
+                )))
+                if not ledger._table_exists(db, "memory_entry_origins"):
+                    continue
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    journal = db.execute("PRAGMA journal_mode").fetchone()[0]
+                    if identity.st_nlink > 1 and journal == "wal":
+                        raise RuntimeError("Cannot reserve a hardlinked memory origin database in WAL mode")
+                    version = db.execute("PRAGMA data_version").fetchone()[0]
+                    reserved = _ReservedOrigins(ledger, agents, identity, db, version, [])
+                    reserved.check()
+                    claimed = False
+                    for agent in agents:
+                        originals = ledger._read(db, agent, None, affected_keys)
+                        claimed = claimed or bool(originals)
+                        for candidate_key, parent_keys in operation_parents:
+                            added = ledger._insert(
+                                db, agent, (row for row in originals if row.entry_key in parent_keys),
+                                candidate_key,
+                            )
+                            if added:
+                                reserved.batches.append(added)
+                    reserved.check()
+                if reserved.batches:
+                    rollback.undo.callback(reserved.rollback)
+                    reserved.check()
+                if claimed and journal == "wal":
+                    _after_origin_commit(db)
+        except BaseException:
+            rollback()
+            raise
     return rollback
 
 
@@ -705,20 +1009,25 @@ def prune_memory_entry_origins(
     """
     from memory_remains.consolidation.artifacts import DREAMS_FILENAMES, read_dreams_file
 
+    agents = tuple(dict.fromkeys(agent_ids))
     keys = [key for key in dict.fromkeys(entry_keys) if key not in retained_entry_keys]
     if not keys:
         return
     diary_keys: set[str] = set()
     for name in DREAMS_FILENAMES:
         diary_keys.update(extract_promotion_markers(read_dreams_file(Path(workspace_dir) / name), identity=identity))
-    for agent_id in dict.fromkeys(agent_ids):
-        indexed = (ledger.indexed_promotion_keys(agent_id) if identity is None
-                   else ledger.indexed_promotion_keys(agent_id, identity=identity))
-        ledger.delete(
-            agent_id,
-            [
-                key
-                for key in keys
-                if key not in diary_keys and not (indexed is not None and key in indexed)
-            ],
-        )
+    for agent_id in agents:
+        with ledger._dispatch([agent_id]):
+            indexed = (ledger.indexed_promotion_keys(agent_id) if identity is None
+                       else ledger.indexed_promotion_keys(agent_id, identity=identity))
+            selected = [key for key in keys if key not in diary_keys and (indexed is None or key not in indexed)]
+            if not selected:
+                continue
+            if ledger._indexed_promotion_keys is not None:
+                # The host owns its external snapshot and may use a different index.
+                ledger.delete(agent_id, selected)
+            else:
+                ledger._delete(
+                    agent_id, selected, session_ids=None, include_owner_aliases=False,
+                    recheck_index=True, identity=identity,
+                )
