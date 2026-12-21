@@ -1,0 +1,458 @@
+{
+  "sdkCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+  "acceptedPinCommit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+  "initialRun": "2026-12-19T221718Z-d51d9a60-ba32dcf0",
+  "rawHash": "92c67fb0542a0b15eba75a4bdb70c9e8be1c15718f94902622be901ba850672f",
+  "cases": [
+    {
+      "id": "artifact-path/newline",
+      "scope": "Raw",
+      "reason": "Exact leaf matching rejects a trailing LF after USER.md. The previous end anchor accepted a different filename.",
+      "fix": "94524c095164d55cac2b7e9c6d05fc106e440b88",
+      "test": "tests/unit/test_profile_artifact_paths.py::test_profile_artifact_requires_the_exact_leaf",
+      "previousHash": "71a78285dbb67d3a3fd4464bf2afd85ec0a8ee287a683bee48cb90182c8dec4b",
+      "matchHash": "e1c9297ca7d8876667e9b36e81a3aad1b08372629f11dae9a679d24d86960dd2"
+    },
+    {
+      "id": "claim/bom",
+      "scope": "Raw",
+      "reason": "ECMAScript whitespace folding trims outer U+FEFF and collapses the inner separator. The claim is 6a9bff251881.",
+      "fix": "44f538adc5adc550ca96aa40ef61367b8751c67f",
+      "test": "tests/parity/test_recall_whitespace.py::test_record_and_reopen",
+      "previousHash": "53f92e15fad24e0c575c804bdca3bdcfa195f03c2ede055df8d659601090097a",
+      "matchHash": "3efe046403738ada083a8bd482461539ee7715ba8ef49eb76be102fda1468b8c"
+    },
+    {
+      "id": "claim/next-line",
+      "scope": "Raw",
+      "reason": "Preserving U+0085 inside the claim keeps the original text and yields 00ca7e0e4fba.",
+      "fix": "44f538adc5adc550ca96aa40ef61367b8751c67f",
+      "test": "tests/parity/test_recall_whitespace.py::test_record_and_reopen",
+      "previousHash": "707a5d73bad680e43142f37639f5560107422fc44dbf9bb8fd4791006e81903b",
+      "matchHash": "23924074ae620a8d4fef2e61a5174dd8ef25969eb0eca207374ad60da6a29810"
+    },
+    {
+      "id": "contamination/bom-turn-strict",
+      "scope": "Raw",
+      "reason": "Removing the leading U+FEFF exposes the User label, so strict transcript filtering flags the snippet.",
+      "fix": "44f538adc5adc550ca96aa40ef61367b8751c67f",
+      "test": "tests/parity/test_recall_whitespace.py::test_record_and_reopen",
+      "previousHash": "b7fbb0ee8827b76805fc792e42ba89d6d5b1b12f0c0fd860fd2093d3c4a4dbd1",
+      "matchHash": "017e8b191d7fed570df27416d682995fa6687a7086d7155a7cfa4baed330e334"
+    },
+    {
+      "id": "corpus-path/backup",
+      "scope": "Raw",
+      "reason": "Matching the complete dated corpus path excludes the .txt.bak copy from session evidence.",
+      "fix": "32b22f3f2bfeb31f9617e8575272aacacbe9dddc",
+      "test": "tests/parity/test_dreaming_evidence.py::test_only_complete_dated_paths_admit_recalls_and_only_corpus_files_admit_turns",
+      "previousHash": "1062efda84aa85c74eb4b753aaee10c7f693ee0347e281dbae446b203f68ce62",
+      "matchHash": "8631b51361d49c6efbad2a55c1ff73cd122368ede43ccda89461b5f71440cdc8"
+    },
+    {
+      "id": "dream-dedupe/boundary",
+      "scope": "Raw",
+      "reason": "At the inclusive 0.5 threshold, the group retains both source keys and only the leading entry’s score and query hashes.",
+      "fix": "32b22f3f2bfeb31f9617e8575272aacacbe9dddc",
+      "test": "tests/parity/test_dreaming_evidence.py::test_duplicates_are_path_local_and_include_the_threshold",
+      "previousHash": "efe38d030bef4c340444fc054066fe5b9e168b18e6c88860aab88391ce392e61",
+      "matchHash": "51e52984843eb4c000db552b7d24f46df0ee0aec358d8df0b8757e55cb34bea3"
+    },
+    {
+      "id": "dream-dedupe/duplicate",
+      "scope": "Raw",
+      "reason": "The punctuation variant merges at 0.9. The leading entry keeps maxScore 0.4 and its query hashes while both source keys survive.",
+      "fix": "32b22f3f2bfeb31f9617e8575272aacacbe9dddc",
+      "test": "tests/parity/test_dreaming_evidence.py::test_duplicates_share_evidence_without_overwriting_leader_metadata",
+      "previousHash": "418d3e843f906058b50a43ae0d70c2cb1c1f922027c0f79a935d03699b75c665",
+      "matchHash": "9e7bca95495719c7292685036409d3dc9847d9bb6513b728fb51ee370dbcee7c"
+    },
+    {
+      "id": "dream-policy/custom-memory",
+      "scope": "Declared fields",
+      "reason": "The selected custom-memory slot disables Dreaming despite the enabled memory-core entry. All nine declared policy fields agree.",
+      "fix": "c0bad821847c24d50b34b000de3e6cb340f8b440",
+      "test": "tests/unit/test_dreaming_plugin_ownership.py::test_resolve_policy_and_reconcile_the_same_owner",
+      "previousHash": "731809c94c664ddef8fb1dc71584add8904c63c4124788d30d7d62de8e333cac",
+      "matchHash": "76730b6fd0f2193e8284edd1474883df59cf383d988ea7b388f141c9b7d0276d"
+    },
+    {
+      "id": "embedding-order/booleans",
+      "scope": "Caller label",
+      "reason": "Boolean indices now fail at position 0 with the expected integer range and error code.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "fcfb33d39e054b03e955bcabfa72b405c581a734994caf90bb4f312d54ec4dee",
+      "matchHash": "624759685a47bc92d1402acf11287a4d27322f1aa6065e49eb77f2ee225ffc7a"
+    },
+    {
+      "id": "embedding-order/duplicate",
+      "scope": "Caller label",
+      "reason": "The second use of index 0 is rejected as a duplicate at position 1.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "75dc0f989ababb3f842f925aa72dfe58df1bd0f941a043f78a1f4ce3866abf77",
+      "matchHash": "b563e9430746a0072b1ebb79091fe8729b8ef92051492f17554bfae70cea34cd"
+    },
+    {
+      "id": "embedding-order/empty-vector",
+      "scope": "Caller label",
+      "reason": "An empty second vector reports its position and the specific empty embedding error.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "955dd399283bd4b00f323d5ed0bc9626088b700c19d95ae61be36e96d2eb14a9",
+      "matchHash": "c190c0ebde4bf26a89a2bf6c3bb240751ae540b6a3c905779e3b03371b18d387"
+    },
+    {
+      "id": "embedding-order/mixed",
+      "scope": "Caller label",
+      "reason": "The error identifies the missing index at position 1 in a mixed indexed and positional response.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "abed0505029a5bc4f0fc715ba3e1916e9312f1a4b5d935941a24880dcf2a86d7",
+      "matchHash": "cbffd241991c6d4e14db87fea7610099b29dc68a4943da04416bb2bd652c9ee7"
+    },
+    {
+      "id": "embedding-order/negative",
+      "scope": "Caller label",
+      "reason": "Index -1 at position 0 now reports the valid range for a two-vector response.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "d9c2863afb516e8db3525353ae1ac60e104c9397b56dfcf8f586f754efc677ee",
+      "matchHash": "b6991ac9cdcdce7e3dedf18d76c386dbc421cb024a0cdcf50c6dbcbf9f0b7c85"
+    },
+    {
+      "id": "embedding-order/one-based",
+      "scope": "Caller label",
+      "reason": "Indices 1 and 2 fail at position 1 because index 2 exceeds the valid range.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "d2e2fcb54f8594260a11306a42a55f5ecfe6665066a51d42ee6d828b7681c0ef",
+      "matchHash": "f793a10dc9d4ffaa78adb8cd862ad6196d0a0ce952ee3e373f5514acb78ad282"
+    },
+    {
+      "id": "embedding-order/positional",
+      "scope": "Raw",
+      "reason": "Two vectors without indices retain input order and no longer raise a missing-key error.",
+      "fix": "55b76e8ee16aa2c55443b7484061fb801a52e99d",
+      "test": "tests/unit/test_embedding_response_order.py::test_restore_complete_permutation_or_preserve_positional_response",
+      "previousHash": "ae41c6e67540e9f30afdbdb51da47053833f439b005cdcc9a74625b4916d0b70",
+      "matchHash": "215a0fb34d2d35181a7783906a9c3b071fb4cfee388a11b26cb8b6389f5dc31d"
+    },
+    {
+      "id": "embedding-order/range",
+      "scope": "Caller label",
+      "reason": "Index 9 at position 1 now produces the exact integer-range diagnostic.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "825427a9b3070fe357eaaf5b0e63c4fdcecb9ea1adc36133df50aac376ebcc3c",
+      "matchHash": "fa8798a2f555a26fd0335e55c87d2f58487320430925b3e2880616010b1ee6a8"
+    },
+    {
+      "id": "embedding-order/short",
+      "scope": "Caller label",
+      "reason": "The count diagnostic reports two expected vectors and one received.",
+      "fix": "5d09ff6989ac4aeed74d9c9107b71f38bc25d664",
+      "test": "tests/unit/test_embedding_diagnostics.py::test_rejected_batch_diagnostic",
+      "previousHash": "fa82a7a0f377c7290ad7fba195c5e971156c5ad38db71a5039f1ef4e0c581b77",
+      "matchHash": "8c25133bde9f18c46373353c4d4220947e42169d86ffc221676475a79774237c"
+    },
+    {
+      "id": "embedding-split/limit",
+      "scope": "Raw",
+      "reason": "An explicit cap of two yields requests of 5, 2, 2, 1 and successful slices of 2, 2, 1 in input order.",
+      "fix": "55b76e8ee16aa2c55443b7484061fb801a52e99d",
+      "test": "tests/unit/test_embedding_batch_recovery.py::test_ordered_splits_only_accept_each_input_once",
+      "previousHash": "090403af7009284047732acfbe3837027c1413147b2bba15c12be9b229f6d035",
+      "matchHash": "41f8692e4b8108aedfccdce79e9483b60d03ce40bbd951ecf4bbf21a4a5df009"
+    },
+    {
+      "id": "embedding-split/tokens",
+      "scope": "Raw",
+      "reason": "The aggregate token error triggers requests of 5, 3, 2, 1, 2 and returns each item once in order.",
+      "fix": "55b76e8ee16aa2c55443b7484061fb801a52e99d",
+      "test": "tests/unit/test_embedding_batch_recovery.py::test_ordered_splits_only_accept_each_input_once",
+      "previousHash": "086dd577e5ff42454b93844c3ce64f136c43515204b5d63e0943638c0af1e1b6",
+      "matchHash": "130a91e36dfcc2576a958c59da696bb6bdbe65db546a308d1c5af4f07b9e3b02"
+    },
+    {
+      "id": "keywords/bom",
+      "scope": "Raw",
+      "reason": "Treating U+FEFF as ECMAScript whitespace separates review and draft into two keywords.",
+      "fix": "b87c92777ead3ac4aa8d7c136931ad191d6a897e",
+      "test": "tests/integration/test_mixed_script_fallback.py::test_ecmascript_whitespace_controls_whether_kana_changes_the_previous_run",
+      "previousHash": "dc7406654aa95984604eb322d2cbad421d2e5c43622b694a887b0390e1813dd0",
+      "matchHash": "836c22ac0d228025f0107f4b738041caf5eac23ba6af3e745fa4f01efb0f3589"
+    },
+    {
+      "id": "keywords/mixed-script",
+      "scope": "Raw",
+      "reason": "The embedded API token survives in lowercase and separates two Han runs, preventing a fabricated cross-run pair.",
+      "fix": "b87c92777ead3ac4aa8d7c136931ad191d6a897e",
+      "test": "tests/integration/test_mixed_script_fallback.py::test_no_pair_across_an_intervening_script_or_discarded_token",
+      "previousHash": "18f483dd965e1c70d1883a36671f16ad915f19ce4ef25020e8aac8a0a9673a20",
+      "matchHash": "71b63497e90dd41d93e2cfff56370d53bc3ad70b2be78a130396dc5269cdeee9"
+    },
+    {
+      "id": "keywords/next-line",
+      "scope": "Raw",
+      "reason": "ECMAScript whitespace excludes U+0085. The two words stay in one token with that character intact.",
+      "fix": "b87c92777ead3ac4aa8d7c136931ad191d6a897e",
+      "test": "tests/integration/test_mixed_script_fallback.py::test_ecmascript_whitespace_controls_whether_kana_changes_the_previous_run",
+      "previousHash": "b36b6237687286db4ad281d92a02db0300ad229616f84a26335f086fecbb8fa4",
+      "matchHash": "851b08e52e1c23407f54ec758655bb9edb23fa83f475a19328d892151a6acd93"
+    },
+    {
+      "id": "promotion-text/bom",
+      "scope": "Raw",
+      "reason": "Trimming boundary U+FEFF before removing the list marker yields the promoted text note.",
+      "fix": "44f538adc5adc550ca96aa40ef61367b8751c67f",
+      "test": "tests/parity/test_recall_whitespace.py::test_promotion_rehydrates_one_source_line",
+      "previousHash": "b87967973784f72466f8fddca9d2db456622b7a522e6cf43a0910bc4eeec23c5",
+      "matchHash": "acd70ec6adc37825c1d80ba3740f2ecbce0a3edc4dac2cf06057edf172061e3a"
+    },
+    {
+      "id": "recall-path/backup",
+      "scope": "Raw",
+      "reason": "The recall eligibility check rejects the .txt.bak suffix on a dated corpus entry.",
+      "fix": "32b22f3f2bfeb31f9617e8575272aacacbe9dddc",
+      "test": "tests/parity/test_dreaming_evidence.py::test_only_complete_dated_paths_admit_recalls_and_only_corpus_files_admit_turns",
+      "previousHash": "763d41e4aeaec6a2cf1067e88e50f0d83300c0891b8fcc98a9bd7c03bcd65c29",
+      "matchHash": "1753c5b1ee33bdf25fc22b80a43b938746e938b7608fa67d9b08e637a74991a9"
+    },
+    {
+      "id": "recall-path/nested",
+      "scope": "Raw",
+      "reason": "The dated note must end at the Markdown filename. An additional /other.md component fails eligibility.",
+      "fix": "32b22f3f2bfeb31f9617e8575272aacacbe9dddc",
+      "test": "tests/parity/test_dreaming_evidence.py::test_only_complete_dated_paths_admit_recalls_and_only_corpus_files_admit_turns",
+      "previousHash": "4d7826fdd1e631c37a05fd8309a239377873ad6be60edbeffbf2c9306f9595d8",
+      "matchHash": "057d972be3d98c7b81ca52f8c544a55594490dc8021e46620da9c7d73f01a2ed"
+    },
+    {
+      "id": "recall-prompt/all-auto",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search, exact file reads and bounded session lookup are offered together. Automatic citations remain conditional.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+memory_get+sessions_search+sessions_history-auto]",
+      "previousHash": "11150bea7c7eef132faafee75a6b7ce4a45a15e0a45b818e61ec40469e926707",
+      "matchHash": "640491d9a1a226207b76399eeeaaa215289f26db49dbeb4c821387af523dbbb0"
+    },
+    {
+      "id": "recall-prompt/all-off",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search, exact file reads and bounded session lookup are offered together. Disabled citations retain the disclosure restriction.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+memory_get+sessions_search+sessions_history-off]",
+      "previousHash": "acea7ed91cf1767929d0ac0c515dedbcbd9130e1bd884c8ea80658b7178ea9cd",
+      "matchHash": "02d2fa0004d1f4c7a428767c1a2f6979216a67ddadadd455c14f8eaea26e09d8"
+    },
+    {
+      "id": "recall-prompt/all-on",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search, exact file reads and bounded session lookup are offered together. Enabled citations retain the source hint.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+memory_get+sessions_search+sessions_history-on]",
+      "previousHash": "0deb911a61cbe0ed024b37683814965f23622df5ff49ec65e71ef6bfe893ce18",
+      "matchHash": "dcd7776d025b78783dfe171c52574b838c8ceeca75e2b5728da3b8163112d0e7"
+    },
+    {
+      "id": "recall-prompt/both-auto",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search uses configured sources and limits exact file reads to the needed lines. Automatic citations remain conditional.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+memory_get-auto]",
+      "previousHash": "60d39843319ce5a329a9b1629aa5198a40aad3cebc6535d05450ae629a5d3554",
+      "matchHash": "f3719071b91fda94e2605164470b5a123fedfe695c9e4ebb2be4db354016f321"
+    },
+    {
+      "id": "recall-prompt/both-off",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search uses configured sources and limits exact file reads to the needed lines. Disabled citations retain the disclosure restriction.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+memory_get-off]",
+      "previousHash": "0dadd6e9761c50f39ab7e06c40f795a0c7589eade5207fab38b644ce58ba19de",
+      "matchHash": "720752244e2f0bd5f1695d6b814c9f3341110140581654d27e0568abdc2d9810"
+    },
+    {
+      "id": "recall-prompt/both-on",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search uses configured sources and limits exact file reads to the needed lines. Enabled citations retain the source hint.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+memory_get-on]",
+      "previousHash": "1b303a1312a61037b8891484c806c848c5f4650fd56d1ead26923abdc0f82f45",
+      "matchHash": "55f04764605ed66dd2ca0b65f54480bd40c6a63350c921a6e086734085b0ae2e"
+    },
+    {
+      "id": "recall-prompt/get-auto",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Exact reads require missing context and a specific file, with no search or session instructions. Automatic citations remain conditional.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_get-auto]",
+      "previousHash": "95493e7b2f7fca52fe5203ad2bec7a6e9920242471bf7a0120fb77ca482d5303",
+      "matchHash": "957b90deaf352fbb2ec9ede590ba4785a5f015670837db16fe29939c76066519"
+    },
+    {
+      "id": "recall-prompt/get-off",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Exact reads require missing context and a specific file, with no search or session instructions. Disabled citations retain the disclosure restriction.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_get-off]",
+      "previousHash": "4cae8290619bdac5b06e9305907b8e69a92094597768263cd52ae9809e4443b0",
+      "matchHash": "59ed5c5905290ae8731af31d39b578ab72ec24010dec8362cb1521e16cfd90b6"
+    },
+    {
+      "id": "recall-prompt/get-on",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Exact reads require missing context and a specific file, with no search or session instructions. Enabled citations retain the source hint.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_get-on]",
+      "previousHash": "918d346c18f5e68fad9e987004a63b18436178d465f4c092efae055dee3f3d04",
+      "matchHash": "77e69c82957ab629932bf35c604099a58378f55d255a31f595e75801068b039e"
+    },
+    {
+      "id": "recall-prompt/history-auto",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search permits bounded session-history pagination with a known key or transcript ID. Automatic citations remain conditional.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+sessions_history-auto]",
+      "previousHash": "899ffda57a434ddf68dc13412452a777f99ca29f62330c4203c5395872735c99",
+      "matchHash": "4c6f1b47f3fcd2df99697e5a2d360564312e514bf15e4ec5c81cf0b008dd1fbf"
+    },
+    {
+      "id": "recall-prompt/history-off",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search permits bounded session-history pagination with a known key or transcript ID. Disabled citations retain the disclosure restriction.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+sessions_history-off]",
+      "previousHash": "1f745bf876715afaf3761ccddc867dd47f91f1a6e9d2ee80cabd74ff6cb565bf",
+      "matchHash": "c396941e314724d4a523e91cab7ac8248fed82b07b8947fccbb563b89528d80b"
+    },
+    {
+      "id": "recall-prompt/history-on",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search permits bounded session-history pagination with a known key or transcript ID. Enabled citations retain the source hint.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+sessions_history-on]",
+      "previousHash": "e2de0a4b8d6721a9d388c24ca5470a30f4295170dac02c8f38093763655db7ec",
+      "matchHash": "39276cd3fc65c0bd14df59e0520eef85784b133ba542b115b812058394685a72"
+    },
+    {
+      "id": "recall-prompt/search-auto",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search uses configured sources once and reports snippet-only session access. Automatic citations remain conditional.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search-auto]",
+      "previousHash": "789a38bd0f1649cea793027f4253c35c31134e65c9597ba1c7aa2d09a85dcf86",
+      "matchHash": "21ecf57abf4e1217a54be649a3956e9365883bdfca48c006c63d731d103199c6"
+    },
+    {
+      "id": "recall-prompt/search-off",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search uses configured sources once and reports snippet-only session access. Disabled citations retain the disclosure restriction.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search-off]",
+      "previousHash": "df94834335135f7c5a374b82ea56305734c9841251efe7817646f02152a1d22c",
+      "matchHash": "8d6915d9bb7d88f75d0535c903f226ee8722ba25fd716b4aae0c5f863da2677f"
+    },
+    {
+      "id": "recall-prompt/search-on",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search uses configured sources once and reports snippet-only session access. Enabled citations retain the source hint.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search-on]",
+      "previousHash": "2fe0d1fc677241ef37a3f041d28bca8da7631652607d43a48e0bae580bc9a90a",
+      "matchHash": "7fc7b42a23c39e574047f1bc2120d85426492a1db647e667ddcb152be6f3df21"
+    },
+    {
+      "id": "recall-prompt/sessions-auto",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search can locate sessions by snippet but cannot expand exact history. Automatic citations remain conditional.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+sessions_search-auto]",
+      "previousHash": "502fc9b309f5acef599b5f120203010cb9801c505c23d93223d92d7e2e7316f9",
+      "matchHash": "75513b6b4b8137c8b171c3d68077c4e7e4e7cdda64735a7e9bbe43395599c83d"
+    },
+    {
+      "id": "recall-prompt/sessions-off",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search can locate sessions by snippet but cannot expand exact history. Disabled citations retain the disclosure restriction.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+sessions_search-off]",
+      "previousHash": "87c0d57fe52b2e22760b8efca70744cdd5439039140e79367297ebc670eab123",
+      "matchHash": "ac8f1292582191639cf7146061e7457a2374164803f01da5dad49e0efea35c26"
+    },
+    {
+      "id": "recall-prompt/sessions-on",
+      "scope": "Raw",
+      "reason": "Missing-context and partial-result guidance now match. Search can locate sessions by snippet but cannot expand exact history. Enabled citations retain the source hint.",
+      "fix": "6bf70295fee2966997f59a7598867f4f0bbc9b6a",
+      "test": "tests/parity/test_prompt_section.py::test_complete_recall_section_for_the_offered_tools[memory_search+sessions_search-on]",
+      "previousHash": "1db365d87858d3c92d51daa01404e5207c1ce7ad0c5c3108f9e4e09c4837f496",
+      "matchHash": "5fbf46ad83015f9646374cdfe72f612355703de846374babd80c37ea7ba6d591"
+    },
+    {
+      "id": "search-arguments/camel-wins",
+      "scope": "Raw",
+      "reason": "maxResults wins over max_results and limit. The output retains only the canonical count of 1.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_search_caps_match_the_canonical_tool_reply_after_reopen",
+      "previousHash": "60f49b158ccf9d3dac8b18673cd49e567b77572ae6da745e4502477249cfdf87",
+      "matchHash": "6c9c3ea7051b8a75dee685079885dc5c73972c0da4c71432b61df6758edb7ef2"
+    },
+    {
+      "id": "search-arguments/invalid-wins",
+      "scope": "Raw",
+      "reason": "An explicit null maxResults takes precedence over limit. The lower-priority alias is removed.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_first_present_count_reaches_schema_validation_unchanged",
+      "previousHash": "f2bdb970480756a81e69af5021161bac060626b5fcb919b982d7341e32891c60",
+      "matchHash": "b11a02dc8fb1ae104ce9f734125bea0907f63920e97079591c995a5bb185577b"
+    },
+    {
+      "id": "search-arguments/limit",
+      "scope": "Raw",
+      "reason": "A lone limit of 1 becomes maxResults while the query is preserved.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_search_caps_match_the_canonical_tool_reply_after_reopen",
+      "previousHash": "a135d2c64e7ab8b629a0d4bc7b62e33700d282122fd235a7106b1ebaa7b4820f",
+      "matchHash": "8b911a767c5f8ed20c05d9ecb600b5dde2afa35ed074157e67e462cebcd5c54a"
+    },
+    {
+      "id": "search-arguments/null",
+      "scope": "Raw",
+      "reason": "A null limit becomes a present null maxResults for downstream handling.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_first_present_count_reaches_schema_validation_unchanged",
+      "previousHash": "b3ffc6335c419dead88cd6254ee34d41c82ff151806e0f7d1a0dbab5242a07a4",
+      "matchHash": "2685b8c748c6bf051851802431caa1a2dcce5202a3462a9a2431d0b5d92a3e29"
+    },
+    {
+      "id": "search-arguments/numeric-text",
+      "scope": "Raw",
+      "reason": "The string limit '2' becomes maxResults and remains a string during preparation.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_first_present_count_reaches_schema_validation_unchanged",
+      "previousHash": "73ef7676ae6048c95a004c55430407fd3619a9ac8324fe3e3b7f0680263193a5",
+      "matchHash": "e3a04fe6677d51ae94af07bd402c1b2188154a1ecc7b80ccb3d7fff05b2cbc82"
+    },
+    {
+      "id": "search-arguments/snake-wins",
+      "scope": "Raw",
+      "reason": "max_results wins over limit and only the canonical maxResults of 2 remains.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_search_caps_match_the_canonical_tool_reply_after_reopen",
+      "previousHash": "45b1f2391ebfe113aaa99f6a22cda8f80e7d71c69d1c23a96cc102f31aa3091f",
+      "matchHash": "6f428a80aa1518952947a403e05432c4d60aad53b1a6350f5c9e63bc710beeaf"
+    },
+    {
+      "id": "search-arguments/zero",
+      "scope": "Raw",
+      "reason": "A zero limit becomes numeric maxResults of 0 and reaches the validation boundary unchanged.",
+      "fix": "11005c698abda774414827be8264740da855a5ca",
+      "test": "tests/integration/test_search_result_aliases.py::test_first_present_count_reaches_schema_validation_unchanged",
+      "previousHash": "f974227d76b34a7fe48ac2cd06dae5f91e30393ddda07cec65c68ad6ace7cac2",
+      "matchHash": "b53d99b54c9610c4fb451f08dc905d1c49090837b27631181c925101d1d2f1bc"
+    }
+  ]
+}

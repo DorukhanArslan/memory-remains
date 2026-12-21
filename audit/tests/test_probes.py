@@ -106,7 +106,10 @@ class ProbeTest(unittest.TestCase):
     def test_known_cases_have_actionable_triage(self):
         known = json.loads((probes.HERE.parent / "baseline/open.json").read_text())
         triage = json.loads((probes.HERE / "triage.json").read_text())
-        self.assertEqual({case.split("/")[0] for case in known}, triage.keys())
+        # Keep guidance for regressions even after a reviewed case leaves the open set.
+        ledger = probes.HERE.parent / "baseline/2026-12-21/resolutions.json"
+        resolved = {row["id"] for row in json.loads(ledger.read_text())["cases"]}
+        self.assertEqual({case.split("/")[0] for case in known.keys() | resolved}, triage.keys())
         for item in triage.values():
             self.assertIn(item["severity"], ("P0", "P1", "P2", "P3"))
             for field in ("impact", "recommendation", "complexity", "regression"):
