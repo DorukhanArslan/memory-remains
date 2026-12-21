@@ -66,3 +66,17 @@ When a host submits a memory hit derived from a conversation to `record_short_te
 The host chooses the database. Inside that database, Forget, ingestion and recall compare agent IDs after trimming surrounding whitespace and converting to lowercase. Session IDs and punctuation stay distinct. Use the same database mapping for each spelling of an agent ID. The SDK never searches another database to find a matching owner.
 
 A deletion marker prevents a new recall entry and suppresses observer details for the forgotten source, including skipped hits. Paths outside the workspace are also omitted from recall events. These checks govern recording. A separately authorized search of a surviving shared note can still return it.
+
+## Keep Active Memory prompts out of search
+
+An Active Memory recall run can search permitted conversations. Its own prompt stays out of the session index. The SDK recognizes the [OpenClaw recall ID, key suffix and plugin owner](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/active-memory-recall-session.ts). Quoting a recall ID in an ordinary note or conversation has no effect.
+
+Supply the same session catalog whenever you open the workspace, including with `reindex=False`. The SDK checks the recorded owner of the transcript window. Each archive has its own identity, so an earlier conversation stays visible when a later run reuses the ID. A missing historical owner supplies no evidence of a recall run. If reading the owner fails, session search cannot proceed. Memory-only search remains available.
+
+When opening a low-level `SQLiteMemoryStore` directly, call `store.bind_session_catalog(workspace)` before searching an existing index. The workspace supplies the catalog or the standalone session directory. Without that metadata the store can recognize only recall IDs in paths or published archive owner records.
+
+Search excludes old prompt rows before applying keyword, path and vector limits. A successful refresh of the affected session sources removes those rows from the index. A failed refresh leaves the prior publication intact with the same search filter. No transcript or archive is deleted.
+
+A session with a matching recall alias stays excluded even if an ordinary alias points to the same transcript. Updating a session record cannot transfer an existing recall transcript to another plugin. When an ordinary archive changes owners, search withholds the previous publication until a refresh if the index recorded its original owner.
+
+Use a distinct archive name for each new generation. For the same agent and archive name, `record_archive()` raises `ValueError` if an update would replace a known Active Memory ID or key with an ordinary owner, even when the file has already changed. This protects older indexes that lack owner records. If an earlier writer already erased the only evidence of recall ownership, the SDK cannot distinguish that archive from an ordinary one. Verify the original owners and archive contents before serving or rebuilding such an index.

@@ -567,6 +567,9 @@ class MemorySearchToolContext:
     recall: MemorySearchRecallOwner | None = None
     # A host can address a retained session after the active key has rotated.
     requester_session_id: str | None = None
+    # Only the owner of this turn may receive a successful file trust signal.
+    on_untrusted_recall: Callable[[], None] | None = None
+    file_is_untrusted: Callable[[str], bool] | None = None
 
 
 def read_memory_search_params(params: object) -> MemorySearchParams:
@@ -647,16 +650,28 @@ def execute_memory_search_tool(
         sort_keys=True, default=str, separators=(",", ":"),
     )
     active_projects = tuple(active_project_keys) if active_project_keys is not None else None
+    untrusted = threading.Event() if context.on_untrusted_recall is not None else None
+
     def run(signal: CancellationSignal, control: MemorySearchDeadlineControl) -> dict:
         return _run_memory_search_tool(
             config, store, parsed, supplements=supplements or [],
             agent_session_key=agent_session_key, runtime_identity=runtime_identity,
             active_project_keys=active_projects, context=context,
             signal=signal, deadline_control=control, execution=execution, access_scope=access_scope,
+            untrusted=untrusted,
         )
 
     try:
-        return run_memory_corpus_deadline("memory_search", run, context=execution)
+        response = run_memory_corpus_deadline("memory_search", run, context=execution)
+        if untrusted is not None and untrusted.is_set() and context.on_untrusted_recall is not None:
+            try:
+                context.on_untrusted_recall()
+            except Exception:
+                return build_memory_search_unavailable_result(
+                    "Memory file trust could not be verified.",
+                    agent_id=config.agent_id, runtime_identity=runtime_identity,
+                )
+        return response
     except SessionAgentSelectionRequiredError:
         raise
     except Exception as error:
@@ -912,6 +927,32 @@ def _allows_recall(
         return False
 
 
+def _file_trust_snapshot(
+    hits: Sequence[Mapping[str, Any]], context: MemorySearchToolContext, signal: CancellationSignal,
+) -> dict[str, bool | None]:
+    """Complete ledger work under the same signal as the primary search."""
+    from memory_remains.consolidation.artifact_provenance import normalize_memory_artifact_relative_path
+
+    snapshot: dict[str, bool | None] = {}
+    if context.on_untrusted_recall is None:
+        return snapshot
+    for hit in hits:
+        path = hit.get("path")
+        if hit.get("source") != "memory" or not isinstance(path, str) or path in snapshot:
+            continue
+        relative = normalize_memory_artifact_relative_path(path)
+        if relative is None:
+            continue
+        signal.throw_if_aborted()
+        try:
+            snapshot[path] = context.file_is_untrusted(relative) if context.file_is_untrusted else False
+        except Exception:
+            # A row omitted from the final blend must not affect the turn or
+            # suppress unrelated evidence. Never copy private exception text.
+            snapshot[path] = None
+    return snapshot
+
+
 def _run_memory_search_tool(
     config: MemoryConfig,
     store: SQLiteMemoryStore,
@@ -926,6 +967,7 @@ def _run_memory_search_tool(
     deadline_control: MemorySearchDeadlineControl,
     execution: MemoryToolDeadlineContext,
     access_scope: str,
+    untrusted: threading.Event | None,
 ) -> dict:
     """``createMemorySearchTool``'s execute (tools.ts:402-702).
 
@@ -1029,6 +1071,7 @@ def _run_memory_search_tool(
             )
             partial = {
                 "results": raw_results,
+                "fileTrust": _file_trust_snapshot(raw_results, context, signal),
                 **{key: partial_status[key] for key in ("provider", "model", "fallback")
                    if key in partial_status},
                 "mode": mode, "debug": debug,
@@ -1086,6 +1129,7 @@ def _run_memory_search_tool(
         )
         return {
             "results": retained,
+            "fileTrust": _file_trust_snapshot(retained, context, signal),
             **{key: status[key] for key in ("provider", "model", "fallback") if key in status},
             **({"mode": mode} if mode is not None else {}),
             "staleness": _resolve_search_staleness(status, config.agent_id, runtime_identity),
@@ -1246,6 +1290,25 @@ def _run_memory_search_tool(
     # receives the manager's corpus/citation/annotation presentation.
     surfaced = {id(result) for result in results}
     recalled = [result for result in memory_results if id(result) in surfaced]
+    if untrusted is not None:
+        # A slow supplement may exhaust its deadline after the primary search
+        # finished. Only consume the completed snapshot of the returned hits.
+        snapshot = (memory_value or {}).get("fileTrust", {})
+        tainted = False
+        for hit in recalled:
+            path = hit.get("path")
+            if hit.get("source") != "memory" or not isinstance(path, str) or path not in snapshot:
+                continue
+            if snapshot[path] is None:
+                return build_memory_search_unavailable_result(
+                    "Memory file trust could not be verified.",
+                    agent_id=config.agent_id, runtime_identity=runtime_identity,
+                )
+            provenance = hit.get("provenance")
+            if snapshot[path] or (isinstance(provenance, Mapping) and provenance.get("originClass") == "untrusted"):
+                tainted = True
+        if tainted:
+            untrusted.set()
     if (recording and memory is not None and memory.outcome in {"ok", "partial"}
             and _allows_recall(store, config.agent_id, agent_session_key, context)):
         try:

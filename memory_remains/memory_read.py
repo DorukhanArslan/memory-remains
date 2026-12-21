@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import errno
 import os
+from collections.abc import Callable
 from pathlib import Path
 import stat
 from typing import TYPE_CHECKING
@@ -91,7 +92,9 @@ def _canonical_parent(root: Path, candidate: Path, follow_links: bool) -> Path:
     return current / parts[-1]
 
 
-def read_memory_file_bytes(admitted: MemoryGetReadPath) -> bytes | None:
+def read_memory_file_bytes(
+    admitted: MemoryGetReadPath, *, capture_path: Callable[[Path], None] | None = None,
+) -> bytes | None:
     """Pin, open, fence, and consume one actual memory read; missing stays None."""
     if admitted.path is None:
         return None
@@ -147,7 +150,10 @@ def read_memory_file_bytes(admitted: MemoryGetReadPath) -> bytes | None:
         if _identity(canonical_info) != identity:
             raise _mismatch()
         _check_root(root, root_identity)
-        return _io("read", None, _read_all, descriptor)
+        data = _io("read", None, _read_all, descriptor)
+        if capture_path is not None:
+            capture_path(canonical)
+        return data
     finally:
         try:
             os.close(descriptor)

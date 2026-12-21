@@ -52,6 +52,8 @@ Keep at least one search mode enabled. An explicit `FeatureFlags` object takes p
 
 A provider can declare `output_dimensions` as a positive integer shared by query and document vectors. If an existing publication has a different width, search pauses even when the model and cache key still match. Refresh the full index with the intended provider before using vector search. The refresh can incur provider costs. A compatible alias cannot override a width mismatch.
 
+With a declared width, both vector search paths skip stored vectors that cannot decode to that many finite numbers. A vector of zeros still has the declared width and scores zero. Keyword matches remain eligible independently.
+
 For custom providers, include a stable identifier for model weights and document settings in `cache_key_data`. A dimension check alone cannot distinguish two different models of the same width. Omit secrets from the identifier. Providers without a declared width retain their existing scoring behavior.
 
 The SQLite store checks the provider identity and declared width before every query, document batch, retry and split request. It also checks each response. If either value changes during a request, search retracts any partial result and returns no hits. A refresh raises `MemoryIndexSourceChangedError` and keeps the previous publication. Equivalent adapters can complete the operation. Requests already sent may still incur charges.
