@@ -59,6 +59,7 @@ from memory_remains.consolidation.session_ingestion import (
     SESSION_CORPUS_RELATIVE_DIR,
     SessionCorpusEntry,
     SessionIngestionState,
+    _matches_corpus_owner,
     live_citation_owner,
     read_session_ingestion_state,
     write_session_ingestion_state,
@@ -78,6 +79,7 @@ from memory_remains.index.identity import (
     INDEX_SOURCES_TABLE,
     INDEX_SYNC_TABLE,
 )
+from memory_remains.session_archive_codec import _read_session_transcript_source
 from memory_remains.session_artifacts import (
     is_session_archive_artifact_name,
     parse_usage_counted_session_id_from_file_name,
@@ -1110,6 +1112,7 @@ def plan_memory_index(
     excluded_session_ids: set[str],
     matches_memory: Callable[[str], bool],
     archive_sessions: Mapping[str, str] | None = None,
+    exclude_archive: Callable[[str, str], bool] | None = None,
     prior_receipts: Sequence[bytes] = (),
     force_purge: bool = False,
     db: Any | None = None,
@@ -1132,6 +1135,11 @@ def plan_memory_index(
         isinstance(index_agent, str) and not owns_catalog and normalize_session_agent_id(index_agent) == catalog_agent
     )
 
+    def matches_archive(path: str, owner: str | None) -> bool:
+        if owner in session_ids or owner in excluded_session_ids:
+            return True
+        return bool(owner and owns_catalog and exclude_archive and exclude_archive(path, owner))
+
     def matches_index_path(path: str, source: str, archive_owner: str | None) -> bool:
         if source != "sessions" or not session_ids:
             return references_session(path, agent_id, session_ids)
@@ -1140,7 +1148,7 @@ def plan_memory_index(
         if archive_owner is not None:
             # The committed source owns its archive identity. The live catalog
             # may have changed since publication or since the preview.
-            return owns_catalog and (archive_owner in session_ids or archive_owner in excluded_session_ids)
+            return owns_catalog and matches_archive(path, archive_owner)
         if path.startswith("sessions/"):
             owner, separator, name = path.removeprefix("sessions/").partition("/")
             if not separator:
@@ -1158,7 +1166,7 @@ def plan_memory_index(
                 session_id = archive_sessions.get(name) if archive_sessions else None
                 if session_id is None:
                     session_id = parse_usage_counted_session_id_from_file_name(name)
-                return session_id in session_ids or session_id in excluded_session_ids
+                return matches_archive(path, session_id)
         return references_session(path, agent_id, session_ids) or references_session(
             path, agent_id, excluded_session_ids
         )
@@ -1166,7 +1174,7 @@ def plan_memory_index(
     with _index_snapshot(store, db) as db:
         # A late match selects earlier chunks of the same path, even when another
         # agent already scrubbed the file. Discover those paths before streaming
-        # metadata so we never buffer a whole note or decode session transcripts.
+        # metadata so we never buffer a whole note or fetch session chunk text.
         completed, pending, removed = _read_purges(db, prior_receipts)
         changed = set(changed_paths)
         removed.update(removed_paths)
@@ -1209,7 +1217,7 @@ def plan_memory_index(
             # An empty projection has a published path but no chunks.
             removed_session_paths.update(
                 path for path, owner in db.execute(f"SELECT path, session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE}")
-                if owner in session_ids or owner in excluded_session_ids
+                if matches_archive(path, owner)
             )
         sources = [
             (path, source)
@@ -1367,20 +1375,37 @@ def _selected_lineage_identity(
 def _build_corpus_entry(
     entry: SessionCorpusEntry, on_message: Callable[[object, int], None] | None
 ) -> SessionEntry | None:
-    try:
-        info = os.stat(entry.session_file)
-        text = Path(entry.session_file).read_bytes().decode("utf-8", errors="replace")
-    except OSError:
-        return None
-    seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+    path = Path(entry.session_file)
+    classify_archive = on_message is None and entry.artifact_kind == "archive-artifact"
+    if path.name.endswith(".zst") or classify_archive:
+        # Only a complete regular file can establish that an unselected
+        # archive should leave the index. Never publish a damaged prefix.
+        try:
+            source = _read_session_transcript_source(path)
+            if source is None:
+                return None
+            raw, mtime_ms, _ = source
+            text = raw.decode("utf-8")
+        except Exception:
+            # As in the corpus reader, unreadable inputs supply no transcript facts.
+            return None
+    else:
+        try:
+            info = path.stat()
+            text = path.read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            return None
+        seconds, nanos = divmod(info.st_mtime_ns, 1_000_000_000)
+        mtime_ms = seconds * 1000 + nanos / 1e6
     sqlite = entry.transcript_source == "sqlite"
     return build_session_entry(
         records=parse_jsonl_records(text),
-        mtime_ms=seconds * 1000 + nanos / 1e6,
+        mtime_ms=mtime_ms,
         session_kind=entry.session_kind or "unknown",
         generated_by_dreaming_narrative=bool(entry.generated_by_dreaming_narrative),
         generated_by_cron_run=bool(entry.generated_by_cron_run),
         reset_recall_cutoff=None if sqlite else {"state": "absent"},
+        allow_record_cron_classification=classify_archive,
         on_transcript_message=on_message,
     )
 
@@ -1697,6 +1722,7 @@ def _forget_workspace_memory(
         byte_ranges[:0] = corpus_ranges
 
     excluded_session_ids: set[str] = set()
+    unknown_archives: dict[tuple[str, str], SessionCorpusEntry | None] = {}
     for entry in corpus_entries(agent_id) if corpus_entries is not None else ():
         selected = entry.session_id in session_ids
         indexable = _is_memory_session_indexable(
@@ -1704,35 +1730,39 @@ def _forget_workspace_memory(
             generated_by_cron_run=entry.generated_by_cron_run,
             session_kind=entry.session_kind,
         )
+        # A host may return exports from several agents. A matching session
+        # ID alone cannot authorize a session-wide exclusion or a write observation.
+        if (selected or not indexable) and not _matches_corpus_owner(entry, agent_id, ledger):
+            continue
         if not indexable:
             excluded_session_ids.add(entry.session_id)
             if not selected:
                 continue
-        if selected or (
-            entry.artifact_kind == "archive-artifact" and (not entry.session_kind or entry.session_kind == "unknown")
-        ):
-            parsed = _build_corpus_entry(
-                entry,
-                (
-                    (
-                        lambda message, observed_at: collect_transcript_writes(
-                            message=message,
-                            observed_at=observed_at,
-                            workspace_dir=workspace,
-                            writes=curated_writes,
-                        )
-                    )
-                    if selected
-                    else None
-                ),
-            )
-            if parsed is not None and not _is_memory_session_indexable(
-                generated_by_dreaming_narrative=parsed.generated_by_dreaming_narrative,
-                generated_by_cron_run=parsed.generated_by_cron_run,
-                session_kind=parsed.session_kind,
-                line_provenance=parsed.line_provenance,
+        name = Path(entry.session_file).name
+        if not selected:
+            # The host can supply many unrelated archives. Defer classification
+            # until an indexed session source actually names this file and owner.
+            if (
+                store is not None and session_ids and entry.artifact_kind == "archive-artifact"
+                and entry.transcript_source == "file" and entry.session_kind in (None, "", "unknown")
+                and is_session_archive_artifact_name(name) and parse_usage_counted_session_id_from_file_name(name)
             ):
-                excluded_session_ids.add(entry.session_id)
+                key = name, entry.session_id
+                if unknown_archives.setdefault(key, entry) != entry:
+                    unknown_archives[key] = None  # A basename alone cannot disambiguate two exports.
+            continue
+        if name.endswith(".zst") and (
+            entry.artifact_kind != "archive-artifact"
+            or entry.transcript_source != "file"
+            or not parse_usage_counted_session_id_from_file_name(name)
+        ):
+            continue
+        _build_corpus_entry(
+            entry,
+            lambda message, observed_at: collect_transcript_writes(
+                message=message, observed_at=observed_at, workspace_dir=workspace, writes=curated_writes,
+            ),
+        )
 
     changed_paths = {rewrite.relative_path for rewrite in [*memory_rewrites, *corpus_rewrites]}
     catalog = getattr(store, "session_catalog", None)
@@ -1750,6 +1780,29 @@ def _forget_workspace_memory(
     receipts = _purge_receipts(ledger, agent_id, session_ids, workspace) if store is not None and session_ids else []
 
     def current_index_plan(db: Any | None = None, *, after_rewrite: bool = False) -> IndexPlan:
+        # Scope the result to this plan. The actual purge can see a different
+        # published owner, a replaced archive or a newly published source.
+        classified: dict[tuple[str, str], bool] = {}
+
+        def exclude_archive(path: str, owner: str) -> bool:
+            name = path.rsplit("/", 1)[-1]
+            key = name, owner
+            entry = unknown_archives.get(key)
+            if entry is None or path not in (
+                f"sessions/{name}", f"sessions/{agent_id}/{name}",
+                f"sessions/{normalize_session_agent_id(agent_id)}/{name}",
+            ):
+                return False
+            if key not in classified:
+                parsed = _build_corpus_entry(entry, None) if _matches_corpus_owner(entry, agent_id, ledger) else None
+                classified[key] = parsed is not None and not _is_memory_session_indexable(
+                    generated_by_dreaming_narrative=parsed.generated_by_dreaming_narrative,
+                    generated_by_cron_run=parsed.generated_by_cron_run,
+                    session_kind=parsed.session_kind,
+                    line_provenance=parsed.line_provenance,
+                )
+            return classified[key]
+
         return plan_memory_index(
             store,
             agent_id=agent_id,
@@ -1758,6 +1811,7 @@ def _forget_workspace_memory(
             session_ids=session_ids,
             excluded_session_ids=excluded_session_ids,
             archive_sessions=archive_sessions,
+            exclude_archive=exclude_archive if unknown_archives else None,
             prior_receipts=receipts,
             force_purge=pending_cleanup,
             matches_memory=lambda content: scrub(content, indexed=True).content != content,
