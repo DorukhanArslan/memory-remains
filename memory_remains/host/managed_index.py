@@ -124,6 +124,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         self._memory_watcher: MemoryFileWatcher | None = None
         self._memory_watch_generation = 0
         self._memory_watch_ready_generation = 0
+        self._pending_watch_revision: int | None = None
         self._memory_watch_published_generation = 0
         self._memory_watch_error: str | None = None
         self._memory_watch_facts: deque[dict[str, int]] = deque(maxlen=4096)
@@ -278,41 +279,29 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
                 self._memory_watch_error = format_error_message(error)
 
     def _memory_watch_changed(self) -> None:
-        """Queue only filesystem facts that passed the watcher's settling."""
+        """Admit a settled change or coalesce it behind the current publisher."""
         with self._condition:
             if self._closing or self._closed:
                 return
-            self._memory_watch_ready_generation = self._memory_watch_generation
-            generation = self._memory_watch_ready_generation
-            detector_generation = (self._memory_watcher.settling_generation
-                                   if self._memory_watcher is not None else None)
-            self._memory_dirty = True
-            self._condition.notify_all()
-        job_id = self._queue_memory_watch_publication()
-        with self._condition:
-            self._memory_watch_settlements.append({"detectorGeneration": detector_generation,
-                "watchGeneration": generation, "jobId": job_id})
-            self._condition.notify_all()
-
-    def _queue_memory_watch_publication(self) -> int | None:
-        # This callback never manufactures source snapshots or writes SQL.
-        # The ordinary worker rechecks its source/index selection after actual
-        # producer admission, under the same cross-process lease and fences.
         with self._operation("watch-memory"):
             self._assert_workspace(self._workspace)
-            state = self._read_state(provider_key_known=True)
             revision = self.index_revision()
             with self._condition:
-                if not self._closing and not self._closed:
-                    self._memory_watch_error = None
-                    previous_job = self._memory_jobs[-1] if self._memory_jobs else None
-                    self._submit_memory_publication(revision,
-                        needs_rebuild=state["needsRebuild"] or self._automatic_repair_allowed(state["identity"]),
-                        reason="watch")
-                    current_job = self._memory_jobs[-1] if self._memory_jobs else None
-                    if current_job is not None and (self._memory_active or current_job is not previous_job):
-                        return current_job["id"]
-        return None
+                # Operation admission precedes shutdown. close() joins the
+                # detector, then waits for this publication and its worker.
+                generation = self._memory_watch_generation
+                self._memory_watch_ready_generation = generation
+                self._memory_dirty = True
+                self._memory_watch_error = None
+                if self._memory_active:
+                    self._pending_watch_revision = revision
+                else:
+                    self._submit_memory_publication(revision, reason="watch")
+                detector_generation = (self._memory_watcher.settling_generation
+                                       if self._memory_watcher is not None else None)
+                self._memory_watch_settlements.append({"detectorGeneration": detector_generation,
+                    "watchGeneration": generation, "jobId": self._memory_jobs[-1]["id"]})
+                self._condition.notify_all()
 
     def wait_for_memory_watches(self, versions: Sequence[dict[str, Any]], *,
                                 timeout: float | None = None) -> dict[str, Any]:
@@ -389,11 +378,11 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
 
     def _submit_memory_publication(self, revision: int, *, needs_rebuild: bool = False,
                                    reason: str = "search") -> None:
-        """Admit one actual memory publisher under the pinned reader's gate."""
+        """Schedule a settled watch or a request from the pinned search reader."""
         needed = (self._memory_dirty or self._memory_scope_failure is not None
                   or self._memory_job_error is not None or self._full_retry_required or needs_rebuild)
         if (self._memory_publication != "on-search" or not needed
-                or self._memory_active or self._closing or self._closed):
+                or self._memory_active or self._closed or (self._closing and reason != "watch")):
             return
         if self._memory_executor is None:
             self._memory_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="memory-publication")
@@ -434,6 +423,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         error, refused = None, None
         try:
             with self._operation("memory-background-publication"):
+                self._assert_workspace(self._workspace)
                 with (self._index_producer_guard(self._workspace)
                       if job.get("reason") == "watch" else nullcontext()):
                     if job.get("reason") == "watch":
@@ -503,14 +493,16 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
                 self._memory_worker_token = None
                 self._memory_active = False
                 self._local.memory_publisher = False
-                follow_up = (not self._closing and not self._closed
-                    and self._memory_watch_ready_generation > job["watchGeneration"])
+                # Transfer settled work before close or a waiter can observe an
+                # idle publisher. The worker rechecks ownership and the route
+                # under the producer lease. A queued job may already have
+                # published the final state, in which case no extra job runs.
+                pending = self._pending_watch_revision
+                self._pending_watch_revision = None
+                if (pending is not None and self._memory_watch_ready_generation >
+                        max(job["watchGeneration"], self._memory_watch_published_generation)):
+                    self._submit_memory_publication(pending, reason="watch")
                 self._condition.notify_all()
-            if follow_up:
-                try:
-                    self._queue_memory_watch_publication()
-                except Exception as follow_up_error:
-                    self._memory_watch_unavailable(follow_up_error)
 
     def status(self) -> dict[str, Any]:
         """Read actual published SQL state and the live repair-request notice."""
