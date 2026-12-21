@@ -2072,7 +2072,8 @@ class SQLiteMemoryStore:
                     keyword = self.attach_recall_metadata(keyword, db=metadata_db, signal=signal)
             vector: list[HybridVectorResult] = []
             vector_candidates: list[HybridVectorResult] = []
-            if provider_identity and any(value != 0 for value in query_embedding):
+            has_vector = bool(provider_identity) and any(value != 0 for value in query_embedding)
+            if has_vector:
                 models = list(dict.fromkeys(identity["model"] for identity in provider_identity))
                 vector_candidates = self._search_vector_candidates(
                     db, sqlite_vec_scorer(query_embedding, strict_dimensions=query_dimensions is not None),
@@ -2092,6 +2093,12 @@ class SQLiteMemoryStore:
                           for item in vector]
                 vector = self.attach_recall_metadata(vector, db=db, signal=signal)
         _checkpoint(signal)
+        if provider_identity and not has_vector and is_valid_memory_embedding(query_embedding):
+            # Query text and adapter identifiers can contain private values.
+            logging.getLogger(__name__).warning(
+                "Memory search query embedding is all zeros. Vector recall skipped. "
+                "Check the embedding service and retry."
+            )
 
         if query_owner is None:
             return self._finalize_keyword_only(
