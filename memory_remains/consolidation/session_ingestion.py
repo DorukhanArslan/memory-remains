@@ -816,9 +816,13 @@ def live_citation_owner(agent_id: str, origins: MemoryEntryOriginLedger | None) 
 def _matches_live_owner(
     entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
 ) -> bool:
+    return bool(_CITABLE_SESSION_ID.fullmatch(entry.session_id)) and _matches_corpus_owner(entry, agent_id, origins)
+
+
+def _matches_corpus_owner(
+    entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
+) -> bool:
     """A host export may have an opaque name, but explicit owners must agree."""
-    if not _CITABLE_SESSION_ID.fullmatch(entry.session_id):
-        return False
     if not normalize_ledger_agent_id(agent_id) or not _same_live_owner(agent_id, entry.agent_id, origins):
         return False
     key = js_trim(entry.session_key or "")
