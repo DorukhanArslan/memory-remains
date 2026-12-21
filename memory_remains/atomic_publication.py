@@ -391,7 +391,9 @@ def _exclusive_rename_abi():
     return function, flags
 
 
-def _rename_no_replace(parent_fd: int, source: str, destination: str) -> None:
+def _rename_no_replace(
+    parent_fd: int, source: str, destination: str, *, destination_fd: int | None = None,
+) -> None:
     """Atomically move one retained-directory child without replacing a winner.
 
     Linux renameat2(RENAME_NOREPLACE) and Darwin renameatx_np(RENAME_EXCL)
@@ -401,7 +403,8 @@ def _rename_no_replace(parent_fd: int, source: str, destination: str) -> None:
     if any(not name or name in {".", ".."} or "/" in name or "\x00" in name for name in (source, destination)):
         raise ValueError("Exclusive publication requires direct-child basenames")
     function, flags = _exclusive_rename_abi()
-    if function(parent_fd, os.fsencode(source), parent_fd, os.fsencode(destination), flags) != 0:
+    target = parent_fd if destination_fd is None else destination_fd
+    if function(parent_fd, os.fsencode(source), target, os.fsencode(destination), flags) != 0:
         number = ctypes.get_errno()
         raise OSError(number, os.strerror(number))
 
