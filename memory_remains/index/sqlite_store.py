@@ -117,9 +117,10 @@ from memory_remains.index.temporal_decay import (
     apply_temporal_decay_to_hybrid_results,
 )
 from memory_remains.index.vector import cosine_similarity, decode_memory_embedding, sqlite_vec_scorer
+from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
 from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
 from memory_remains.session_corpus import MemoryRemainsSessionCorpus
-from memory_remains.session_visibility import ActiveMemoryRecallSources
+from memory_remains.session_visibility import ActiveMemoryRecallSources, is_active_memory_recall_session
 from memory_remains.workspace import MemoryFile, MemoryWorkspace, workspace_index_lock
 
 # OpenClaw caps per-keyword FTS fallback probes so long conversational queries
@@ -567,18 +568,22 @@ class SQLiteMemoryStore:
             "UNION ALL SELECT 1 FROM chunks WHERE source='sessions' LIMIT 1"
         ).fetchone():
             helpers = self._recall_source_reader()
-            if helpers.archive_owners:
-                current = dict(helpers.archive_owners)
-                # The catalog can already name an ordinary replacement while
-                # the published index still contains bytes from the old owner.
-                changed = set()
-                for path, owner in db.execute(
-                    f"SELECT path,session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE} WHERE source='sessions'"
-                ):
-                    name = path.replace("\\", "/").rsplit("/", 1)[-1]
-                    if current.get(name, owner) != owner:
-                        changed.add(name)
-                helpers = dataclasses.replace(helpers, archives=helpers.archives | changed)
+        # A recorded owner can survive the loss of its catalog entry. If
+        # the binding changed, wait for a refresh of that archive. Unregistered
+        # historical archives retain their ordinary filename-derived identity.
+        current = dict(helpers.archive_owners)
+        excluded = set()
+        for path, owner in db.execute(
+            f"SELECT path,session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE} WHERE source='sessions'"
+        ):
+            name = path.replace("\\", "/").rsplit("/", 1)[-1]
+            if is_active_memory_recall_session(owner) or (
+                self._recall_source_reader is not None
+                and (current.get(name) or parse_usage_counted_session_id_from_file_name(name)) != owner
+            ):
+                excluded.add(name)
+        if excluded:
+            helpers = dataclasses.replace(helpers, archives=helpers.archives | excluded)
         result.recall_sources = helpers
         db.create_function("memory_recall_prompt", 1, lru_cache(maxsize=256)(helpers.excludes), deterministic=True)
         result.and_sql += " AND (c.source <> 'sessions' OR memory_recall_prompt(c.path) = 0)"

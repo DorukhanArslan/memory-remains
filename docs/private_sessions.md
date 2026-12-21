@@ -53,7 +53,7 @@ An Active Memory recall run can search permitted conversations. Its own prompt s
 
 Supply the same session catalog whenever you open the workspace, including with `reindex=False`. The SDK checks the recorded owner of the transcript window. Each archive has its own identity, so an earlier conversation stays visible when a later run reuses the ID. A missing historical owner supplies no evidence of a recall run. If reading the owner fails, session search cannot proceed. Memory-only search remains available.
 
-When opening a low-level `SQLiteMemoryStore` directly, call `store.bind_session_catalog(workspace)` before searching an existing index. The workspace supplies the catalog or the standalone session directory. Without that metadata the store can recognize only recall IDs in paths.
+When opening a low-level `SQLiteMemoryStore` directly, call `store.bind_session_catalog(workspace)` before searching an existing index. The workspace supplies the catalog or the standalone session directory. Without that metadata the store can recognize only recall IDs in paths or published archive owner records.
 
 Search excludes old prompt rows before applying keyword, path and vector limits. A successful refresh of the affected session sources removes those rows from the index. A failed refresh leaves the prior publication intact with the same search filter. No transcript or archive is deleted.
 
