@@ -160,8 +160,8 @@ def test_duplicates_share_evidence_without_overwriting_leader_metadata(queries):
     ("\ufeff!", "! ", 0.9, True),
     ("!", "?", 0, True),
     ("review draft", "REVIEW DRAFT", 1, True),
-    ("cafe\u0301", "Café", 1, True),
-    ("東京駅", "東京駅", 1, True),
+    ("cafe\u0301", "Caf\u00e9", 1, True),
+    ("\u6771\u4eac\u99c5", "\u6771\u4eac\u99c5", 1, True),
 ])
 def test_duplicates_are_path_local_and_include_the_threshold(first, second, threshold, merged):
     entries = [_entry(1, first), _entry(2, second), _entry(3, first, "memory/2026-12-03.md")]
