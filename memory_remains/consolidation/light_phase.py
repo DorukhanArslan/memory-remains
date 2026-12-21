@@ -52,11 +52,22 @@ class LightDreamingOptions:
             raise ValueError("dedupe_similarity must be a fraction between 0 and 1")
 
 
-def _similarity(left, right):
-    a, b = tokenize(left), tokenize(right)
-    if not a and not b:
-        return float(js_trim(left).lower() == js_trim(right).lower())
-    return jaccard_similarity(a, b)
+@dataclass(frozen=True, slots=True)
+class _PreparedSnippet:
+    tokens: set[str]
+    literal: str | None
+
+
+def _prepare_snippet(text: str) -> _PreparedSnippet:
+    tokens = tokenize(text)
+    # Two empty token sets can represent different punctuation or emoji.
+    return _PreparedSnippet(tokens, None if tokens else js_trim(text).lower())
+
+
+def _similarity(left: _PreparedSnippet, right: _PreparedSnippet) -> float:
+    if not left.tokens and not right.tokens:
+        return float(left.literal == right.literal)
+    return jaccard_similarity(left.tokens, right.tokens)
 
 
 def _fresh(entry, signal):
@@ -69,18 +80,18 @@ def _fresh(entry, signal):
 def dedupe_dreaming_entries(entries, threshold):
     """Group similar entries at the same path, preserving the first entry and all source keys."""
     groups = []
+    by_path: dict[str, list[tuple[dict, _PreparedSnippet]]] = {}
     for entry in entries:
+        candidates = by_path.setdefault(entry["path"], [])
+        prepared = _prepare_snippet(entry["snippet"])
         group = next(
-            (
-                item
-                for item in groups
-                if item["path"] == entry["path"]
-                and _similarity(item["snippet"], entry["snippet"]) >= threshold
-            ),
+            (item for item, leader in candidates if _similarity(leader, prepared) >= threshold),
             None,
         )
         if group is None:
-            groups.append({**deepcopy(entry), "sourceEntryKeys": [entry["key"]]})
+            group = {**deepcopy(entry), "sourceEntryKeys": [entry["key"]]}
+            groups.append(group)
+            candidates.append((group, prepared))
             continue
         group["sourceEntryKeys"].append(entry["key"])
         # Query history and maxScore describe the first source only.
@@ -95,6 +106,29 @@ def dedupe_dreaming_entries(entries, threshold):
         ):
             group["lastRecalledAt"] = entry["lastRecalledAt"]
     return groups
+
+
+def _prioritize_by_diary_coverage(groups: list[dict], diary: list[str]) -> list[dict]:
+    if not groups or not diary:
+        return groups
+
+    def normalize(text):
+        return js_trim(re.sub(JS_SPACE + "+", " ", text.lower()))
+
+    pages = [(normalize(text), _prepare_snippet(text)) for text in diary]
+
+    def covered(entry):
+        text = entry["snippet"]
+        snippet = normalize(text)
+        if not snippet:
+            return False
+        prepared = _prepare_snippet(text)
+        return any(
+            snippet in normalized or _similarity(prepared, page) >= 0.35
+            for normalized, page in pages
+        )
+
+    return sorted(groups, key=covered)
 
 
 def entry_average_score(entry):
@@ -245,15 +279,7 @@ def prepare_light_phase(
         diary = read_recent_dream_diary_entries(root, limit=4)
         if recent_diary is not None:
             recent_diary.extend(diary)
-
-        def covered(entry):
-            snippet = js_trim(re.sub(JS_SPACE + "+", " ", entry["snippet"].lower()))
-            return bool(snippet) and any(
-                snippet in text.lower() or _similarity(entry["snippet"], text) >= 0.35
-                for text in diary
-            )
-
-        selected = sorted(groups, key=covered)[:limit]
+        selected = _prioritize_by_diary_coverage(groups, diary)[:limit]
         lines = []
         for entry in selected:
             lines.extend(
