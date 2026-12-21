@@ -104,6 +104,12 @@ Duplicate object keys make a backup ambiguous and raise `MemoryWriteConflictErro
 
 Use `preview.to_json(include_byte_ranges=True)` for a `byteRanges` array. The default JSON stays compatible with OpenClaw. The ranges omit excerpts, but paths may be sensitive. Keep the report private. A dry run leaves the workspace unchanged. Applying the request plans again, so repeat the preview if the workspace changes before approval.
 
+### Select retained sessions
+
+When deleting by key, pass the host's authorized live rows in `instances` and retained rows in `archives`. For example, `SessionArchive("session-42", "agent:main:project", 1000)` lets `session_ids=["agent:main:project"]` select the retained session. For a local key without an agent prefix, supply its logical owner explicitly as `SessionArchive("session-42", "project", 1000, agent_id="main")`. Older three-argument rows with local keys still support direct ID lookup. An explicit owner must agree with any agent prefix.
+
+Review `preview.session_resolutions` before applying. A reused key selects all matching IDs in that agent's inventory, including a live session and older archives. A string that is both an ID and a key can select both. A live match takes precedence for the same ID. The `since` filter excludes older rows. If a selected live or retained row has a nonfinite creation time, a dated request raises `ValueError` before writing anything. An unknown selector still creates a tombstone for its literal value in the requested agent's ledger.
+
 ## Consolidate notes
 
 Set `dreaming=True` when opening memory. The option is off by default and requires the current checkout. This example uses a demo account ID. In a chatbot, take the ID from your authenticated session.

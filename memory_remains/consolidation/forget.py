@@ -152,11 +152,40 @@ class SessionInstance:
 
 @dataclass(frozen=True)
 class SessionArchive:
-    """A retained transcript archive (``loadArchivedSessions``)."""
+    """A retained transcript. Supply its logical agent to resolve an unscoped key."""
 
     session_id: str
     session_key: str
     created_at: float
+    agent_id: str | None = field(default=None, kw_only=True)
+
+
+def _selected_archive(archive: SessionArchive, owner: str, selectors: set[str]) -> bool:
+    """Match the host's archive inventory before expanding keys to opaque session IDs."""
+    by_id = archive.session_id in selectors
+    if not by_id and archive.session_key not in selectors:
+        return False
+    if not owner or not js_trim(archive.session_id):
+        return False
+    if archive.agent_id is not None and normalize_ledger_agent_id(archive.agent_id) != owner:
+        return False
+
+    key = js_trim(archive.session_key)
+    if not key.lower().startswith("agent:"):
+        # A legacy host may supply an already scoped archive inventory with only
+        # local keys. Keep direct ID lookup, but never guess a shared store's default.
+        return by_id or (archive.agent_id is not None and bool(key))
+
+    # The catalog's path normalizer would collapse distinct ledger owners such
+    # as team.ops and team-ops. Compare the raw owner under ledger rules instead.
+    agent, _, suffix = key[6:].partition(":")
+    return bool(
+        key == archive.session_key
+        and SAFE_AGENT_ID_RE.fullmatch(agent)
+        and normalize_ledger_agent_id(agent) == owner
+        and suffix
+        and not suffix.startswith(":")
+    )
 
 
 @dataclass(frozen=True)
@@ -187,10 +216,10 @@ def resolve_memory_session_targets(
 ) -> list[MemorySessionTarget]:
     """``resolveMemorySessionTargets``: the selectors resolved against the host's sessions.
 
-    A live session matches by id or key, by hook source or by participant id; a retained archive by
-    session id; a session id nobody knows becomes an ``unresolved`` target (its tombstone still
-    protects the future). ``since`` (an ISO date string or milliseconds) drops sessions created
-    before it.
+    IDs and keys select all matching live and retained sessions for the requested agent.
+    A live match wins for the same ID. Only live sessions match hooks or participants.
+    An unknown selector becomes an ``unresolved`` target so its tombstone protects the future.
+    ``since`` excludes older matches without treating known selectors as unknown.
     """
     wanted_ids = list(dict.fromkeys(session_ids))
     wanted_sources = list(dict.fromkeys(hook_sources))
@@ -206,6 +235,15 @@ def resolve_memory_session_targets(
         raise ValueError(f"Invalid memory session date: {since}")
     resolved_selectors: set[str] = set()
     targets: dict[str, MemorySessionTarget] = {}
+
+    def matches_date(created_at: float) -> bool:
+        if since_ms is None:
+            return True
+        # Both comparison directions are false for NaN. Refuse the request
+        # before building a deletion plan if a selected date is unknowable.
+        if not math.isfinite(created_at):
+            raise ValueError("Invalid memory session creation time")
+        return created_at >= since_ms
 
     def compare(left: SessionInstance, right: SessionInstance) -> int:
         if left.created_at != right.created_at:
@@ -225,7 +263,7 @@ def resolve_memory_session_targets(
         ):
             continue
         resolved_selectors.update((instance.session_id, instance.session_key))
-        if since_ms is None or instance.created_at >= since_ms:
+        if matches_date(instance.created_at):
             targets[instance.session_id] = MemorySessionTarget(
                 agent_id=instance.agent_id,
                 session_id=instance.session_id,
@@ -238,11 +276,11 @@ def resolve_memory_session_targets(
                 created_at=instance.created_at,
                 participants=tuple(identities),
             )
-    for archive in archives:
-        if archive.session_id not in wanted_ids:
-            continue
+    selectors = set(wanted_ids)
+    selected = (a for a in archives if _selected_archive(a, owner, selectors))
+    for archive in sorted(selected, key=lambda a: (a.created_at, a.session_id)):
         resolved_selectors.update((archive.session_id, archive.session_key))
-        if archive.session_id in targets or (since_ms is not None and archive.created_at < since_ms):
+        if not matches_date(archive.created_at) or archive.session_id in targets:
             continue
         targets[archive.session_id] = MemorySessionTarget(
             agent_id=agent_id,
