@@ -21,6 +21,8 @@ Use `FeatureFlags(vector_search=False)` for an explicitly keyword-only workspace
 
 ## Keep discovery, reading and indexing separate
 
+[Check a copied workspace](workspace_migration.md) before indexing. Session exports and generated reports under `memory/` can be returned as ordinary notes even when session search is disabled.
+
 1. `MemoryWorkspace.discover_memory_files(extra_paths=...)` enumerates files. Its optional `multimodal` mapping filters extra-root names by enabled modalities and extension. Listing a name establishes neither content type nor a byte limit. A file larger than the mapping’s `maxFileBytes` may appear.
 2. `create_memory_get_tool(config, extra_paths=...)` grants Markdown reads from the host’s configured roots. Directory patterns restrict eligible descendants. An explicitly configured Markdown file is eligible on its own. Supplying an extra root as a tool argument cannot extend that grant. Create a new tool when the grant changes and retire the old handle. [Read boundaries](../tests/unit/test_get_paths.py)
 3. `create_memory_search_tool(config, store, extra_paths=...)` changes the description shown to the model. Ordinary reindexing still uses the built-in sources. Only advertise additional roots when your host actually provides a searchable index for them.
