@@ -129,6 +129,12 @@ Dreaming uses saved evidence without calling a chat model. Your app still decide
 
 If your host imports an OpenClaw configuration, see [Dreaming settings for a scheduled host](dreaming_plugin_settings.md) for plugin selection and opt-out behavior.
 
+### Where can a promotion write?
+
+Deep dreaming writes to the workspace's top-level `MEMORY.md`. Use a regular UTF-8 file with one link. A first promotion creates the file with owner-only permissions. If the SDK reports a symlink, hard link or invalid file, preserve the original and ask the workspace owner to install an independent UTF-8 copy before retrying. The SDK leaves link targets in place.
+
+If the note changes during model planning, a deep sweep can discard the rewrite and append a deterministic section to the current note. Standalone consolidation rejects a stale plan. Only the deterministic append can retry in place when the directory blocks atomic replacement. It checks the existing handle and original bytes before writing. In-place writes can still be interrupted by a crash. Coordinate other writers with the workspace lock because a separate process can change the file after the final check.
+
 ### Which files count as evidence?
 
 For a search hit to count as a short-term recall, its final filename must match a daily note or a session corpus file. Daily notes use ASCII digits in `YYYY-MM-DD.md` or `YYYY-MM-DD-label.md`. Pass the filename alone or a path under `memory/`, including nested folders. Dreaming reports under `memory/dreaming/` are excluded. A directory named `2026-12-04.md` does not qualify a file named `other.md` inside it.

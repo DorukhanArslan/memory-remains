@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from memory_remains.atomic_publication import (
-    MemoryAtomicPublicationError, MemoryWriteConflictError, commit_memory_content,
+    MemoryAtomicPublicationError, MemoryWriteConflictError,
 )
 from memory_remains.project_name import DISPLAY_NAME, PACKAGE_NAME
 from memory_remains.bootstrap._js import (
@@ -29,7 +29,7 @@ from memory_remains.bootstrap._js import (
     truncate_utf16_safe,
     utf16_len,
 )
-from memory_remains.consolidation._util import read_text_if_exists
+from memory_remains.consolidation._promotion_file import PromotionFile, read_promotion_file
 from memory_remains.consolidation.artifacts import (  # noqa: F401  (re-exported names)
     CONSOLIDATION_BACKUP_LIMIT,
     PREIMAGE_FILE,
@@ -694,8 +694,8 @@ def run_llm_consolidation(
     if model is None:
         return LlmConsolidationOutcome(False, "no model")
     workspace = Path(workspace_dir)
-    memory_path = workspace / "MEMORY.md"
-    existing = read_text_if_exists(memory_path, preserve_newlines=True)
+    note = read_promotion_file(workspace)
+    existing = note.text
     eligible = filter_consolidation_candidates(candidates)
     observed = _corpus_snapshot(workspace, eligible, now_ms)
     if observed is None:
@@ -730,7 +730,8 @@ def run_llm_consolidation(
     from memory_remains.consolidation.dreaming_repair import resume_corpus_cleanup
 
     with memory_workspace_lock(workspace, now_ms=now_ms):
-        if read_text_if_exists(memory_path, preserve_newlines=True) != existing:
+        current = read_promotion_file(workspace)
+        if not note.matches(current):
             return LlmConsolidationOutcome(False, "rejected")
         if _corpus_snapshot(workspace, eligible, now_ms) != observed:
             return LlmConsolidationOutcome(False, "rejected")
@@ -738,7 +739,10 @@ def run_llm_consolidation(
         store_memory_preimage(
             workspace, existing, now_ms, identity=promotion_marker_reader_identity(identity)
         )
-        memory_path.write_text(result.content, encoding="utf-8")
+        try:
+            current.publish(result.content)
+        except MemoryWriteConflictError:
+            return LlmConsolidationOutcome(False, "rejected")
         recall_path = recall_store_path(workspace)
         if recall_path.exists():
             keys = {operation.candidate_key for operation in plan.operations}
@@ -872,6 +876,7 @@ def commit_deep_consolidation(
     origins: MemoryEntryOriginLedger | None = None,
     origin_agent_ids: Sequence[str] = (),
     retained_entry_keys: Collection[str] = frozenset(),
+    planned_note: PromotionFile | None = None,
 ) -> DeepConsolidationCommit:
     """The committing half, run under the promotion lock; mirrors the lock body of upstream.
 
@@ -892,8 +897,9 @@ def commit_deep_consolidation(
     )
     if not plan_is_current:
         return DeepConsolidationCommit()
-    existing = read_text_if_exists(memory_path, preserve_newlines=True)
-    if hash_memory_content(existing) != base_hash:
+    note = read_promotion_file(workspace, memory_path)
+    existing = note.text
+    if hash_memory_content(existing) != base_hash or (planned_note is not None and not planned_note.matches(note)):
         return DeepConsolidationCommit(skipped_reason="MEMORY.md changed while consolidation was running")
     result = apply_memory_consolidation_plan(
         existing_memory=existing,
@@ -921,6 +927,12 @@ def commit_deep_consolidation(
             f"{DISPLAY_NAME}: consolidation preimage failed ({error}); using append-only fallback."
         )
         return DeepConsolidationCommit()
+    if note.directory is None:
+        # A direct first consolidation creates the workspace when storing its preimage.
+        current = read_promotion_file(workspace, memory_path)
+        if not note.matches(current):
+            return DeepConsolidationCommit(skipped_reason="MEMORY.md changed immediately before the consolidation rename")
+        note = current
     # Lineage is reserved before publication; the rows this adds are released when the rename is
     # ruled out.
     rollback_origins = (
@@ -933,14 +945,8 @@ def commit_deep_consolidation(
         if origins is not None
         else None
     )
-    if hash_memory_content(read_text_if_exists(memory_path, preserve_newlines=True)) != base_hash:
-        if rollback_origins is not None:
-            rollback_origins()
-        return DeepConsolidationCommit(
-            skipped_reason="MEMORY.md changed immediately before the consolidation rename"
-        )
     try:
-        _replace_file(memory_path, result.content, expected_hash=base_hash)
+        note.publish(result.content)
     except MemoryAtomicPublicationError:
         # The original caller keeps reserved lineage when mutation was dispatched;
         # it must not fall back and append or claim that no write took place.
@@ -963,12 +969,6 @@ def commit_deep_consolidation(
             skipped_reason="the MEMORY.md directory blocked atomic replacement"
         )
     return DeepConsolidationCommit(result=result, retained_preimage_keys=retained_preimage_keys)
-
-
-def _replace_file(path: Path, content: str, *, expected_hash: str | None = None) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    target = path.resolve() if path.is_symlink() else path
-    commit_memory_content(target, content=content, expected_hash=expected_hash, temp_prefix=f"{target.name}.promotion")
 
 
 def record_deep_consolidation_history(
