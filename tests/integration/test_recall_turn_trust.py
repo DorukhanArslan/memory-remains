@@ -369,3 +369,76 @@ def test_search_failure_hides_private_observer_details(tmp_path, monkeypatch, co
         assert retry.is_tainted()
     finally:
         runner.kit.close()
+
+
+@pytest.mark.parametrize("tool", ["memory_get", "memory_search"])
+@pytest.mark.parametrize("corpus", ["memory", "all"])
+@pytest.mark.parametrize("payload", ["{", "{}", "null", None], ids=["truncated", "incomplete", "null", "absent"])
+def test_turn_recall_distinguishes_unreadable_and_missing_records(tmp_path, tool, corpus, payload):
+    import sqlite3
+
+    runner = _runner(tmp_path)
+    try:
+        _register(runner, DAILY)
+        ledger = runner.artifact_provenance
+        root = runner.kit.memory.workspace.root
+        with sqlite3.connect(ledger.path) as db:
+            saved, = db.execute("SELECT value FROM memory_artifact_provenance").fetchone()
+            if payload is None:
+                db.execute("DELETE FROM memory_artifact_provenance")
+            else:
+                db.execute("UPDATE memory_artifact_provenance SET value = ?", (payload,))
+        # Existing public readers and the ordinary index still treat such rows as absent.
+        assert ledger.read(workspace_dir=root, relative_path=DAILY) is None
+        runner.kit.memory.store.reindex(runner.kit.memory.workspace)
+        args = {"path": DAILY} if tool == "memory_get" else {"query": QUERY}
+        trust, dispatch = _bound_tools(runner)
+        result = dispatch(tool, {**args, "corpus": corpus})
+        assert not trust.is_tainted()
+        if payload is None:
+            assert FACT in json.dumps(result)
+            return
+
+        assert FACT not in json.dumps(result)
+        assert result["error"] == "Memory file trust could not be verified."
+        with sqlite3.connect(ledger.path) as db:
+            assert db.execute("SELECT value FROM memory_artifact_provenance").fetchall() == [(payload,)]
+            db.execute("UPDATE memory_artifact_provenance SET value = ?", (saved,))
+        # A repaired ledger must take effect even when the index is unchanged.
+        assert FACT in json.dumps(dispatch(tool, {**args, "corpus": corpus}))
+        assert trust.is_tainted()
+    finally:
+        runner.kit.close()
+
+
+@pytest.mark.parametrize("first", [DAILY, "MEMORY.md"])
+def test_search_checks_every_returned_file_before_applying_turn_state(tmp_path, monkeypatch, first):
+    import sqlite3
+
+    runner = _runner(tmp_path)
+    try:
+        for path in (DAILY, "MEMORY.md"):
+            _register(runner, path)
+        store = runner.kit.memory.store
+        store.reindex(runner.kit.memory.workspace)
+        with sqlite3.connect(runner.artifact_provenance.path) as db:
+            changed = db.execute(
+                "UPDATE memory_artifact_provenance SET value = ? "
+                "WHERE json_extract(value, '$.relativePath') = ?", ("{}", DAILY),
+            )
+            assert changed.rowcount == 1
+        search = store.search
+
+        def ordered(*args, **options):
+            hits = search(*args, **options)
+            assert {hit.path for hit in hits} == {DAILY, "MEMORY.md"}
+            return sorted(hits, key=lambda hit: hit.path != first)
+
+        monkeypatch.setattr(store, "search", ordered)
+        trust, dispatch = _bound_tools(runner)
+        result = dispatch("memory_search", {"query": QUERY, "maxResults": 2})
+        assert result["unavailable"] and not result["results"]
+        assert result["error"] == "Memory file trust could not be verified."
+        assert not trust.is_tainted()
+    finally:
+        runner.kit.close()
