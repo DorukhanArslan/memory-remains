@@ -303,3 +303,38 @@ def test_feature_flags_doc_example_runs(tmp_path: Path, monkeypatch):
 
     assert namespace["memory"].config.flags.vector_search is False
     assert (tmp_path / "MEMORY.md").exists()
+
+
+def test_workspace_migration_example_counts_candidates_without_opening_a_store(tmp_path, capsys):
+    files = {
+        "memory/session-backfill/main/2026-03-08.md": b"example import",
+        "memory/session-backfill/second/2026-03-08.md": b"another import",
+        "memory/dreaming/2026-03-08.md": b"report",
+        "memory/.dreams/notes.md": b"\xff\x00",
+        "memory/dreaming-other/2026-03-08.md": b"ordinary note",
+        "memory/session-backfill.md": b"ordinary note",
+        "MEMORY.md": b"ordinary note",
+        "memory/.dreams/history.json": b"{}",
+    }
+    for path, data in files.items():
+        file = tmp_path / path
+        file.parent.mkdir(exist_ok=True, parents=True)
+        file.write_bytes(data)
+    before = sorted(tmp_path.rglob("*"))
+    namespace = {}
+    exec(_python_block("docs/workspace_migration.md"), namespace)
+    assert namespace["migration_counts"](tmp_path) == {
+        "external_import_candidates": 2,
+        "dreaming_candidates": 2,
+        "other_notes": 3,
+    }
+    assert capsys.readouterr() == ("", "")
+    assert sorted(tmp_path.rglob("*")) == before
+    assert {path: (tmp_path / path).read_bytes() for path in files} == files
+
+
+def test_workspace_migration_example_does_not_initialize_an_empty_directory(tmp_path):
+    namespace = {}
+    exec(_python_block("docs/workspace_migration.md"), namespace)
+    assert namespace["migration_counts"](tmp_path) == {}
+    assert not list(tmp_path.iterdir())
