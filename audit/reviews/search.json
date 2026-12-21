@@ -2,43 +2,47 @@
   {
     "id": "SEARCH-001",
     "domain": "tools",
-    "title": "The search tool ignores the limit alias",
+    "title": "Search count aliases preserve first-present precedence",
     "severity": "P1",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "historical",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory-tool-contract.ts#prepareArguments:96",
       "extensions/memory-core/src/tools.ts#createMemorySearchTool:215"
     ],
     "python": [
-      "memory_remains/tools/search_factory.py#prepare_memory_search_arguments:38",
-      "memory_remains/tools/memory_search.py#read_memory_search_params:567",
-      "memory_remains/host/kit.py#HostKit.dispatch:457"
+      "memory_remains/tools/search_factory.py#prepare_memory_search_arguments:37",
+      "memory_remains/tools/memory_search.py#read_memory_search_params:575",
+      "memory_remains/host/kit.py#HostKit.dispatch:475"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/tools.test.ts",
       "tests/unit/test_search_factory.py",
-      "tests/unit/test_memory_search_params.py"
+      "tests/unit/test_memory_search_params.py",
+      "tests/integration/test_search_result_aliases.py",
+      "audit/reviews/replay_search.py"
     ],
     "expected": "Before closed-schema validation, map limit to maxResults. Precedence is maxResults, max_results, then limit, including invalid values. Delete every alias without mutating the input.",
-    "actual": "Python preserves limit as an unknown key. On HostKit.dispatch, limit=1 returns both matching notes. maxResults=1 returns only the first. A separate strict schema validator can reject the unconsumed key.",
+    "actual": "The SDK consumes limit and max_results before dispatch. The first supplied count wins even when invalid. Both limit=1 and maxResults=1 return one cedar note.",
     "trigger": "A model or a host supplies limit alone or together with another spelling.",
-    "cause": "The early return and alias table only account for min_score and max_results. The downstream numeric reader knows camel and snake case.",
-    "origin": "Python 582f5bd8 introduced the two-entry table. The v2026.12.4 update fc01f886 left it intact. Upstream tools.test.ts lines 77-105 cover the third alias.",
-    "reproduction": "Run replay_search.py with the alias and canonical cases over two cedar notes. Compare the prepared object and result count before and after reopening.",
-    "impact": "Extra retrieved snippets can displace context and change surfaced recall signals. A malformed cap can evade tool-level validation.",
-    "recommendation": "Port alias consumption before validation, retaining invalid winners for rejection. Keep the public schema closed.",
+    "cause": "The preparer copies records with aliases, fills missing canonical fields in order and removes the consumed keys.",
+    "origin": "The two-entry alias table omitted limit. Commit 11005c69 (#138) corrected both preparation and downstream count handling.",
+    "reproduction": "Run python -m audit.reviews.replay_search <pin-checkout> --node <release-node>. Compare the alias and canonical cedar arguments and result counts before and after reopening.",
+    "impact": "The caller's cap bounds the returned notes and the daily notes recorded as surfaced on the tested dispatch path.",
+    "recommendation": "Keep argument preparation before schema checks. Preserve invalid high-priority values for validation.",
     "complexity": "S",
-    "regression": "Replay alias-only, conflicting aliases, zero, null, fractions, invalid text and input immutability through both preparation and host dispatch."
+    "regression": "Replay alias-only, conflicting aliases, zero, null, fractions, invalid text and input immutability through both preparation and host dispatch.",
+    "reviewOutcome": "corrected",
+    "verification": "Checked prepareArguments against the Python alias loop. Compared cedar query arguments and rows with the recorded pin before and after reopen. SEARCH-020 covers pending-index metadata. Dispatch tests also cover invalid counts and surfaced daily notes."
   },
   {
     "id": "SEARCH-002",
     "domain": "retrieval",
-    "title": "Mixed Han and ASCII queries lose an embedded term and invent a bigram",
+    "title": "Mixed-script fallback retains embedded ASCII and contiguous Han runs",
     "severity": "P1",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "historical",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "packages/memory-host-sdk/src/host/query-expansion.ts#extractKeywords:632",
@@ -46,60 +50,71 @@
       "extensions/memory-core/src/memory/manager-search-keyword.ts#searchKeywordWithFallback:6"
     ],
     "python": [
-      "memory_remains/index/keywords.py#_tokenize:178",
-      "memory_remains/index/keywords.py#extract_keywords:220",
-      "memory_remains/index/fts.py#build_fallback_fts_query:80",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:1991"
+      "memory_remains/index/keywords.py#_tokenize:181",
+      "memory_remains/index/keywords.py#extract_keywords:221",
+      "memory_remains/index/fts.py#build_fallback_fts_query:98",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:2279",
+      "memory_remains/index/fts.py#keyword_query_terms:75"
     ],
     "tests": [
       "upstream:packages/memory-host-sdk/src/host/query-expansion.test.ts",
       "upstream:extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
       "tests/unit/test_keywords.py",
-      "tests/integration/test_cjk_retrieval_source.py"
+      "tests/integration/test_cjk_retrieval_source.py",
+      "tests/integration/test_mixed_script_fallback.py",
+      "audit/reviews/replay_search.py"
     ],
     "expected": "Preserve lowercase ASCII runs between adjacent-script groups. Generate Han bigrams only within a contiguous run. After both precise surfaces miss, expand up to six useful terms.",
-    "actual": "For U+5C71, API and U+6C34 without spaces, the fallback keeps the combined Han pair instead of api. The Python tool retrieved the unrelated pair and missed the API note.",
+    "actual": "The unspaced query U+5C71, API, U+6C34 expands to three keywords, with api in the middle. The SDK returns the API note and omits the unrelated Han pair.",
     "trigger": "An unspaced mixed query has neither an exact full body hit nor a filename hit. Unicode61 fallback runs.",
-    "cause": "The Han branch collects all Han characters before building adjacent pairs. Intervening ASCII is discarded.",
-    "origin": "Python 086b6c15 introduced this tokenizer. tests/unit/test_keywords.py cites capture 4c42815348. The pinned host SDK test explicitly preserves embedded ASCII.",
-    "reproduction": "Run replay_search.py mixed. Inspect the keywords/mixed-script pair and both retrieved paths.",
-    "impact": "Recall can point to an unrelated note even with the default tokenizer and no embeddings.",
-    "recommendation": "Mirror the script-run boundaries while preserving stop words, ordering, expansion limits and the Japanese branch.",
+    "cause": "Both tokenizers split each segment by script before constructing adjacent pairs. Fallback expands only when the precise body and path queries are both empty.",
+    "origin": "Commit b87c9277 (#145) replaced collection of all Han characters with ordered script runs.",
+    "reproduction": "Run python -m audit.reviews.replay_search <pin-checkout> --node <release-node>. Inspect first.mixed and reopened.mixed under both upstream and sdk. Compare the keywords/mixed-script probe and both retrieved paths.",
+    "impact": "The tested fallback now retrieves the embedded term without inventing a pair across it.",
+    "recommendation": "Keep whole Japanese runs and the six-term expansion cap when changing tokenization.",
     "complexity": "S",
-    "regression": "Replay separated runs, embedded digits, repeated terms, terms crossing the six-item cap, and body or path hits that suppress expansion."
+    "regression": "Replay separated runs, embedded digits, repeated terms, terms crossing the six-item cap, and body or path hits that suppress expansion.",
+    "reviewOutcome": "corrected",
+    "verification": "Compared extractKeywords and planKeywordSearch against SDK tokenization and query construction. The mixed query agrees at keyword extraction. Retrieved rows match the recorded pin before and after reopen under unicode61. SEARCH-020 covers pending-index metadata."
   },
   {
     "id": "SEARCH-003",
     "domain": "embeddings",
-    "title": "Malformed response indices can publish wrongly associated vectors",
+    "title": "The embedding adapter validates row ownership before publication",
     "severity": "P1",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "defect",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "packages/memory-host-sdk/src/host/embedding-vectors.ts#readEmbeddingVectors:6",
       "packages/memory-host-sdk/src/host/embeddings-remote-fetch.ts#fetchRemoteEmbeddingVectors:16"
     ],
     "python": [
-      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider._embed:41",
-      "memory_remains/index/embedding_cache.py#validate_memory_embedding_batch:231",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:942"
+      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider._embed:118",
+      "memory_remains/index/embedding_cache.py#validate_memory_embedding_batch:301",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:1135",
+      "memory_remains/embeddings/openai_compatible.py#_ordered_vectors:21"
     ],
     "tests": [
       "upstream:packages/memory-host-sdk/src/host/embeddings-remote-fetch.test.ts",
       "tests/unit/test_embeddings.py",
-      "tests/unit/test_embedding_cache.py"
+      "tests/unit/test_embedding_cache.py",
+      "tests/unit/test_embedding_response_order.py",
+      "tests/unit/test_embedding_diagnostics.py",
+      "audit/reviews/replay_search.py"
     ],
     "expected": "Validate an indexed batch as a permutation of 0 through N-1. Reject mixed positional and indexed entries, duplicate, boolean and out-of-range indices. Preserve the order of an entirely positional response.",
-    "actual": "Sorting accepts duplicate and out-of-range indices. Two index-zero vectors survived validation, were cached twice and reached two SQLite chunks. A fully positional response raises KeyError.",
+    "actual": "The adapter restores indexed permutations, retains positional order and rejects mixed, duplicate, boolean or out-of-range indices before publishing the batch.",
     "trigger": "An OpenAI-compatible endpoint returns the expected vector count and dimensions with ambiguous or absent indices.",
-    "cause": "Index metadata is discarded before batch validation. The cache writer zips the resulting vectors to input hashes in positional order.",
-    "origin": "The sort predates the December pin (a876a37c). 8d0c5521 added vector validation after sorting. tests/unit/test_embeddings.py:59 only exercises a valid permutation.",
-    "reproduction": "Run replay_search.py duplicate with two chunks from one source. Inspect sdk.reply.rows and sdk.reply.cache. Only the HTTP response is synthetic on the Python storage path.",
-    "impact": "An invalid batch can persist a vector against the wrong note and affect future retrieval. No loss of the Markdown source was demonstrated.",
-    "recommendation": "Validate the complete permutation before accepting any result. Support positional batches. Plan an explicit refresh for suspect cached spaces because old rows have no response indices.",
+    "cause": "The response reader enforces the entry count, index mode and uniqueness before the cache writer associates ordered vectors with inputs.",
+    "origin": "Commit 55b76e8e (#140) replaced sorting alone with validated response ordering. Commit 5d09ff69 (#152) aligned malformed response diagnostics.",
+    "reproduction": "Run the duplicate reply case in replay_search.py, then test_no_cache_or_chunks_after_rejected_batch_and_restart. Inspect the rejection and both tables after reopening.",
+    "impact": "A rejected batch adds no chunks or cache rows in the restart test. Existing cache records lack the original indices and cannot be certified by this check.",
+    "recommendation": "Preserve validation before cache admission. Rebuild previously affected spaces from source if old associations are suspect.",
     "complexity": "M",
-    "regression": "Require no new cache or published rows after rejection, including restart. Exercise partial indexing, reverse order, positional rows, booleans, duplicates and out-of-range values."
+    "regression": "Require no new cache or published rows after rejection, including restart. Exercise partial indexing, reverse order, positional rows, booleans, duplicates and out-of-range values.",
+    "reviewOutcome": "corrected",
+    "verification": "Compared readEmbeddingVectors with _ordered_vectors. The SDK and the recorded pin reject the duplicate reply. Synthetic HTTP tests cover ordering and persistence. The diagnostic comparison normalizes the caller label only."
   },
   {
     "id": "SEARCH-004",
@@ -115,67 +130,77 @@
       "extensions/memory-core/src/memory-search-tool-query.ts#executeMemorySearchToolQuery:61"
     ],
     "python": [
-      "memory_remains/config.py#MemoryConfig:26",
-      "memory_remains/tools/memory_search.py#_resolved_source_policy:715",
-      "memory_remains/tools/memory_search.py#_memory_sources_for_corpus:699",
-      "memory_remains/session_visibility.py#resolve_memory_search_source_policy:183"
+      "memory_remains/config.py#MemoryConfig:25",
+      "memory_remains/tools/memory_search.py#_resolved_source_policy:735",
+      "memory_remains/tools/memory_search.py#_memory_sources_for_corpus:719",
+      "memory_remains/session_visibility.py#resolve_memory_search_source_policy:285"
     ],
     "tests": [
       "upstream:src/agents/memory-search.test.ts",
       "upstream:extensions/memory-core/src/tools.test.ts",
       "tests/unit/test_host_source_policy.py",
-      "tests/unit/test_search_contract.py"
+      "tests/unit/test_search_contract.py",
+      "audit/reviews/replay_search.py"
     ],
     "expected": "Without configured sources, ordinary tool search defaults to memory. Remember-across-conversations may expand indexed sources independently of ordinary search.",
-    "actual": "MemoryConfig defaults session_search to true. Without a policy override, the tool resolves both sources. HostKit with a populated catalog surfaced a permitted transcript on a plain query. Explicit host policy can match upstream.",
+    "actual": "MemoryConfig defaults session_search to true. Without a host override the SDK selects memory and sessions. The authorized direct session fixture returns a transcript, while the pin's default query sources contain memory alone.",
     "trigger": "The host supplies a catalog and relies on defaults. There is no trusted conversation-recall override.",
     "cause": "The SDK flag participates in both the fallback policy and tool routing. An explicit source policy separates indexed and ordinary sources.",
     "origin": "898fca75 set the SDK default to true. Host policy tests supply explicit source settings, which bypass this default.",
-    "reproduction": "Run replay_search.py sources. Inspect the pinned resolver and the separate sdk.catalogExample built from an authorized direct session.",
-    "impact": "Transcript snippets can enter ordinary context and the post-filter window grows from the requested limit to 200. No authorization bypass was observed.",
+    "reproduction": "Run python -m audit.reviews.replay_search <pin-checkout> --node <release-node>. Inspect upstream.sources, sdk.sources and sdk.catalogExample for the authorized direct session.",
+    "impact": "With a populated catalog, permitted transcript snippets can enter ordinary search results. The replay uses the requesting session's own transcript.",
     "recommendation": "Decide whether supplying a catalog should opt into ordinary transcript search. Document a memory-only policy and add an explicit migration path before changing defaults.",
     "complexity": "M",
-    "regression": "Cover no catalog, catalog alone, explicit indexed-only sessions, ordinary sessions enabled, disabled history, and visibility changes while a query is in flight."
+    "regression": "Cover no catalog, catalog alone, explicit indexed-only sessions, ordinary sessions enabled, disabled history, and visibility changes while a query is in flight.",
+    "reviewOutcome": "decision",
+    "verification": "Compared normalizeSources and resolveMemorySearchIndexConfig with MemoryConfig and the SDK fallback policy. The current SDK replay and recorded pin confirm the difference. Host tests distinguish indexed sessions from ordinary searches under explicit policies."
   },
   {
     "id": "SEARCH-005",
     "domain": "retrieval",
-    "title": "Unicode case handling grants an extra filename boost",
+    "title": "Literal ranking distinguishes ASCII i from dotless i",
     "severity": "P2",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "defect",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory/manager-search.ts#literalSearchMatcher:97",
       "extensions/memory-core/src/memory/manager-search.ts#scoreFallbackKeywordResult:102"
     ],
     "python": [
-      "memory_remains/index/keyword_search.py#_literal_matcher:84",
-      "memory_remains/index/keyword_search.py#score_fallback_keyword_result:95"
+      "memory_remains/index/keyword_search.py#_fold_literal:85",
+      "memory_remains/index/keyword_search.py#prepare_query_matchers:95",
+      "memory_remains/index/keyword_search.py#score_fallback_keyword_result:100"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
       "tests/unit/test_keywords.py",
-      "tests/integration/test_hybrid_ranking_source.py"
+      "tests/integration/test_hybrid_ranking_source.py",
+      "tests/unit/test_keyword_literal_ranking.py",
+      "tests/unit/test_keyword_literal_preparation.py",
+      "tests/integration/test_unicode_keyword_ranking.py",
+      "audit/reviews/replay_search.py"
     ],
     "expected": "Use JavaScript Unicode-insensitive literal matching. ASCII i does not match U+0131. A dotless initial therefore earns no path boost for iris.",
-    "actual": "Python re.IGNORECASE treats i and U+0131 as matching. The same document earns an additional 0.18 in the boost term before rescaling.",
+    "actual": "Searching for iris gives the dotless initial no filename boost. At ftsScore=0.000001 with body iris the score is 0.40298567164179105.",
     "trigger": "Search for iris in equal text under two filenames. One stem starts with U+0131 followed by ris.",
-    "cause": "The matcher uses Python regex case equivalence. The substring SQL helper already uses a separate folding implementation.",
-    "origin": "898fca75 introduced the Python matcher. The pinned scoring helper uses the iu flags.",
-    "reproduction": "Run replay_search.py dotless. Compare both scores and the order. A helper input with ftsScore=0.000001 and text iris gives 0.40298567164179105 upstream and 0.4609169811320755 in Python for the dotless path.",
-    "impact": "A path can outrank an equal-content alternative or cross the score threshold.",
-    "recommendation": "Use an ECMAScript-equivalent matcher consistently for word and path tests. Keep SQLite tokenizer equivalence separate.",
+    "cause": "The Python scorer applies NFC and simple case folding to literal comparisons, avoiding Python regex equivalences absent from the pinned iu matcher.",
+    "origin": "Commit f23f1ec1 (#149) replaced the old _literal_matcher and aligned literal word and path ranking.",
+    "reproduction": "Compare both dotless results in replay_search.py and the pinned score in test_word_overlap_and_path_boost_match_pinned_scores.",
+    "impact": "The tested dotless filename no longer gains an extra 0.18 before rescaling.",
+    "recommendation": "Preserve literal folding independently of SQLite tokenization and exact stem specificity.",
     "complexity": "S",
-    "regression": "Replay dotless and dotted I, canonical variants, long s, sharp s and literal metacharacters. Assert order and raw scores."
+    "regression": "Replay dotless and dotted I, canonical variants, long s, sharp s and literal metacharacters. Assert order and raw scores.",
+    "reviewOutcome": "corrected",
+    "verification": "Checked the pin's literalSearchMatcher against the replacement folding and matcher preparation functions. Score fixtures and ranked rows match the recorded pin for the dotless case after reopen. SEARCH-020 covers pending-index metadata."
   },
   {
     "id": "SEARCH-006",
     "domain": "embeddings",
-    "title": "The retry path misses batch limits and recoverable failures",
+    "title": "Embedding batches honor caps and recover from aggregate failures in order",
     "severity": "P1",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "incomplete",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory/manager-embedding-policy.ts#runMemoryEmbeddingBatchRetryWithSplit:307",
@@ -183,30 +208,37 @@
       "extensions/memory-core/src/memory/manager-embedding-policy.ts#resolveMemoryEmbeddingRetryBudget:222"
     ],
     "python": [
-      "memory_remains/index/embedding_policy.py#run_memory_embedding_batch_retry_with_split:155",
-      "memory_remains/index/embedding_policy.py#_retry_budget:63",
-      "memory_remains/index/embedding_policy.py#is_splittable_memory_embedding_batch_error:59"
+      "memory_remains/index/embedding_policy.py#run_memory_embedding_batch_retry_with_split:235",
+      "memory_remains/index/embedding_policy.py#_retry_budget:162",
+      "memory_remains/index/embedding_policy.py#is_splittable_memory_embedding_batch_error:88",
+      "memory_remains/index/embedding_policy.py#_item_limit:61",
+      "memory_remains/index/embedding_policy.py#_failure:115"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-embedding-policy.test.ts",
       "upstream:extensions/memory-core/src/memory/manager-embedding-ops.retry.test.ts",
-      "tests/unit/test_embedding_policy.py"
+      "tests/unit/test_embedding_policy.py",
+      "tests/unit/test_embedding_batch_recovery.py",
+      "tests/unit/test_embedding_dispatch_owner.py",
+      "audit/reviews/replay_search.py"
     ],
     "expected": "Apply provider caps before dispatch, honor a single parsed item cap, and recursively split aggregate-token errors or watchdog timeouts. Malformed embedding errors are terminal.",
-    "actual": "The SDK halves recognized oversize batches without consulting the cap. It fails on aggregate-token errors and issues three same-size attempts for a watchdog timeout.",
+    "actual": "The SDK applies declared caps before dispatch. A parsed cap of two gives request sizes 5, 2, 2, 1. Aggregate token and watchdog failures each give 5, 3, 2, 1, 2 and return the original input order.",
     "trigger": "Five inputs, a provider that rejects requests above two, and a structured or text batch-limit diagnostic.",
-    "cause": "The Python split expression lacks the aggregate-token and watchdog cases. The dispatcher always bisects. The HTTP adapter also discards structured provider error context.",
-    "origin": "Python 43b52c05 supplied bounded batches and retries. The pinned upstream manager tests include aggregate-token rejection and parsed provider caps.",
-    "reproduction": "Run replay_search.py batch/0, batch/1 and batch/2. The first path sends 5,3,2,1,2 in Python against 5,2,2,1 upstream. The other two leave work incomplete in Python.",
-    "impact": "Refreshes can fail despite smaller valid requests. Previously published memory can remain out of date. Extra attempts increase latency.",
-    "recommendation": "Carry typed HTTP error metadata through the adapter, then implement preflight caps and bounded recursive recovery without splitting individual token-limit rejections.",
+    "cause": "The SDK classifies failures before retrying and uses ordered pending slices for a smaller item cap or a half split. Cancellation and terminal failures stop dispatch.",
+    "origin": "Commit 55b76e8e (#140) added ordered batch recovery. Commit 4d202411 (#175) rechecks the embedding provider on repeated dispatch.",
+    "reproduction": "Compare batch/0, batch/1 and batch/2 in replay_search.py. Check request sizes and final output for five items with at most two accepted per call.",
+    "impact": "The three scripted rejections complete without losing or reordering inputs. Real provider latency and quotas remain outside this replay.",
+    "recommendation": "Keep the provider identity check and admit each validated slice once. Retain strict cancellation and terminal-error handling.",
     "complexity": "M",
-    "regression": "Replay declared and observed caps, aggregate-token errors, individual oversize input, cancellation, partial cache progress and a permanent quota refusal."
+    "regression": "Replay declared and observed caps, aggregate-token errors, individual oversize input, cancellation, partial cache progress and a permanent quota refusal.",
+    "reviewOutcome": "corrected",
+    "verification": "Compared the pin's retry budget and split routine with the SDK dispatcher. All three SDK request traces agree with the recorded pin. Offline tests exercise malformed replies, declared caps, cancellation and cache progress."
   },
   {
     "id": "SEARCH-007",
     "domain": "tools",
-    "title": "A closed SQLite worker is diagnosed as a provider problem",
+    "title": "Closed-worker diagnosis matches but the default recovery action differs",
     "severity": "P3",
     "status": "BEHAVIORAL_MISMATCH",
     "category": "incomplete",
@@ -216,62 +248,69 @@
       "extensions/memory-core/src/tools.ts#createMemorySearchTool:215"
     ],
     "python": [
-      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:196",
-      "memory_remains/tools/memory_search.py#_is_closed_store_error:872"
+      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:198",
+      "memory_remains/tools/memory_search.py#_is_closed_store_error:898",
+      "memory_remains/runtime_identity.py#RuntimeIdentity:14"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/tools.test.ts",
       "tests/unit/test_search_contract.py",
-      "tests/unit/test_search_deadline_contract.py"
+      "tests/unit/test_search_deadline_contract.py",
+      "tests/integration/test_search_unavailable_diagnostics.py"
     ],
     "expected": "A trusted SQLITE_READONLY_WORKER_SCOPE_CLOSED code produces a storage warning and reload or restart guidance. A similar message alone carries no such authority.",
-    "actual": "Given this code, the SDK helper emits the generic embedding/provider warning and suggests checking provider configuration.",
+    "actual": "Both hosts identify a closed storage scope. The SDK default advises reopening the store or restarting the host and mentions the one-minute cache. Only the OpenClaw runtime identity gives the pin's plugin reload or Gateway restart action.",
     "trigger": "A host forwards the native worker code into an unavailable result. Ordinary Python SQLite has no native Gateway worker.",
-    "cause": "The native diagnostic branch is absent from the Python helper. Python has a separate store refresh path.",
-    "origin": "Present at the pin. Invocation from a normal local store remains unproven.",
-    "reproduction": "Inspect the search-unavailable/worker differential observation and compare the warning, action and debug copies.",
-    "impact": "A bridge can send the operator toward the wrong subsystem. Native CLI reload instructions would also be inappropriate in a standalone application.",
-    "recommendation": "Map authoritative closed-storage codes to host-specific recovery guidance while preserving the message-only distinction.",
+    "cause": "The trusted code selects the storage warning. RuntimeIdentity supplies the action to the public result and debug copy.",
+    "origin": "Commit 500a7218 (#151) corrected the provider diagnosis. Commit 9b606d61 (#234) tests both identities and preserves host-specific guidance.",
+    "reproduction": "Compare search-unavailable/worker with the default identity and with OPENCLAW_COMPAT_RUNTIME_IDENTITY. Inspect both action fields and repeat with a message-only lookalike.",
+    "impact": "The default action remains observably different. A host comparing exact OpenClaw diagnostics must select the corresponding runtime identity.",
+    "recommendation": "Keep the default discrepancy visible and use the OpenClaw identity for Gateway integrations. Review any proposed change to the ordinary SDK guidance separately.",
     "complexity": "S",
-    "regression": "Check exact code, text-only lookalikes, override precedence and host reopen outcomes."
+    "regression": "Check exact code, text-only lookalikes, override precedence and host reopen outcomes.",
+    "reviewOutcome": "partial",
+    "verification": "Compared buildMemorySearchUnavailableResult and the SDK code branch. The default worker probe still differs in action and debug.action. The explicit compatibility identity matches. Host tests cover overrides, message lookalikes and cooldown."
   },
   {
     "id": "SEARCH-008",
     "domain": "retrieval",
-    "title": "Whitespace classification changes keyword segmentation",
+    "title": "Keyword segmentation follows the pinned whitespace rules",
     "severity": "P2",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "defect",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "packages/memory-host-sdk/src/host/query-expansion.ts#extractKeywords:632"
     ],
     "python": [
-      "memory_remains/index/keywords.py#_split_segments:145",
-      "memory_remains/index/keywords.py#_tokenize:178"
+      "memory_remains/index/keywords.py#_split_segments:148",
+      "memory_remains/index/keywords.py#_tokenize:181"
     ],
     "tests": [
       "upstream:packages/memory-host-sdk/src/host/query-expansion.test.ts",
-      "tests/unit/test_keywords.py"
+      "tests/unit/test_keywords.py",
+      "tests/integration/test_mixed_script_fallback.py"
     ],
     "expected": "ECMAScript whitespace includes U+FEFF and excludes U+0085. The JavaScript splitter also treats Unicode punctuation as a boundary.",
-    "actual": "The Python splitter combines str.isspace with Unicode punctuation and uses str.strip. U+FEFF survives and U+0085 splits the token.",
+    "actual": "U+FEFF splits review and draft into two keywords. U+0085 keeps the embedded control in a single keyword.",
     "trigger": "Two ordinary words separated by a byte order mark or a next-line control.",
-    "cause": "Whitespace predicates differ between runtimes before language expansion and the six-term cap.",
-    "origin": "Python 086b6c15 introduced the tokenizer. No historical validation of these inputs was found.",
-    "reproduction": "Compare keywords/bom and keywords/next-line. The two inputs reverse the token counts between implementations.",
-    "impact": "Downstream FTS tokenization can recover the same words. End-to-end order or recall impact from these two cases remains unproven.",
-    "recommendation": "Use the existing ECMAScript whitespace helpers for both trimming and splitting.",
+    "cause": "The tokenizer trims with js_trim and splits on JS_WHITESPACE or Unicode punctuation before expanding script runs.",
+    "origin": "Commit b87c9277 (#145) replaced Python whitespace classification in keyword tokenization.",
+    "reproduction": "Compare the output arrays for keywords/bom and keywords/next-line. Run the mixed-script test with each separator before Kana.",
+    "impact": "The two keyword arrays agree. Their effect on final search order depends on the subsequent FTS plan.",
+    "recommendation": "Keep explicit ECMAScript whitespace predicates when editing trimming or segmentation.",
     "complexity": "S",
-    "regression": "Check extracted keywords and six-term truncation on either side of the delimiter, then compare the compiled query and result set."
+    "regression": "Check extracted keywords and six-term truncation on either side of the delimiter, then compare the compiled query and result set.",
+    "reviewOutcome": "corrected",
+    "verification": "Checked extractKeywords against _tokenize and _split_segments. Both pinned delimiter probes match. The mixed-script regression also checks the impact of Kana on adjacent Han runs."
   },
   {
     "id": "SEARCH-009",
     "domain": "retrieval",
-    "title": "The body query lacks the pinned MATCH-error fallback",
+    "title": "Recoverable body MATCH failures use a normalized literal retry",
     "severity": "P2",
-    "status": "PARTIAL",
-    "category": "incomplete",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory/manager-search.ts#loadKeywordRowsWithFallback:43",
@@ -279,30 +318,35 @@
       "extensions/memory-core/src/memory/manager-search-keyword.ts#searchKeywordWithFallback:6"
     ],
     "python": [
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2025",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_path_hits:2106"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2315",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_path_hits:2407",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:2279",
+      "memory_remains/index/sqlite_store.py#_keyword_expression_error:2617"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
       "upstream:extensions/memory-core/src/memory/manager-search.test.ts",
       "tests/unit/test_keywords.py",
-      "tests/unit/test_search_contract_boundaries.py"
+      "tests/unit/test_search_contract_boundaries.py",
+      "tests/unit/test_keyword_match_recovery.py"
     ],
     "expected": "On a failed body FTS MATCH, retry with normalized substring predicates and zero BM25 confidence. Capture body and path errors independently.",
-    "actual": "The SQL body branch propagates a failed execute. Only the path branch handles sqlite3.OperationalError and retries without MATCH. The ordinary no-hit OR query is independent of this fault path.",
+    "actual": "A query-local FTS error triggers normalized substring recovery without BM25 confidence. The SDK preserves independent path hits and propagates cancellation and terminal storage errors.",
     "trigger": "A body MATCH raises while the underlying text or path can still be read.",
-    "cause": "The direct body query iterates db.execute before calling the path query, without a local recovery branch.",
-    "origin": "Present in the pinned comparison. No timing or production frequency estimate is available.",
-    "reproduction": "Inspect manager-search.ts lines 43-60 and 395-425 against sqlite_store.py lines 1991-2070. Inject a one-shot body MATCH exception and record both branch executions.",
-    "impact": "A recoverable body failure can prevent otherwise useful path hits. No failure rate or universal fallback success is inferred.",
-    "recommendation": "Separate cancellation and corruption from recoverable MATCH failures. Preserve zero public text confidence on unranked recovery.",
+    "cause": "Body and path probes handle expression failures independently. A failed branch is distinct from a successful empty result, so it cannot authorize broadening the search.",
+    "origin": "Commit e872d690 (#167) added literal recovery. Commit e32d6134 (#172) preserved keyword ranking and isolated oversized filename expressions.",
+    "reproduction": "Run test_sqlite_retries_body_with_normalized_literal_terms and test_unranked_recall_contributes_no_bm25_confidence_to_hybrid_score. Inject a query-local body failure with a matching path.",
+    "impact": "Recoverable expression errors no longer discard otherwise usable hits in the tested queries. No general storage recovery guarantee follows.",
+    "recommendation": "Retain explicit storage-error and cancellation checks before retrying or using partial results.",
     "complexity": "M",
-    "regression": "Inject a transient MATCH failure independently into body and filename retrieval. Compare partial results, error propagation, cancellation and cooldown."
+    "regression": "Inject a transient MATCH failure independently into body and filename retrieval. Compare partial results, error propagation, cancellation and cooldown.",
+    "reviewOutcome": "corrected",
+    "verification": "Compared loadKeywordRowsWithFallback with the SDK body and path probes. Injected SQLite errors verify literal retry, score and independent hits. Scope is recoverable MATCH errors, since the pin catches a broader exception class."
   },
   {
     "id": "SEARCH-010",
     "domain": "retrieval",
-    "title": "Trigram retrieval is unavailable",
+    "title": "Opt-in trigram retrieval remains unavailable",
     "severity": "P2",
     "status": "MISSING",
     "category": "optional",
@@ -316,18 +360,21 @@
     "tests": [
       "tests/integration/test_cjk_retrieval_source.py",
       "upstream:extensions/memory-core/src/memory/manager-search.unicode-query.test.ts",
-      "upstream:extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
+      "tests/unit/test_optional_search_capabilities.py"
     ],
     "expected": "An opt-in FTS5 trigram index supports interior text matches. Terms shorter than three code points use normalized substring predicates, including short canonical forms.",
-    "actual": "SQLiteMemoryStore creates the default unicode61 FTS table and offers no trigram option. Filename substring plans are separate. The SDK has a unicode61 planner.",
+    "actual": "The SDK uses unicode61 and rejects an external trigram configuration. The pin offers a separate opt-in trigram planner. Both default lanes agree on the multilingual fixture.",
     "trigger": "The workload requires interior matches that are unavailable under the default tokenizer.",
-    "cause": "The tokenizer is fixed in index/identity.py and sqlite_store.py. No trigram-specific body plan or corresponding index migration is available.",
-    "origin": "Explicitly outside the 0.2.0 release in docs/openclaw-2026-12-4.md line 39. This is a pre-existing optional gap.",
+    "cause": "The SDK has a fixed default tokenizer. It lacks the optional body index and short-term substring plan used by the pin in trigram mode.",
+    "origin": "The optional gap predates the December comparison. Commit 99921ee0 (#161) documents supported search modes and tests rejection of unavailable options.",
     "reproduction": "Replay tests/integration/test_cjk_retrieval_source.py with OPENCLAW_ORACLE_REPO. Compare the interior substring assertions with the default lane.",
     "impact": "Optional multilingual substring searches can miss expected matches. This does not establish a default-tokenizer failure.",
     "recommendation": "Offer an opt-in tokenizer only with an index identity change and a fail-safe rebuild. Preserve unicode61 by default.",
     "complexity": "L",
-    "regression": "Test short, mixed-length and combining terms, fallback confidence, source filtering, migration and reopen."
+    "regression": "Test short, mixed-length and combining terms, fallback confidence, source filtering, migration and reopen.",
+    "reviewOutcome": "optional",
+    "verification": "Inspected planKeywordSearch and the SDK tokenizer choice. The paired CJK release test passed on the same tree before this review, including reopen. Six interior queries return hits only in the pin's trigram mode. The SDK capability test verifies the unsupported option is rejected."
   },
   {
     "id": "SEARCH-011",
@@ -342,27 +389,33 @@
       "packages/memory-host-sdk/src/host/multimodal.ts#classifyMemoryMultimodalPath:81",
       "extensions/memory-core/src/memory/manager-embedding-ops.ts#prepareIndexEntry:559"
     ],
-    "python": [],
+    "python": [
+      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:605",
+      "memory_remains/embeddings/base.py#EmbeddingProvider:7"
+    ],
     "tests": [
       "tests/unit/test_storage_boundaries.py",
       "upstream:extensions/memory-core/src/memory/manager-workspace-files.test.ts",
-      "upstream:extensions/memory-core/src/memory/manager-reindex-state.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager-reindex-state.test.ts",
+      "tests/unit/test_optional_search_capabilities.py"
     ],
     "expected": "An enabled image or audio modality, supported adapter, size limit and allowed path can produce structured embedding inputs. Unsupported adapters and configured fallback are rejected.",
-    "actual": "Python can discover selected extra-root media and model the scope hash. There is no SDK indexing option or binary provider input path. The text protocol accepts str and list[str].",
+    "actual": "The SDK can list selected media extensions under explicit extra roots. Discovery does not enforce maxFileBytes. The standard index accepts text and neither reads the listed media through memory_get nor sends them to the provider.",
     "trigger": "A host expects a supported image or audio file to become searchable.",
     "cause": "Discovery, text embeddings and ranking helpers exist independently. SQLiteMemoryStore lacks a structured media publication path.",
-    "origin": "Explicit 0.2.0 exclusion in docs/openclaw-2026-12-4.md line 39.",
-    "reproduction": "Inspect test_multimodal_option_only_expands_explicit_extra_root_discovery, MemoryConfig and EmbeddingProvider. Compare produceMemorySearchConfig and prepareIndexEntry.",
+    "origin": "The SDK support matrix and coverage in #161 document this optional gap in docs/optional_search.md.",
+    "reproduction": "Run test_external_discovery_and_authorized_reads_never_extend_the_index and the multimodal constructor case. Compare classifyMemoryMultimodalPath and prepareIndexEntry at the pin.",
     "impact": "Agents cannot retrieve images or audio through this capability. No effect on default Markdown was shown.",
-    "recommendation": "Keep binary ingestion opt-in. Require file-type, size, consent, provider, identity and deletion rules before adding it.",
+    "recommendation": "Keep the limitation visible. Any future media ingestion needs explicit consent, type and size checks, provider support, identity and deletion rules.",
     "complexity": "XL",
-    "regression": "Test provider capability refusal, oversize files, source changes, non-text weighting, forget and cache eviction."
+    "regression": "Test provider capability refusal, oversize files, source changes, non-text weighting, forget and cache eviction.",
+    "reviewOutcome": "optional",
+    "verification": "OpenClaw prepares structured media entries. The SDK support test lists image and audio names from an extra root, rejects the multimodal configuration and confirms only local Markdown reaches the recording provider."
   },
   {
     "id": "SEARCH-012",
     "domain": "storage",
-    "title": "The PostgreSQL backend is absent",
+    "title": "PostgreSQL search and staged publication remain outside SDK support",
     "severity": "P2",
     "status": "MISSING",
     "category": "optional",
@@ -373,27 +426,33 @@
       "extensions/memory-core/src/memory/manager-publication-postgres.ts#bindPostgresMemoryPublication:74",
       "extensions/memory-core/src/memory/manager-postgres-reindex.ts#publishPostgresMemoryStage:42"
     ],
-    "python": [],
+    "python": [
+      "memory_remains/config.py#MemoryConfig.resolved_store_path:63",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.connect:402"
+    ],
     "tests": [
       "upstream:extensions/memory-core/src/tools.postgres.test.ts",
       "upstream:extensions/memory-core/src/memory/manager-search.postgres.test.ts",
-      "tests/unit/test_index_publication.py"
+      "tests/unit/test_index_publication.py",
+      "tests/unit/test_optional_search_capabilities.py"
     ],
     "expected": "PostgreSQL-specific search, staged publication and reindex paths exist alongside the local backend.",
     "actual": "The SDK has a local SQLite store and no PostgreSQL driver or corresponding publication layer.",
     "trigger": "A host requires the separately provisioned database backend.",
     "cause": "Database APIs and revision checks bind to SQLite. A store_path override changes the file, not the database engine.",
-    "origin": "Release scope is documented at docs/openclaw-2026-12-4.md lines 3 and 40.",
-    "reproduction": "Trace bindPostgresMemoryPublication to the PostgreSQL adapter and inspect memory_remains/index/sqlite_store.py and pyproject.toml. No PostgreSQL service was used.",
+    "origin": "The storage entry in docs/optional_search.md and #161 distinguish a path override from a backend selection.",
+    "reproduction": "Check the backend constructor case and the file header in test_default_keyword_tokenizer_survives_an_external_index_location_and_reopen. Inspect bindPostgresMemoryPublication and publishPostgresMemoryStage at the pin.",
     "impact": "Shared database deployments cannot directly use the upstream persistence route. Local SQLite compatibility has separate evidence.",
-    "recommendation": "Keep separate from core fixes. Add a backend only if supported deployment requirements justify its migration and operational cost.",
+    "recommendation": "Keep local SQLite support explicit. Evaluate a separate backend only against a concrete deployment requirement.",
     "complexity": "XL",
-    "regression": "A future backend needs tenant isolation before limiting, independent text errors, vector score calibration, transactional swaps, cancellation and rollback."
+    "regression": "A future backend needs tenant isolation before limiting, independent text errors, vector score calibration, transactional swaps, cancellation and rollback.",
+    "reviewOutcome": "optional",
+    "verification": "The pin binds agent-owned PostgreSQL publication and staged rebuilds. The SDK rejects backend selection and writes a SQLite file at a custom store path. Local publication tests passed. No PostgreSQL server was exercised."
   },
   {
     "id": "SEARCH-013",
     "domain": "storage",
-    "title": "Extra-root discovery is disconnected from ordinary indexing",
+    "title": "An external read grant does not extend the SDK index",
     "severity": "P2",
     "status": "PARTIAL",
     "category": "incomplete",
@@ -404,28 +463,32 @@
       "src/agents/memory-search.ts#resolveMemorySearchIndexConfig:124"
     ],
     "python": [
-      "memory_remains/index/identity.py#resolve_configured_scope_hash:178",
-      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:590",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1365",
-      "memory_remains/index/temporal_decay.py#_extract_timestamp:80"
+      "memory_remains/index/identity.py#resolve_configured_scope_hash:181",
+      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:605",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1600",
+      "memory_remains/index/temporal_decay.py#_extract_timestamp:80",
+      "memory_remains/tools/search_factory.py#create_memory_search_tool:202"
     ],
     "tests": [
       "tests/unit/test_storage_boundaries.py",
       "tests/unit/test_get_paths.py",
       "tests/unit/test_search_factory.py",
       "upstream:extensions/memory-core/src/memory/temporal-decay.test.ts",
-      "upstream:extensions/memory-core/src/memory/manager-reindex-state.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager-reindex-state.test.ts",
+      "tests/unit/test_optional_search_capabilities.py"
     ],
     "expected": "Resolve configured extra paths and patterns into the index scope, include selection in the scope hash, and exempt matching evergreen extra notes from temporal decay.",
-    "actual": "Explicit discovery and memory_get authorize extra roots. The search factory changes its description only. The built-in hash hardcodes extraPaths=[] and decay accepts no evergreen list.",
+    "actual": "Discovery and memory_get accept separate path grants. Extra paths on the search factory affect its description. The built-in scope hash still uses an empty extraPaths list and temporal decay has no external evergreen setting.",
     "trigger": "A host configures an extra directory in the low-level discovery or read factory and expects the regular SDK index to include it.",
     "cause": "No equivalent MemoryConfig field connects discovery, publication, watching and decay. The search factory docstring delegates indexing.",
-    "origin": "Present at the pin. The explicit factory limitation is documented in tools/search_factory.py line 209.",
-    "reproduction": "Create a sibling notes directory with a Markdown phrase. Supply the path to the get and search factories. Compare exact read to reindex and query via a standard workspace.",
+    "origin": "Documented and tested in #161. See the external-root workflow in docs/optional_search.md.",
+    "reproduction": "Run test_external_discovery_and_authorized_reads_never_extend_the_index. Inspect the granted read, embedded text, persisted paths, scope hash and search results after reopen.",
     "impact": "A note can be readable by explicit path yet absent from search. A hosted implementation needs consistent state ownership for external files.",
-    "recommendation": "Share an explicit root policy across scan, scope identity, watcher, decay and get. Avoid granting search access implicitly from read authorization.",
+    "recommendation": "Do not infer indexing authority from a read grant. A future opt-in root policy should govern scan, scope identity, watching, revocation and decay.",
     "complexity": "L",
-    "regression": "Cover patterns, evergreen toggles, aliases, symlinks, revocation, out-of-scope reads, hash invalidation and rebuild."
+    "regression": "Cover patterns, evergreen toggles, aliases, symlinks, revocation, out-of-scope reads, hash invalidation and rebuild.",
+    "reviewOutcome": "partial",
+    "verification": "The pin includes root paths and patterns in scope identity and can exempt extra notes from decay. In the SDK support test a granted Markdown read succeeds, while reindex and reopen leave the external phrase outside search."
   },
   {
     "id": "SEARCH-014",
@@ -442,31 +505,35 @@
       "extensions/memory-core/src/memory/manager-provider-lifecycle.ts#ensureEmbeddingProviderForSearch:174"
     ],
     "python": [
-      "memory_remains/client.py#Memory.from_workspace:93",
-      "memory_remains/index/sqlite_store.py#validate_store_config:266",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:860",
+      "memory_remains/client.py#Memory.from_workspace:92",
+      "memory_remains/index/sqlite_store.py#validate_store_config:326",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:1053",
       "memory_remains/embeddings/base.py#EmbeddingProvider:7"
     ],
     "tests": [
       "tests/integration/test_provider_selection_source.py",
       "upstream:extensions/memory-core/src/memory/manager-provider-lifecycle-fallback.test.ts",
-      "upstream:extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager-provider-lifecycle.test.ts",
+      "tests/unit/test_optional_search_capabilities.py",
+      "tests/unit/test_embedding_dispatch_owner.py"
     ],
     "expected": "The pin resolves auto to the configured default adapter, tries the selected provider and can create a configured alternative using its own model. Managed recovery and lexical fallback have separate guards.",
-    "actual": "A host injects a provider at workspace opening. Automatic mode without one can use a verified lexical snapshot. Explicit vectors require a provider. No equivalent SDK adapter registry installs a secondary provider.",
+    "actual": "The host supplies a provider. An automatic keyword reopen can preserve a verified semantic snapshot. Explicit vector search requires an injected provider even with environment credentials. The SDK has no automatic secondary adapter.",
     "trigger": "A host expects native provider discovery, native local model loading or automatic secondary credentials.",
     "cause": "The SDK protocol exposes document and query operations while adapter selection and credentials remain application concerns.",
-    "origin": "Documented in docs/openclaw-2026-12-4.md lines 18 and 40. This is separate from retrying a single selected provider.",
-    "reproduction": "Compare absent, supplied and withdrawn provider scenarios in test_provider_selection_source.py. Inspect the separate pinned fallback adapter creation path.",
+    "origin": "Host selection is documented in docs/optional_search.md (#161). Dispatch ownership checks in #175 protect the chosen provider across retries.",
+    "reproduction": "Run test_explicit_vectors_require_a_provider_even_with_environment_credentials and test_embedding_dispatch_owner.py. Compare refresh_on_open with the pin’s createEmbeddingProvider and fallback helpers.",
     "impact": "Deployments need explicit provider wiring. A host cannot infer parity for native model selection, endpoint refusal or fallback from successful lexical reopen.",
-    "recommendation": "Retain explicit provider ownership. Publish a reference adapter recipe for fallback, compatible identity checks and safe retirement.",
+    "recommendation": "Keep host selection explicit. Define compatible identity, retirement and recovery rules before allowing automatic fallback.",
     "complexity": "M",
-    "regression": "Exercise mismatched primary and fallback endpoints, remote-to-local selection, failure during inflight work, lexical reopen and recovery to primary."
+    "regression": "Exercise mismatched primary and fallback endpoints, remote-to-local selection, failure during inflight work, lexical reopen and recovery to primary.",
+    "reviewOutcome": "decision",
+    "verification": "OpenClaw can create a fallback with its own model and remove the primary endpoint settings. SDK tests reject provider and fallback configuration, require an injected provider for explicit vectors and check ownership at retry and dispatch."
   },
   {
     "id": "SEARCH-015",
     "domain": "embeddings",
-    "title": "Remote embedding request configuration is only partially represented",
+    "title": "Remote text requests support item caps but omit input typing and hosted batch jobs",
     "severity": "P2",
     "status": "PARTIAL",
     "category": "optional",
@@ -477,25 +544,30 @@
       "extensions/memory-core/src/memory/manager-embedding-ops.ts#embedChunksWithBatch:166"
     ],
     "python": [
-      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider._embed:41",
-      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider.cache_key_data:32",
+      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider._embed:118",
+      "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider.cache_key_data:102",
       "memory_remains/embeddings/input_format.py#embedding_input_prefixes:30"
     ],
     "tests": [
       "upstream:extensions/openai/embedding-provider.test.ts",
       "tests/unit/test_embeddings.py",
-      "tests/unit/test_embedding_input_limits.py"
+      "tests/unit/test_embedding_input_limits.py",
+      "tests/unit/test_optional_search_capabilities.py",
+      "tests/unit/test_embedding_endpoint.py",
+      "tests/unit/test_embedding_batch_recovery.py"
     ],
     "expected": "Native OpenAI strips an openai/ prefix, routers retain it. The adapter supports distinct input_type values, optional dimensions, provider request caps and optional asynchronous batch handling.",
-    "actual": "The SDK forwards the supplied model and dimensions directly with bearer authentication and an ordinary HTTP request. Prefixing the input text is distinct from sending input_type. No hosted batch job or query/document input-type setting is exposed.",
+    "actual": "The compatible adapter sends the supplied model, text list and optional dimensions. It advertises the native 2048-item limit or a configured cap for SDK batching. It does not strip openai/ on native requests, send input_type or submit asynchronous jobs.",
     "trigger": "Use a qualified model at the native endpoint, an endpoint requiring typed requests, or asynchronous batch processing.",
-    "cause": "The SDK adapter has a narrower wire contract. Cache identity covers the base URL, model and requested output dimensions.",
-    "origin": "Present in both pinned sources. Native request behavior outside text embedding is an optional adapter feature.",
-    "reproduction": "Compare requests captured by tests/unit/test_embeddings.py with the pinned adapter request fields and maxInputsPerRequest. No live API call is required.",
+    "cause": "Provider limits govern SDK dispatch. The synchronous adapter uses the same request fields for both input kinds. Cache identity includes endpoint, model, dimensions when supplied, response-order version and query-routing version where applicable.",
+    "origin": "The request boundary is documented in #161. Endpoint routing and cache identity changed in #219.",
+    "reproduction": "Run the adapter cases in test_optional_search_capabilities.py and request tests in test_embedding_endpoint.py. Compare the outgoing body with createOpenAiEmbeddingProvider and the host request builder.",
     "impact": "Some compatible services require host-supplied normalization or a custom provider. Equivalent dimensions alone do not guarantee a shared vector space.",
-    "recommendation": "Add optional request typing at the adapter boundary. Include document-affecting fields in cache identity. Keep endpoint credentials out of evidence and hashes.",
+    "recommendation": "Keep provider-specific requirements explicit. If adding request typing or native model normalization, include document-affecting options in cache identity.",
     "complexity": "M",
-    "regression": "Compare native and router request bodies, zero items, dimensions, query and document types, item caps and cache invalidation."
+    "regression": "Compare native and router request bodies, zero items, dimensions, query and document types, item caps and cache invalidation.",
+    "reviewOutcome": "optional",
+    "verification": "The pinned OpenAI client distinguishes native models and per-kind input types. SDK HTTP fixtures retain the supplied model, carry dimensions, check endpoint routing and reject input_type and batch options. No paid provider was used."
   },
   {
     "id": "SEARCH-016",
@@ -510,9 +582,9 @@
       "extensions/memory-core/src/tools.ts#recordMemorySearchToolCooldown:109"
     ],
     "python": [
-      "memory_remains/tools/memory_search.py#memory_search_tool_cooldown_key:370",
-      "memory_remains/tools/memory_search.py#record_memory_search_tool_cooldown:431",
-      "memory_remains/tools/memory_search.py#read_memory_search_tool_cooldown_failure:388"
+      "memory_remains/tools/memory_search.py#memory_search_tool_cooldown_key:368",
+      "memory_remains/tools/memory_search.py#record_memory_search_tool_cooldown:429",
+      "memory_remains/tools/memory_search.py#read_memory_search_tool_cooldown_failure:386"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/tools.test.ts",
@@ -523,12 +595,14 @@
     "actual": "The SDK also scopes the key by resolved workspace and index, with an access-scope check. This preserves isolation for independent main agents in one process.",
     "trigger": "Two stores in one interpreter share the default agent ID and only one experiences a provider failure.",
     "cause": "Python hosts can open multiple stores under the same agent ID. A process-wide agent-only map would couple them.",
-    "origin": "The scoped behavior is documented in tools/memory_search.py lines 15-25. No new compatibility waiver is assumed.",
-    "reproduction": "Cause a provider failure for one store and an immediate search on a second store sharing the same agent ID. Compare cooldown keys and results.",
+    "origin": "The workspace, index and agent partition is documented on memory_search_tool_cooldown_key. It remains an SDK safeguard.",
+    "reproduction": "Run the cross-workspace, shared-index and expiry cases in test_memory_search_deadline.py. Compare readMemorySearchToolCooldown at the pin with read_memory_search_tool_cooldown_failure.",
     "impact": "Reduces cross-workspace failure coupling. A shared remote provider may still need its own global rate budget.",
     "recommendation": "Retain workspace partitioning and measure provider-wide throttling separately.",
     "complexity": "S",
-    "regression": "Verify distinct workspaces, the same store reopened, wiki bypass, deadline retry and cooldown expiry with a controlled clock."
+    "regression": "Verify distinct workspaces, the same store reopened, wiki bypass, deadline retry and cooldown expiry with a controlled clock.",
+    "reviewOutcome": "safeguard",
+    "verification": "The pin reads and records the cooldown by agent and bypasses it for wiki-only requests. SDK clock-controlled tests isolate independent workspaces, share cooldown on the same index and expire it at the boundary."
   },
   {
     "id": "SEARCH-017",
@@ -545,26 +619,29 @@
       "extensions/memory-core/src/memory/manager-search-knn.ts#searchMemoryVectorIndex:50"
     ],
     "python": [
-      "memory_remains/index/vector.py#sqlite_vec_scorer:69",
+      "memory_remains/index/vector.py#sqlite_vec_scorer:72",
       "memory_remains/index/vector.py#cosine_similarity:11",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_candidates:1718",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.search_vector_candidates:1579"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_candidates:1980",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.search_vector_candidates:1833"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-search.test.ts",
       "tests/unit/test_vector_scoring.py",
-      "tests/integration/test_hybrid_ranking_source.py"
+      "tests/integration/test_hybrid_ranking_source.py",
+      "tests/unit/test_embedding_declared_width.py"
     ],
     "expected": "Use vector KNN when available. The CPU scan and candidate completion use a binary64 shared-prefix cosine. The indexed distance can have float32 precision.",
-    "actual": "Main equal-dimension candidate scans use a QuickJS float32 sqlite-vec model. The standalone binary64 helper and a different-dimension path also exist. The SDK does not expose a native extension readiness transition. Explicit search_vector_candidates still uses the binary64 scorer.",
+    "actual": "Ordinary candidate scans emulate indexed float32 distance for finite results. Undefined distances and undeclared mixed widths use binary64 cosine. Fixed-width scans drop malformed and wrong-width rows. The explicit vector candidate helper uses binary64.",
     "trigger": "Compare equal-length non-axis vectors with the upstream extension unavailable or its fallback requested.",
-    "cause": "The Python scorer selects precision largely by dimension equality. The native manager selects the retrieval path by backend readiness.",
-    "origin": "Present at the pin. This distinguishes the fallback route from the intended indexed-score emulation.",
-    "reproduction": "Use query [1,2] and document [2,1]. Compare createEmbeddingScorer over a little-endian binary64 blob and sqlite_vec_scorer over the same blob. Inspect selection at minScore 0.799999999. Native CPU yielded 0.7999999999999998 and the indexed-score emulator yielded 0.7999999970197678.",
+    "cause": "The pin switches on KNN readiness and fallback requests. The SDK emulates indexed scores and selects CPU fallback per row. These choices can differ for finite equal-width scores.",
+    "origin": "Fixed-width validation and invalid-row handling changed in #159 and #171. CPU retry for undefined indexed distances arrived in #176.",
+    "reproduction": "Compare createEmbeddingScorer and sqlite_vec_scorer on query [1,2] and document [2,1] at threshold 0.799999999. Repeat with very small finite coordinates to exercise CPU retry.",
     "impact": "Small numerical differences can change ties or threshold decisions. A full store ranking inversion under default settings was not established.",
-    "recommendation": "Document the emulated backend. Offer an explicit binary64 comparison lane if the host relies on native fallback behavior.",
+    "recommendation": "Document which backend the SDK emulates. Decide separately whether hosts need an explicit all-binary64 search mode.",
     "complexity": "M",
-    "regression": "Compare both native backends, candidate completion, threshold neighbors, zero vectors, mixed dimensions, malformed tails and cancellation."
+    "regression": "Compare both native backends, candidate completion, threshold neighbors, zero vectors, mixed dimensions, malformed tails and cancellation.",
+    "reviewOutcome": "decision",
+    "verification": "The SDK replay still gives 0.7999999970197678 for the indexed model versus the recorded OpenClaw CPU result 0.7999999999999998. Undefined float32 distances now retry on the CPU. No native extension or ranking inversion was measured."
   },
   {
     "id": "SEARCH-018",
@@ -581,35 +658,38 @@
       "extensions/memory-core/src/memory/manager-publication.ts#publishMemorySource:122"
     ],
     "python": [
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:942",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.publish_prepared_index:599",
-      "memory_remains/index/publication.py#write_prepared_index:143",
-      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._automatic_reindex:588"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:1135",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.publish_prepared_index:726",
+      "memory_remains/index/publication.py#write_prepared_index:258",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._automatic_reindex:596"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-reindex-resume.test.ts",
       "upstream:extensions/memory-core/src/memory/manager.reindex-recovery.test.ts",
       "tests/integration/test_index_rebuild_recovery_source.py",
-      "tests/unit/test_sqlite_full_reindex_conflicts.py"
+      "tests/unit/test_sqlite_full_reindex_conflicts.py",
+      "tests/unit/test_managed_reindex_lease.py"
     ],
     "expected": "The native manager can resume a suspended rebuild inside the same manager or discard the shadow on a provider or published identity change. It stages memory tables outside the shared database before a short publication transaction.",
-    "actual": "The SDK stages prepared chunks in process, preserves generated vector cache progress and guards the final SQLite transaction with revisions. The managed store owns rebuild scheduling. The inspected path has no counterpart for the native resumable shadow manager.",
+    "actual": "The SDK prepares a revision in process, retains validated embedding cache progress and checks revisions before transactional publication. Managed rebuilds coordinate producers with a lease where enabled. There is no equivalent resumable shadow manager.",
     "trigger": "The manager suspends a rebuild, then work resumes while the provider, published identity or session targets may have changed.",
     "cause": "Rebuild staging and the database lifecycle differ. Last-good publication and incremental progress are distinct contracts.",
-    "origin": "The local SQLite design predates the pin. Existing paired recovery tests cover a failed rebuild and later success.",
-    "reproduction": "Compare runInPlaceReindex and resumeReindex against _reindex_locked and publish_prepared_index. Replay test_index_rebuild_recovery_source.py before testing process death.",
+    "origin": "The local publication path and managed producer lease address interruption and competing writers. The pin separately retains progress in manager-owned shadow state.",
+    "reproduction": "Compare resumeReindex and discardReindex with _reindex_locked and publish_prepared_index. Run test_sqlite_full_reindex_conflicts.py and test_managed_reindex_lease.py for competing publications and producer exit.",
     "impact": "Work can repeat when a suspended build restarts. Neither design establishes transparent process-death recovery from its in-memory state.",
     "recommendation": "Keep the revision fences. Specify interruption, cancellation and same-manager resume independently from hard restart before adding any checkpoint.",
     "complexity": "L",
-    "regression": "Kill a disposable worker before commit, after commit and before acknowledgement. Reopen, compare revisions, count provider calls and race a concurrent deletion."
+    "regression": "Kill a disposable worker before commit, after commit and before acknowledgement. Reopen, compare revisions, count provider calls and race a concurrent deletion.",
+    "reviewOutcome": "decision",
+    "verification": "OpenClaw retains or discards shadow state according to provider and publication identity. SDK conflict and multiprocess lease tests cover contention, foreground reads, owner exit and publication fencing. They do not establish same-manager shadow resume."
   },
   {
     "id": "SEARCH-019",
     "domain": "embeddings",
-    "title": "Capacity eviction can discard a live hash before an older unused generation",
+    "title": "SQLite capacity eviction prefers old unreferenced embeddings",
     "severity": "P2",
-    "status": "BEHAVIORAL_MISMATCH",
-    "category": "incomplete",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory/manager-embedding-cache.ts#deleteOldestMemoryEmbeddingCacheRows:163",
@@ -617,27 +697,31 @@
       "extensions/memory-core/src/memory/manager-embedding-cache-ops.ts#MemoryManagerEmbeddingCacheOps.persistGeneratedEmbeddings:261"
     ],
     "python": [
-      "memory_remains/index/embedding_cache.py#upsert_memory_embedding_cache:144"
+      "memory_remains/index/embedding_cache.py#upsert_memory_embedding_cache:205",
+      "memory_remains/index/embedding_cache.py#_evict_cache_rows:172"
     ],
     "tests": [
       "tests/unit/test_embedding_cache.py",
-      "upstream:extensions/memory-core/src/memory/manager-embedding-cache.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager-embedding-cache.test.ts",
+      "tests/unit/test_embedding_cache_capacity.py"
     ],
     "expected": "The active provider identities prefer unreferenced hashes older than the earliest published chunk, then fill any remaining eviction budget in age order.",
-    "actual": "Python reserves capacity by age and rowid alone. With three entries and one new insertion it removes live instead of orphan.",
+    "actual": "The SDK evicts eligible unused hashes from active identities first, then applies the remaining age and rowid budget. The original capacity case evicts orphan and retains live.",
     "trigger": "A full cache contains a referenced row older than an unused row and the unused row predates the index.",
-    "cause": "The Python upsert lacks the preference argument and the reference and publication-time subqueries.",
-    "origin": "The Python capacity unit test explicitly expects global oldest-first eviction. The pinned manager supplies generation.identities on insertion.",
-    "reproduction": "Run replay_search.py and compare the sorted cache lists with live at time 1, orphan at 5, pending and the published chunk at 10 and new at 20.",
-    "impact": "Useful embeddings may be regenerated while older unused data remains cached. This case does not test deletion or revocation.",
-    "recommendation": "Pass the active generation identities into capacity reservation. Keep age and rowid ties as the fallback and avoid deleting pending work in the preference pass.",
+    "cause": "The old global age pass could remove a referenced hash. The first pass now excludes published hashes and entries at or after the earliest published chunk timestamp.",
+    "origin": "Fixed in #154 (381f877e). The original search replay records the prior live-hash eviction.",
+    "reproduction": "Run the insertion-capacity fixture in test_embedding_cache_capacity.py or replay cache_hashes from audit/reviews/replay_search.py with live at 1, orphan at 5, pending and the published chunk at 10 and new at 20.",
+    "impact": "The reviewed case avoids needless regeneration of a referenced vector. Eviction can still reach live entries if the preferred set cannot meet the capacity budget.",
+    "recommendation": "Retain both preference and fallback tests, including active aliases and transactional rollback.",
     "complexity": "M",
-    "regression": "Compare capacity, post-insertion pruning, empty index, cross-provider hashes, timestamp ties and a pending publication."
+    "regression": "Verify exact remaining hashes at capacity, age ties, identity boundaries, empty index, pending work and a failed insertion.",
+    "reviewOutcome": "corrected",
+    "verification": "The replayed SDK upsert now keeps live, new and pending, matching the pinned SQLite fixture. Capacity tests also cover alias selection, age ties, rollback and a pending publication. This check does not cover PostgreSQL."
   },
   {
     "id": "SEARCH-020",
     "domain": "tools",
-    "title": "Immediate reads after reopening expose different staleness snapshots",
+    "title": "Reopen timing can expose different search staleness snapshots",
     "severity": "P2",
     "status": "UNVERIFIED",
     "category": "decision",
@@ -647,25 +731,29 @@
       "extensions/memory-core/src/tools.ts#createMemorySearchTool:215"
     ],
     "python": [
-      "memory_remains/host/kit.py#HostKit.open:340",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:860",
-      "memory_remains/tools/memory_search.py#_resolve_search_staleness:799"
+      "memory_remains/host/kit.py#HostKit.open:347",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:1053",
+      "memory_remains/tools/memory_search.py#_resolve_search_staleness:819"
     ],
     "tests": [
       "tests/unit/test_search_contract.py",
       "tests/integration/test_index_rebuild_recovery_source.py",
-      "upstream:extensions/memory-core/src/tools.test.ts"
+      "upstream:extensions/memory-core/src/tools.test.ts",
+      "tests/unit/test_managed_index.py",
+      "tests/unit/test_managed_on_search_publication.py"
     ],
     "expected": "During pending updates the tool returns stale=true and guidance to retry or rebuild. A clean index may omit these fields.",
-    "actual": "In the recorded run every immediate reopened upstream result warned of pending work. Python omitted the warning, including for the otherwise equal canonical observation.",
+    "actual": "The current SDK replay returns the same canonical hits as the recorded pin without the five pending warnings seen on upstream reopen. For equal dirty and error states the SDK reports the expected warnings. Default recovery actions use the Python API.",
     "trigger": "Close and reopen the manager after a successful publication. Issue searches immediately.",
-    "cause": "The two hosts schedule initial refresh differently. Equal wall-clock timing does not establish equivalent dirty states.",
-    "origin": "The pending-update treatment is visible at the pin. Fresh versus reopened readings alone cannot establish a defect.",
-    "reproduction": "Inspect first/canonical and reopened/canonical in evidence/search.json. Compare the results independently of stale, warning and action.",
-    "impact": "A client may display different guidance despite identical hits. No stale content or consistent race is proven.",
-    "recommendation": "Synchronize both managers with explicit pending and completed barriers before evaluating stale diagnostics.",
+    "cause": "An immediate search can observe different refresh stages. Comparing the diagnostic builders on identical status objects isolates reporting from scheduling.",
+    "origin": "The original replay is in audit/reviews/evidence/search.json. The current review separates those timing observations from controlled status inputs.",
+    "reproduction": "Compare first and reopened canonical results, then pass clean, dirty and lastSyncError states to both diagnostic helpers for agent main. Inspect stale, warning and action separately.",
+    "impact": "Clients can receive different guidance with the same hits. The timing sample does not prove a stale read or establish a repeatable race.",
+    "recommendation": "Use explicit pending, failed and completed refresh barriers in both managers before deciding whether reopen scheduling needs to change.",
     "complexity": "M",
-    "regression": "Repeat with a blocked refresh, a completed refresh and a failed refresh in both runtimes. Assert diagnostic text separately from result freshness."
+    "regression": "Repeat with a blocked refresh, a completed refresh and a failed refresh in both runtimes. Assert diagnostic text separately from result freshness.",
+    "reviewOutcome": "decision",
+    "verification": "Six identical status inputs yielded the same stale flag and warning in both runtimes. OpenClaw compatibility mode also matched the actions. The default SDK uses Python recovery guidance. Reopen scheduling remains unverified."
   },
   {
     "id": "SEARCH-021",
@@ -689,23 +777,28 @@
     "tests": [
       "upstream:extensions/memory-core/src/memory/hybrid.test.ts",
       "tests/integration/test_hybrid_ranking_source.py",
-      "tests/unit/test_december_hybrid_scoring.py"
+      "tests/unit/test_december_hybrid_scoring.py",
+      "tests/unit/test_hybrid_scoring.py",
+      "tests/unit/test_keyword_before_decay.py",
+      "tests/integration/test_memory_tools.py"
     ],
     "expected": "Join by ID, filter invalid projects before scaling, distinguish exact specificity from body evidence and compare eligibility before temporal decay.",
-    "actual": "The Python text lane uses the same inverse saturation for finite scores below one and caps the scaled contribution at the raw score. Relaxation fills spare slots with eligible keyword hits.",
+    "actual": "The SDK filters invalid projects before scaling. A positive best vector caps keyword credit using inverse saturation. Strict hits use pre-decay eligibility. With spare slots, the selector preserves qualifying lexical hits even after vector score completion and strips the private eligibility field.",
     "trigger": "Overlapping keyword and vector candidates with scores in [0,1].",
     "cause": "Both implementations preserve separate eligibility and ranking values.",
-    "origin": "The December comparison covers text candidates without media-specific weighting.",
+    "origin": "The shared comparison covers text candidates. PR #202 extended the pre-decay eligibility rule to the separate SQLite keyword path. Media weighting is outside this finding.",
     "reproduction": "Trace an overlapping ID, a path-only ID, an invalid project and a keyword-only ID through merge and final selection.",
     "impact": "Relative order can change if an invalid candidate establishes the scale or decay becomes a hard cutoff.",
     "recommendation": "Keep ranking and eligibility visible in differential fixtures.",
     "complexity": "S",
-    "regression": "Compare exact tiers, no-vector scaling, score one, invalid project, decay crossing the floor, and remaining capacity with keyword-only hits."
+    "regression": "Compare exact tiers, no-vector scaling, score one, invalid project, decay crossing the floor, and remaining capacity with keyword-only hits.",
+    "reviewOutcome": "aligned",
+    "verification": "Both selectors test weighted eligibility before decay and identify lexical hits by source, path and range. All 48 hybrid probes matched. The SDK also tests completed keyword scores and the original vector window separately."
   },
   {
     "id": "SEARCH-022",
     "domain": "retrieval",
-    "title": "The production MMR path distinguishes empty-token snippets",
+    "title": "MMR keeps repeated candidates distinct and compares tokenless text literally",
     "severity": "P3",
     "status": "STATICALLY_MATCHED",
     "category": "aligned",
@@ -717,24 +810,31 @@
       "extensions/memory-core/src/memory/tokenize.ts#preparedTextSimilarity:62"
     ],
     "python": [
-      "memory_remains/index/mmr.py#apply_mmr_to_hybrid_results:133",
-      "memory_remains/index/mmr.py#tokenize:19",
-      "memory_remains/index/mmr.py#jaccard_similarity:38"
+      "memory_remains/index/mmr.py#apply_mmr_to_hybrid_results:108",
+      "memory_remains/index/mmr.py#tokenize:18",
+      "memory_remains/index/mmr.py#jaccard_similarity:37",
+      "memory_remains/index/mmr.py#_prepare_text:47",
+      "memory_remains/index/mmr.py#_similarity:52",
+      "memory_remains/index/mmr.py#_mmr_order:66"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/mmr.test.ts",
-      "tests/unit/test_mmr.py"
+      "tests/unit/test_mmr.py",
+      "tests/unit/test_mmr_candidate_identity.py",
+      "tests/integration/test_memory_tools.py"
     ],
     "expected": "Use normalized relevance and the maximum selected-snippet similarity, with score and then input order as tie breakers.",
-    "actual": "The production reranker shares the min-max normalization and compares tokenless snippets by normalized text. Adjacent CJK runs remain separate from other words.",
+    "actual": "The SDK prepares one token set per occurrence. Two tokenless snippets compare by trimmed, lowercased text. Ties prefer the higher original score and then the earlier input. A weight of one uses a stable score sort.",
     "trigger": "Finite scores, ordinary Unicode text and a diversity weight in [0,1].",
     "cause": "The hybrid path uses prepared text, with literal comparison when both token sets are empty.",
-    "origin": "Scope is the hybrid reranker. Other exported similarity helpers and Unicode database versions require separate checks.",
-    "reproduction": "Trace equal scores for repeated punctuation and different punctuation, then a CJK run separated by ASCII.",
+    "origin": "PR #201 made the public and hybrid rerankers share positional ordering. Coverage here assumes finite scores and ordinary Unicode text. It does not establish identical Unicode databases.",
+    "reproduction": "Rerank exclamation, exclamation with a trailing space and question mark at weights zero and 0.2. Assign the same storage ID to all three and verify the first, third, second order.",
     "impact": "An empty-set-only comparison would collapse unrelated snippets.",
     "recommendation": "Retain the production path in future reranking tests.",
     "complexity": "S",
-    "regression": "Exercise lambda zero and one, tied relevance, repeated punctuation, mixed-script separators and canonically equivalent combining marks."
+    "regression": "Keep repeated identifiers, repeated objects, tokenless punctuation and emoji, mixed-script adjacency and endpoint weights in the reranking tests.",
+    "reviewOutcome": "aligned",
+    "verification": "OpenClaw prepares a distinct item per occurrence. The SDK uses input positions and a running maximum for each. The repeated-ID, tokenless and repeated-object tests passed. Of the 48 hybrid probes, 24 enabled MMR."
   },
   {
     "id": "SEARCH-023",
@@ -757,10 +857,12 @@
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/hybrid.test.ts",
-      "tests/unit/test_december_hybrid_scoring.py"
+      "tests/unit/test_december_hybrid_scoring.py",
+      "tests/unit/test_importance_project_ranking.py",
+      "tests/unit/test_hybrid_scoring.py"
     ],
     "expected": "Remove invalid annotations, floor finite importance into [1,10] and multiply by 0.75 plus 0.05 per point. All stored active keys give 1.15 and a partial mismatch gives 0.9.",
-    "actual": "The Python ranking helpers use these factors and keep absent project context neutral.",
+    "actual": "The SDK floors and clamps finite importance before computing the multiplier. It trims stored projects, ignores empty segments and requires every remaining key to match the active set. Missing context is neutral.",
     "trigger": "A text result carries a finite importance or a semicolon-delimited project key.",
     "cause": "Both ranking paths separate invalid project rejection from a neutral missing annotation.",
     "origin": "The comparison starts at the parsed annotation. It does not establish that different hosts infer identical project keys.",
@@ -768,7 +870,9 @@
     "impact": "Ignoring one key or changing floor to nearest would change final order.",
     "recommendation": "Keep parsed metadata and score changes separate in tests.",
     "complexity": "S",
-    "regression": "Compare missing importance, fractional inputs, all keys active, partial matches and the invalid annotation sentinel."
+    "regression": "Compare missing importance, fractional inputs, all keys active, partial matches and the invalid annotation sentinel.",
+    "reviewOutcome": "aligned",
+    "verification": "Both ranking helpers reject the invalid project sentinel before ranking. The SDK tests cover fractional importance, missing metadata, exact project keys, partial matches and unchanged input fields. The hybrid probes used team as the active key."
   },
   {
     "id": "SEARCH-024",
@@ -780,18 +884,22 @@
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory/temporal-decay.ts#applyTemporalDecayToScore:18",
-      "extensions/memory-core/src/memory/temporal-decay.ts#applyTemporalDecayToHybridResults:119"
+      "extensions/memory-core/src/memory/temporal-decay.ts#applyTemporalDecayToHybridResults:119",
+      "extensions/memory-core/src/memory/temporal-decay.ts#extractTimestamp:31"
     ],
     "python": [
       "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_score:39",
-      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_hybrid_results:122"
+      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_hybrid_results:122",
+      "memory_remains/index/temporal_decay.py#_extract_timestamp:80"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/temporal-decay.test.ts",
-      "tests/integration/test_hybrid_ranking_source.py"
+      "tests/integration/test_hybrid_ranking_source.py",
+      "tests/unit/test_hybrid_scoring.py",
+      "tests/integration/test_memory_tools.py"
     ],
     "expected": "Use exponential half-life decay with nonnegative age. Treat undated workspace topics and canonical memory as evergreen.",
-    "actual": "The Python helpers apply the same formula and use source timestamps for tracked session results.",
+    "actual": "The SDK uses nonnegative age and a half-life in days. Dated memory notes take their embedded UTC date. Undated topics, MEMORY.md and USER.md remain evergreen. A session without an indexed activity time does not use a same-named local file.",
     "trigger": "Positive half-life, ordinary UTC dates and supplied timestamp metadata.",
     "cause": "Both implementations use the half-life constant ln(2) and separate timestamp selection from scoring.",
     "origin": "The static comparison excludes extra roots, ancient dates and invalid dates.",
@@ -799,7 +907,9 @@
     "impact": "A change in timestamp provenance could incorrectly suppress evergreen or recent results.",
     "recommendation": "Pin all timestamp inputs when assessing ordering.",
     "complexity": "S",
-    "regression": "Compare a half-life boundary, future date, undated topic, missing session mtime and a daylight-saving transition."
+    "regression": "Compare a half-life boundary, future date, undated topic, missing session mtime and a daylight-saving transition.",
+    "reviewOutcome": "aligned",
+    "verification": "The two timestamp selectors use indexed session activity, UTC dates and evergreen canonical memory. All 24 decay-enabled hybrid probes matched. Local tests also cover an empty indexed map and evergreen topics. Selective extra-root policies are outside this comparison."
   },
   {
     "id": "SEARCH-025",
@@ -821,18 +931,22 @@
     ],
     "tests": [
       "tests/unit/test_citations.py",
-      "upstream:extensions/memory-core/src/tools.citations.test.ts"
+      "upstream:extensions/memory-core/src/tools.citations.test.ts",
+      "tests/unit/test_search_contract_boundaries.py",
+      "tests/unit/test_search_contract.py"
     ],
     "expected": "Automatic citations exclude group and channel session tokens. Render one line or a line range with the source path after stripping annotation carriers.",
-    "actual": "Python constructs ordered presentations with the same line labels and suppresses the serialized citation property when off.",
+    "actual": "The SDK suppresses automatic citations for group or channel tokens in the parsed session suffix. Presentation removes annotation carriers, adds a trimmed source label when enabled and omits the citation property when disabled.",
     "trigger": "Standard agent session keys with explicit on, off or auto policy.",
     "cause": "Both paths apply session policy to the presentation stage. The native map and Python list have different identity semantics.",
     "origin": "Static scope excludes duplicated object references and malformed session keys.",
-    "reproduction": "Inspect first/canonical in evidence/search.json for a direct session. Compare group, channel and explicit overrides using the unit cases.",
+    "reproduction": "Compare the direct, group and channel citation fixtures and the on and off presentation fixtures. Inspect the serialized snippet and citation property separately.",
     "impact": "A presentation regression can expose an internal carrier or append unwanted source details.",
     "recommendation": "Retain checks for the serialized shape and stripped text.",
     "complexity": "S",
-    "regression": "Test channel and group automatic suppression, explicit overrides and line ranges with trailing whitespace."
+    "regression": "Test channel and group automatic suppression, explicit overrides and line ranges with trailing whitespace.",
+    "reviewOutcome": "aligned",
+    "verification": "All seven citation policy and two presentation probes matched. The SDK tests cover direct and channel contexts, explicit overrides, duplicate values, stripped annotation carriers, source lines and preserving provider fields."
   },
   {
     "id": "SEARCH-026",
@@ -847,23 +961,26 @@
       "extensions/memory-core/src/tools.ts#mergeMemorySearchCorpusResults:179"
     ],
     "python": [
-      "memory_remains/tools/memory_search.py#_merge_ranked_streams:1346",
-      "memory_remains/tools/memory_search.py#_merge_corpus_results:1368"
+      "memory_remains/tools/memory_search.py#_merge_ranked_streams:1437",
+      "memory_remains/tools/memory_search.py#_merge_corpus_results:1459"
     ],
     "tests": [
       "tests/unit/test_search_contract_boundaries.py",
-      "upstream:extensions/memory-core/src/tools.test.ts"
+      "upstream:extensions/memory-core/src/tools.test.ts",
+      "tests/integration/test_memory_tools.py"
     ],
     "expected": "Use head-to-head comparison, prefer memory on ties, and start a balanced merge at ceil(limit/2) per stream.",
-    "actual": "Python consumes ranked prefixes and fills spare capacity before clipping the merged sequence.",
+    "actual": "The SDK compares only the stream heads and lets memory win a tie. In balanced mode it takes up to half the limit rounded up from each stream, fills available places and clips the merged prefix.",
     "trigger": "A positive integer limit and finite scores from durable and supplementary searches.",
     "cause": "Both merge helpers avoid globally resorting each backend.",
     "origin": "Only the merge algorithm is covered here. Source admission is covered in SEARCH-004.",
-    "reproduction": "Trace two equal heads and an odd limit with one exhausted stream.",
+    "reproduction": "Merge memory scores 0.5, 0.1, 0.99 with a single supplement scored 0.5. At limit three expect the first memory item, the supplement and the second memory item. The last memory item stays behind its predecessor.",
     "impact": "A global sort would discard precedence signals omitted from the score.",
     "recommendation": "Keep balanced and unbalanced merge fixtures separate from authorization.",
     "complexity": "S",
-    "regression": "Use an internally nonmonotonic memory stream, tied heads and an odd limit with unequal stream lengths."
+    "regression": "Use an internally nonmonotonic memory stream, tied heads and an odd limit with unequal stream lengths.",
+    "reviewOutcome": "aligned",
+    "verification": "The SDK matched the two extracted OpenClaw merge functions on 576 input pairs and option combinations covering empty streams, ties, nonmonotonic scores, both balance settings and limits one through eight. The public tool test also covers mixed memory and supplement results."
   },
   {
     "id": "SEARCH-027",
@@ -879,16 +996,17 @@
       "extensions/memory-core/src/memory-read-tool.ts#executeMemoryReadResult:27"
     ],
     "python": [
-      "memory_remains/tools/memory_get.py#build_memory_read_result_from_slice:206",
-      "memory_remains/tools/memory_get.py#build_memory_read_result:239",
-      "memory_remains/tools/memory_get.py#memory_get:258"
+      "memory_remains/tools/memory_get.py#build_memory_read_result_from_slice:208",
+      "memory_remains/tools/memory_get.py#build_memory_read_result:241",
+      "memory_remains/tools/memory_get.py#memory_get:260"
     ],
     "tests": [
       "tests/integration/test_memory_get_source.py",
-      "tests/unit/test_get_contract.py"
+      "tests/unit/test_get_contract.py",
+      "tests/integration/test_memory_tools.py"
     ],
     "expected": "Use one-based paging, defaults of 120 lines and 12000 UTF-16 units, and suppress continuation on a hard-truncated first line.",
-    "actual": "The Python builder removes a final split sentinel and exposes nextFrom only for continuable reads.",
+    "actual": "The SDK drops one trailing split sentinel, counts UTF-16 units and keeps complete lines when possible. An oversized first line is cut without a dangling surrogate and has no nextFrom. A continuable slice advances by the number of included lines.",
     "trigger": "A permitted file has already been decoded into text with ordinary line endings.",
     "cause": "The two implementations distinguish exhausted lines from a character budget overrun.",
     "origin": "Scope excludes filesystem races and host-specific path grants.",
@@ -896,7 +1014,9 @@
     "impact": "Incorrect continuation either skips evidence or causes a nonadvancing read loop.",
     "recommendation": "Preserve independent checks for the underlying read and public tool shape.",
     "complexity": "S",
-    "regression": "Compare a terminal empty line, a surrogate pair at the boundary, an empty slice and a hard-truncated single line."
+    "regression": "Compare a terminal empty line, a surrogate pair at the boundary, an empty slice and a hard-truncated single line.",
+    "reviewOutcome": "aligned",
+    "verification": "Compared 192 decoded pages and 120 selected slices with the extracted OpenClaw builders, including terminal newlines, empty excerpts, UTF-16 boundaries, fallback notices and hard truncation. All result objects matched. File access decisions are outside this check."
   },
   {
     "id": "SEARCH-028",
@@ -910,23 +1030,26 @@
       "extensions/memory-core/src/memory/manager-embedding-cache.ts#loadMemoryEmbeddingCache:45"
     ],
     "python": [
-      "memory_remains/index/embedding_cache.py#load_memory_embedding_cache:86",
-      "memory_remains/index/embedding_cache.py#decode_memory_embedding:78"
+      "memory_remains/index/embedding_cache.py#load_memory_embedding_cache:114",
+      "memory_remains/index/embedding_cache.py#decode_memory_embedding:106"
     ],
     "tests": [
       "tests/unit/test_embedding_cache.py",
-      "upstream:extensions/memory-core/src/memory/manager-embedding-cache.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager-embedding-cache.test.ts",
+      "tests/integration/test_embedding_cache_source.py"
     ],
     "expected": "Read unresolved hashes in groups of 400 for each provider, model and provider key. The first row wins even when corrupt.",
-    "actual": "Python decodes little-endian binary64 and returns an empty vector for an unusable first identity without borrowing a later alias.",
+    "actual": "The enabled SDK cache deduplicates nonempty hashes in order. An unusable first row, including a stored dimension mismatch, consumes its hash and yields an empty vector so a later provider alias cannot conceal damage.",
     "trigger": "A published identity and one or more alternate cache identities share a hash.",
     "cause": "Both readers consume the hash before moving to the next identity.",
-    "origin": "Scope excludes eviction, generation races and changing dimensions across distinct hashes.",
+    "origin": "This review covers cache reads. PR #154 changed eviction separately. Provider generation changes and the dimensions of other hashes are outside this check.",
     "reproduction": "Store corrupt primary bytes and a valid secondary embedding for one hash, then request that hash twice.",
     "impact": "An accidental alias fallback can obscure the need for regeneration.",
     "recommendation": "Preserve the invalid first-hit signal through orchestration.",
     "complexity": "S",
-    "regression": "Test a wrong dimension, nonfinite coordinate, malformed byte length, repeated hash and 401 inputs."
+    "regression": "Test a wrong dimension, nonfinite coordinate, malformed byte length, repeated hash and 401 inputs.",
+    "reviewOutcome": "aligned",
+    "verification": "Both readers batch up to 400 outstanding hashes per identity and retire a hash on the first row. SDK tests passed for invalid primaries, duplicate hashes, legacy dimensions, nonfinite coordinates and a bounded SQLite parameter limit. No provider network calls are required."
   },
   {
     "id": "SEARCH-029",
@@ -941,55 +1064,69 @@
       "extensions/memory-core/src/memory/manager-search-shared.ts#projectMemorySearchRow:15"
     ],
     "python": [
-      "memory_remains/index/fts.py#bm25_rank_to_score:97",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2025"
+      "memory_remains/index/fts.py#bm25_rank_to_score:104",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2315"
     ],
     "tests": [
       "tests/unit/test_keywords.py",
-      "tests/integration/test_cjk_retrieval_source.py"
+      "tests/integration/test_cjk_retrieval_source.py",
+      "tests/unit/test_bounded_sqlite_search.py",
+      "tests/unit/test_keyword_match_recovery.py",
+      "tests/integration/test_memory_tools.py"
     ],
     "expected": "Convert finite negative BM25 ranks using magnitude divided by one plus magnitude and project a UTF-16-safe text prefix.",
-    "actual": "The SDK also keeps the prefix of a matching body chunk. A match at the end of the chunk can lie outside the displayed snippet.",
+    "actual": "For ordinary ranked hits the SDK converts the negative FTS rank, computes any additional path relevance separately and emits a surrogate-safe prefix of at most 700 UTF-16 units. A later matching term may be absent from the snippet.",
     "trigger": "A matching text row with a negative BM25 rank, no MATCH failure and a valid UTF-8 body.",
     "cause": "The query affects ranking. Snippet selection uses the prefix at this pin.",
-    "origin": "The ordinary projection comparison excludes damaged bytes and supplementary corpora.",
-    "reproduction": "Inspect first/snippet in evidence/search.json. Query tailmarker after 840 characters and observe the matching file and absent marker in both returned snippets.",
+    "origin": "PR #221 bounded candidate lookups. This review checks the ordinary ranked projection. MATCH error recovery, damaged input and supplementary corpora are separate concerns.",
+    "reproduction": "Insert a matching body with tailmarker after 840 characters. Check that the hit is present and its prefix omits the term. Repeat with the marker crossing the 700-unit boundary and with an astral character at that boundary.",
     "impact": "Users may need memory_get to inspect the full evidence. Query-centered snippets would be a feature change at this pin.",
     "recommendation": "Keep a separate specimen for query-centered snippets when comparing future versions.",
     "complexity": "S",
-    "regression": "Place the term before, astride and after the 700-unit limit and include an astral character."
+    "regression": "Place the term before, astride and after the 700-unit limit and include an astral character.",
+    "reviewOutcome": "aligned",
+    "verification": "All seven BM25 probes matched. Eight actual SDK SQLite hits also matched the extracted OpenClaw rank and projection functions given the same ranks and bodies, including an astral character across the prefix boundary. This comparison does not exercise a second SQLite planner."
   },
   {
     "id": "SEARCH-030",
     "domain": "storage",
-    "title": "Watcher lifecycle and event coalescing under concurrent edits",
+    "title": "Managed shutdown drains accepted watcher changes through publication",
     "severity": "P2",
-    "status": "UNVERIFIED",
-    "category": "decision",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "medium",
     "upstream": [
       "extensions/memory-core/src/memory/file-watcher.ts#MemoryFileWatcher.start:280",
       "extensions/memory-core/src/memory/file-watcher.ts#MemoryFileWatcher.close:614",
-      "extensions/memory-core/src/memory/manager-watch-ops.ts#MemoryManagerWatchOps.ensureWatcher:18"
+      "extensions/memory-core/src/memory/manager-watch-ops.ts#MemoryManagerWatchOps.ensureWatcher:18",
+      "extensions/memory-core/src/memory/manager-watch-ops.ts#MemoryManagerWatchOps.closeWatchResources:93"
     ],
     "python": [
       "memory_remains/host/memory_watcher.py#MemoryFileWatcher.start:223",
       "memory_remains/host/memory_watcher.py#MemoryFileWatcher.close:586",
-      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._queue_memory_watch_publication:297"
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._memory_watch_changed:300",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._run_memory_publication:435",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore.close:1080"
     ],
     "tests": [
       "tests/integration/test_index_watch_source.py",
-      "upstream:extensions/memory-core/src/memory/manager.watcher-filesystem.test.ts"
+      "upstream:extensions/memory-core/src/memory/manager.watcher-filesystem.test.ts",
+      "tests/unit/test_managed_watch_close.py",
+      "tests/unit/test_managed_memory_watch_join.py",
+      "tests/unit/test_managed_memory_watcher.py",
+      "tests/unit/test_memory_watcher.py"
     ],
-    "expected": "Watched changes should settle before publication. Closing should quiesce pending work and prevent new callbacks.",
-    "actual": "Python exposes an explicit managed watcher and publication queue. The recorded search run has watching disabled and establishes no cross-runtime scheduling guarantee.",
-    "trigger": "Rename a note while a refresh is pending, then delete the destination and close the manager.",
-    "cause": "Async watcher ownership and managed SDK threads have different ordering and wake-up mechanisms.",
-    "origin": "Current watch tests supply targeted coverage. The overlapping rename, deletion and close sequence remains unmeasured.",
-    "reproduction": "Use the watcher integration tests with a publication barrier, record the accepted event sequence and inspect persisted rows after reopening.",
-    "impact": "An ordering error could return a deleted chunk or leave a worker alive. Neither outcome has been demonstrated.",
-    "recommendation": "Add controlled lifecycle tests and assert the final index independently of platform event multiplicity.",
+    "expected": "Settle changes before publication. Stop admitting new watcher work on shutdown and join previously admitted operations before returning.",
+    "actual": "The managed SDK records the settled generation, coalesces it behind a running publication and joins the detector, admitted operations and executor on close. OpenClaw retires its watcher and waits for outstanding asynchronous work.",
+    "trigger": "A settled rename and deletion arrive behind a queued or active write, or shutdown overlaps a callback reading its revision.",
+    "cause": "An earlier shutdown check could discard work after admission. The owner now distinguishes admission from completion and waits for the accepted generation.",
+    "origin": "PR #158 fixed the SDK shutdown race. The original search replay disabled watching and provides no evidence about this lifecycle.",
+    "reproduction": "Hold publication, rename a note, delete its destination and wait for delivery. Start close, release the writer and inspect the published index after reopening without a new refresh.",
+    "impact": "Dropping a settled event could leave a removed note searchable after restart. A failed final storage write still requires recovery. Events still debouncing at shutdown are outside the admission guarantee.",
+    "recommendation": "Retain the shutdown barriers and check committed rows independently of event multiplicity. Treat storage failure separately from successful worker shutdown.",
     "complexity": "L",
-    "regression": "Block publication, rename and remove the file, trigger close, release publication and inspect worker state and both path rows."
+    "regression": "Cover queued, written and rolled-back publication with both detectors. Verify the settled receipt, stopped worker, final generation, both deleted paths and an unrelated note after reopen.",
+    "reviewOutcome": "corrected",
+    "verification": "All nine managed shutdown regressions passed, including eight queue, write or rollback variants across the default and polling detectors plus a callback blocked while reading its revision. Successful reopen checks retain unrelated rows and omit both renamed paths. Exact event ordering across runtimes remains untested."
   }
 ]

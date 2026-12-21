@@ -1,5 +1,7 @@
 # Memory tools, retrieval, embeddings and index publication
 
+> **Historical study.** The findings below describe the original SDK revision. See the [December 21 review](README.md) and [current records](search.json) for the latest assessment.
+
 The first fixes to test are validation of provider response indices, preservation of mixed-script search terms and normalization of the `limit` alias. An ambiguous provider reply reached two persistent chunk rows. A mixed-script query returned the wrong note. The ordinary search tool also returned more notes than the caller requested. Review the default session policy separately with the host owner. The observed transcript belonged to the authorized session.
 
 The [30 review records](search.json) compare OpenClaw [v2026.12.4](https://github.com/openclaw/openclaw/tree/ba32dcf00fb71074f3e8bac94d14c1cb009430a0) with SDK commit `d51d9a60553250748dfba890224b619aa3a6eadd`. Each record identifies the relevant functions and tests, scope, impact, proposed work and regression conditions. Static matches apply only to the responsibility and inputs named there. The links to tests identify related coverage, including tests that encode the current difference.

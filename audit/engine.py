@@ -142,6 +142,13 @@ def source_key(up: dict, py: dict, runtime: dict, ref: dict) -> dict:
     }
 
 
+def stale_reviews(findings: dict, inputs: dict, baseline: dict, same_pin: bool) -> set[str]:
+    """A source review applies only to the inspected SDK and upstream inventories."""
+    if not same_pin or any(inputs[side] != baseline[side] for side in ("python", "upstream")):
+        return set(findings)
+    return set()
+
+
 def reuse(old: dict, current: dict, rows: list, contracts: dict) -> bool:
     """No reuse across incomplete runs, failed probes, input changes or altered artifacts."""
     return bool(
@@ -262,13 +269,7 @@ def run_audit(args) -> tuple[dict, int]:
     model.validate_cases(baseline, probes.cases(), expected)
     write(folder / "inputs.json", baseline)
     same_pin = pin["commit"] == PIN["commit"]
-    stale = set()
-    if (
-        not same_pin
-        or inputs["python"] != baseline["python"]
-        or inputs["upstream"] != baseline["upstream"]
-    ):
-        stale = set(findings)
+    stale = stale_reviews(findings, inputs, baseline, same_pin)
     rows, unresolved = model.mappings(up, py, findings, contracts, stale)
     if unresolved and not stale:
         raise ValueError(f"Invalid mapping anchors at frozen revisions {unresolved}")

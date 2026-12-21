@@ -170,7 +170,7 @@ def action_items(report: dict, observations: list) -> list:
     triage = read(HERE / "probes/triage.json")
     records = []
     for key, row in report["findings"].items():
-        if row["category"] != "aligned":
+        if row["category"] != "aligned" or key in report["stale"]:
             records.append(
                 {**row, "workstream": row["category"], "historical": key in report["stale"]}
             )
@@ -432,8 +432,10 @@ def details(report: dict) -> str:
             "regression",
         ):
             lines += ["", "**" + field.title() + "**", "", r[field]]
+        if r.get("reviewOutcome"):
+            lines += ["", "**Review outcome · " + r["reviewOutcome"] + "**", "", r["verification"]]
         if r.get("records"):
-            lines += ["", "**Recorded evidence at the reviewed revisions**", ""]
+            lines += ["", "**Historical evidence from the original studies**", ""]
             lines += [f"- [{record}]({record})" for record in r["records"]]
         lines += ["", "**Related tests**", ""]
         for path, url in review_test_links(report, r):

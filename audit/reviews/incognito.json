@@ -2,33 +2,40 @@
   {
     "id": "PRIV-002",
     "domain": "privacy",
-    "title": "A caller's incognito flag conflicts with an existing ordinary session",
+    "title": "The durable runner rejects incognito state from either authority",
     "severity": "P1",
-    "status": "UNVERIFIED",
-    "category": "decision",
+    "status": "PYTHON_EXTENSION",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [],
     "python": [
-      "memory_remains/host/lifecycle.py#HostSessionRunner.open:713",
-      "memory_remains/host/lifecycle.py#HostSessionRunner._load:874",
-      "memory_remains/host/lifecycle.py#HostSessionRunner._produce:1320",
-      "memory_remains/session_catalog.py#MemorySessionCatalog.upsert_session:787",
-      "memory_remains/session_visibility.py#SessionVisibilityPolicy.effective_visibility:85"
+      "memory_remains/host/lifecycle.py#HostSessionRunner.open:739",
+      "memory_remains/host/lifecycle.py#HostSessionRunner._load:915",
+      "memory_remains/host/lifecycle.py#HostSessionRunner._produce:1384",
+      "memory_remains/session_catalog.py#MemorySessionCatalog.upsert_session:854",
+      "memory_remains/session_visibility.py#SessionVisibilityPolicy.effective_visibility:124",
+      "memory_remains/host/lifecycle.py#_durable_session:673"
     ],
     "tests": [
       "tests/unit/test_host_session_lifecycle.py",
       "tests/unit/test_host_source_policy.py",
-      "tests/unit/test_host_automatic_dreaming.py"
+      "tests/unit/test_host_automatic_dreaming.py",
+      "tests/integration/test_incognito_host_authority.py",
+      "tests/unit/test_session_incognito_catalog.py",
+      "tests/unit/test_incognito_corpus_admission.py",
+      "audit/privacy/replay_incognito.py"
     ],
-    "expected": "docs/host_kit.md directs private chats to the volatile catalog, requires a separate workspace per user and promises rejection of incognito keys. It does not promise a flag-only privacy transition for a durable runner. Consider rejecting conflicting state before any write.",
-    "actual": "A recognized incognito key is rejected before open. With an ordinary key and SessionState.entry.incognito=true, a fresh catalog retains session metadata before rejecting the turn. An existing ordinary record for that same key and ID instead admits the turn and persists its plaintext. A second session can retrieve the message in the same workspace under the default visibility policy.",
+    "expected": "The host kit requires a volatile catalog for private chats. A private key or incognito state from the caller or stored session must veto durable admission.",
+    "actual": "HostSessionRunner.open checks the incoming flag, private key and catalog authority before opening the kit. The runner rechecks privacy when loading state. A conflicting caller flag cannot resume an ordinary durable session.",
     "trigger": "A host reuses an ordinary key and session ID in a durable catalog while setting only the incoming entry's incognito flag. The stored entry lacks that flag. No Dreaming option is required.",
-    "cause": "The runner checks the key at open. During admission it seeds an absent record from the supplied entry, then checks the stored record. Resuming an existing session uses its persisted entry and does not reject a conflicting incoming flag.",
-    "origin": "The admission order appears in Python commit aee801faf. This is an SDK host-policy decision. No equivalent OpenClaw runner contract was established.",
-    "reproduction": "Run python -m audit.privacy.replay_incognito and compare runner.flagExisting with runner.flagFresh and runner.privateKey in audit/privacy/evidence.json. Inspect the reopened transcript and second-session search.",
-    "impact": "A host attempting to switch privacy modes by flag alone can save a message intended to be private. Same-workspace recall was observed. There is no evidence of a bypass between separately provisioned users.",
-    "recommendation": "Keep private chats on the volatile catalog. Consider rejecting a supplied true incognito flag at runner construction before creating state, even when the persisted entry is ordinary. Document the authoritative state and avoid silent mode changes.",
+    "cause": "A shared durable admission check lets either authority veto the turn before registration and before processing.",
+    "origin": "The original behavior in aee801faf was corrected by 2960eff6. No corresponding native runner API was established.",
+    "reproduction": "Run python -m audit.privacy.replay_incognito and compare flagFresh, flagExisting, privateKey and ordinary. Inspect storedEntry, callbackCount, userMessages and the reopened reader.",
+    "impact": "The supplied private flag no longer creates a fresh durable record or appends to the existing ordinary transcript in these cases. Host-authorized explicit memory writes are a separate policy.",
+    "recommendation": "Keep private conversations on the volatile catalog and retain both admission checks and ordinary restart controls.",
     "complexity": "S",
-    "regression": "Test the recognized key, a new ordinary key with a true flag, conflicting persisted and incoming flags in both directions, a normal restart, an ID mismatch and separate workspace and visibility controls. Inspect files, metadata, callback admission and transcript contents after reopening."
+    "regression": "Test the recognized key, a new ordinary key with a true flag, conflicting persisted and incoming flags in both directions, a normal restart, an ID mismatch and separate workspace and visibility controls. Inspect files, metadata, callback admission and transcript contents after reopening.",
+    "reviewOutcome": "corrected",
+    "verification": "The durable runner checks both incoming and persisted privacy state. The fresh privacy replay reported no metadata creation for the flagged fresh case and no private turn admission. The ordinary control succeeded. This is an SDK host contract."
   }
 ]

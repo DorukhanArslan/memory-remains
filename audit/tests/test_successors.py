@@ -3,11 +3,13 @@
 import pytest
 
 from audit import model
+from audit.sources import HERE, read
 
 
 @pytest.mark.parametrize("key,original", model.SUCCESSORS)
 def test_replacement_requires_stale_review_and_complete_exact_endpoints(key, original):
-    record = model.reviews()[key]
+    archive = read(HERE / "baseline/initial/evidence.json.gz")
+    record = archive["report"]["findings"][key]
     targets = model.SUCCESSORS[key, original]
     history = {**record, "python": [original], "upstream": []}
 

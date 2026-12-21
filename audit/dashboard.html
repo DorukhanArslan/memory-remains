@@ -145,10 +145,12 @@ function detail(x){
   }
  }
  if(current==="Findings"){
+  if(z.historicalEvidence)html+="<h3>Historical evidence</h3><p>"+esc(z.historicalEvidence)+"</p>";
+  if(z.reviewOutcome)html+="<h3>Review outcome · "+esc(z.reviewOutcome)+"</h3><p>"+esc(z.verification)+"</p>";
   for(const k of ["trigger","expected","actual","cause","impact","origin","reproduction","recommendation","regression","confidence","decision","evidence"])if(z[k])html+='<h3>'+esc(k[0].toUpperCase()+k.slice(1))+'</h3><p>'+esc(z[k])+'</p>';
  }else html+=pretty(z);
  if(current==="Findings"){
-  if(z.records?.length)html+="<h3>Recorded evidence at reviewed revisions</h3>"+z.records.map(file=>"<p>"+link(file,file)+"</p>").join("");
+  if(z.records?.length)html+="<h3>Historical evidence from the original studies</h3>"+z.records.map(file=>"<p>"+link(file,file)+"</p>").join("");
   const guards=data.guards.filter(g=>g.id.startsWith(x.id+"/"));
   if(guards.length)html+="<h3>Deletion checks</h3>"+pretty(guards);
   const bound=maps.get(x.id);

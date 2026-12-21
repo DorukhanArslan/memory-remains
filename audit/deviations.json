@@ -19,53 +19,59 @@
     "tests": [
       "tests/equivalence/test_current_target.py",
       "equivalence/targets/current/provider-redaction.probe.ts",
-      "equivalence/targets/current/provider_redaction.py"
+      "equivalence/targets/current/provider_redaction.py",
+      "tests/unit/test_redact_model_visible.py"
     ],
     "evidence": [
-      "docs/openclaw-2026-12-4.md line 37 explicitly accepts exactly four route observations."
+      "docs/openclaw-2026-12-4.md under Release boundaries accepts exactly four route observations.",
+      "The release decision covers four registered synthetic tool-result routes. SDK tests verify masking in the next request, reopened history and replay. A change at any boundary invalidates the recorded comparison. Native behavior here comes from the retained release fixture."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
     "decision": "APPROVED",
     "source": "docs/openclaw-2026-12-4.md#release-boundaries",
     "lastVerified": {
-      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
-      "method": "decision source review"
+      "method": "Source and decision review against the pinned contract"
     },
     "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
   },
   {
     "id": "DEV-HOST-004",
     "domain": "bootstrap",
-    "description": "Authenticated personal overlays require host integration",
-    "rationale": "Keep host identity authority. Publish a safe authenticated overlay adapter contract and fail closed on identity changes.",
+    "description": "Personal overlays verify a live catalog supplied by the host",
+    "rationale": "The host authenticates the identity and supplies the catalog. Preserve the live checks on the selected profile and review the authority boundary.",
     "upstream": "Prepare the identity catalog, validate a canonical single path segment, reject aliases and recheck identity after the read.",
-    "python": "Python accepts a host-supplied personal_user marker. It does not look up the human identity or recheck a catalog merge.",
+    "python": "Given a PersonalUserProfile, the SDK opens the host catalog, checks the canonical ID, reads the selected USER.md without aliases and revalidates the identity and sharing state. The host authenticates the selection and owns the catalog.",
     "mappings": [
       "HOST-004"
     ],
     "symbols": [
       "src/agents/workspace-personal-bootstrap.ts#loadPersonalUserBootstrapFile:17",
-      "memory_remains/bootstrap/files.py#WorkspaceBootstrapFile:53"
+      "memory_remains/bootstrap/files.py#WorkspaceBootstrapFile:52",
+      "memory_remains/bootstrap/personal.py#load_personal_user_bootstrap_file:92",
+      "memory_remains/bootstrap/personal.py#_read_profile:42"
     ],
     "contracts": [],
     "tests": [
       "tests/unit/test_bootstrap_files.py",
       "upstream:src/agents/workspace-bootstrap.test-utils.ts",
-      "upstream:src/agents/bootstrap-files.personal.test.ts"
+      "upstream:src/agents/bootstrap-files.personal.test.ts",
+      "tests/unit/test_personal_overlay.py"
     ],
     "evidence": [
-      "Explicit in memory_remains/bootstrap/files.py, lines 1-10 and 53-59."
+      "PR #156 added the live personal profile adapter. PR #218 clarified precedence when a verified profile is rendered.",
+      "The pin consults its profile catalog. The SDK rechecks the selected canonical ID and sharing eligibility through a host-supplied catalog. Tests exercise retired profiles, aliases and changed identities. Host authentication remains external."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
     "decision": "NEEDS_REVIEW",
-    "source": "memory_remains/bootstrap/files.py:53",
+    "source": "memory_remains/bootstrap/personal.py:92",
     "lastVerified": {
-      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
-      "method": "decision source review"
+      "method": "Source and decision review against the pinned contract"
     },
     "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
   },
@@ -75,30 +81,33 @@
     "description": "Opt-in heartbeat worker owns local admission",
     "rationale": "Keep the opt-in worker and document ownership and crash recovery.",
     "upstream": "Gateway job execution tests active hours and idleOnly and can wait and recheck before admission.",
-    "python": "The SDK rechecks target occupancy after the external probe and reserves a local job before execution. It cannot observe unrelated host processes without integration.",
+    "python": "The SDK checks active hours, consults an optional host busy signal and rechecks the target before claiming a local job. It retries interrupted settlement without repeating delivery. Activity outside the process depends on the host.",
     "mappings": [
       "HOST-010"
     ],
     "symbols": [
       "src/cron/service/timer-execution.ts#executeJobCore:49",
-      "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler._try_run:218"
+      "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler._try_run:228"
     ],
     "contracts": [],
     "tests": [
       "tests/unit/test_heartbeat_scheduler.py",
-      "tests/unit/test_heartbeat_idle.py"
+      "tests/unit/test_heartbeat_idle.py",
+      "tests/integration/test_heartbeat_settlement.py",
+      "tests/unit/test_heartbeat_ownership.py"
     ],
     "evidence": [
-      "PR #123 added the worker. PR #124 added default idle admission and target recheck."
+      "PRs #123 and #124 added the worker and target recheck. PR #143 added settlement recovery.",
+      "The Gateway can wait for idle and recheck active hours. The SDK checks local occupancy again after the host probe and reserves a job. Scheduler and settlement tests cover busy targets and resuming interrupted settlement."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
     "decision": "NEEDS_REVIEW",
     "source": "https://github.com/DorukhanArslan/memory-remains/pull/123",
     "lastVerified": {
-      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
-      "method": "decision source review"
+      "method": "Source and decision review against the pinned contract"
     },
     "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
   },
@@ -107,18 +116,20 @@
     "domain": "dreaming",
     "description": "Automatic Dreaming batches SDK events per handle",
     "rationale": "Keep automatic scheduling as an SDK feature. Document the clock, drainage and durability contract and add opt-in durable scheduling only after product review.",
-    "upstream": "The pin reconciles a managed cron job and accepts the internal sentinel during heartbeat or cron. It defaults to an enabled managed schedule at 03:00.",
+    "upstream": "The default configuration selects a managed schedule at 03:00. Scheduling needs an available, enabled cron service and an ambient agent owner. The pin accepts the internal sentinel during heartbeat or cron.",
     "python": "SDK activation is off by default. The first eligible signal starts a fixed 30-second window, and close drains outstanding work for that handle. The worker submits a synthetic heartbeat for one workspace without a completion callback.",
     "mappings": [
       "LIFE-008"
     ],
     "symbols": [
+      "src/memory-host-sdk/dreaming.ts#resolveMemoryDreamingConfig:245",
+      "extensions/memory-core/src/dreaming-cron.ts#reconcileShortTermDreamingCronJob:179",
       "memory_remains/consolidation/automatic.py#_DreamQueue.submit:42",
       "memory_remains/consolidation/automatic.py#_DreamQueue.close:56",
       "memory_remains/consolidation/automatic.py#_DreamQueue._work:66",
       "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149",
-      "memory_remains/client.py#Memory.from_workspace:93",
-      "memory_remains/host/kit.py#HostKit._refresh_flush_index:396"
+      "memory_remains/client.py#Memory.from_workspace:92",
+      "memory_remains/host/kit.py#HostKit._refresh_flush_index:406"
     ],
     "contracts": [],
     "tests": [
@@ -126,51 +137,56 @@
       "tests/unit/test_host_automatic_dreaming.py"
     ],
     "evidence": [
-      "fa50f910, merged as d51d9a60. The lifecycle and shutdown responsibilities are documented in docs/usage.md."
+      "PR #125 introduced per-handle automatic scheduling. The lifecycle remains an SDK extension.",
+      "The pin resolves a cron frequency and depends on host scheduling. The SDK uses a local monotonic queue. Tests exercised batching, sibling handle isolation, close, new work during completion and private searches. Process restart durability is outside this contract. The scheduler checks service availability and owner status in extensions/memory-core/src/dreaming.ts at lines 415–446."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
     "decision": "PROPOSED",
     "source": "https://github.com/DorukhanArslan/memory-remains/pull/125",
     "lastVerified": {
-      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
-      "method": "decision source review"
+      "method": "Source and decision review against the pinned contract"
     },
     "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
   },
   {
     "id": "DEV-HOST-011",
     "domain": "automation",
-    "description": "Intent expiry parsers accept different calendar forms",
-    "rationale": "Specify the permitted timestamp grammar and zone policy. Retain strict invalid-date rejection pending decision.",
+    "description": "Standing reminder creation selects a calendar by runtime identity",
+    "rationale": "The SDK default keeps strict dates for Python callers. The explicit OpenClaw runtime uses host calendar semantics. Review the default separately from the opt-in behavior.",
     "upstream": "Date.parse rolls 2030-02-30 into March and rejects compact 20300102. A zone-free local datetime depends on the Node time zone.",
-    "python": "datetime.fromisoformat rejects February 30, accepts compact ISO and assigns UTC to naive timestamps.",
+    "python": "The default SDK rejects February 30, accepts compact ISO and treats naive timestamps as UTC. The OpenClaw identity rolls February 30 forward and rejects the compact fixture. Zone-free calendar times use the host clock in that mode.",
     "mappings": [
       "HOST-011"
     ],
     "symbols": [
       "extensions/memory-core/src/standing-intents-tool.ts#parseExpiry:62",
-      "memory_remains/standing_intents.py#StandingIntentStore.create:137"
+      "memory_remains/standing_intents.py#StandingIntentStore.create:247",
+      "memory_remains/standing_intents.py#_parse_expiry:124",
+      "memory_remains/standing_intents.py#_openclaw_expiry:96"
     ],
     "contracts": [
       "intent-expiry"
     ],
     "tests": [
       "tests/unit/test_standing_intent_host.py",
-      "upstream:extensions/memory-core/src/standing-intents.test.ts"
+      "upstream:extensions/memory-core/src/standing-intents.test.ts",
+      "tests/unit/test_standing_intent_expiry.py"
     ],
     "evidence": [
-      "Present at the pin. No introduction commit established."
+      "PR #235 added OpenClaw calendar handling for the explicit compatibility identity and retained the SDK default.",
+      "The two frozen expiry cases still differ with the SDK default. The OpenClaw identity matches both. Tests cover rollover, compact timestamps, local time, offsets and the future cutoff. This comparison excludes the full V8 date grammar."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "d51d9a60553250748dfba890224b619aa3a6eadd",
+    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
     "decision": "PROPOSED",
     "source": "audit/reviews/host.json",
     "lastVerified": {
-      "reviewedAt": "d51d9a60553250748dfba890224b619aa3a6eadd",
+      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
-      "method": "decision source review"
+      "method": "Source and decision review against the pinned contract"
     },
     "review": "Reassess on any change to the listed sources, contract or reference. No automatic suppression."
   }

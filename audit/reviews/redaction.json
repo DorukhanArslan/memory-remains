@@ -9,17 +9,30 @@
     "confidence": "high",
     "complexity": "S",
     "title": "Registered tool-result secrets stay masked in the SDK",
-    "upstream": ["src/agents/session-tool-result-guard-wrapper.ts#guardSessionManager:366","src/logging/redact.ts#redactSensitiveText:653"],
-    "python": ["memory_remains/redact.py#redact_model_visible_tool_payload_text:2203","memory_remains/secret_registry.py#redact_registered_secret_values:221"],
-    "tests": ["tests/equivalence/test_current_target.py","equivalence/targets/current/provider-redaction.probe.ts","equivalence/targets/current/provider_redaction.py"],
+    "upstream": [
+      "src/agents/session-tool-result-guard-wrapper.ts#guardSessionManager:366",
+      "src/logging/redact.ts#redactSensitiveText:653"
+    ],
+    "python": [
+      "memory_remains/redact.py#redact_model_visible_tool_payload_text:2203",
+      "memory_remains/secret_registry.py#redact_registered_secret_values:221"
+    ],
+    "tests": [
+      "tests/equivalence/test_current_target.py",
+      "equivalence/targets/current/provider-redaction.probe.ts",
+      "equivalence/targets/current/provider_redaction.py",
+      "tests/unit/test_redact_model_visible.py"
+    ],
     "expected": "In the retained four-route fixture, native model callbacks, history and replay retain the synthetic value. Native registration itself works in the direct logging call.",
     "actual": "The SDK masks that value at all three boundaries. This records the accepted historical contract, independent of any current replay.",
     "trigger": "A lookup tool returns a registered synthetic secret on one of the four locked model routes.",
     "cause": "Model-visible tool redaction and transcript handling differ from direct logging redaction.",
-    "origin": "docs/openclaw-2026-12-4.md line 37 explicitly accepts exactly four route observations.",
+    "origin": "docs/openclaw-2026-12-4.md under Release boundaries accepts exactly four route observations.",
     "impact": "Preserving the SDK protection reduces the risk of disclosing registered values. This is not evidence for arbitrary secrets or providers.",
     "reproduction": "Run the existing equivalence comparison and inspect the four redaction rows for the live request, reopened history and replay.",
     "recommendation": "Retain the protection. Review the old exception if the native implementation begins masking too.",
-    "regression": "Check all four routes and three boundaries, including a control without registration. Fail on a partial mask."
+    "regression": "Check all four routes and three boundaries, including a control without registration. Fail on a partial mask.",
+    "reviewOutcome": "safeguard",
+    "verification": "The release decision covers four registered synthetic tool-result routes. SDK tests verify masking in the next request, reopened history and replay. A change at any boundary invalidates the recorded comparison. Native behavior here comes from the retained release fixture."
   }
 ]

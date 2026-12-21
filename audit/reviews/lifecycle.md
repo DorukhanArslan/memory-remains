@@ -1,5 +1,7 @@
 # Session memory, recall, Dreaming and deletion
 
+> **Historical study.** The findings below describe the original SDK revision. See the [December 21 review](README.md) and [current records](lifecycle.json) for the latest assessment.
+
 **Block unsafe deletion first.** The pinned plugin and the SDK report the same deletion count even when Python removes an extra sentence. Preview alone cannot establish safety. A separate plain-paragraph loss affects both implementations. Resolve both boundaries before using the operation on irrecoverable files. Also prioritize the incognito recording path and the archive cleanup gap.
 
 The [23 review records](lifecycle.json) identify the compared symbols, exact source lines, relevant tests, triggering inputs, history, risk, proposed change and regression criteria. The comparison uses OpenClaw `v2026.12.4` at `ba32dcf00f` and Python at `d51d9a6055`. These records describe selected responsibilities. Their status does not certify whole files. Findings against later revisions belong in the separate evolution review.

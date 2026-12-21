@@ -2,10 +2,10 @@
   {
     "id": "LIFE-001",
     "domain": "forget",
-    "title": "Forget removes following text after an empty session ID",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "An empty session label ends a selected section",
+    "status": "STATICALLY_MATCHED",
     "severity": "P0",
-    "category": "defect",
+    "category": "aligned",
     "complexity": "S",
     "confidence": "high",
     "upstream": [
@@ -13,32 +13,37 @@
       "extensions/memory-core/src/memory-forget.ts#forgetMemoryEntries:81"
     ],
     "python": [
-      "memory_remains/consolidation/forget.py#scrub_memory_content:305",
-      "memory_remains/consolidation/forget.py#forget_memory_entries:652"
+      "memory_remains/consolidation/forget.py#scrub_memory_content:820",
+      "memory_remains/consolidation/forget.py#forget_memory_entries:1428",
+      "memory_remains/consolidation/forget.py#_session_block_end:715"
     ],
     "tests": [
       "tests/unit/test_forget_and_fence.py",
       "upstream:extensions/memory-core/src/memory-forget.test.ts",
-      "audit/reviews/replay_lifecycle.py"
+      "audit/reviews/replay_lifecycle.py",
+      "tests/unit/test_forget_session_boundaries.py",
+      "tests/unit/test_forget_preview_ranges.py"
     ],
     "expected": "The next Session ID label ends the selected section even if the value is blank. The retained text starts with that label.",
-    "actual": "Applying forget also erases the empty label and the next independent sentence. The dry run and apply counters match upstream despite the extra deletion.",
+    "actual": "The SDK leaves the empty label and adjacent text in place. Preview leaves the source untouched.",
     "trigger": "A selected heading is followed by an empty Session ID row before the next same-level heading.",
-    "cause": "The SDK uses the nonempty identity extraction expression as the block boundary. OpenClaw checks the label separately.",
-    "origin": "The forget port dates to 889c840f. The current boundary is at forget.py lines 344 and 356.",
-    "reproduction": "Replay emptyId. The input contains a target heading, a body, an empty ID, Keep this. and an End heading. Inspect the entire file after apply and retry.",
-    "impact": "Irreversible loss of adjoining text in the rewritten file. Repeating the operation cannot restore it. No real user data was used.",
-    "recommendation": "Separate label detection from ID extraction for block boundaries. Preserve malformed or ambiguous neighbors and review the analogous backup scrub.",
+    "cause": "Section scanning checks the next label independently of whether it contains an extractable identity.",
+    "origin": "The original port in 889c840f used a nonempty match. The boundary correction landed in bb8a48d9.",
+    "reproduction": "Replay emptyId from audit.reviews.replay_lifecycle. Compare the entire note at preview, apply and retry. The initial evidence predates the correction.",
+    "impact": "A regression would erase neighboring text even if the selected entry count were unchanged.",
+    "recommendation": "Retain separate identity and boundary checks with byte-level assertions.",
     "regression": "Compare full UTF-8 bytes on preview, apply, retry and reopen for blank, whitespace-only, valid and malformed neighbors, including CRLF.",
-    "evidence": "audit/reviews/evidence/lifecycle.json#emptyId"
+    "reviewOutcome": "corrected",
+    "verification": "The pin checks for a label regardless of its value. The SDK now stops before an empty label too. The emptyId fixture preserves the label, following sentence and end heading through apply and retry. This comparison concerns the retained text.",
+    "historicalEvidence": "audit/reviews/evidence/lifecycle.json#emptyId"
   },
   {
     "id": "LIFE-002",
     "domain": "forget",
-    "title": "Archiving a session corpus leaves stale recall evidence",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Repair retires stale recall after a corpus archive",
+    "status": "STATICALLY_MATCHED",
     "severity": "P1",
-    "category": "incomplete",
+    "category": "aligned",
     "complexity": "M",
     "confidence": "high",
     "upstream": [
@@ -46,31 +51,39 @@
       "extensions/memory-core/src/short-term-promotion-artifacts.ts#pruneArchivedShortTermRecallEntries:48"
     ],
     "python": [
-      "memory_remains/consolidation/session_repair.py#repair_dreaming_artifacts:64"
+      "memory_remains/consolidation/session_repair.py#repair_dreaming_artifacts:67",
+      "memory_remains/consolidation/dreaming_repair.py#prune_archived_recall_entries:168",
+      "memory_remains/consolidation/dreaming_repair.py#resume_corpus_cleanup:155",
+      "memory_remains/consolidation/corpus_archive.py#prepare_corpus_archive:77"
     ],
     "tests": [
       "tests/unit/test_recall_store_integrity.py",
       "upstream:extensions/memory-core/src/dreaming-repair.test.ts",
-      "audit/reviews/replay_lifecycle.py"
+      "audit/reviews/replay_lifecycle.py",
+      "tests/unit/test_session_repair.py",
+      "tests/integration/test_archive_recall_path_reuse.py",
+      "tests/unit/test_repair_recall_key_collisions.py"
     ],
     "expected": "Archive under the workspace lock and prune recall rows whose sources no longer resolve. Warn on cleanup failure.",
-    "actual": "Both implementations archive the corpus and report success. The SDK retains the corpus recall key on both the first and second calls. The unaffected daily key survives in both.",
+    "actual": "The SDK retires stale corpus evidence under the workspace lock, preserves live alternatives and warns if cleanup fails. A pending archive records affected evidence before the rename.",
     "trigger": "A retained recall row references only the archived session corpus.",
-    "cause": "The SDK move helper renames files but never calls the recall and phase cleanup path. The direct repair entry point also lacks the shared mutation lock.",
-    "origin": "Python session repair was introduced in 2c6dbadb. This gap exists against the pin.",
+    "cause": "Repair invokes source-aware cleanup after moving artifacts and can resume a pending corpus cleanup.",
+    "origin": "The original session repair in 2c6dbadb omitted pruning. c767db3d added cleanup, c9eb9071 handled path reuse and b3858d9b separated colliding source keys.",
     "reproduction": "Replay repair with one daily source and one corpus source. Read stored keys after each archive request.",
-    "impact": "A subsequent reader can see evidence whose source is gone. Successful re-promotion from this stale row was not demonstrated.",
-    "recommendation": "Prune only references without a live alternate source, coordinate with recall writers and expose cleanup failure. Keep the intentionally archived source available.",
+    "impact": "Retained stale keys could make archived evidence visible again after path reuse. A damaged store can still require operator repair.",
+    "recommendation": "Keep archive, cleanup and retry coordinated. Verify warnings and live alternative sources on future storage changes.",
     "regression": "Assert surviving keys, phase state, retry behavior and warnings during concurrent publication and simulated cleanup failure.",
-    "evidence": "audit/reviews/evidence/lifecycle.json#repair"
+    "reviewOutcome": "corrected",
+    "verification": "Both repair paths prune after archiving. The paired repair fixture keeps the daily key and drops the corpus key on both passes. Separate SDK regressions exercise delayed cleanup, path reuse and colliding source keys.",
+    "historicalEvidence": "audit/reviews/evidence/lifecycle.json#repair"
   },
   {
     "id": "LIFE-003",
     "domain": "recall",
-    "title": "Extra path suffixes can qualify unrelated files as short-term evidence",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Recall paths require an eligible final filename",
+    "status": "STATICALLY_MATCHED",
     "severity": "P2",
-    "category": "defect",
+    "category": "aligned",
     "complexity": "S",
     "confidence": "high",
     "upstream": [
@@ -78,31 +91,35 @@
       "extensions/memory-core/src/short-term-promotion-utils.ts#isShortTermSessionCorpusPath:501"
     ],
     "python": [
-      "memory_remains/consolidation/recall.py#is_short_term_memory_path:118",
-      "memory_remains/consolidation/recall.py#is_short_term_session_corpus_path:114"
+      "memory_remains/consolidation/recall.py#is_short_term_memory_path:129",
+      "memory_remains/consolidation/recall.py#is_short_term_session_corpus_path:125"
     ],
     "tests": [
       "tests/unit/test_recall_citation_boundary.py",
-      "upstream:extensions/memory-core/src/short-term-promotion-recording.test.ts"
+      "upstream:extensions/memory-core/src/short-term-promotion-recording.test.ts",
+      "tests/parity/test_dreaming_evidence.py",
+      "tests/unit/test_recall_input_boundaries.py"
     ],
     "expected": "The dated Markdown or session-corpus suffix must end at the filename boundary.",
-    "actual": "A path with an earlier dated Markdown segment and a different Markdown leaf qualifies. The corpus expression also accepts extra trailing characters. Paired recording retained one SDK row and zero native rows for each malformed path.",
+    "actual": "A dated directory component cannot qualify an unrelated leaf. A backup suffix disqualifies a corpus file.",
     "trigger": "Supply memory/2026-10-01.md/other.md or memory/.dreams/session-corpus/2026-12-04.txt.bak.",
-    "cause": "Python searches an unanchored expression and checks the final .md separately. The corpus expression lacks any terminal check.",
-    "origin": "Git blame attributes both Python path helpers to 898fca75, the v2026.9.6 port. The pin comparison establishes the current difference.",
+    "cause": "Normalized daily and session path patterns now require the proper filename ending.",
+    "origin": "898fca75 introduced the original predicates. 32b22f3f tightened both path checks.",
     "reproduction": "Compare both path predicates on the two example strings and ordinary dated controls.",
-    "impact": "A non-daily hit can accumulate recall signals or receive transcript treatment. Selection and promotion also have later gates.",
-    "recommendation": "Anchor the entire dated suffix and corpus expressions while retaining path normalization and workspace containment.",
+    "impact": "A relaxed suffix check could let unrelated files accumulate recall evidence.",
+    "recommendation": "Keep exact suffix and workspace checks. Retain positive cases for valid dated filenames.",
     "regression": "Check nested dates, backup suffixes, basename-only notes, generated reports and mixed separators in predicates and persisted recalls.",
-    "evidence": "audit/probes/state/recall.json"
+    "reviewOutcome": "corrected",
+    "verification": "The SDK and pin reject recall-path/nested, recall-path/backup and corpus-path/backup. SDK recording tests check that malformed paths write no evidence and retain valid dated controls.",
+    "historicalEvidence": "audit/probes/state/recall.json"
   },
   {
     "id": "LIFE-004",
     "domain": "dreaming",
-    "title": "A selected memory plugin can lose its explicit Dreaming opt-out",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Deep Dreaming respects the selected plugin opt-out",
+    "status": "STATICALLY_MATCHED",
     "severity": "P1",
-    "category": "defect",
+    "category": "aligned",
     "complexity": "S",
     "confidence": "high",
     "upstream": [
@@ -110,60 +127,66 @@
       "src/memory-host-sdk/dreaming.ts#resolveMemoryDeepDreamingConfig:361"
     ],
     "python": [
-      "memory_remains/consolidation/policy.py#_memory_core_plugin_config:107",
+      "memory_remains/consolidation/policy.py#_dreaming_settings:76",
       "memory_remains/consolidation/policy.py#resolve_deep_dreaming_policy:58"
     ],
     "tests": [
       "tests/unit/test_dreaming_automation.py",
-      "upstream:src/memory-host-sdk/dreaming.test.ts"
+      "upstream:src/memory-host-sdk/dreaming.test.ts",
+      "tests/unit/test_dreaming_plugin_ownership.py"
     ],
     "expected": "Honor dreaming.enabled on the configured memory slot. Use memory-core settings when the selected owner supplies no Dreaming settings.",
-    "actual": "The SDK policy resolver returns enabled when the slot explicitly disables Dreaming and the memory-core entry enables it.",
+    "actual": "The importer keeps the selected owner’s explicit false value. It falls back to memory-core when the owner omits the Dreaming declaration.",
     "trigger": "Pass a full OpenClaw configuration with a custom memory slot and conflicting settings to the policy resolver.",
-    "cause": "The Python resolver directly selects plugins.entries.memory-core. It does not consult plugins.slots.memory.",
-    "origin": "The fixed plugin selector is present in a7994393. The SDK opt-in switch added by fa50f910 is a separate path.",
+    "cause": "The policy importer selects one complete Dreaming block before resolving deep policy fields.",
+    "origin": "The former fixed selector in a7994393 was replaced by c0bad821.",
     "reproduction": "Set slots.memory to custom-memory with dreaming.enabled false and memory-core true. Compare the resolved deep enabled flag.",
-    "impact": "Hosts trusting this importer can run a managed job despite a disabled slot. This alone does not activate the SDK worker.",
-    "recommendation": "Resolve slot ownership and fallback consistently, or explicitly reject unsupported full configurations.",
-    "regression": "Pair owner-present, owner-absent, missing settings, none and conflicting booleans through config resolution and reconciliation."
+    "impact": "Ignoring an explicit opt-out could activate a managed job. The separate SDK automatic worker still requires opt-in.",
+    "recommendation": "Preserve whole-block selection and test both conflicting declarations and missing declarations.",
+    "regression": "Pair owner-present, owner-absent, missing settings, none and conflicting booleans through config resolution and reconciliation.",
+    "reviewOutcome": "corrected",
+    "verification": "The SDK selector follows resolveMemoryDreamingPluginConfig for owner settings and fallback. The dream-policy/custom-memory replay matched the nine shared fields including enabled=false. Scheduling and repair have separate SDK tests."
   },
   {
     "id": "LIFE-005",
     "domain": "privacy",
-    "title": "Legacy recall recording can persist incognito search activity",
+    "title": "HostKit suppresses private recall for both Dreaming options",
     "status": "UNVERIFIED",
     "severity": "P1",
-    "category": "defect",
+    "category": "safeguard",
     "complexity": "S",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/tools.ts#createMemorySearchTool:215"
     ],
     "python": [
-      "memory_remains/host/kit.py#HostKit._memory_search:523",
-      "memory_remains/client.py#Memory.search:165"
+      "memory_remains/host/kit.py#HostKit._memory_search:550",
+      "memory_remains/client.py#Memory.search:166"
     ],
     "tests": [
       "tests/unit/test_host_automatic_dreaming.py",
-      "upstream:extensions/memory-core/src/tools.recall-tracking.test.ts"
+      "upstream:extensions/memory-core/src/tools.recall-tracking.test.ts",
+      "tests/integration/test_incognito_host_authority.py"
     ],
-    "expected": "The Python automatic mode suppresses recall side effects in incognito sessions. Apply that privacy expectation consistently. Upstream end-to-end parity for this combination remains unresolved.",
-    "actual": "Python alone reproduced one stored recall, one query digest and a plaintext query in the observer event with dreaming_enabled=True. The same incognito inputs with dreaming=True wrote nothing.",
+    "expected": "Private host searches must suppress recall persistence and observer events under every combination of automatic and legacy settings. Pinned host-level parity requires independent evidence.",
+    "actual": "HostKit clears recording and its observer for an incognito key or private entry after resolving both options. The legacy-only private case now yields no stored recall and no event.",
     "trigger": "A private host search hits a dated note while legacy recall tracking alone is enabled.",
-    "cause": "The incognito checks in HostKit._memory_search run only inside the active automatic-worker branch. The legacy flag can enable the recorder directly.",
-    "origin": "The flag coexistence is visible in fa50f910. This evidence does not establish when the legacy behavior began.",
-    "reproduction": "Use the isolated flag matrix in lifecycle.md with the existing host test helpers. Compare persisted entries and callback event types for each flag.",
-    "impact": "Private activity may affect later recall counts or be recorded by the host observer. Neither the storage of a plaintext query in the recall row nor cross-user exposure was shown.",
-    "recommendation": "Apply the private-session check independently of scheduling. Preserve legitimate search results while suppressing recall persistence and observer calls for both flags.",
-    "regression": "Replay key-only and flag-only incognito contexts for both options individually, together and disabled, with a nonprivate control and reopening."
+    "cause": "The incognito veto is independent of the automatic scheduler branch.",
+    "origin": "The original private flag matrix at d51d9a60 exposed a legacy-only gap. 2960eff6 moved the privacy check outside automatic admission.",
+    "reproduction": "Use the historical flag matrix in lifecycle.md with the current host test helpers. Compare persisted entries and callback event types for each flag.",
+    "impact": "A regression would let private activity affect persistent counts and query observers. Full upstream host behavior remains unverified.",
+    "recommendation": "Keep the SDK veto and the ordinary-session controls. Compare the complete native admission path before claiming cross-host equivalence.",
+    "regression": "Replay key-only and flag-only incognito contexts for both options individually, together and disabled, with a nonprivate control and reopening.",
+    "reviewOutcome": "corrected",
+    "verification": "The pin records eligible results when Dreaming is enabled. That tool alone cannot establish the host privacy decision. In the SDK flag matrix all eight private combinations returned the requested hit with no recall rows or events. The four ordinary controls followed their tracking settings."
   },
   {
     "id": "LIFE-006",
     "domain": "recall",
-    "title": "Whitespace normalization changes claim identity and transcript filtering",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Recall text follows ECMAScript whitespace rules",
+    "status": "STATICALLY_MATCHED",
     "severity": "P1",
-    "category": "defect",
+    "category": "aligned",
     "complexity": "M",
     "confidence": "high",
     "upstream": [
@@ -173,54 +196,61 @@
       "extensions/memory-core/src/short-term-promotion-utils.ts#formatPromotedSnippetForMemory:116"
     ],
     "python": [
-      "memory_remains/consolidation/_util.py#normalize_snippet:20",
-      "memory_remains/consolidation/recall.py#build_claim_hash:132",
-      "memory_remains/consolidation/recall.py#is_contaminated_dreaming_snippet:613",
-      "memory_remains/consolidation/promotion.py#_format_promoted_snippet_for_memory:1567"
+      "memory_remains/consolidation/_util.py#normalize_snippet:23",
+      "memory_remains/consolidation/recall.py#build_claim_hash:141",
+      "memory_remains/consolidation/recall.py#is_contaminated_dreaming_snippet:687",
+      "memory_remains/consolidation/promotion.py#_format_promoted_snippet_for_memory:1578"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/short-term-promotion-recording.test.ts",
-      "tests/parity/test_short_term_promotion_parity.py"
+      "tests/parity/test_short_term_promotion_parity.py",
+      "tests/parity/test_recall_whitespace.py"
     ],
     "expected": "Normalize ECMAScript whitespace before hashing, transcript detection and promoted snippet formatting. A leading U+FEFF still exposes the User role marker to the rejection rule.",
-    "actual": "Python preserves U+FEFF and collapses U+0085. The strict contaminated-snippet predicate returns false for a BOM-prefixed user turn where the pin returns true. Claim hashes and promoted text also differ. Reopening the recall store yielded one SDK row and zero native rows for the prefixed turn.",
+    "actual": "The SDK normalizes U+FEFF as whitespace, preserves U+0085, rejects the BOM-prefixed user turn in strict mode and formats the promoted text as the pin does.",
     "trigger": "Pass BOM-prefixed or NEXT LINE separated text through the recall helpers.",
-    "cause": "Python str.strip and str.split use different whitespace sets from JavaScript trim and regular expressions.",
-    "origin": "The divergence exists in the pinned comparison. No evidence that the product chose these character classes intentionally.",
+    "cause": "Snippet normalization now applies explicit ECMAScript trimming and whitespace classes instead of Python defaults.",
+    "origin": "44f538ad corrected the original differences in claim and promotion text normalization.",
     "reproduction": "Replay claim/bom, claim/next-line, contamination/bom-turn-strict and promotion-text/bom. Inspect the raw outputs.",
-    "impact": "The same fact can receive a different identifier and transcript-like text can evade this particular exclusion. End-to-end promotion was not demonstrated.",
-    "recommendation": "Share the existing JavaScript whitespace semantics across claim, filtering and display paths. Review existing claim keys and deletion lineage before migration.",
+    "impact": "Different whitespace rules could change durable claim identities or permit transcript fragments into eligible evidence.",
+    "recommendation": "Keep exact claim, rejection and publication assertions. Treat any migration of earlier stored identities separately.",
     "regression": "Pair exact hashes and full stored rows including BOM, NEXT LINE, no-break space, explicit line terminators and legacy claim keys.",
-    "evidence": "audit/probes/state/recall.json"
+    "reviewOutcome": "corrected",
+    "verification": "Pinned and SDK helpers agree on claim/bom, claim/next-line, contamination/bom-turn-strict and promotion-text/bom. Recording and reopen tests preserve the normalized claims and reject the prefixed transcript turn.",
+    "historicalEvidence": "audit/probes/state/recall.json"
   },
   {
     "id": "LIFE-007",
     "domain": "dreaming",
-    "title": "Light merges extra fields across duplicate snippets",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Light keeps the leading entry’s maximum score and query history",
+    "status": "STATICALLY_MATCHED",
     "severity": "P2",
-    "category": "decision",
+    "category": "aligned",
     "complexity": "S",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/dreaming-snippet-dedupe.ts#dedupeEntries:14"
     ],
     "python": [
-      "memory_remains/consolidation/light_phase.py#dedupe_dreaming_entries:69"
+      "memory_remains/consolidation/light_phase.py#dedupe_dreaming_entries:90"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/dreaming-snippet-dedupe.test.ts",
-      "tests/parity/test_dreaming_parity.py"
+      "tests/parity/test_dreaming_parity.py",
+      "tests/parity/test_dreaming_evidence.py",
+      "tests/parity/test_dreaming_snippet_preparation.py"
     ],
     "expected": "Retain the first maxScore, queryHashes and userQueryHashes. Merge source keys, recall count maximum, total score maximum, days, tags and newest timestamp.",
-    "actual": "Python also maximizes maxScore and unions both hash lists. In the duplicate case maxScore is 0.5 instead of 0.4 and both lists have two elements instead of one.",
+    "actual": "Duplicate groups keep the first entry’s maxScore and query history while combining source keys, counts, total score, recall days, tags and last recall time according to the pinned merge rules.",
     "trigger": "Two similar snippets at the same path have different maxima and query identities.",
-    "cause": "The SDK loops include three extra fields beyond the native duplicate merge contract.",
-    "origin": "The aggregation loops were introduced by 08b0eb17. No decision approving the difference was found.",
+    "cause": "The SDK now limits duplicate updates to the same fields as dedupeEntries and preserves first-match group order.",
+    "origin": "The extra aggregation from 08b0eb17 was narrowed in 32b22f3f. af388362 retained the group order when caching prepared snippets.",
     "reproduction": "Replay dream-dedupe/duplicate and dream-dedupe/boundary with the complete merged record.",
-    "impact": "Consumers of Light output receive different evidence metadata. The comparison did not establish a change to the independent Deep ranking store.",
-    "recommendation": "Decide whether richer group diagnostics should be isolated from the upstream-shaped result. Preserve both source keys.",
-    "regression": "Compare full grouped rows for same-path, cross-path, equality-threshold and no-token cases as well as resulting phase signals."
+    "impact": "Combining unrelated query metadata would overstate the leading claim’s evidence. No change to independent Deep rankings is inferred.",
+    "recommendation": "Retain the complete merged-row checks, including equal-threshold matches and source-key order.",
+    "regression": "Compare full grouped rows for same-path, cross-path, equality-threshold and no-token cases as well as resulting phase signals.",
+    "reviewOutcome": "corrected",
+    "verification": "The SDK and pin return the same complete group for dream-dedupe/duplicate and dream-dedupe/boundary. The duplicate retains maxScore 0.4 and the leader’s query hashes. Both cases retain both source keys."
   },
   {
     "id": "LIFE-008",
@@ -231,33 +261,38 @@
     "category": "extension",
     "complexity": "M",
     "confidence": "high",
-    "upstream": [],
+    "upstream": [
+      "src/memory-host-sdk/dreaming.ts#resolveMemoryDreamingConfig:245",
+      "extensions/memory-core/src/dreaming-cron.ts#reconcileShortTermDreamingCronJob:179"
+    ],
     "python": [
       "memory_remains/consolidation/automatic.py#_DreamQueue.submit:42",
       "memory_remains/consolidation/automatic.py#_DreamQueue.close:56",
       "memory_remains/consolidation/automatic.py#_DreamQueue._work:66",
       "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149",
-      "memory_remains/client.py#Memory.from_workspace:93",
-      "memory_remains/host/kit.py#HostKit._refresh_flush_index:396"
+      "memory_remains/client.py#Memory.from_workspace:92",
+      "memory_remains/host/kit.py#HostKit._refresh_flush_index:406"
     ],
     "tests": [
       "tests/unit/test_automatic_dreaming.py",
       "tests/unit/test_host_automatic_dreaming.py"
     ],
-    "expected": "The pin reconciles a managed cron job and accepts the internal sentinel during heartbeat or cron. It defaults to an enabled managed schedule at 03:00.",
+    "expected": "The default configuration selects a managed schedule at 03:00. Scheduling needs an available, enabled cron service and an ambient agent owner. The pin accepts the internal sentinel during heartbeat or cron.",
     "actual": "SDK activation is off by default. The first eligible signal starts a fixed 30-second window, and close drains outstanding work for that handle. The worker submits a synthetic heartbeat for one workspace without a completion callback.",
     "trigger": "Open a workspace with dreaming=True and append a daily note, save a reset note or record an eligible recall.",
     "cause": "The SDK supplies a process-local scheduler around the managed engine. The queue is transient and keyed by job object.",
-    "origin": "fa50f910, merged as d51d9a60. The lifecycle and shutdown responsibilities are documented in docs/usage.md.",
+    "origin": "PR #125 introduced automatic scheduling. The lifecycle and shutdown responsibilities are documented in docs/usage.md.",
     "reproduction": "Run the automatic and host automatic unit suites. Compare one handle, sibling handles, closing, private searches and writes during completion.",
     "impact": "Lower host integration cost. A forced process exit can lose pending work. A long job can delay unrelated handles in the same process.",
-    "recommendation": "Keep automatic scheduling as an SDK feature. Document the clock, drainage and durability contract and add opt-in durable scheduling only after product review.",
-    "regression": "Validate process death, persistent evidence on reopen, cancellation, duplicate handles and a slow workspace sharing the worker."
+    "recommendation": "Keep the opt-in contract explicit. Document process lifetime and shutdown behavior before considering any durable scheduling change.",
+    "regression": "Validate process death, persistent evidence on reopen, cancellation, duplicate handles and a slow workspace sharing the worker.",
+    "reviewOutcome": "extension",
+    "verification": "The pin resolves a cron frequency and depends on host scheduling. The SDK uses a local monotonic queue. Tests exercised batching, sibling handle isolation, close, new work during completion and private searches. Process restart durability is outside this contract. The scheduler checks service availability and owner status in extensions/memory-core/src/dreaming.ts at lines 415–446."
   },
   {
     "id": "LIFE-009",
     "domain": "dreaming",
-    "title": "Automatic mode does not supply live transcript ingestion or a model",
+    "title": "Automatic mode leaves live transcript ingestion and model binding to the host",
     "status": "PARTIAL",
     "severity": "P2",
     "category": "decision",
@@ -270,7 +305,7 @@
     ],
     "python": [
       "memory_remains/consolidation/dreaming.py#ingest_phase_signals:148",
-      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions:50",
+      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions:55",
       "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149"
     ],
     "tests": [
@@ -279,19 +314,21 @@
       "upstream:extensions/memory-core/src/dreaming-phases.test.ts"
     ],
     "expected": "The managed upstream hook can discover an active interactive transcript corpus and route completion calls to the workspace owner.",
-    "actual": "Low-level SDK hooks can take a corpus callback and completion function. Automatic mode supplies neither, even when a session catalog is attached for search. It processes saved evidence and uses deterministic fallback publication.",
+    "actual": "The automatic worker supplies a synthetic heartbeat and timezone without a corpus provider or model callback. Managed options can receive those bindings explicitly. The separate history importer also requires an authorized provider.",
     "trigger": "A host expects opening a catalog-backed workspace with dreaming=True to ingest recent unsaved transcript turns or automatically use a configured model.",
     "cause": "AutomaticDreaming.run creates default ingestion settings. Ingesting transcripts requires a non-null corpus_entries callback.",
-    "origin": "The model-free behavior is documented in docs/usage.md at d51d9a60. Session discovery is a host boundary in the SDK.",
+    "origin": "f9e8c002 added model-free scheduling. 3f5c16c9 added explicit history import while leaving automatic setup independent.",
     "reproduction": "Inspect AutomaticDreaming.run and the two DreamingIngestion defaults. Compare with an explicitly bound managed turn on a temporary workspace.",
     "impact": "Chat content absent from daily notes and saved recall evidence is not automatically learned. This reduces unintended retention.",
-    "recommendation": "Retain the conservative default. Document the separate opt-in corpus, provenance and model adapters for hosts that require managed behavior.",
-    "regression": "Use synthetic live, forgotten, private, generated and archived sessions to prove that any optional ingestion path enforces admission and deletion."
+    "recommendation": "Require explicit authorized corpus and completion bindings when a host needs managed ingestion. Keep session visibility and provenance controls on that path.",
+    "regression": "Use synthetic live, forgotten, private, generated and archived sessions to prove that any optional ingestion path enforces admission and deletion.",
+    "reviewOutcome": "decision",
+    "verification": "The pinned managed path discovers session sources from host configuration. AutomaticDreaming.run creates a workspace with default ingestion and no completion binding. The SDK automatic and host tests cover saved evidence and phase execution. They do not establish live model parity."
   },
   {
     "id": "LIFE-010",
     "domain": "sessions",
-    "title": "Historical backfill helpers stop before the batch lifecycle",
+    "title": "Bounded history preview and apply rely on host-controlled continuation",
     "status": "PARTIAL",
     "severity": "P1",
     "category": "incomplete",
@@ -305,31 +342,38 @@
       "extensions/memory-core/src/session-backfill.ts#buildSessionBackfillDiaryEntries:248"
     ],
     "python": [
-      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:192",
-      "memory_remains/consolidation/session_backfill.py#coalesce_backfill_claims:164",
-      "memory_remains/consolidation/session_backfill.py#build_session_backfill_diary_entries:71",
-      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:375"
+      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:220",
+      "memory_remains/consolidation/session_backfill.py#coalesce_backfill_claims:188",
+      "memory_remains/consolidation/session_backfill.py#build_session_backfill_diary_entries:80",
+      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:439",
+      "memory_remains/consolidation/history.py#execute_session_backfill_batch:175",
+      "memory_remains/consolidation/history.py#_admitted:82",
+      "memory_remains/consolidation/_history_batch.py#apply_batch:336"
     ],
     "tests": [
       "tests/unit/test_origins_callers.py",
       "tests/unit/test_ingestion_helpers.py",
-      "upstream:extensions/memory-core/src/session-backfill.test.ts"
+      "upstream:extensions/memory-core/src/session-backfill.test.ts",
+      "tests/integration/test_history_backfill.py",
+      "tests/integration/test_history_backfill_transcript_roles.py"
     ],
     "expected": "Provide a bounded preview, apply or REM operation over selected days, with source discovery, admission, resumable scans, publication and progress receipts.",
-    "actual": "Python provides a reusable scanner, per-day grounded recall and diary helpers, but no end-to-end batch coordinator. The host supplies candidates and REM preview output.",
+    "actual": "execute_session_backfill_batch previews a date range or publishes one authorized batch. A committed batch stores diary and corpus text, grounded claims, origins and cursor progress. The host supplies snapshots, follows has_more and records the batch ID. There is no automatic drain or model-generated REM preview.",
     "trigger": "Import a date-bounded archive and inspect changes before committing.",
-    "cause": "The historical port concentrated on origin tracking. The live session ingestion path cannot substitute for the retained backfill lifecycle.",
-    "origin": "c71dadaa introduced the targeted backfill helpers. The module scope explicitly lists deferred operations.",
-    "reproduction": "Trace runSessionBackfill through executeSessionBackfillBatchCore and compare the exported Python operations. Existing origins tests provide already selected candidates.",
-    "impact": "Applications must supply orchestration and admission. Historical behavior cannot be inferred from a successful live-session import.",
-    "recommendation": "Build an SDK service with an explicit host transcript provider, bounded dry run, validated day selection, idempotent commits and structured counts.",
-    "regression": "Port historical previews, generated sources, retained transcripts, duplicate claims, interrupted batches, tombstones and multi-agent boundaries before enabling apply."
+    "cause": "The SDK bounds each call to one agent and delegates catalog authority and continuation to an explicit host provider.",
+    "origin": "3f5c16c9 added a batch coordinator to the earlier c71dadaa helpers. docs/session_backfill.md describes the API scope.",
+    "reproduction": "Call execute_session_backfill_batch on the integration provider with a limited day range. Compare preview and apply, repeat while has_more and check the final empty batch.",
+    "impact": "A host stopping after one bounded batch can leave eligible days unprocessed. Native orchestration requires additional host integration.",
+    "recommendation": "Keep continuation and provider authority explicit. Evaluate automated draining and REM separately before extending the importer.",
+    "regression": "Retain read-only preview, admission, continuation without skipped records, interrupted batches, shared claims and independent-agent controls.",
+    "reviewOutcome": "partial",
+    "verification": "The pin can coordinate day selection, draining and REM. The SDK exposes bounded batches with a trusted provider. Integration tests covered read-only preview, inclusive dates, deferred messages, visibility, source changes, tombstones and repeat apply. Native REM orchestration remains outside the API."
   },
   {
     "id": "LIFE-011",
     "domain": "sessions",
-    "title": "No persistent backfill rewind journal or replayable rollback",
-    "status": "MISSING",
+    "title": "Scoped backfill receipts support rewind without a legacy reset",
+    "status": "PARTIAL",
     "severity": "P1",
     "category": "incomplete",
     "complexity": "L",
@@ -340,57 +384,72 @@
       "extensions/memory-core/src/session-backfill-lifecycle.ts#resetSessionBackfillIngestionState:188",
       "extensions/memory-core/src/session-backfill-lifecycle.ts#markSessionBackfillRewindBaseline:50"
     ],
-    "python": [],
+    "python": [
+      "memory_remains/consolidation/_history_batch.py#apply_batch:336",
+      "memory_remains/consolidation/_history_batch.py#_undo_checkpoint:461",
+      "memory_remains/consolidation/_history_batch.py#_undo_recall:489",
+      "memory_remains/consolidation/_history_batch.py#rollback_session_backfill_batch:537"
+    ],
     "tests": [
       "tests/unit/test_origins_callers.py",
-      "upstream:extensions/memory-core/src/session-backfill.test.ts"
+      "upstream:extensions/memory-core/src/session-backfill.test.ts",
+      "tests/integration/test_history_backfill.py"
     ],
     "expected": "Journal the selected offsets and message identities. Rollback removes backfill diary entries and grounded-only evidence, rewinds ingestion progress and permits reapplication.",
-    "actual": "The SDK has no equivalent backfill journal, agent-scoped legacy reset or complete rollback operation. Per-write provenance rollback has a different purpose.",
+    "actual": "The SDK persists cursor metadata, ownership digests and insertion ranges. Explicit rollback removes owned changes and restores affected checkpoints. It supports interrupted operations and refuses conflicting updates. Legacy imports without receipts require separate reconciliation.",
     "trigger": "Undo an applied historical import, then reapply the same interval.",
-    "cause": "Python helpers take preselected hits and do not own the scan positions of a multi-day import.",
-    "origin": "Described as unported in session_backfill.py. Confirmed by tracing live ingestion, origins and backfill helpers.",
-    "reproduction": "Trace the rollback branch at session-backfill.ts lines 415-455 and journal write at 520, then search Python for the corresponding state and public operation.",
-    "impact": "A host-built import cannot rely on SDK recovery of associated cursors. Re-import can miss or duplicate observations.",
-    "recommendation": "Implement alongside the bounded import coordinator. Associate every write with its scope and protect unrelated live checkpoints.",
-    "regression": "Exercise rollback after success, interruption, legacy offsets, mixed claims and prior manual diary edits. Compare exact survivors after a second apply."
+    "cause": "Rollback uses per-batch ownership evidence. The native agent-scoped fallback for pre-journal imports has no SDK equivalent.",
+    "origin": "3f5c16c9 added scoped receipts and replayable rollback under memory/.dreams/session-backfill/.",
+    "reproduction": "Apply a batch, retain its ID and call rollback_session_backfill_batch twice. Check unrelated records, changed offsets, a false second result and reapplication. Repeat across interrupted publication boundaries.",
+    "impact": "Receipt-backed imports can be undone within scope. A host cannot safely rewind an older unjournaled import using this API.",
+    "recommendation": "Keep the receipt ownership guards. Define an explicit legacy migration only if there is evidence identifying owned historical writes.",
+    "regression": "Exercise rollback after success, interruption, legacy offsets, mixed claims and prior manual diary edits. Compare exact survivors after a second apply.",
+    "reviewOutcome": "partial",
+    "verification": "The pin can rewind journaled offsets or reset older agent state. The SDK checks ownership from a batch receipt. Integration tests covered interruption, reapply, retained host edits, cursor conflicts and repeat rollback. No SDK operation resets unjournaled imports."
   },
   {
     "id": "LIFE-012",
     "domain": "curation",
-    "title": "USER.md retains superseded preferences and metadata",
+    "title": "Automatic profile views hide superseded directives while the source retains history",
     "status": "PARTIAL",
     "severity": "P1",
-    "category": "historical",
+    "category": "decision",
     "complexity": "M",
     "confidence": "high",
     "upstream": [
       "src/agents/embedded-agent-helpers/bootstrap.ts#buildBootstrapContextFiles:299"
     ],
     "python": [
-      "memory_remains/curation.py#upsert_user_directive_text:681",
-      "memory_remains/curation.py#MemoryCurator.upsert_user_directive:1015",
-      "memory_remains/curation.py#_tool_specs:223"
+      "memory_remains/curation.py#upsert_user_directive_text:811",
+      "memory_remains/curation.py#MemoryCurator.upsert_user_directive:1188",
+      "memory_remains/curation.py#_tool_specs:225",
+      "memory_remains/curation.py#_hidden_profile_lines:698",
+      "memory_remains/bootstrap/render.py#filter_project_files:134",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1600"
     ],
     "tests": [
       "tests/unit/test_curation.py",
       "tests/unit/test_curation_tools.py",
-      "tests/unit/test_curation_memory.py"
+      "tests/unit/test_curation_memory.py",
+      "tests/integration/test_profile_preference_projection.py",
+      "tests/integration/test_profile_directive_scope.py"
     ],
     "expected": "The pinned USER and AGENTS templates direct the agent to keep current directives and move useful history to daily memory. The bootstrap reader enforces a 4,000-character cap but does not rewrite the profile.",
-    "actual": "Python writes an observed/status marker, keeps the old bullet marked superseded and places a new active bullet after it. Unmarked current-only bullets cannot be superseded through the same API.",
+    "actual": "The curator keeps marked history in USER.md. Automatic prompt rendering and refreshed search hide recognized metadata and superseded directives. A plain bullet can satisfy an existing preference, but superseding it requires a direct edit.",
     "trigger": "Change an existing preference through the curator or pass a plain current-format profile to supersede.",
-    "cause": "The deterministic SDK curator identifies active directives by metadata. The pinned convention is a template-level instruction, with no identified direct native upsert API.",
-    "origin": "1d0f1599 added the dated format. Pinned docs/reference/templates/USER.md line 19 and AGENTS.md line 62 differ from the metadata advice in docs/concepts/memory-architecture.md line 360.",
-    "reproduction": "Run test_supersede_keeps_the_old_entry_next_to_its_replacement and inspect both bullets. Pass an unmarked bullet as the old content and retry replacement.",
-    "impact": "Conflicting instructions consume profile budget and may influence prompt or search results. A model following the stale preference was not measured.",
-    "recommendation": "Decide a current-only writer and a lossless migration for old metadata. Preserve a recoverable history separately with user authorization and deletion lineage.",
-    "regression": "Check legacy and plain profiles, ambiguous duplicates, budget boundaries, search refresh, prompt contents, race protection and rollback."
+    "cause": "The curator requires a uniquely owned active marker to supersede a directive. Rendering and indexing filter recognized history separately from the durable source.",
+    "origin": "1d0f1599 introduced the marked format. 75b90317 added filtering, reindexing and scope checks. Pinned docs/reference/templates/USER.md lines 19–22 still call for current-only source text.",
+    "reproduction": "Supersede a managed directive and compare the file, rendered profile and search before and after reopen. Repeat with an unmarked manual bullet and check the explicit edit requirement.",
+    "impact": "Automatic views avoid recognized superseded instructions. History still consumes source budget and remains visible to direct readers. Unrecognized manual content is preserved.",
+    "recommendation": "Keep source-preserving filtering. A change to current-only storage or migration of prior directives needs an explicit decision about history retention and deletion lineage.",
+    "regression": "Check legacy and plain profiles, ambiguous duplicates, budget boundaries, search refresh, prompt contents, race protection and rollback.",
+    "reviewOutcome": "partial",
+    "verification": "Pinned templates request current directives and the bootstrap reader budgets the source. SDK prompt and refreshed search tests exclude recognized history, retain line references and reject ambiguous updates. The SDK source format and low-level reads still expose managed history."
   },
   {
     "id": "LIFE-013",
     "domain": "sessions",
-    "title": "Reset capture and error handling use a synchronous host boundary",
+    "title": "The host owns synchronous reset persistence and errors",
     "status": "HOST_RESPONSIBILITY",
     "severity": "P2",
     "category": "decision",
@@ -402,32 +461,38 @@
       "src/hooks/bundled/session-memory/handler.ts#resolveDisplaySessionKey:139"
     ],
     "python": [
-      "memory_remains/session_memory.py#save_session_memory:1079",
-      "memory_remains/host/kit.py#HostKit.on_new_session:873"
+      "memory_remains/session_memory.py#save_session_memory:1091",
+      "memory_remains/host/kit.py#HostKit.on_new_session:948"
     ],
     "tests": [
       "tests/unit/test_session_memory_save.py",
       "tests/unit/test_session_memory_provenance.py",
       "tests/integration/test_session_memory_reset_source.py",
-      "upstream:src/hooks/bundled/session-memory/handler.test.ts"
+      "upstream:src/hooks/bundled/session-memory/handler.test.ts",
+      "tests/unit/test_session_memory.py",
+      "tests/unit/test_session_memory_display.py",
+      "tests/unit/test_session_entry_visibility.py",
+      "tests/unit/test_reset_pending_results.py"
     ],
     "expected": "Manual commands await capture while saving continues as tracked work. Automatic rollover waits for the save. The host supplies the agent owner, rekeys display and logs failures.",
-    "actual": "The SDK takes a resolved key, supplies events, messages or a file and returns a result synchronously. Filesystem errors propagate. The host can supply a redactor, slug generator and provenance store.",
-    "trigger": "Compare manual reset completion and an unwritable workspace.",
-    "cause": "The Python function has no Gateway task owner and makes persistence visible to the caller. Both check private identity before durable capture.",
-    "origin": "Session save dates to 0137e5b9. Private reset handling was hardened in b1569212.",
+    "actual": "HostKit passes the resolved session identity, privacy state, transcript and optional provenance store to a synchronous save. Private resets skip the durable note. Public resets can propagate a write failure to the caller.",
+    "trigger": "Reset an ordinary or private session and observe which writes have settled by command return.",
+    "cause": "The SDK exposes the result directly. The Gateway owns the detached continuation for a manual command and waits for the full save on an automatic rollover.",
+    "origin": "The save path dates to 0137e5b9. Commits 2929d308 and 78fef6b0 refined which transcript content can be saved.",
     "reproduction": "Review the manual continuation and auto-reset branches. Run the reset comparison for ordinary and private snapshots and the Python save failure tests.",
     "impact": "A host must await completion or own background settlement, identity, trust records and errors. Eventual saved-note equivalence does not establish equal return timing.",
-    "recommendation": "Keep explicit host ownership and document which integrations require detached acknowledgements. Correct the inconsistent provenance note in the SDK docstring in a separate change.",
-    "regression": "Pair the time of command return, pending saves at shutdown, denied writes, rekeyed sessions, filename collisions and recovery."
+    "recommendation": "Document who waits for reset persistence, records failures and owns any background continuation in the consuming host.",
+    "regression": "Pair the time of command return, pending saves at shutdown, denied writes, rekeyed sessions, filename collisions and recovery.",
+    "reviewOutcome": "decision",
+    "verification": "The pinned hook waits for a manual excerpt and tracks the pending save. HostKit waits for save_session_memory, as exercised by the ordinary and private reset profiles. No Gateway shutdown contract was tested."
   },
   {
     "id": "LIFE-014",
     "domain": "dreaming",
-    "title": "Managed narrative callbacks receive a fixed timeout",
+    "title": "Managed narrative deadlines accept explicit seconds but default to one minute",
     "status": "PARTIAL",
     "severity": "P2",
-    "category": "incomplete",
+    "category": "decision",
     "complexity": "S",
     "confidence": "high",
     "upstream": [
@@ -435,30 +500,34 @@
       "extensions/memory-core/src/dreaming.ts#registerShortTermPromotionDreaming:371"
     ],
     "python": [
-      "memory_remains/consolidation/dream_narrative.py#run_dream_narrative:161",
-      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:135"
+      "memory_remains/consolidation/dream_narrative.py#run_dream_narrative:166",
+      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:155",
+      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions.narrative_timeout_ms:77"
     ],
     "tests": [
       "tests/integration/test_managed_dreaming_source.py",
-      "upstream:extensions/memory-core/src/dreaming-sweep-narrative.test.ts"
+      "upstream:extensions/memory-core/src/dreaming-sweep-narrative.test.ts",
+      "tests/integration/test_managed_narrative_timeout.py"
     ],
     "expected": "Pass the agent timeout into narrative requests. The default resolver yields 172800000 ms, with an explicit configuration override and timer-safe zero handling.",
-    "actual": "The Python request advertises 60000 ms unconditionally. Automatic model-free sweeps do not enter this path.",
-    "trigger": "Provide a completion callback to a managed sweep and configure a host timeout different from 60 seconds.",
-    "cause": "Python builds its own request with a literal timeout. The existing integration profile captures the message field alone.",
-    "origin": "The current managed callback contract differs against the pin. The historical upstream timeout was not independently established.",
-    "reproduction": "Compare the callback timeout field in run_dream_narrative to the request built from dreaming.ts line 642.",
-    "impact": "A callback that honors the value can time out sooner or later. The Python implementation itself does not enforce a timer on the supplied callback.",
-    "recommendation": "Allow trusted hosts to set a narrative timeout. Keep a bounded local default if explicitly chosen and document unit conversion.",
-    "regression": "Capture all callback fields, agent identity and fallback model attempts for custom, default and zero deadlines.",
+    "actual": "ManagedDreamingOptions.narrative_timeout_seconds sets the callback deadline. Zero maps to 2147000000 ms and large values are capped there. Omission gives 60000 ms. Both primary and fallback attempts use the setting, while Deep keeps its separate deadline.",
+    "trigger": "Run a managed diary completion without specifying a timeout.",
+    "cause": "The SDK owns a local one-minute default. The pinned hook passes the agent resolver default of 172800000 ms.",
+    "origin": "Commit 2fd17d32 added explicit host control and kept the SDK default.",
+    "reproduction": "Run the managed narrative timeout suite and compare seconds unset, 0, 180 and 172800 with the pinned agent resolver used by registerShortTermPromotionDreaming.",
+    "impact": "Callbacks honoring the omitted deadline may stop substantially earlier in Python. The callback remains responsible for enforcement.",
+    "recommendation": "Set narrative_timeout_seconds explicitly when matching the upstream host. Keep the default choice open for host policy review.",
+    "regression": "Retain callback checks for agent identity, primary and fallback attempts, zero and capped timers, omitted settings and independent Deep requests.",
     "dependencies": [
       "src/agents/timeout.ts#resolveAgentTimeoutMs:17"
-    ]
+    ],
+    "reviewOutcome": "decision",
+    "verification": "Compared resolveAgentTimeoutMs and the managed callback. The timeout suite checks explicit zero, positive seconds, the timer cap, model fallback, detached jobs and the independent Deep deadline. The omitted setting still differs."
   },
   {
     "id": "LIFE-015",
     "domain": "privacy",
-    "title": "A shared transcript filename can block otherwise private recall",
+    "title": "Private recall also checks aliases sharing a transcript filename",
     "status": "PARTIAL",
     "severity": "P2",
     "category": "safeguard",
@@ -470,22 +539,25 @@
       "extensions/memory-core/src/session-search-visibility.ts#filterMemorySearchHitsBySessionVisibility:141"
     ],
     "python": [
-      "memory_remains/session_visibility.py#_same_transcript:508",
-      "memory_remains/session_visibility.py#filter_memory_search_hits_by_session_visibility:576"
+      "memory_remains/session_visibility.py#_same_transcript:642",
+      "memory_remains/session_visibility.py#filter_memory_search_hits_by_session_visibility:742"
     ],
     "tests": [
       "tests/unit/test_session_visibility.py",
-      "tests/integration/test_session_visibility_source.py"
+      "tests/integration/test_session_visibility_source.py",
+      "tests/unit/test_archive_visibility_refresh.py"
     ],
     "expected": "The native alias check compares nonempty session IDs in its combined store.",
     "actual": "The SDK can also treat equal nonempty sessionFile strings as shared transcripts. A conflicting group alias can therefore deny recall even for distinct session IDs.",
     "trigger": "Two catalog entries have different session IDs and share a filename string, with one direct and one group context.",
-    "cause": "The Python alias predicate accepts either ID equality or file equality.",
+    "cause": "The SDK uses ID or file equality to check both the destination and source aliases. The pinned alias predicate tests the ID only.",
     "origin": "The SDK accepts file-backed catalogs. Upstream reachability of this metadata combination remains unverified.",
-    "reproduction": "Compare _same_transcript on entries with IDs first and second and sessionFile equal to shared.jsonl. Inspect the anchor privacy check.",
-    "impact": "A conservative privacy check may reduce recall for hosts reusing a generic filename across independent catalogs.",
+    "reproduction": "Run test_private_recall_requires_valid_requester_and_all_aliases_private. Compare a direct source with a group entry sharing its sessionFile under a different ID.",
+    "impact": "An unrelated group alias reusing a file string in the same store can withhold a direct hit. Native reachability of this combination is unverified.",
     "recommendation": "Keep the protection pending review of canonical path identity. Require evidence before weakening any alias guard.",
-    "regression": "Check same-file aliases, identical IDs, distinct roots and reset reuse under the real catalog projections."
+    "regression": "Check same-file aliases, identical IDs, distinct roots and reset reuse under the real catalog projections.",
+    "reviewOutcome": "safeguard",
+    "verification": "The pin compares nonempty session IDs. The SDK also compares shared sessionFile values in the alias checks. The private recall tests cover a group alias with a distinct ID and the same file."
   },
   {
     "id": "LIFE-016",
@@ -496,23 +568,30 @@
     "category": "safeguard",
     "complexity": "S",
     "confidence": "high",
-    "upstream": [],
+    "upstream": [
+      "extensions/memory-core/src/short-term-promotion-record.ts#resolveShortTermSourcePathCandidates:386"
+    ],
     "python": [
-      "memory_remains/consolidation/recall.py#is_workspace_contained_path:82",
-      "memory_remains/consolidation/promotion.py#_resolve_short_term_source_path_candidates:1642"
+      "memory_remains/consolidation/recall.py#is_workspace_contained_path:89",
+      "memory_remains/consolidation/promotion.py#_resolve_short_term_source_path_candidates:1655",
+      "memory_remains/consolidation/recall.py#record_short_term_recalls:230"
     ],
     "tests": [
-      "tests/unit/test_live_subject_consolidation.py"
+      "tests/unit/test_live_subject_consolidation.py",
+      "tests/unit/test_recall_input_boundaries.py",
+      "tests/unit/test_promotion_file_identity.py"
     ],
     "expected": "The pinned eligibility predicate is a path-shape check. Separate upstream file helpers can enforce further constraints.",
-    "actual": "The SDK explicitly rejects traversal segments, absolute paths and resolved paths outside its workspace at these two boundaries.",
+    "actual": "The SDK checks the supplied path against the selected workspace during recording and source recovery. It rejects parent segments, absolute POSIX paths and targets resolving outside the root.",
     "trigger": "An externally supplied search hit points outside the selected subject workspace.",
     "cause": "Subject-specific SDK workspaces make a second containment check useful.",
-    "origin": "26cb441f added containment. The purpose is documented inline in recall.py.",
+    "origin": "Commit 26cb441f added containment. Later updates tightened eligible filenames in 32b22f3f and publication identity in 8e802135.",
     "reproduction": "Run test_subject_promotion_never_reads_another_subject_through_a_hit_path. Inspect both call sites and the subject root.",
     "impact": "Defense in depth for applications that supply external search hits. No upstream cross-user exposure is inferred.",
     "recommendation": "Retain containment. Test alternate sources and aliases without assuming broader eligibility is desirable.",
-    "regression": "Require no recall, publication or out-of-workspace reads across symlinks, absolute paths and alternate path representations."
+    "regression": "Require no recall, publication or out-of-workspace reads across symlinks, absolute paths and alternate path representations.",
+    "reviewOutcome": "safeguard",
+    "verification": "Compared the pin path predicate and candidate resolution with SDK checks before recall and promotion. Subject-isolation and promotion identity tests cover the local workspace boundary. This is a Python safeguard."
   },
   {
     "id": "LIFE-017",
@@ -528,23 +607,27 @@
       "extensions/memory-core/src/dreaming.ts#runShortTermDreamingPromotion:61"
     ],
     "python": [
-      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:135",
-      "memory_remains/consolidation/managed_dreaming.py#_run_deep:87",
+      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:155",
+      "memory_remains/consolidation/managed_dreaming.py#_run_deep:107",
       "memory_remains/consolidation/dreaming.py#publish_dreaming_phase:187"
     ],
     "tests": [
       "tests/integration/test_managed_dreaming_source.py",
-      "upstream:extensions/memory-core/src/dreaming-phases.test.ts"
+      "upstream:extensions/memory-core/src/dreaming-phases.test.ts",
+      "tests/integration/test_managed_dreaming_publication.py",
+      "tests/unit/test_phase_signal_preservation.py"
     ],
-    "expected": "Ingest Light and REM before selecting. Stop further phase publication after an error, skip Deep when either earlier phase failed and retain prepared narrative material.",
-    "actual": "The managed SDK uses separate ingestion and publication loops, gates Deep on workspace success and combines prepared material even on a later error.",
+    "expected": "Attempt Light and REM ingestion before selection. Publish Light after successful Light ingestion, publish REM only if its ingestion and Light publication allow it, suppress Deep on failure and retain prepared narrative material.",
+    "actual": "The SDK publishes the successfully ingested prefix in order. A failed REM ingestion can still permit Light publication. A publication failure stops later phases, skips Deep and leaves prepared material available for the combined narrative.",
     "trigger": "Both phases are enabled and an earlier phase fails while writing a report.",
-    "cause": "The implementations carry a per-workspace failure flag through the same stages. Only the managed path has this comparison.",
+    "cause": "The SDK retains successful ingestion results and a workspace failure flag. The pin checks Light publication before testing the REM ingestion flag.",
     "origin": "Current managed orchestration is visible in c1362111 and e8b66718.",
-    "reproduction": "Inspect both run loops and exercise the failed report profile from the integration suite.",
+    "reproduction": "Inspect both phase loops. Run the failed report profile in test_managed_turn_gates_and_published_phases and check diary requests and MEMORY.md.",
     "impact": "Equivalent order in the inspected branch. Cancellation, callback exceptions and simultaneous cross-process repair are not proven.",
     "recommendation": "Keep the order contract separate from the automatic trigger and manual one-phase API.",
-    "regression": "Pair ingestion and publication failures independently at each phase with retained evidence, retry, cancellation and observer errors."
+    "regression": "Pair ingestion and publication failures independently at each phase with retained evidence, retry, cancellation and observer errors.",
+    "reviewOutcome": "aligned",
+    "verification": "Compared both orchestration loops. In the failed REM report profile, the SDK keeps one narrative request and writes no MEMORY.md promotion. This covers managed ordering and failure handling only."
   },
   {
     "id": "LIFE-018",
@@ -562,28 +645,32 @@
       "extensions/memory-core/src/dreaming-phases.ts#previewRemDreaming:934"
     ],
     "python": [
-      "memory_remains/consolidation/rem_phase.py#_candidate_truths:58",
-      "memory_remains/consolidation/rem_phase.py#_reflections:71",
-      "memory_remains/consolidation/rem_phase.py#prepare_rem_phase:116"
+      "memory_remains/consolidation/rem_phase.py#_candidate_truths:59",
+      "memory_remains/consolidation/rem_phase.py#_reflections:72",
+      "memory_remains/consolidation/rem_phase.py#prepare_rem_phase:104"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/dreaming-phases.test.ts",
-      "tests/parity/test_dreaming_parity.py"
+      "tests/parity/test_dreaming_parity.py",
+      "tests/parity/test_dreaming_snippet_preparation.py",
+      "tests/parity/test_dreaming_evidence.py"
     ],
     "expected": "Use a 0.88 duplicate threshold, a 0.45 confidence floor and one to three truths. Rank themes by strength, count and locale order.",
-    "actual": "The SDK uses the same inspected thresholds, weighted confidence and ordering for admitted positive phase limits. Duplicate metadata differences are tracked separately.",
+    "actual": "For positive managed limits the SDK selects up to three truths, filters scores below 0.45 and counts each normalized concept at most once per memory. Confidence and theme sorting use the same inspected criteria as the pin.",
     "trigger": "Provide live eligible evidence to a managed REM sweep with a positive limit.",
     "cause": "Confidence weights for average score, frequency, recall days and concepts are 0.45, 0.25, 0.20 and 0.10 in both implementations.",
-    "origin": "Static comparison against the pin.",
+    "origin": "Commit af388362 optimized grouping. The current REM gates were rechecked against the pinned selectors.",
     "reproduction": "Compare _candidate_truths and _reflections with the pinned selectors. Check limit handling in the caller.",
     "impact": "This comparison covers formulas and sort criteria only. Normalization, runtime locale and near-threshold rounding can still change outcomes.",
     "recommendation": "Protect the current gates and test each boundary before any ranking changes.",
-    "regression": "Replay exact equality at both thresholds, ties, pending Light evidence, missing sources and topic normalization collisions."
+    "regression": "Replay exact equality at both thresholds, ties, pending Light evidence, missing sources and topic normalization collisions.",
+    "reviewOutcome": "aligned",
+    "verification": "Compared the confidence formula, normalized topic counts, tie ordering and phase limits against previewRemDreaming. The parity fixtures exercise REM output and duplicate preparation. Locale coverage remains bounded."
   },
   {
     "id": "LIFE-019",
     "domain": "dreaming",
-    "title": "Promotion ranking agrees on two tied candidates",
+    "title": "The two-candidate promotion tie preserves score and path order",
     "status": "STATICALLY_MATCHED",
     "severity": "P3",
     "category": "aligned",
@@ -595,26 +682,29 @@
       "extensions/memory-core/src/short-term-promotion.ts#calculateConsolidationComponent:39"
     ],
     "python": [
-      "memory_remains/consolidation/promotion.py#rank_short_term_promotion_candidates:792",
-      "memory_remains/consolidation/promotion.py#_candidate_components:1345",
-      "memory_remains/consolidation/promotion.py#_candidate_score:1387",
-      "memory_remains/consolidation/promotion.py#_phase_signal_boost:1416",
-      "memory_remains/consolidation/promotion.py#_calculate_consolidation_component:1443"
+      "memory_remains/consolidation/promotion.py#rank_short_term_promotion_candidates:797",
+      "memory_remains/consolidation/promotion.py#_candidate_components:1356",
+      "memory_remains/consolidation/promotion.py#_candidate_score:1398",
+      "memory_remains/consolidation/promotion.py#_phase_signal_boost:1427",
+      "memory_remains/consolidation/promotion.py#_calculate_consolidation_component:1454"
     ],
     "tests": [
       "tests/unit/test_promotion_ranking_options.py",
       "upstream:extensions/memory-core/src/short-term-promotion-scoring.test.ts",
-      "audit/reviews/replay_lifecycle.py"
+      "audit/reviews/replay_lifecycle.py",
+      "tests/parity/test_short_term_promotion_parity.py"
     ],
     "expected": "Apply six fixed weights, add Light and REM boosts, gate raw score and order by clipped score, recall count and path.",
-    "actual": "The synthetic replay returned both complete candidate arrays in identical order. Both scores were 0.5580951484430731 with no phase boost.",
+    "actual": "The corpus entry precedes the daily entry. Each receives a score of 0.5580951484430731. The SDK gates raw score before clamping the published score.",
     "trigger": "Use a daily and corpus entry with equal signal counts, relevance, timestamps, days, query diversity and concepts.",
     "cause": "The six inspected weights match and both compare paths to break this tie.",
-    "origin": "The independent fixture extends the current release memory.json input.",
-    "reproduction": "Inspect ranking in audit/reviews/evidence/lifecycle.json and run the lifecycle replay.",
+    "origin": "The ranking fixture extends the release memory.json input. The initial lifecycle replay remains historical evidence.",
+    "reproduction": "Compare the ranking section of the lifecycle replay with its pinned counterpart. Inspect both complete candidates, including all components and order.",
     "impact": "The observation covers a specific tie with thresholds set to zero. It does not certify gate calibration, arbitrary dates, locale-dependent sorting or publication.",
     "recommendation": "Retain the full candidate comparison and expand the fixture matrix.",
-    "regression": "Compare nonzero boosts, malformed timestamps, pending promotion state, recall diversity and ties with non-ASCII paths represented by escaped code points."
+    "regression": "Compare nonzero boosts, malformed timestamps, pending promotion state, recall diversity and ties with non-ASCII paths represented by escaped code points.",
+    "reviewOutcome": "aligned",
+    "verification": "Compared the fixed components and phase boosts. A fresh replay of both complete candidate arrays matched the pin in score and order. This tie uses zero thresholds and no phase boost."
   },
   {
     "id": "LIFE-020",
@@ -627,36 +717,39 @@
     "confidence": "high",
     "upstream": [],
     "python": [
-      "memory_remains/curation.py#MemoryCurator._require:962",
-      "memory_remains/curation.py#MemoryCurator.add_memory_entry:977",
-      "memory_remains/curation.py#MemoryCurator.replace_memory_entry:987",
-      "memory_remains/curation.py#MemoryCurator.remove_memory_entry:1002",
-      "memory_remains/curation.py#MemoryCurator.append_daily_note:1045",
-      "memory_remains/curation.py#MemoryCurator._edit:1072",
-      "memory_remains/curation.py#MemoryCurator._run_after_write:1094",
-      "memory_remains/curation.py#MemoryCurator._check_caps:1147",
-      "memory_remains/curation.py#MemoryCurator._write_target:1205"
+      "memory_remains/curation.py#MemoryCurator._require:1135",
+      "memory_remains/curation.py#MemoryCurator.add_memory_entry:1150",
+      "memory_remains/curation.py#MemoryCurator.replace_memory_entry:1160",
+      "memory_remains/curation.py#MemoryCurator.remove_memory_entry:1175",
+      "memory_remains/curation.py#MemoryCurator.append_daily_note:1218",
+      "memory_remains/curation.py#MemoryCurator._edit:1245",
+      "memory_remains/curation.py#MemoryCurator._run_after_write:1275",
+      "memory_remains/curation.py#MemoryCurator._check_caps:1328",
+      "memory_remains/curation.py#MemoryCurator._write_target:1386"
     ],
     "tests": [
       "tests/unit/test_curation.py",
       "tests/unit/test_curation_tools.py",
       "tests/unit/test_curation_memory.py",
-      "tests/unit/test_host_curation_trust.py"
+      "tests/unit/test_host_curation_trust.py",
+      "tests/unit/test_curation_publication_identity.py"
     ],
     "expected": "The pinned agent can use general workspace tools and append helpers. No equivalent deterministic entry editor was identified in the plugin.",
-    "actual": "Python checks authorization, holds a per-file lock, verifies the preimage and rejects edits that newly truncate bootstrap files. A committed write with a subsequent index error reports after_write_error. Daily notes use the dedicated append path.",
+    "actual": "The SDK checks authorization and growing bootstrap content, then verifies the preimage and file identity during publication. A later index callback failure is returned in after_write_error. Daily notes have a dedicated append path.",
     "trigger": "Edit a curated bullet, change it concurrently or cause index refresh to fail after publication.",
     "cause": "The SDK owns the edit contract and optional provenance observer. Budget simulation runs for growth only.",
-    "origin": "The shared edit path dates to 73cd1d8b. The USER.md format decision is separate in LIFE-012.",
-    "reproduction": "Run the concurrent edit, growing budget, daily symlink and post-commit error cases in the linked Python suites.",
-    "impact": "A host can retry indexing without appending a duplicate. The lock assumes cooperation from other writers.",
+    "origin": "The editor dates to 73cd1d8b. Commit b556a498 strengthened the final identity check and coordination between writers. Preference formatting is tracked separately in LIFE-012.",
+    "reproduction": "Run the curation publication identity suite for two processes, staged file replacement, budget growth, and a callback failing after commit.",
+    "impact": "A host can retry the failed index operation without duplicating the edit. Coordination still depends on participating writers respecting the file lock.",
     "recommendation": "Preserve these checks. Distinguish a committed file from an unsuccessful index refresh when reporting outcomes.",
-    "regression": "Exercise two processes, a noncooperating writer, link substitution, interrupted publication and observer failure with exact bytes on reopen."
+    "regression": "Exercise two processes, a noncooperating writer, link substitution, interrupted publication and observer failure with exact bytes on reopen.",
+    "reviewOutcome": "safeguard",
+    "verification": "Inspected the SDK editor, publication identity checks, budget guard and post-commit callback. The curation tests cover concurrent writers, same-byte substitution and callback failures. No matching pinned entry editor was established."
   },
   {
     "id": "LIFE-021",
     "domain": "sessions",
-    "title": "SQLite transcript scans require a materialized file in the SDK",
+    "title": "Live ingestion of SQLite transcripts still requires an exported file",
     "status": "PARTIAL",
     "severity": "P2",
     "category": "incomplete",
@@ -669,27 +762,32 @@
       "extensions/memory-core/src/session-ingestion.ts#sessionExclusionReasons:201"
     ],
     "python": [
-      "memory_remains/consolidation/session_ingestion.py#session_ingestion_source_from_corpus:201",
-      "memory_remains/consolidation/session_ingestion.py#session_exclusion_reason:277",
-      "memory_remains/consolidation/session_ingestion.py#_stat_fingerprint:337",
-      "memory_remains/consolidation/session_ingestion.py#build_session_file_entry:346",
-      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:375",
-      "memory_remains/consolidation/session_ingestion.py#collect_session_ingestion_batches:664"
+      "memory_remains/consolidation/session_ingestion.py#session_ingestion_source_from_corpus:235",
+      "memory_remains/consolidation/session_ingestion.py#session_exclusion_reason:312",
+      "memory_remains/consolidation/session_ingestion.py#_stat_fingerprint:390",
+      "memory_remains/consolidation/session_ingestion.py#build_session_file_entry:399",
+      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:439",
+      "memory_remains/consolidation/session_ingestion.py#collect_session_ingestion_batches:876",
+      "memory_remains/consolidation/history.py#execute_session_backfill_batch:175",
+      "memory_remains/consolidation/session_ingestion.py#_scan_session_entry:474"
     ],
     "tests": [
       "tests/unit/test_ingestion_helpers.py",
       "tests/unit/test_session_corpus_admission.py",
-      "upstream:extensions/memory-core/src/session-ingestion.test.ts"
+      "upstream:extensions/memory-core/src/session-ingestion.test.ts",
+      "tests/integration/test_session_ingestion_ownership.py"
     ],
     "expected": "With agentId and storePath, statSessionSource consults the session store and uses its revision when available. The native scan streams the export, validating checkpoints against content.",
-    "actual": "Python builds a SQLite-shaped scope but checks the physical file before it calls any build_entry adapter. A synthetic SQLite source without a JSONL path on disk returned absent and never called the adapter.",
+    "actual": "The live SDK scanner derives a SQLite session scope but checks the physical export before invoking a custom builder. A missing JSONL export returns absent. Historical backfill can scan a separately supplied snapshot.",
     "trigger": "Supply a logical SQLite transcript path with no materialized export.",
-    "cause": "The scanner always uses os.stat. Its default builder reads and decodes the entire JSONL file. The corpus adapter has no contentRevision field.",
-    "origin": "The Python scanner dates to 889c840f. The SDK corpus type describes a host-owned file.",
+    "cause": "The live path calls os.stat on the export and uses its timestamp and size. The pinned path can consult the session store revision for a logical source.",
+    "origin": "Commit 88c6716f strengthened live ownership and deletion checks for host exports. Commit 3f5c16c9 added a distinct historical snapshot path.",
     "reproduction": "Construct SessionCorpusEntry with transcript_source set to sqlite and store_path provided. Pass a missing session_file and a build_entry callback that raises if invoked. Scan with empty seen_messages.",
-    "impact": "A host binding the native storage shape directly can miss a transcript. Regular exported JSONL, catalog search and automatic mode without a provider are separate paths.",
-    "recommendation": "Document the materialization requirement or inject a paired stat and export provider. Keep active interactive admission and tombstone checks ahead of content access.",
-    "regression": "Pair SQLite revision changes without mtime changes, missing versus unavailable stores, retained and checkpoint artifacts, capped appends and reset aliases under a real provider."
+    "impact": "A host exposing only a logical SQLite transcript can miss live ingestion. The materialized export tests do not establish native revision tracking.",
+    "recommendation": "Require a current export for live ingestion until a paired store-stat and export adapter is available. Preserve admission and deletion checks.",
+    "regression": "Pair SQLite revision changes without mtime changes, missing versus unavailable stores, retained and checkpoint artifacts, capped appends and reset aliases under a real provider.",
+    "reviewOutcome": "partial",
+    "verification": "Compared statSessionSource with the SDK live scanner and tested a SQLite-shaped entry. A missing export returned absent without a builder call. A materialized export reached the builder. The separate history provider can scan supplied snapshots."
   },
   {
     "id": "LIFE-022",
@@ -704,30 +802,34 @@
       "extensions/memory-core/src/short-term-promotion-record.ts#recordShortTermRecalls:121"
     ],
     "python": [
-      "memory_remains/consolidation/recall.py#record_short_term_recalls:221",
-      "memory_remains/consolidation/origins.py#MemoryEntryOriginLedger.guard_session_publication:277",
+      "memory_remains/consolidation/recall.py#record_short_term_recalls:230",
+      "memory_remains/consolidation/origins.py#MemoryEntryOriginLedger.guard_session_publication:521",
       "memory_remains/consolidation/automatic.py#AutomaticDreaming.recall_owner:142"
     ],
     "tests": [
       "tests/unit/test_origins_callers.py",
       "tests/unit/test_forget_publication_guard.py",
-      "upstream:extensions/memory-core/src/short-term-promotion-recording.test.ts"
+      "upstream:extensions/memory-core/src/short-term-promotion-recording.test.ts",
+      "tests/unit/test_recall_owner_boundaries.py",
+      "tests/integration/test_recall_concurrent_publication.py"
     ],
     "expected": "The pinned recorder groups supplied session origins by agent and rechecks forgotten IDs inside the workspace mutation lock before publishing.",
-    "actual": "The low-level SDK accepts sessionOrigin without origins. In that mode it records the hit without reserving the lineage or checking the tombstone. A supplied ledger activates both guards.",
+    "actual": "With an origins ledger, the SDK groups session IDs by owner, guards publication, rechecks tombstones and records lineage before publishing. Direct calls without a ledger still admit the hit and ignore sessionOrigin.",
     "trigger": "An embedding host submits session-derived hits directly while omitting the origins ledger.",
     "cause": "The SDK cannot resolve arbitrary host stores by itself. Automatic recall takes the ledger from the store revision fence when present.",
-    "origin": "The optional dependency is explicit in c71dadaa and covered by an SDK test.",
-    "reproduction": "Run test_recall_ignores_session_origins_without_a_ledger and test_a_tombstone_recorded_between_scan_and_lock_drops_the_hit.",
+    "origin": "Ledger injection dates to c71dadaa. Commit 5a68b306 aligned owner identity across recall and Forget when a ledger is supplied.",
+    "reproduction": "Run test_no_ledger_and_anonymous_inputs_preserve_existing_contract, test_alias_forget_removes_existing_lineage_and_blocks_republication and test_a_tombstone_recorded_between_scan_and_lock_drops_the_hit.",
     "impact": "A host that omits the ledger can lose later deletion linkage. This observation does not establish a leak through a ledger-bound automatic search.",
-    "recommendation": "Make the requirement conspicuous for session-derived writes. Consider rejecting a supplied session origin without a configured ledger in a strict mode.",
-    "regression": "Exercise forgotten sources with and without a ledger, ledger exceptions, mixed-agent results and a concurrent purge just before publication."
+    "recommendation": "Bind the authoritative ledger for session-derived writes. Retain the host decision on rejecting unbound session origins.",
+    "regression": "Exercise forgotten sources with and without a ledger, ledger exceptions, mixed-agent results and a concurrent purge just before publication.",
+    "reviewOutcome": "decision",
+    "verification": "The pin groups sessions by owner and checks deletion under the workspace lock. The SDK tests exercise bound and absent ledgers, normalized agent aliases, a concurrent deletion and an unrelated owner."
   },
   {
     "id": "LIFE-023",
     "domain": "dreaming",
-    "title": "Backfill diary editing and grounded-only cleanup have no complete SDK operation",
-    "status": "MISSING",
+    "title": "Receipt-based backfill rollback covers only the owning batch",
+    "status": "PARTIAL",
     "severity": "P2",
     "category": "incomplete",
     "complexity": "M",
@@ -738,21 +840,30 @@
       "extensions/memory-core/src/dreaming-dreams-file.ts#dedupeDreamDiaryEntries:431",
       "extensions/memory-core/src/short-term-promotion-artifacts.ts#removeGroundedShortTermCandidates:234"
     ],
-    "python": [],
+    "python": [
+      "memory_remains/consolidation/history.py#execute_session_backfill_batch:175",
+      "memory_remains/consolidation/_history_batch.py#_diary_insert:183",
+      "memory_remains/consolidation/_history_batch.py#apply_batch:336",
+      "memory_remains/consolidation/_history_batch.py#rollback_session_backfill_batch:537"
+    ],
     "tests": [
       "tests/unit/test_origins_callers.py",
       "upstream:extensions/memory-core/src/dreaming-dreams-file.test.ts",
       "upstream:extensions/memory-core/src/short-term-promotion-artifacts.settlement.test.ts",
-      "upstream:extensions/memory-core/src/session-backfill.test.ts"
+      "upstream:extensions/memory-core/src/session-backfill.test.ts",
+      "tests/integration/test_history_backfill.py",
+      "tests/integration/test_history_backfill_transcript_roles.py"
     ],
     "expected": "An import can replace marked blocks or preserve and deduplicate them. Undo strips marked blocks and deletes evidence with positive groundedCount and zero dailyCount and recallCount. A successful prune also persists the filtered phase signals.",
-    "actual": "The SDK can build candidate diary entries, record grounded signals and append ordinary narratives. No corresponding marked import writer, selective diary cleanup or grounded-only prune operation was found.",
-    "trigger": "Apply historical entries twice with preserveExisting, then undo them after a normal daily recall.",
-    "cause": "Preparing provenance and rendering diary fragments does not perform the file mutation or settle the two storage writes.",
-    "origin": "The narrow SDK contract is documented in session_backfill.py. The pinned lifecycle invokes these helpers from session-backfill.ts and cli-rem.runtime.ts.",
-    "reproduction": "Trace writeBackfillDiaryEntries and the rollback branch. Compare with Python build_session_backfill_diary_entries and record_grounded_short_term_candidates.",
-    "impact": "A hand-built rollback can remove unrelated diary content or retain historical evidence. This is separate from the checkpoint journal in LIFE-011.",
-    "recommendation": "Implement selective edits and guarded cleanup alongside the import transaction. Preserve mixed-source rows, manually authored blocks and publication locks.",
-    "regression": "Replay preservation and replacement with duplicate fingerprints, mixed live evidence, absent diaries, partial storage failures and pending sibling writes."
+    "actual": "The SDK applies marked diary entries, skips identical blocks and records grounded evidence. Receipt-based rollback reverts owned changes after checking for conflicts. It has no independent operation to replace all historical blocks, deduplicate an arbitrary diary or prune all grounded-only candidates and their phase signals.",
+    "trigger": "Request cleanup of an existing mixed diary and grounded evidence without a matching batch receipt.",
+    "cause": "The SDK proves ownership from a batch receipt. The pin also provides separate block filtering, fingerprint deduplication and workspace-wide evidence cleanup.",
+    "origin": "Commit 3f5c16c9 added bounded historical batches and guarded rollback. The pinned lifecycle also has independent maintenance operations.",
+    "reproduction": "Run test_matching_diary_block_is_not_repeated_and_keeps_the_first_lineage and test_rollback_only_owns_new_rows_without_touching_user_bytes_or_other_sessions. Compare their ownership scope with the pinned cleanup helpers.",
+    "impact": "A host can rewind an owned batch. Existing mixed diaries and grounded-only evidence outside that receipt do not have the same maintenance operations.",
+    "recommendation": "Keep receipt ownership checks intact. Define a separate maintenance contract for selective cleanup and phase-signal settlement before expanding scope.",
+    "regression": "Replay preservation and replacement with duplicate fingerprints, mixed live evidence, absent diaries, partial storage failures and pending sibling writes.",
+    "reviewOutcome": "partial",
+    "verification": "Compared apply_batch and rollback_session_backfill_batch with pinned marked-block editing and removeGroundedShortTermCandidates. Tests cover replay, duplicate blocks and scoped rollback. Arbitrary diary cleanup and global grounded-only pruning remain outside that scope."
   }
 ]

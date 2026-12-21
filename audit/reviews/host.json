@@ -2,98 +2,110 @@
   {
     "id": "HOST-001",
     "domain": "workspace",
-    "title": "A temporary read failure drops a bootstrap file",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Transient bootstrap read failures retry from the beginning",
+    "status": "STATICALLY_MATCHED",
     "severity": "P1",
-    "category": "incomplete",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "src/agents/workspace-file-read.ts#readLocalWorkspaceFileWithGuards:171",
       "src/agents/workspace-file-read.ts#retryWorkspaceRead:41"
     ],
     "python": [
-      "memory_remains/bootstrap/files.py#read_workspace_bootstrap_file:164"
+      "memory_remains/bootstrap/files.py#read_workspace_bootstrap_file:203",
+      "memory_remains/bootstrap/files.py#_read_bootstrap:226"
     ],
     "tests": [
       "tests/unit/test_bootstrap_files.py",
-      "upstream:src/agents/workspace-bootstrap.test-utils.ts"
+      "upstream:src/agents/workspace-bootstrap.test-utils.ts",
+      "tests/unit/test_bootstrap_read_recovery.py",
+      "tests/unit/test_bootstrap_workspace_identity.py"
     ],
-    "expected": "Retry the complete guarded read with a fresh descriptor up to three times, with a 50 ms delay.",
-    "actual": "An OSError produces an unreadable placeholder on the first attempt. CPython can retry some interrupted system calls itself.",
+    "expected": "Attempt the guarded open and read up to three times in total, pausing 50 ms between transient failures.",
+    "actual": "After binding the directory, the SDK closes the descriptor and retries the complete guarded read. A replacement workspace or terminal error stops the read.",
     "trigger": "The first or second descriptor read raises EAGAIN.",
-    "cause": "The Python exception handler reports IO immediately. The native retry predicate also checks EWOULDBLOCK, EINTR and specific errno codes.",
-    "origin": "Present at the pin. No introduction commit established.",
-    "reproduction": "Run python -m audit.reviews.replay_workspace PINNED and inspect attempts for one and two failures.",
-    "impact": "A recoverable filesystem race can omit durable instructions on the current turn.",
-    "recommendation": "Retry only the documented transient classes. Repeat boundary checks on every open and close every handle.",
+    "cause": "The retry loop discards partial data and opens a new descriptor for each attempt.",
+    "origin": "PR #144 added transient retries and directory identity checks.",
+    "reproduction": "Compare the four replay_workspace attempts with the pinned rows in audit/baseline/workspace.json. The archived SDK column predates the fix.",
+    "impact": "A transient read failure can recover in the same turn. Exhaustion still produces an unreadable diagnostic.",
+    "recommendation": "Preserve the retry limit and the directory identity check when changing the reader.",
     "complexity": "M",
-    "regression": "Inject zero through three failures, a permanent denial, a partial read and an inode change between attempts. Assert exact bytes and attempt counts."
+    "regression": "Inject zero through three failures, a permanent denial, a partial read and an inode change between attempts. Assert exact bytes and attempt counts.",
+    "reviewOutcome": "corrected",
+    "verification": "The SDK and the pinned guarded reader preserve the full instruction after one or two EAGAIN faults. Three failures exhaust the attempts. The SDK also checks directory identity on retries."
   },
   {
     "id": "HOST-002",
     "domain": "workspace",
-    "title": "Bootstrap refusal flag differs on a symlink",
+    "title": "A refused bootstrap symlink consumes a diagnostic in the SDK prompt budget",
     "status": "BEHAVIORAL_MISMATCH",
     "severity": "P2",
-    "category": "incomplete",
+    "category": "decision",
     "confidence": "high",
     "upstream": [
       "src/agents/workspace-file-read.ts#loadWorkspaceBootstrapFiles:232"
     ],
     "python": [
-      "memory_remains/bootstrap/files.py#load_workspace_bootstrap_files:245"
+      "memory_remains/bootstrap/files.py#load_workspace_bootstrap_files:323",
+      "memory_remains/bootstrap/budget.py#build_bootstrap_context_files:396"
     ],
     "tests": [
       "tests/unit/test_bootstrap_files.py",
       "upstream:src/agents/workspace-bootstrap.test-utils.ts"
     ],
     "expected": "The loader marks a rejected symlink or outside-workspace FsSafeError as missing and retains a diagnostic.",
-    "actual": "Python retains an unreadable diagnostic with missing set to false. Neither loader returns the target text.",
+    "actual": "The SDK retains the refusal diagnostic with missing=False. Project Context budgets that text. The pin budgets the missing-file placeholder for this case.",
     "trigger": "USER.md points at another regular file inside the workspace.",
-    "cause": "The unreadable branch does not preserve a typed error code for deciding missing.",
-    "origin": "The Python assertion in test_loader_guards_size_symlinks_hardlinks_and_file_type fixes the opposite flag.",
-    "reproduction": "Run python -m audit.reviews.replay_workspace PINNED. Compare USER.md in files.",
-    "impact": "A downstream renderer or host can choose a different placeholder. No disclosure observed.",
-    "recommendation": "Retain refusal protections and agree on the typed missing flag.",
+    "cause": "The SDK distinguishes a present but unreadable file from an absent one. The pin gives a typed symlink refusal the missing flag.",
+    "origin": "PR #186 documented the different flag and rendering in docs/usage.md and added prompt-budget controls.",
+    "reproduction": "Compare USER.md in audit/baseline/workspace.json and run test_symlink_refusal_keeps_the_diagnostic_in_the_prompt_budget.",
+    "impact": "The displayed placeholder and remaining context budget can differ. The refused target is absent from both.",
+    "recommendation": "Keep refusal in both paths. Require an explicit policy decision before changing the documented SDK diagnostic.",
     "complexity": "S",
-    "regression": "Check missing, content, origin and rendered prompts for dangling, internal, external and hard links."
+    "regression": "Check missing, content, origin and rendered prompts for dangling, internal, external and hard links.",
+    "reviewOutcome": "decision",
+    "verification": "The pinned loader sets missing for a refused symlink. The SDK tests check the retained diagnostic and its effect on the prompt budget. Both loaders refuse the target."
   },
   {
     "id": "HOST-003",
     "domain": "workspace",
-    "title": "An unreadable directory listing silently hides optional context",
-    "status": "PARTIAL",
+    "title": "Optional bootstrap files receive a guarded read after a listing error",
+    "status": "STATICALLY_MATCHED",
     "severity": "P1",
-    "category": "defect",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "src/memory/root-memory-files.ts#exactWorkspaceEntryExists:27",
       "src/agents/workspace-file-read.ts#loadWorkspaceBootstrapFiles:232"
     ],
     "python": [
-      "memory_remains/bootstrap/files.py#exact_workspace_entry_exists:231",
-      "memory_remains/bootstrap/files.py#load_workspace_bootstrap_files:245"
+      "memory_remains/bootstrap/files.py#exact_workspace_entry_exists:309",
+      "memory_remains/bootstrap/files.py#load_workspace_bootstrap_files:323",
+      "memory_remains/bootstrap/files.py#_load_bootstrap_batch:367"
     ],
     "tests": [
       "tests/unit/test_bootstrap_files.py",
       "upstream:src/agents/workspace-bootstrap.test-utils.ts",
-      "upstream:src/memory/root-memory-files.test.ts"
+      "upstream:src/memory/root-memory-files.test.ts",
+      "tests/unit/test_bootstrap_read_recovery.py"
     ],
     "expected": "Missing path returns false. Other lookup errors propagate to the caller which still attempts a guarded read.",
-    "actual": "All listing errors become false, so the optional file is omitted without a diagnostic.",
+    "actual": "The exact-name helper returns false for missing paths and propagates other listing errors. The loader attempts a guarded read on those errors.",
     "trigger": "Directory enumeration fails with EACCES or EIO while an exact-name file remains readable.",
-    "cause": "The Python helper collapses missing and unreadable entries.",
-    "origin": "Present at the pin. No introduction commit established.",
+    "cause": "The helper now limits the absence branch to FileNotFoundError and NotADirectoryError. The loader handles remaining OS errors separately.",
+    "origin": "PR #144 restored the guarded fallback for optional files.",
     "reproduction": "Patch os.listdir to raise PermissionError on a directory with MEMORY.md. Select that name in load_workspace_bootstrap_files.",
-    "impact": "An agent can lose access to instructions without learning that the read was skipped.",
-    "recommendation": "Separate missing-path errors from transient and permission errors. Preserve the safe-read fallback.",
+    "impact": "A readable optional file can still reach the prompt when enumeration is denied.",
+    "recommendation": "Keep exact-name discovery and guarded reads separate, including refusal and missing-file controls.",
     "complexity": "S",
-    "regression": "Check ENOENT, ENOTDIR, EACCES and EIO with and without a readable file. Never follow a rejected alias."
+    "regression": "Check ENOENT, ENOTDIR, EACCES and EIO with and without a readable file. Never follow a rejected alias.",
+    "reviewOutcome": "corrected",
+    "verification": "The pin and SDK distinguish missing directories from enumeration failures. The SDK regression tests preserve readable optional files after EACCES and EIO, and preserve diagnostics on read failure."
   },
   {
     "id": "HOST-004",
     "domain": "bootstrap",
-    "title": "Authenticated personal overlays require host integration",
+    "title": "Personal overlays verify a live catalog supplied by the host",
     "status": "HOST_RESPONSIBILITY",
     "severity": "P1",
     "category": "decision",
@@ -102,51 +114,58 @@
       "src/agents/workspace-personal-bootstrap.ts#loadPersonalUserBootstrapFile:17"
     ],
     "python": [
-      "memory_remains/bootstrap/files.py#WorkspaceBootstrapFile:53"
+      "memory_remains/bootstrap/files.py#WorkspaceBootstrapFile:52",
+      "memory_remains/bootstrap/personal.py#load_personal_user_bootstrap_file:92",
+      "memory_remains/bootstrap/personal.py#_read_profile:42"
     ],
     "tests": [
       "tests/unit/test_bootstrap_files.py",
       "upstream:src/agents/workspace-bootstrap.test-utils.ts",
-      "upstream:src/agents/bootstrap-files.personal.test.ts"
+      "upstream:src/agents/bootstrap-files.personal.test.ts",
+      "tests/unit/test_personal_overlay.py"
     ],
     "expected": "Prepare the identity catalog, validate a canonical single path segment, reject aliases and recheck identity after the read.",
-    "actual": "Python accepts a host-supplied personal_user marker. It does not look up the human identity or recheck a catalog merge.",
+    "actual": "Given a PersonalUserProfile, the SDK opens the host catalog, checks the canonical ID, reads the selected USER.md without aliases and revalidates the identity and sharing state. The host authenticates the selection and owns the catalog.",
     "trigger": "Multiple identities share one workspace and the session selects a human profile.",
-    "cause": "The SDK delegates authentication and overlay discovery to its caller.",
-    "origin": "Explicit in memory_remains/bootstrap/files.py, lines 1-10 and 53-59.",
-    "reproduction": "Create users/p1/USER.md under a shared workspace and call the local loader with no host overlay.",
-    "impact": "A host that binds a display name directly to a path risks showing the wrong profile. No cross-user leak reproduced.",
-    "recommendation": "Keep host identity authority. Publish a safe authenticated overlay adapter contract and fail closed on identity changes.",
+    "cause": "The SDK uses a per-turn catalog interface where the Gateway has its own identity service.",
+    "origin": "PR #156 added the live personal profile adapter. PR #218 clarified precedence when a verified profile is rendered.",
+    "reproduction": "Run tests/unit/test_personal_overlay.py with a shared workspace and a catalog that changes during the read. Compare the retained shared defaults with the stable-profile case.",
+    "impact": "Shared defaults remain when the selection cannot be verified. Correct binding of the caller to a human profile still depends on the host.",
+    "recommendation": "Provide a live, authenticated catalog for private turns. Keep identity and workspace checks at publication.",
     "complexity": "M",
-    "regression": "Exercise shared and single-user workspaces, invalid profile IDs, link refusal, a concurrent merge and a retired profile."
+    "regression": "Exercise shared and single-user workspaces, invalid profile IDs, link refusal, a concurrent merge and a retired profile.",
+    "reviewOutcome": "decision",
+    "verification": "The pin consults its profile catalog. The SDK rechecks the selected canonical ID and sharing eligibility through a host-supplied catalog. Tests exercise retired profiles, aliases and changed identities. Host authentication remains external."
   },
   {
     "id": "HOST-005",
     "domain": "bootstrap",
-    "title": "Recall guidance still mandates redundant retrieval",
-    "status": "BEHAVIORAL_MISMATCH",
+    "title": "Recall instructions request retrieval for missing context",
+    "status": "STATICALLY_MATCHED",
     "severity": "P1",
-    "category": "historical",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory-tool-contract.ts#buildMemoryPromptSection:133"
     ],
     "python": [
-      "memory_remains/prompt_section.py#build_prompt_section:8"
+      "memory_remains/prompt_section.py#build_prompt_section:12"
     ],
     "tests": [
       "tests/parity/test_prompt_section.py"
     ],
     "expected": "Search only for missing context. Omit corpus by default and treat unregistered optional supplements as informational without a top-level warning.",
-    "actual": "Python says to search before answering anything about prior work and omits the optional-corpus exception. Its session-history safety lines and citation branches remain.",
+    "actual": "The prompt skips repeated retrieval when the supplied context suffices. Search defaults to configured sources and an optional unregistered corpus alone is informational.",
     "trigger": "Enable search with an answer already in the current turn or an unregistered optional corpus.",
-    "cause": "The fixed prompt text and its parity test encode an earlier policy.",
-    "origin": "Trace memory_core/prompt_section.py through 582f5bd8 and the rename in f7b4c1d3. The test still asserts Before answering anything.",
-    "reproduction": "Inspect the recall-prompt cases with memory_search in observations.json.",
-    "impact": "An agent can repeat work and imply an unnecessary retrieval failure.",
-    "recommendation": "Adopt the pinned conditional wording together with the tool descriptions and preserve session restrictions.",
+    "cause": "The prompt builder now selects conditional retrieval and disclosure guidance according to the available tools and citation mode.",
+    "origin": "PR #147 replaced the historical unconditional retrieval prompt and updated its regression coverage.",
+    "reproduction": "Run tests/parity/test_prompt_section.py and inspect the current recall-prompt observations for each enabled tool combination.",
+    "impact": "The assembled prompt no longer asks for redundant retrieval in these cases. Actual model choices remain unmeasured.",
+    "recommendation": "Retain complete prompt-array comparisons across tool and citation combinations.",
     "complexity": "S",
-    "regression": "Compare complete line arrays for all search/get/history tool combinations and all citation modes including no tools."
+    "regression": "Compare complete line arrays for all search/get/history tool combinations and all citation modes including no tools.",
+    "reviewOutcome": "corrected",
+    "verification": "The SDK and pin use conditional recall, explicit session-history limits and informational optional-corpus wording. The recall-prompt probes compare assembled lines, without inferring model behavior."
   },
   {
     "id": "HOST-006",
@@ -166,15 +185,17 @@
       "tests/unit/test_bootstrap_budget.py"
     ],
     "expected": "Use 20000 per file, 60000 total, 4000 for USER.md and reserve marker space before the 75/25 split.",
-    "actual": "The Python constants and file budget logic implement those limits. Digest keyword selection and every Unicode boundary remain unverified.",
+    "actual": "The SDK uses the same default per-file, total and USER.md limits and a 75/25 head-to-tail split after marker allocation. This comparison covers the caps and split.",
     "trigger": "Default context budgets and long profile text.",
     "cause": "Corresponding integer caps and ratios are visible in both budget implementations.",
-    "origin": "Pinned bootstrap constants and memory_remains/bootstrap/_bootstrap_constants.py.",
+    "origin": "The pin defines bootstrap limits and ratios in the embedded agent helpers. The SDK centralizes them in memory_remains/bootstrap/_bootstrap_constants.py.",
     "reproduction": "Inspect default caps and the small remaining-budget branch in the linked functions.",
     "impact": "No mismatch demonstrated for these constants.",
     "recommendation": "Preserve a paired truncation matrix before changing the prompt budget.",
     "complexity": "S",
-    "regression": "Compare 63/64 remaining units, non-BMP characters on both cuts and high-priority policy lines."
+    "regression": "Compare 63/64 remaining units, non-BMP characters on both cuts and high-priority policy lines.",
+    "reviewOutcome": "aligned",
+    "verification": "Both budget builders apply the USER.md limit and stop normal injection below 64 remaining units. SDK tests cover the fixed cap, total exhaustion and truncation warnings. This scope excludes arbitrary Unicode and policy-digest equivalence."
   },
   {
     "id": "HOST-007",
@@ -189,15 +210,17 @@
       "src/auto-reply/reply/memory-flush-plan.ts#resolveMemoryFlushTiming:31"
     ],
     "python": [
-      "memory_remains/memory_flush.py#build_memory_flush_plan:215",
-      "memory_remains/memory_flush.py#build_memory_flush_plan_from_config:281"
+      "memory_remains/memory_flush.py#build_memory_flush_plan:216",
+      "memory_remains/memory_flush.py#build_memory_flush_plan_from_config:282"
     ],
     "tests": [
       "tests/unit/test_memory_flush_plan.py",
-      "upstream:src/auto-reply/reply/memory-flush-plan.test.ts"
+      "upstream:src/auto-reply/reply/memory-flush-plan.test.ts",
+      "tests/integration/test_flush_trigger_boundaries.py",
+      "audit/flush/observations.json"
     ],
     "expected": "Use a 4000-token soft margin and 2 MiB byte trigger. Cap reserve at a quarter of the window and the margin at half the remaining space.",
-    "actual": "Python applies the same caps and calendar path. The host supplies the time zone and display clock. A model field and wall-clock formatting require separate observation.",
+    "actual": "The SDK applies the same reserve and margin caps and file trigger defaults. File dates depend on the supplied zone. Tool persistence and successful writes are outside this comparison.",
     "trigger": "Default file flush plan or a small positive context window.",
     "cause": "The plugin and Python use the same positive-window branch.",
     "origin": "Both branches exist at the pin.",
@@ -205,7 +228,9 @@
     "impact": "No observed loss from the default thresholds. The plan alone does not demonstrate a durable write.",
     "recommendation": "Keep the core timing policy and review the time formatter independently.",
     "complexity": "S",
-    "regression": "Test exact byte limits, disabled configuration, small windows, missing usage, midnight, DST and read-only paths."
+    "regression": "Test exact byte limits, disabled configuration, small windows, missing usage, midnight, DST and read-only paths.",
+    "reviewOutcome": "aligned",
+    "verification": "Both file-plan builders cap reserve and soft margin for positive windows. The flush replay covers 49 fresh-token boundary rows across 17 positive windows. FLUSH-002 tracks host timezone selection separately."
   },
   {
     "id": "HOST-008",
@@ -219,7 +244,7 @@
       "src/auto-reply/reply/memory-flush-plan.ts#resolveMemoryFlushPlanForRun:75"
     ],
     "python": [
-      "memory_remains/memory_flush.py#build_memory_flush_plan:215"
+      "memory_remains/memory_flush.py#build_memory_flush_plan:216"
     ],
     "tests": [
       "upstream:src/auto-reply/reply/memory-flush-plan.test.ts",
@@ -230,11 +255,13 @@
     "trigger": "A memory plugin proposes named persistence and lookup tools.",
     "cause": "The host owns plugin selection and the SDK implements a narrower file plan.",
     "origin": "Present at the pin. The provider registry is outside the Markdown file protocol.",
-    "reproduction": "Read the two early returns before the plan merge and contrast the Python file-plan arguments.",
+    "reproduction": "Inspect the owner and overlapping-name guards in resolveMemoryFlushPlanForRun, then inspect the fields of the SDK file plan.",
     "impact": "Hosts cannot assume provider tool ownership is validated by the file planner.",
-    "recommendation": "Document the integration boundary and require a distinct capability check for future tool plans.",
+    "recommendation": "Validate ownership and distinct lookup and persistence names in any host adapter that accepts plugin tool plans.",
     "complexity": "M",
-    "regression": "Exercise a non-owner plan, intersecting tool sets, custom limits and a permitted file write."
+    "regression": "Exercise a non-owner plan, intersecting tool sets, custom limits and a permitted file write.",
+    "reviewOutcome": "optional",
+    "verification": "The pinned runner checks selectedSlotOwner and disjoint tool names before merging timing. The SDK planner exposes a Markdown target and timing fields. Its file-plan tests make no claim about Gateway plugin admission."
   },
   {
     "id": "HOST-009",
@@ -248,22 +275,27 @@
       "src/auto-reply/reply/memory-flush-outcome.ts#recordMemoryFlushFailure:35"
     ],
     "python": [
-      "memory_remains/memory_flush.py#record_memory_flush_failure:767"
+      "memory_remains/memory_flush.py#record_memory_flush_failure:791"
     ],
     "tests": [
       "tests/unit/test_memory_flush_plan.py",
-      "upstream:src/auto-reply/reply/memory-flush.test.ts"
+      "upstream:src/auto-reply/reply/memory-flush.test.ts",
+      "tests/unit/test_flush_recovery_budget.py",
+      "tests/integration/test_flush_failure_source.py",
+      "tests/unit/test_flush_completion_ownership.py"
     ],
     "expected": "Increment failureCount. At three record a succeeded cycle marker and report exhaustion separately.",
     "actual": "Python increments failure_count and returns exhausted while marking the cycle succeeded. This helper does not own the cancellation gate or transaction.",
     "trigger": "An ordinary store-backed failure occurs three times with no intervening success.",
     "cause": "Matching terminal marker limits repeated writes. It does not certify that content was stored.",
-    "origin": "The pin and the Python constant both use three failures.",
+    "origin": "The pin and SDK both use a limit of three. PR #182 also bound completion to the original catalog session.",
     "reproduction": "Pass the returned entry back to record_memory_flush_failure three times and inspect exhausted alongside memoryFlush.",
     "impact": "A host looking only at the marker can mistake an exhausted cycle for a durable save.",
     "recommendation": "Preserve the retry guard and surface the separate exhausted outcome to operators.",
     "complexity": "M",
-    "regression": "Pair caller cancellation, lost acknowledgements, interrupted store updates and restart before the next compaction."
+    "regression": "Pair caller cancellation, lost acknowledgements, interrupted store updates and restart before the next compaction.",
+    "reviewOutcome": "aligned",
+    "verification": "The pin and SDK use three consecutive ordinary failures and mark the current compaction cycle exhausted. The SDK tests cover restart and the next cycle. Neither terminal marker proves that a note was written."
   },
   {
     "id": "HOST-010",
@@ -277,50 +309,59 @@
       "src/cron/service/timer-execution.ts#executeJobCore:49"
     ],
     "python": [
-      "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler._try_run:218"
+      "memory_remains/host/heartbeat_scheduler.py#HeartbeatScheduler._try_run:228"
     ],
     "tests": [
       "tests/unit/test_heartbeat_scheduler.py",
-      "tests/unit/test_heartbeat_idle.py"
+      "tests/unit/test_heartbeat_idle.py",
+      "tests/integration/test_heartbeat_settlement.py",
+      "tests/unit/test_heartbeat_ownership.py"
     ],
     "expected": "Gateway job execution tests active hours and idleOnly and can wait and recheck before admission.",
-    "actual": "The SDK rechecks target occupancy after the external probe and reserves a local job before execution. It cannot observe unrelated host processes without integration.",
+    "actual": "The SDK checks active hours, consults an optional host busy signal and rechecks the target before claiming a local job. It retries interrupted settlement without repeating delivery. Activity outside the process depends on the host.",
     "trigger": "An explicitly scheduled check becomes due while another turn is active.",
     "cause": "HostKit implements an optional in-process scheduler with its own durable reservations.",
-    "origin": "PR #123 added the worker. PR #124 added default idle admission and target recheck.",
+    "origin": "PRs #123 and #124 added the worker and target recheck. PR #143 added settlement recovery.",
     "reproduction": "Run the heartbeat scheduler and idle tests with a competing target turn and a busy agent.",
     "impact": "An external host must supply activity signals and handle repeated delivery and interrupted running jobs.",
-    "recommendation": "Keep the opt-in worker and document ownership and crash recovery.",
+    "recommendation": "Keep the worker opt-in. Host integrations must supply external activity signals and define how to reconcile interrupted callbacks.",
     "complexity": "M",
-    "regression": "Compare pending-slot coalescing, 30/60/120/240/300 second deferrals, restart, disabled jobs and notification failure."
+    "regression": "Compare pending-slot coalescing, 30/60/120/240/300 second deferrals, restart, disabled jobs and notification failure.",
+    "reviewOutcome": "extension",
+    "verification": "The Gateway can wait for idle and recheck active hours. The SDK checks local occupancy again after the host probe and reserves a job. Scheduler and settlement tests cover busy targets and resuming interrupted settlement."
   },
   {
     "id": "HOST-011",
     "domain": "automation",
-    "title": "Intent expiry parsers accept different calendar forms",
+    "title": "Standing reminder creation selects a calendar by runtime identity",
     "status": "BEHAVIORAL_MISMATCH",
     "severity": "P2",
-    "category": "defect",
+    "category": "decision",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/standing-intents-tool.ts#parseExpiry:62"
     ],
     "python": [
-      "memory_remains/standing_intents.py#StandingIntentStore.create:137"
+      "memory_remains/standing_intents.py#StandingIntentStore.create:247",
+      "memory_remains/standing_intents.py#_parse_expiry:124",
+      "memory_remains/standing_intents.py#_openclaw_expiry:96"
     ],
     "tests": [
       "tests/unit/test_standing_intent_host.py",
-      "upstream:extensions/memory-core/src/standing-intents.test.ts"
+      "upstream:extensions/memory-core/src/standing-intents.test.ts",
+      "tests/unit/test_standing_intent_expiry.py"
     ],
     "expected": "Date.parse rolls 2030-02-30 into March and rejects compact 20300102. A zone-free local datetime depends on the Node time zone.",
-    "actual": "datetime.fromisoformat rejects February 30, accepts compact ISO and assigns UTC to naive timestamps.",
+    "actual": "The default SDK rejects February 30, accepts compact ISO and treats naive timestamps as UTC. The OpenClaw identity rolls February 30 forward and rejects the compact fixture. Zone-free calendar times use the host clock in that mode.",
     "trigger": "Use February 30 or a compact ISO timestamp with a fixed creation time in 2026.",
-    "cause": "The runtime parsers have different accepted languages, validation and local time defaults.",
-    "origin": "Present at the pin. No introduction commit established.",
-    "reproduction": "Inspect the intent-expiry contract and compare the stored expiration milliseconds or rejection.",
-    "impact": "Reminders can be refused or scheduled at an unexpected time.",
-    "recommendation": "Specify the permitted timestamp grammar and zone policy. Retain strict invalid-date rejection pending decision.",
+    "cause": "The default uses datetime.fromisoformat. The compatibility identity selects a separate calendar parser at creation.",
+    "origin": "PR #235 added OpenClaw calendar handling for the explicit compatibility identity and retained the SDK default.",
+    "reproduction": "Compare intent-expiry/rollover and intent-expiry/basic under each runtime identity. Inspect the persisted expiration or rejection with a fixed clock.",
+    "impact": "A host that uses the default Python identity can reject a reminder accepted by the pin or select a different instant.",
+    "recommendation": "Choose the runtime identity explicitly. Keep both default differences visible until the default policy is decided.",
     "complexity": "S",
-    "regression": "Test leap days, compact dates, UTC offsets, local times, invalid dates and equality to now."
+    "regression": "Test leap days, compact dates, UTC offsets, local times, invalid dates and equality to now.",
+    "reviewOutcome": "decision",
+    "verification": "The two frozen expiry cases still differ with the SDK default. The OpenClaw identity matches both. Tests cover rollover, compact timestamps, local time, offsets and the future cutoff. This comparison excludes the full V8 date grammar."
   }
 ]
