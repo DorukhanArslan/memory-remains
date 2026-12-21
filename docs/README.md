@@ -8,6 +8,7 @@ Start with the [working example](../README.md#quickstart). Choose a guide for yo
 | Run an agent turn or a streaming application | [Agent integration](host_kit.md) |
 | Run a check without a user message | [Heartbeat scheduler](host_kit.md#run-heartbeat-checks) |
 | Preview, import or rewind session history | [Session backfill](session_backfill.md) |
+| Move a workspace between hosts | [Check visibility and rehearse the move](workspace_migration.md) |
 | Connect a LangGraph application | [LangGraph](integrations/langgraph.md) |
 | Configure search, scoring, and write tools | [Configuration](feature_flags.md) |
 | Check search modes, external notes and provider limits | [Search support matrix](optional_search.md) |
