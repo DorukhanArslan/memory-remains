@@ -5,6 +5,7 @@ import json
 import math
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -20,11 +21,23 @@ def _unique_fields(pairs):
     return record
 
 
-def _finite_number(token: str) -> float:
+def _integer(token: str) -> int:
+    if token == "-0":
+        raise ValueError("Unsupported signed integer zero in phase signal store.")
+    return int(token)
+
+
+def _decimal(token: str) -> float:
+    # Writing the document also rewrites host metadata. Allow changes to
+    # insignificant trailing zeros only when the numeric value survives.
     value = float(token)
-    if not math.isfinite(value):
-        raise ValueError("Invalid number in phase signal store.")
-    return value
+    try:
+        if math.isfinite(value) and Decimal(str(value)) == Decimal(token):
+            return value
+    except InvalidOperation:
+        # A JSON exponent can exceed Decimal's representable range.
+        pass
+    raise ValueError("Unsupported number in phase signal store.")
 
 
 @dataclass
@@ -45,7 +58,7 @@ class PhaseSignalDocument:
             return cls(path, {"version": 1, "entries": {}}, hash_memory_content(b""))
         data = json.loads(
             original.decode("utf-8"), object_pairs_hook=_unique_fields,
-            parse_constant=_finite_number, parse_float=_finite_number,
+            parse_int=_integer, parse_float=_decimal, parse_constant=_decimal,
         )
         if (not isinstance(data, dict) or not isinstance(data.get("entries"), dict)
                 or not all(isinstance(row, dict) for row in data["entries"].values())):

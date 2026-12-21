@@ -1,5 +1,6 @@
 """Phase writers must respect the actual stored signals, including fields outside their read view."""
 
+from decimal import Decimal
 import json
 
 import pytest
@@ -55,8 +56,9 @@ def _run(workspace, operation, on_event=None, dry_run=False):
         return forget.forget_memory_entries(
             config=config, origins=ledger, agent_id="main", session_ids=["sid"], now_ms=NOW, dry_run=dry_run
         )
-    if operation == "record":
-        return record_short_term_phase_signals(config=config, keys=["target"], phase="light", now_ms=NOW)
+    if operation in ("record", "record-rem"):
+        phase = "light" if operation == "record" else "rem"
+        return record_short_term_phase_signals(config=config, keys=["target"], phase=phase, now_ms=NOW)
     kwargs = dict(config=config, now_ms=NOW, timezone="UTC", limit=2, lookback_days=10, on_event=on_event)
     if operation == "light":
         return prepare_light_phase(**kwargs, options=LightDreamingOptions())
@@ -287,3 +289,31 @@ def test_changed_signal_bytes_abort_the_pending_replace_and_are_reloaded_on_retr
     assert rows["other"] == _row("other")
     assert rows["target"]["lightHits"] == (2 if operation == "rem" else 3)
     assert rows["target"]["remHits"] == int(operation == "rem")
+
+
+@pytest.mark.parametrize("operation", ["light", "rem", "record", "record-rem", "forget"])
+@pytest.mark.parametrize("token, accepted", [
+    ("1e-415", False), ("0.12345678901234567891", False), ("9007199254740993.0", False),
+    ("-0", False), ("1e-9999999999999999999999999", False),
+    ("6.2500", True), ("9007199254740993", True), ("-0.25", True),
+])
+def test_writers_preserve_numeric_metadata_or_refuse_before_publication(workspace, operation, token, accepted):
+    config, ledger, path = workspace
+    rows = {"target": _row("target", OLD), "other": {**_row("other"), "custom": "number"}}
+    original = json.dumps({"entries": rows, "metadata": ["number"]}).replace('"number"', token).encode()
+    path.write_bytes(original)
+    if accepted:
+        _run(workspace, operation)
+        saved = json.loads(path.read_bytes(), parse_float=Decimal, parse_int=Decimal)
+        assert saved["metadata"] == [Decimal(token)]
+        assert saved["entries"]["other"]["custom"] == Decimal(token)
+        return
+
+    recall = recall_store_path(config.workspace_dir).read_bytes()
+    events = []
+    with pytest.raises(ValueError):
+        _run(workspace, operation, events.append)
+    assert not events and not (path.parent.parent / "dreaming").exists()
+    assert path.read_bytes() == original
+    assert recall_store_path(config.workspace_dir).read_bytes() == recall
+    assert ledger.list("main") and not ledger.list_session_tombstones("main")
