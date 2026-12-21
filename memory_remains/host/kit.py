@@ -466,7 +466,7 @@ class HostKit:
         if audience.provider != "webchat" and not audience.conversation_id:
             return ""
         try:
-            return render_standing_intents(self._intents.match(user_text, audience, self._clock()))
+            return render_standing_intents(self._intents.match(user_text, audience, self._clock))
         except (OSError, sqlite3.Error, ValueError):
             _log.warning("Standing intent matching failed for the current turn", exc_info=True)
             return ""
