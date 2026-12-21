@@ -52,6 +52,7 @@ _INDEX_STATE_SCHEMA = """CREATE TABLE IF NOT EXISTS memory_index_state (
 
 # Four bindings per row stay below SQLite's historical 999-variable default.
 TOMBSTONE_INSERT_BATCH_SIZE = 128
+_ORIGIN_WAL_CHECKPOINT_LIMIT_BYTES = 1024 * 1024
 
 
 def normalize_ledger_agent_id(value: str) -> str:
@@ -91,6 +92,7 @@ def read_owned_session_tombstones(
         columns = {row[1] for row in db.execute("PRAGMA table_info(memory_session_tombstones)")}
         if not {"session_id", "agent_id", "reason", "created_at"} <= columns:
             return
+        session_ids = tuple(dict.fromkeys(session_ids))
         size = min(500, db.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
         for start in range(0, len(session_ids), size):
             batch = session_ids[start:start + size]
@@ -171,6 +173,27 @@ def _selection(
     function = f"memory_selected_{column}"
     db.create_function(function, 1, frozenset(selected).__contains__, deterministic=True)
     return f" AND {function}({column})"
+
+
+def _checkpoint_small_origin_wal(db: sqlite3.Connection) -> None:
+    # A pending rollback can keep a connection open and prevent SQLite's
+    # usual last-close checkpoint. Do not wait for locks or start a large
+    # checkpoint on behalf of a shared database.
+    if db.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+        return
+    path = db.execute("PRAGMA database_list").fetchone()[2]
+    try:
+        size = Path(path + "-wal").stat().st_size
+    except FileNotFoundError:
+        return
+    if not 0 < size <= _ORIGIN_WAL_CHECKPOINT_LIMIT_BYTES:
+        return
+    timeout = int(db.execute("PRAGMA busy_timeout").fetchone()[0])
+    db.execute("PRAGMA busy_timeout = 0")
+    try:
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    finally:
+        db.execute(f"PRAGMA busy_timeout = {timeout}")
 
 
 class MemoryEntryOriginLedger:
@@ -276,14 +299,18 @@ class MemoryEntryOriginLedger:
         with closing(self._open_write(agent_id)) as db:
             db.execute("BEGIN IMMEDIATE")
             with db:
-                return self._insert(db, agent_id, origins, entry_key)
+                added = self._insert(db, agent_id, origins, entry_key)
+            _checkpoint_small_origin_wal(db)
+            return added
 
     @staticmethod
     def _insert(
         db: sqlite3.Connection, agent_id: str, origins: Iterable[MemoryEntryOrigin], entry_key: str | None,
     ) -> list[MemoryEntryOrigin]:
         added: list[MemoryEntryOrigin] = []
+        claimed = False
         for origin in origins:
+            claimed = True
             if origin.agent_id != agent_id:
                 raise ValueError("memory entry origin belongs to another agent")
             key = entry_key if entry_key is not None else origin.entry_key
@@ -311,6 +338,14 @@ class MemoryEntryOriginLedger:
                         origin.observed_at,
                     )
                 )
+        if claimed and not added:
+            # A second publisher can adopt an existing reservation even when
+            # INSERT ... DO NOTHING changed no rows. Make this a real commit
+            # visible to the first publisher's data_version, without updating
+            # any origin, firing UPDATE triggers or changing the host version.
+            # The caller owns the writer transaction throughout both steps.
+            version = int(db.execute("PRAGMA user_version").fetchone()[0])
+            db.execute(f"PRAGMA user_version = {version}")
         return added
 
     def delete(
@@ -686,9 +721,10 @@ class _ReservedOrigins:
 
     def check(self) -> None:
         try:
+            current = (self.ledger.database_path(agent).stat() for agent in self.agents)
             same = all(
-                os.path.samestat(self.identity, self.ledger.database_path(agent).stat())
-                for agent in self.agents
+                os.path.samestat(self.identity, item) and item.st_nlink == self.identity.st_nlink
+                for item in current
             )
         except FileNotFoundError:
             same = False
@@ -712,6 +748,21 @@ class _ReservedOrigins:
                 if removed != len(rows):
                     raise RuntimeError("Memory origin rows changed during reservation")
                 self.check()
+
+
+def _check_hardlink_journal(path: Path) -> None:
+    # Different names for one inode can give SQLite independent WAL files.
+    # Probe only the journal mode. A read-only, no-lock probe cannot attach a
+    # WAL and fails closed before a second set of sidecars can be created.
+    # Do not open the file with ordinary Python I/O. Closing that descriptor
+    # can release SQLite locks held elsewhere in this process.
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&nolock=1", uri=True)) as probe:
+            mode = probe.execute("PRAGMA journal_mode").fetchone()[0]
+    except sqlite3.OperationalError as error:
+        raise RuntimeError("Cannot verify a hardlinked memory origin database outside WAL mode") from error
+    if mode == "wal":
+        raise RuntimeError("Cannot reserve a hardlinked memory origin database in WAL mode")
 
 
 def reserve_memory_entry_origins(
@@ -748,15 +799,21 @@ def reserve_memory_entry_origins(
     rollback = _OriginRollback()
     if not affected_keys:
         return rollback
-    # Bind aliases sharing one database to a single transaction and version.
-    owners: dict[Path, list[str]] = {}
+    # Hardlinks as well as symlinks share a transaction and version.
+    owners: dict[tuple[int, int], tuple[Path, os.stat_result, list[str]]] = {}
     for agent in sorted(set(agent_ids)):
         path = ledger.database_path(agent).resolve()
-        if path.exists():
-            owners.setdefault(path, []).append(agent)
-    try:
-        for path, agents in owners.items():
+        try:
             identity = path.stat()
+        except FileNotFoundError:
+            continue
+        file_id = (identity.st_dev, identity.st_ino)
+        _, _, group = owners.setdefault(file_id, (path, identity, []))
+        group.append(agent)
+    try:
+        for path, identity, agents in owners.values():
+            if identity.st_nlink > 1:
+                _check_hardlink_journal(path)
             db = rollback.connections.enter_context(closing(sqlite3.connect(
                 path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=30,
                 check_same_thread=False,
@@ -765,11 +822,16 @@ def reserve_memory_entry_origins(
                 continue
             with db:
                 db.execute("BEGIN IMMEDIATE")
+                journal = db.execute("PRAGMA journal_mode").fetchone()[0]
+                if identity.st_nlink > 1 and journal == "wal":
+                    raise RuntimeError("Cannot reserve a hardlinked memory origin database in WAL mode")
                 version = db.execute("PRAGMA data_version").fetchone()[0]
                 reserved = _ReservedOrigins(ledger, agents, identity, db, version, [])
                 reserved.check()
+                claimed = False
                 for agent in agents:
                     originals = ledger._read(db, agent, None, affected_keys)
+                    claimed = claimed or bool(originals)
                     for operation, parent_keys in operation_parents:
                         added = ledger._insert(
                             db, agent, (row for row in originals if row.entry_key in parent_keys),
@@ -780,6 +842,9 @@ def reserve_memory_entry_origins(
                 reserved.check()
             if reserved.batches:
                 rollback.undo.callback(reserved.rollback)
+                reserved.check()
+            if claimed and journal == "wal":
+                _checkpoint_small_origin_wal(db)
     except BaseException:
         rollback()
         raise

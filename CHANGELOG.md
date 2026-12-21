@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Canceled consolidation preserves source sessions if another publisher adopts them or the ledger changes. WAL ledgers with multiple hard links refuse reservations. Origin and forgotten-session filters accept selections larger than SQLite's parameter limit. See [consolidation and ledger ownership](docs/usage.md).
 - After an interrupted session archive, a new session can reuse the same file path without inheriting the old recall counts or dreaming signals. Repair preserves the new session and unrelated notes.
 - Repeating a completed Forget leaves the index revisions, rebuild flag and retained embedding cache unchanged. After an interruption, a retry keeps clean search results published when the workspace reopened. Indented examples following nested lists and HTML blocks stay intact in notes and backups.
 - Forgotten sessions stay out of search when the SDK reopens or rebuilds an index from a host catalog. The index records the session that owns each archive so a concurrent refresh or restart preserves the right rows. Forget accepts retries with a different capitalization of the same agent name. The original transcripts stay in the catalog. If your origins ledger uses a separate database, pass its `revision_fence` whenever you open the reader.

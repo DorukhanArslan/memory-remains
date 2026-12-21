@@ -183,3 +183,11 @@ def test_guarded_delete_rejects_late_foreign_marker_without_partial_publication(
     assert ledger.list_session_tombstones("main") == []
     assert ledger.list_session_tombstones("other") == before
     assert ledger.index_revision("main") == revision
+
+
+def test_repeated_owned_marker_spanning_bind_batches_is_yielded_once(ledger, small_limit):
+    ledger.record_session_tombstones("main", ["id"], created_at=1000)
+    selected = ["id", *(f"missing-{i}" for i in range(7)), "id"]
+    assert list(read_owned_session_tombstones(ledger.database_path("main"), "main", selected)) == (
+        ledger.list_session_tombstones("main", selected)
+    )
