@@ -392,3 +392,56 @@ def test_large_wal_is_left_to_its_own_checkpoint_policy(tmp_path, monkeypatch):
         assert not any("wal_checkpoint" in query for query in trace)
         undo()
         assert writer.execute("SELECT length(data) FROM shared").fetchone() == (1500000,)
+
+
+@pytest.mark.parametrize("error", [PermissionError, sqlite3.OperationalError])
+def test_checkpoint_error_reports_committed_status_and_keeps_undo_usable(tmp_path, monkeypatch, caplog, error):
+    path = tmp_path / "ledger.sqlite"
+    _sql(path, "PRAGMA journal_mode=WAL")
+    connect = sqlite3.connect
+
+    class FailingMaintenance(sqlite3.Connection):
+        def execute(self, query, *args):
+            if query.startswith("PRAGMA wal_checkpoint"):
+                raise error("host-private checkpoint detail")
+            return super().execute(query, *args)
+
+    monkeypatch.setattr(
+        sqlite3, "connect", lambda *args, **kwargs: connect(*args, factory=FailingMaintenance, **kwargs),
+    )
+    ledger = MemoryEntryOriginLedger(lambda _: path)
+    assert ledger.record("main", [_row()]) == [_row()]
+    undo = _reserve(ledger)
+    assert ledger.list("main") == [_row("candidate"), _row()]
+    undo()
+    assert ledger.list("main") == [_row()]
+    assert "origin transaction committed" in caplog.text
+    assert "host-private" not in caplog.text
+
+
+def test_rejected_claim_cannot_signal_publication_or_change_host_version(tmp_path, monkeypatch):
+    path = tmp_path / "ledger.sqlite"
+    _sql(path, "PRAGMA user_version=2147483647")
+    ledger = MemoryEntryOriginLedger(lambda _: path)
+    ledger.record("main", [_row()])
+    undo = _reserve(ledger)
+    original = sqlite3.connect
+
+    def deny_header_write(action, first, second, *rest):
+        if action == sqlite3.SQLITE_PRAGMA and first == "user_version" and second is not None:
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    def restricted(*args, **kwargs):
+        db = original(*args, **kwargs)
+        db.set_authorizer(deny_header_write)
+        return db
+
+    monkeypatch.setattr(sqlite3, "connect", restricted)
+    with pytest.raises(sqlite3.DatabaseError):
+        ledger.record("main", [_row("candidate")])
+    assert ledger.list("main") == [_row("candidate"), _row()]
+    undo()
+    assert ledger.list("main") == [_row()]
+    with closing(original(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (2147483647,)
