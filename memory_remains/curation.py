@@ -145,7 +145,7 @@ CURATION_OPERATIONS = (
 )
 # Policy entry for append_daily_note: today's canonical daily file.
 DAILY_NOTE_TARGET = "memory/YYYY-MM-DD.md"
-# Project rule for USER.md (memory-remains extension; upstream has no USER.md cap).
+# The curator applies the 4,000-unit USER.md limit to the full stored file.
 USER_FILE_MAX_CHARS = 4_000
 
 _LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])(?:\s+|$)")
@@ -640,6 +640,69 @@ def parse_user_directives(content: str) -> list[UserDirective]:
     return _parse_directives(_split_lines(content))
 
 
+@dataclass(frozen=True)
+class _ProfileEntries:
+    managed: list[UserDirective]
+    plain: list[str]
+    last_lines: dict[int, int]
+
+
+def _profile_entries(content: str) -> _ProfileEntries:
+    """Identify managed directives and plain bullets without interpreting examples.
+
+    The public parser also reads marker syntax inside arbitrary Markdown. Only
+    standalone comments paired with top-level items can govern writes or recall.
+    """
+    from markdown_it import MarkdownIt
+
+    # Align CommonMark offsets with the LF-based source reader even after a stray CR.
+    source = content.removeprefix("\ufeff")
+    lines = _split_lines(source)
+    markdown = source.replace("\r\n", "\n").replace("\r", " ")
+    markers = set()
+    bullets = {}
+    last_lines = {}
+    for block in MarkdownIt("commonmark").disable("inline").parse(markdown):
+        if not block.map:
+            continue
+        start, stop = block.map
+        if block.type == "html_block" and block.level == 0 and stop == start + 1:
+            markers.add(start)
+        elif block.type == "list_item_open" and block.level == 1 and block.markup == "-":
+            body = lines[start].body.strip()
+            if body.startswith("- "):
+                bullets[start] = body[2:].strip()
+                while stop > start + 1 and not lines[stop - 1].body.strip():
+                    stop -= 1
+                last_lines[start] = stop - 1
+    managed = []
+    for item in _parse_directives(lines):
+        if item.marker_line not in markers or item.directive_line not in bullets:
+            continue
+        if any("\r" in line.body for line in lines[item.marker_line:item.directive_line + 1]):
+            # A bare CR may separate independent text on the same indexed line.
+            continue
+        try:
+            datetime.strptime(item.observed, "%Y-%m-%d")
+        except ValueError:
+            continue
+        managed.append(item)
+        del bullets[item.directive_line]
+    return _ProfileEntries(managed, list(bullets.values()), last_lines)
+
+
+def _hidden_profile_lines(content: str) -> frozenset[int]:
+    """Zero-based source lines excluded from automatic USER.md views only."""
+    if "observed:" not in content:
+        return frozenset()
+    hidden = set()
+    for item in _profile_entries(content).managed:
+        hidden.update(range(item.marker_line, item.directive_line))
+        if item.status == "superseded":
+            hidden.add(item.directive_line)
+    return frozenset(hidden)
+
+
 def _same_directive(existing: str, query: str) -> bool:
     # A trailing HTML comment is an annotation, not part of the directive.
     return query == existing or query == _TRAILING_COMMENT_RE.sub("", existing).strip()
@@ -658,7 +721,7 @@ def _clean_date(value: object, name: str) -> str:
 
 def _insert_directive(
     lines: list[_Line], after: int | None, observed: str, text: str, newline: str
-) -> None:
+) -> str:
     if after is None:
         if lines:
             _terminate(lines, len(lines) - 1, newline)
@@ -676,6 +739,12 @@ def _insert_directive(
         _Line("", line_newline),
         _Line(f"- {text}", line_newline),
     ]
+    updated = _ensure_trailing_newline(_join_lines(lines), newline)
+    if not any(
+        item.marker_line == index and item.text == text for item in _profile_entries(updated).managed
+    ):
+        raise CurationError("USER.md would hide the new directive inside a Markdown block")
+    return updated
 
 
 def upsert_user_directive_text(
@@ -693,37 +762,41 @@ def upsert_user_directive_text(
     old = _clean_line(supersede, "supersede") if supersede is not None else None
     lines = _split_lines(content)
     newline = _file_newline(lines)
-    directives = _parse_directives(lines)
-    active_same = [
-        item for item in directives if item.status == "active" and _same_directive(item.text, directive)
-    ]
+    profile = _profile_entries(content)
+    directives = profile.managed
+    active_same = any(_same_directive(entry, directive) for entry in profile.plain) or any(
+        item.status == "active" and _same_directive(item.text, directive) for item in directives
+    )
     if old is None:
         if active_same:
             return content, "unchanged"
-        _insert_directive(
-            lines, directives[-1].directive_line if directives else None, day, directive, newline
-        )
-        return _ensure_trailing_newline(_join_lines(lines), newline), "added"
+        after = profile.last_lines[directives[-1].directive_line] if directives else None
+        updated = _insert_directive(lines, after, day, directive, newline)
+        return updated, "added"
 
     if old == directive:
         raise CurationError("supersede must name a different directive than text")
     matches = [item for item in directives if _same_directive(item.text, old)]
     targets = [item for item in matches if item.status == "active"]
+    count = len(targets) + sum(_same_directive(entry, old) for entry in profile.plain)
+    if count > 1:
+        raise CurationError(f"supersede matches {count} active directives in USER.md")
     if not targets:
+        if count:
+            raise CurationError("edit this plain USER.md bullet directly to preserve its history")
         if matches:
             raise CurationError("that directive is already superseded")
         raise CurationError("no active directive in USER.md matches supersede")
-    if len(targets) > 1:
-        raise CurationError(f"supersede matches {len(targets)} active directives in USER.md")
     if active_same:
         raise CurationError("an active directive with this text already exists in USER.md")
     target = targets[0]
+    if profile.last_lines[target.directive_line] != target.directive_line:
+        raise CurationError("supersede would detach a continuation in USER.md")
     marker = lines[target.marker_line]
     lines[target.marker_line] = _Line(
         _DIRECTIVE_STATUS_RE.sub(r"\1superseded", marker.body, count=1), marker.ending
     )
-    _insert_directive(lines, target.directive_line, day, directive, newline)
-    return _ensure_trailing_newline(_join_lines(lines), newline), "superseded"
+    return _insert_directive(lines, target.directive_line, day, directive, newline), "superseded"
 
 
 # --- PROACTIVE_PREFERENCES.md ---------------------------------------------------------
