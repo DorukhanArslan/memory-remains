@@ -2,7 +2,7 @@
 
 If another host already imported these sessions into Markdown, [check workspace visibility](workspace_migration.md) first. A file can remain searchable after a session is forgotten.
 
-Use `memory_remains.consolidation.execute_session_backfill_batch` to preview or import one bounded slice of history for a single agent. Existing installations keep their scheduler and retention settings. Upgrading performs no migration and starts no import.
+Use `memory_remains.consolidation.run_session_backfill` to preview a slice of history, write a grounded REM diary or import an interval for one agent. Use `execute_session_backfill_batch` when the host schedules each batch separately. Existing installations keep their scheduler and retention settings. Upgrading performs no migration and starts no import.
 
 Session ingestion and backfill now check each message for pasted transcript turns before joining lines or wrapping long text. A message containing a separate line such as `> User: quoted text` is skipped as a whole, including in diary previews and grounded recall. Ordinary inline mentions remain eligible. This filter leaves the original transcript and ordinary session search unchanged. It does not remove older imports.
 
@@ -32,8 +32,10 @@ For a host that supplies `list_authorized_sessions` and `read_authorized_snapsho
 ```python
 from memory_remains.consolidation import (
     SessionBackfillProvider,
+    SessionBackfillInterrupted,
     execute_session_backfill_batch,
     rollback_session_backfill_batch,
+    run_session_backfill,
 )
 
 request = dict(
@@ -50,7 +52,7 @@ preview = execute_session_backfill_batch(**request)
 print(preview.days, preview.candidate_count, preview.has_more)
 ```
 
-Dates are inclusive calendar days in the selected timezone. The optional positive integer day limit defaults to 92. Each call selects at most 240 messages, with a per-source allowance of 12 to 80 depending on the number of sources. The host should bound the source catalog and transcript sizes. Ordering by observation time requires scanning each supplied snapshot, even for a small output batch.
+Dates are inclusive calendar days in the selected timezone. The optional positive integer day limit defaults to 92 **per batch**. Each batch selects at most 240 messages, with a per-source allowance of 12 to 80 depending on the number of sources. The host should bound the source catalog and transcript sizes. Ordering by observation time requires scanning each supplied snapshot, even for a small output batch.
 
 A preview returns day counts without excerpts or session identifiers and writes no workspace state. It reserves no future work. Applying scans the current sources again and checks shared state before writing.
 
@@ -61,6 +63,36 @@ if result.batch_id:
 ```
 
 Use `has_more` to decide whether to request another batch. Repeating an import after the range is exhausted writes nothing. A committed batch stores marker-linked diary blocks, dated corpus lines, grounded claims, their session origins and the ingestion cursor. A shared claim may represent several source sessions. The SDK refuses to evict other history, merge into an existing daily claim or silently reset legacy state.
+
+## Import the full interval
+
+To continue automatically, pass `apply=True` to `run_session_backfill`. Each round rechecks the catalog and snapshot against the latest committed checkpoint. The date bounds stay fixed so a partially imported day can continue in the next batch. A skipped earlier day may keep the line cursor in place while the set of processed messages grows.
+
+```python
+try:
+    run = run_session_backfill(
+        **request,
+        apply=True,
+        max_batches=100,
+        on_batch=lambda batch: save_batch_id(batch.batch_id),
+    )
+except SessionBackfillInterrupted as error:
+    print(error.completed.batch_ids, error.batch_id)
+    raise
+print(run.days, run.batch_count, run.staged_entries, run.written_diary_entries)
+```
+
+`run.batches` preserves execution order. `run.days` sums candidate counts for each date. `run.batch_ids` includes only committed publications. The optional `on_batch` callback runs after each commit with both locks released.
+
+The safety ceiling defaults to 10,000 batches and can be lowered. If more work remains at the ceiling, progress stalls, the callback fails or a later batch fails, `SessionBackfillInterrupted.completed` retains the earlier results. A pending publication has a separate `batch_id` for recovery. Resolve it before retrying. Retry with the same date interval to resume from the checkpoint. To undo the run, reverse the completed IDs after recovering any pending publication. A failed callback leaves its batch committed.
+
+## Write a grounded REM diary
+
+`run_session_backfill(**request, rem=True)` processes one bounded batch even when `has_more` is true. It writes a deterministic summary of admitted, redacted turns to the dream diary. It calls no model. The ledger retains the source sessions for each item, including references beyond the displayed citations. A new diary insertion has a rollback receipt. An identical repeat writes nothing.
+
+The diary uses the pinned OpenClaw scoring rules with three citation safeguards for selective Forget. A single source keeps its exact spelling, including underscores and the `#L` line separator. Combined summaries cite virtual transcript rows without embedding competing session paths. Aggregate reflections cite the rows that triggered the inference, including contributors outside the top three summary rows. The virtual `memory/YYYY-MM-DD.md` references describe the selected batch and create no daily Markdown file.
+
+REM leaves the corpus, recall claims, ingestion cursor and processed message hashes untouched. A later apply can still import those messages. Both entry points reject combining `rem=True` and `apply=True`. Omit both flags for a read-only, single-batch preview.
 
 ## Reuse a day after Forget
 
@@ -74,7 +106,7 @@ A write can be interrupted after some files have changed. Keep the workspace and
 
 Rollback checks all targets before changing any. The SDK checks retained promotion markers in live Markdown, the surviving diary and consolidation backups before releasing lineage. Shared JSON numbers that cannot round-trip without precision loss stop the operation before publication. If someone edited the owned text, added a dependent citation or phase signal, promoted a claim or changed the affected cursor, preserve the files and reconcile the conflict before retrying. Keep custom indexes consistent with the host's source policy. Default workspace discovery excludes the root dream diary and the internal text and JSON stores. Indexed promotion markers prevent removal of their lineage.
 
-This API leaves legacy cleanup, automatic draining, cross-agent imports, arbitrary archives and model-generated REM previews outside its scope.
+Legacy cleanup, cross-agent imports and arbitrary archives remain outside this API.
 
 ## Supply live transcripts to a scheduled sweep
 
