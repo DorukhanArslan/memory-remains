@@ -102,6 +102,11 @@ class RuntimeIdentity:
         "SQLiteMemoryStore.reindex(workspace) only if it reports the index stale or incomplete"
     )
 
+    memory_search_storage_closed_action: str = (
+        "Reopen the memory store or restart the host, then retry memory_search. "
+        "A failed search can stay cached for up to one minute in the same process."
+    )
+
 
 def _sdk_identity(package: str, slug: str, display: str) -> RuntimeIdentity:
     return RuntimeIdentity(
@@ -182,6 +187,9 @@ OPENCLAW_COMPAT_RUNTIME_IDENTITY = RuntimeIdentity(
     ),
     memory_search_session_migration_action=(
         "Stop the Gateway and run openclaw doctor --fix, then restart the Gateway and retry memory_search."
+    ),
+    memory_search_storage_closed_action=(
+        "Run openclaw plugins reload memory-core, or restart the Gateway, then retry memory_search."
     ),
     heartbeat_transcript_prompt=_OPENCLAW_WAKE_PROMPTS["heartbeat"],
     internal_wake_transcript_prompts=tuple(_OPENCLAW_WAKE_PROMPTS.values()),

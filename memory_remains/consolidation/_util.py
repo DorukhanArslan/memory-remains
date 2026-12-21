@@ -12,6 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+from memory_remains.atomic_publication import commit_memory_content
 from memory_remains.bootstrap._js import js_json_stringify
 
 DAY_MS = 24 * 60 * 60 * 1000
@@ -97,12 +98,26 @@ def parse_day_ms(value: str) -> int | None:
         return None
 
 
-def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
-    """Write ``payload`` as indented JSON via a same-directory temp file and rename."""
+def write_json_atomic(
+    path: Path, payload: dict[str, Any] | bytes, *, expected_hash: str | None = None
+) -> None:
+    """Publish JSON atomically, optionally checking the original bytes before replacement."""
+    # JSON.stringify output escapes a lone surrogate from a UTF-16 snippet cut.
+    text = payload if isinstance(payload, bytes) else js_json_stringify(payload, indent=2) + "\n"
+    if expected_hash is not None:
+        commit_memory_content(
+            path,
+            content=text if isinstance(text, bytes) else text.encode("utf-8"),
+            expected_hash=expected_hash,
+            conflict_message=f"{path.name} changed before the JSON rewrite could commit",
+            temp_prefix=f".{path.name}",
+        )
+        return
+    if isinstance(text, bytes):
+        raise ValueError("A backup edit requires the original document hash")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
-    # JSON.stringify output: a lone surrogate from a UTF-16 snippet cut is escaped.
-    temporary_path.write_text(js_json_stringify(payload, indent=2) + "\n", encoding="utf-8")
+    temporary_path.write_text(text, encoding="utf-8")
     temporary_path.replace(path)
 
 

@@ -42,11 +42,25 @@ If your application already stores history, replace `call_my_llm` in the [HostKi
 
 See the [LangGraph guide](integrations/langgraph.md) or the [streaming example](../examples/live_streaming.py) for other model loops.
 
+## Recall missing context
+
+Use what the current turn already supplies. When an answer needs a missing detail about prior work, ask the model to use `memory_search` with the `corpus` field omitted. This searches the host's configured sources. The tool description mentions indexed session transcripts when ordinary searches include them. A host can index transcripts separately while limiting ordinary queries to memory files. Tool descriptions never grant access to additional sessions or files.
+
+Use `memory_get` for the necessary lines of a known memory file. For session hits, use only the session tools the host offers. Search line numbers cannot locate an excerpt in session history. Keep the recall section in the system prompt when an adapter defers tool descriptions.
+
+Request `corpus=all` when compiled wiki supplements are needed. If the wiki is optional, `not-registered` alone is informational. Report a top-level warning or action, `disabled=true` or `stale=true` to the user. A request for `corpus=wiki` alone can return a top-level warning when no wiki is registered.
+
 ## Limit search results
 
 Use a positive integer in `maxResults` to cap the results returned by `memory_search`. `HostKit.dispatch()` checks `maxResults`, `max_results` and `limit` in that order. The first key present wins, even if its value is invalid. For example, `{"query": "cedar", "max_results": 2, "limit": 1}` requests at most two results.
 
 If you use the registered search tool directly, call `tool.prepare_arguments(args)` before validating against `tool.parameters` and passing the prepared arguments to `tool.execute()`. The schema requires a positive integer when the count is present. Direct execution without schema validation accepts numeric text and treats `null` as an omitted count.
+
+## Diagnose an unavailable search
+
+If a storage bridge raises an exception with the exact code `SQLITE_READONLY_WORKER_SCOPE_CLOSED`, `memory_search` reports a closed storage scope. Reopen the memory store or restart the host. A second search in the same process can return the cached failure for up to one minute. This diagnostic alone does not trigger a store refresh or index rebuild.
+
+The code belongs to the backend exception. Similar text in a provider message or a model-supplied `code` argument cannot select this diagnosis. Preserve the returned `warning` and `action` when presenting the failure. Hosts using `OPENCLAW_COMPAT_RUNTIME_IDENTITY` receive the Gateway recovery instructions instead.
 
 ## Workspace context
 

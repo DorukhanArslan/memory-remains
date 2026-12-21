@@ -11,7 +11,12 @@ from uuid import uuid4
 from memory_remains.automation import AutomationJob, FileAutomationStore, _persisted_job, compute_job_next_run_at_ms
 from memory_remains.bootstrap._js import js_trim, locale_compare
 from memory_remains.consolidation._util import js_to_fixed
-from memory_remains.consolidation.policy import resolve_deep_dreaming_policy
+from memory_remains.consolidation.policy import (
+    _deep_policy,
+    _dreaming_settings,
+    _mapping,
+    resolve_deep_dreaming_policy,
+)
 
 KEY = "memory-core:memory-dreaming-promotion"
 NAME = "Memory Dreaming Promotion"
@@ -25,10 +30,6 @@ PHASES = (
 
 def _text(value):
     return js_trim(value) if isinstance(value, str) else ""
-
-
-def _mapping(value):
-    return value if isinstance(value, dict) else {}
 
 
 def _invalid_reason(row):
@@ -63,9 +64,7 @@ def _classify(row):
     return "legacy" if name == NAME and token == EVENT else phase
 
 
-def _desired(config, policy):
-    nested = _mapping(_mapping(_mapping(config.get("plugins")).get("entries")).get("memory-core"))
-    settings = _mapping(_mapping(nested.get("config") or config).get("dreaming"))
+def _desired(config, policy, settings):
     schedule = {"kind": "cron", "expr": _text(settings.get("frequency")) or "0 3 * * *"}
     timezone = _text(settings.get("timezone")) or _text(_mapping(_mapping(config.get("agents")).get("defaults")).get("userTimezone"))
     if timezone:
@@ -80,10 +79,15 @@ def _desired(config, policy):
 
 
 def _assign_next(job, stamp):
-    value = compute_job_next_run_at_ms(AutomationJob.from_json(job), stamp)
+    # Validate a changed schedule even when the operator has paused this job.
+    value = compute_job_next_run_at_ms(AutomationJob.from_json({**job, "enabled": True}), stamp)
     if value is None:
         raise ValueError("Dreaming cron schedule has no valid next run")
-    job["state"]["nextRunAtMs"] = value
+    if job.get("enabled") is False:
+        job["state"].pop("nextRunAtMs", None)
+        job["state"].pop("queuedAtMs", None)
+    else:
+        job["state"]["nextRunAtMs"] = value
 
 
 def _patch(row, desired, stamp):
@@ -94,8 +98,7 @@ def _patch(row, desired, stamp):
             row[field] = desired[field]
     schedule = _mapping(row.get("schedule"))
     updated_schedule = any(_text(schedule.get(k)) != _text(desired["schedule"].get(k)) for k in ("kind", "expr", "tz"))
-    enabling = row.get("enabled") is not True
-    row["enabled"] = True
+    # The declaration owns the schedule. An existing job retains its operator's pause.
     if updated_schedule:
         row["schedule"] = desired["schedule"]
     payload = _mapping(row.get("payload"))
@@ -105,8 +108,15 @@ def _patch(row, desired, stamp):
         row["delivery"] = {**_mapping(row.get("delivery")), "mode": "none"}
     if row == before:
         return False
-    if updated_schedule or enabling:
-        row.setdefault("state", {})["scheduleActivatedAtMs"] = stamp
+    state = row.get("state") or {}
+    if updated_schedule:
+        state["scheduleActivatedAtMs"] = stamp
+        for field in (
+            "admissionDeferred", "startupCatchupAtMs", "pacedNextRunAtMs", "forcePreservedNextRunAtMs"
+        ):
+            state.pop(field, None)
+    if updated_schedule or (row.get("enabled") is not False and state.get("nextRunAtMs") is None):
+        row["state"] = state
         _assign_next(row, stamp)
     row["updatedAtMs"] = stamp
     return True
@@ -119,7 +129,8 @@ def _order(row, field, fallback):
 def reconcile_dreaming_jobs(store: FileAutomationStore, config: dict, *, now_ms=None, scheduler_enabled=True):
     """Converge the active managed job under the store lock, preserving operator jobs."""
     stamp = time.time_ns() // 1_000_000 if now_ms is None else now_ms
-    policy = resolve_deep_dreaming_policy(config)
+    settings = _dreaming_settings(config)
+    policy = _deep_policy(settings)
     logs = []
     def log(level, message):
         logs.append({"level": level, "message": message})
@@ -147,7 +158,7 @@ def reconcile_dreaming_jobs(store: FileAutomationStore, config: dict, *, now_ms=
         if legacy or any(_mapping(r.get("payload")).get("kind") != "agentTurn" for r in managed):
             log("warn", "memory-core: historical dreaming cron jobs require repair; run repair_dreaming_jobs(). Runtime reconciliation left legacy jobs unchanged.")
             return logs
-        desired = _desired(config, policy)
+        desired = _desired(config, policy, settings)
         if not managed:
             job = {**desired, "id": str(uuid4()), "createdAtMs": stamp, "updatedAtMs": stamp, "state": {},
                    "payload": {**desired["payload"], "toolsAllow": ["*"]},
