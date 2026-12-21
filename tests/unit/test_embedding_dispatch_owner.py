@@ -278,3 +278,70 @@ def test_no_partial_callback_needed_to_catch_owner_change_at_admission(source, m
         assert hits and attempts == 1
     else:
         assert hits == [] and attempts == 0
+
+
+@pytest.mark.parametrize("operation", ["query", "document"])
+@pytest.mark.parametrize("callback", ["cache_key_data", "index_identity_aliases"])
+@pytest.mark.parametrize("relationship", ["same", "active", "captured", "stable"])
+def test_identity_callback_refreshing_weights_cannot_dispatch_under_the_previous_key(
+    source, monkeypatch, operation, callback, relationship,
+):
+    store, workspace = source
+    captured = store.embeddings
+    captured.batches.clear()
+    initial = store.read_published_index(), _cache(store)
+    refreshed = []
+
+    def arm():
+        if relationship in {"active", "captured"}:
+            store.embeddings = Provider()
+        adapter = store.embeddings
+        key_data = adapter.cache_key_data
+
+        def refresh():
+            previous = key_data() if callback == "cache_key_data" else []
+            if not refreshed:
+                refreshed.append(True)
+                if relationship != "stable":
+                    # A compatible replacement can also refresh the still-bound
+                    # adapter through a shared model registry.
+                    target = captured if relationship == "captured" else adapter
+                    target.weights = "updated"
+            return previous
+
+        monkeypatch.setattr(adapter, callback, refresh, raising=False)
+
+    if operation == "query":
+        events = []
+
+        def notify(rows):
+            events.append(bool(rows))
+            if rows:
+                arm()
+
+        hits = store.search("amber", min_score=0, on_partial_results=notify)
+        if relationship == "stable":
+            assert hits and events == [True] and len(captured.queries) == 1
+        else:
+            assert hits == [] and events == [True, False]
+    else:
+        (workspace.root / "MEMORY.md").write_text("- amber book\n- cobalt ring\n", encoding="utf-8")
+        original = store._prepare_source_chunks
+
+        def prepare(*args):
+            rows = original(*args)
+            arm()
+            return rows
+
+        monkeypatch.setattr(store, "_prepare_source_chunks", prepare)
+        if relationship == "stable":
+            assert store.reindex(workspace) == 1 and len(captured.batches) == 1
+        else:
+            with pytest.raises(MemoryIndexSourceChangedError, match="owner changed"):
+                store.reindex(workspace)
+
+    assert refreshed
+    if relationship != "stable":
+        assert not captured.queries and not captured.batches
+        assert not store.embeddings.queries and not store.embeddings.batches
+        assert (store.read_published_index(), _cache(store)) == initial

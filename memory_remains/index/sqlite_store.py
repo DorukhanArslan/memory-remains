@@ -754,12 +754,16 @@ class SQLiteMemoryStore:
             return (active.identities != owner.identities or provider != owner.provider
                     or type(width) is not type(owner.dimensions))
 
-        # Read the live owner after the adapter's identity callbacks. A callback
-        # can itself hand the store to a new provider.
-        if changed(owner.adapter):
-            return True
         current = self.embeddings
-        return current is not owner.adapter and (changed(current) or self.embeddings is not current)
+        adapters = (current,) if current is owner.adapter else (current, owner.adapter)
+        # A key or alias callback can refresh weights while returning the old
+        # key. Confirm the complete identity after those callbacks, checking
+        # the adapter that will send the request last. Providers must expose
+        # stable metadata between refreshes.
+        for _ in range(2):
+            if any(changed(adapter) for adapter in adapters) or self.embeddings is not current:
+                return True
+        return False
 
     def _dispatch_embedding(
         self, owner: _EmbeddingOwner, send: Callable[[], _EmbeddingResult],
