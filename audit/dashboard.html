@@ -40,7 +40,7 @@ const r=data.report, $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
 const num=v=>Number(v).toLocaleString("en-US"), label=v=>String(v||"").replaceAll("_"," ").toLowerCase();
 const pretty=v=>'<pre>'+esc(JSON.stringify(v,null,2))+'</pre>';
-const badge=v=>'<span class="tag '+(/^(P0|P1|MISSING|BEHAVIORAL|ERROR|REGRESSION|MISMATCH|KNOWN_UNSAFE|NEW_DIVERGENCE|OPEN$)/.test(v)?"red":/^(EQUIVALENT_WITHIN|MATCH$|PASS$)/.test(v)?"green":/^(P2|PARTIAL|STALE|REVIEW|INCOMPLETE)/.test(v)?"yellow":/^(INTENTIONAL|PYTHON|HOST)/.test(v)?"blue":"")+'">'+esc(/^P\d$/.test(v)?v:label(v))+'</span>';
+const badge=v=>'<span class="tag '+(/^(P0|P1|MISSING|BEHAVIORAL|ERROR|REGRESSION|MISMATCH|KNOWN_UNSAFE|NEW_DIVERGENCE|NEW_DIFFERENCE|ORACLE_FAILURE|OPEN$)/.test(v)?"red":/^(EQUIVALENT_WITHIN|MATCH$|PASS$)/.test(v)?"green":/^(P2|PARTIAL|STALE|REVIEW|RECHECK_RESOLUTION|INCOMPLETE)/.test(v)?"yellow":/^(INTENTIONAL|PYTHON|HOST)/.test(v)?"blue":"")+'">'+esc(/^P\d$/.test(v)?v:label(v))+'</span>';
 const repos={upstream:"openclaw/openclaw",python:"DorukhanArslan/memory-remains"};
 const repo=side=>"https://github.com/"+repos[side];
 const link=(url,title)=>'<a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(title)+'</a>';
@@ -50,7 +50,7 @@ $("refs").innerHTML=Object.entries(r.refs).map(([k,v])=>'<span><b>'+esc(k+" "+(v
 const c=r.classification.counts,a=r.inventory.upstream,b=r.inventory.python,ag=r.metrics["Differential agreement"],u=r.metrics["Unverified upstream"];
 function stat(title,value,note,warning=false,track=""){return '<div class="stat '+(warning?"warn":"")+'"><div class="minor">'+title+'</div><div class="num">'+value+'</div>'+track+'<div class="sub">'+note+'</div></div>'}
 const diff=(c.OPEN||0)+(c.REGRESSION||0);
-$("metrics").innerHTML=stat("OpenClaw units",num(a.units),num(a.files)+" files · "+num(a.symbols)+" symbols")+stat("Python units",num(b.units),num(b.files)+" files · "+num(b.symbols)+" symbols")+stat("Paired inputs",num(ag.numerator)+" / "+num(ag.denominator),diff+" differences · "+(ag.denominator-ag.numerator-diff)+" unavailable",false,'<div class="track"><i style="width:'+100*ag.numerator/ag.denominator+'%"></i><i class="bad" style="width:'+100*diff/ag.denominator+'%"></i></div>')+stat("Priority findings",(r.severity.P0||0)+" P0 · "+(r.severity.P1||0)+" P1",num(u.numerator)+" upstream units unverified",true);
+$("metrics").innerHTML=stat("OpenClaw units",num(a.units),num(a.files)+" files · "+num(a.symbols)+" symbols")+stat("Python units",num(b.units),num(b.files)+" files · "+num(b.symbols)+" symbols")+stat("Paired inputs",num(ag.numerator)+" / "+num(ag.denominator),diff+" differences · "+(ag.denominator-ag.numerator-diff)+" unavailable",false,'<div class="track"><i style="width:'+100*ag.numerator/ag.denominator+'%"></i><i class="bad" style="width:'+100*diff/ag.denominator+'%"></i></div>')+stat("Source review priorities",(r.severity.P0||0)+" P0 · "+(r.severity.P1||0)+" P1",num(r.stale.length)+" stale reviews · "+num(u.numerator)+" upstream units unverified",true);
 const prev=r.previous.metrics||{};
 $("notes").innerHTML='<p>Run <code>'+esc(r.id)+'</code> · Tool '+esc(r.version)+' · '+r.stale.length+' stale reviews. '+(r.previous.id?'Previous run '+esc(r.previous.id):'No previous report supplied.')+'</p><p>Only selected production units contribute to unit counts. Source reviews overlap with paired cases. Unresolved name hints receive no credit. The release comparison and historical catalogs have separate denominators.</p><div class="table"><table><thead><tr><th>Measure</th><th>Current</th><th>Previous</th><th>Unit</th><th>Evidence and limits</th></tr></thead><tbody>'+Object.entries(r.metrics).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+v.numerator+' / '+v.denominator+'</td><td>'+(prev[k]?prev[k].numerator+' / '+prev[k].denominator:'—')+'</td><td>'+esc(v.unit)+'</td><td>'+esc(v.source+" · "+v.limit)+'</td></tr>').join("")+'</tbody></table></div>'+pretty({upstream:a,python:b,severity:r.severity,changes:r.changes,candidates:Object.fromEntries(Object.entries(r.candidateResults).map(([k,v])=>[k,v.counts]))});
 const maps=new Map(data.maps.map(x=>[x.id,x])), records=new Map(data.obs.map(x=>[x.id,x]));
@@ -68,7 +68,7 @@ const views={
  "Symbols":data.maps.map(x=>item(x,x.method)),
  "Tests":data.tests.map(x=>item({...x,upstream:[x.id]},"test links",{title:x.id,status:x.coverage})),
  "Modules":Object.entries(r.modules).map(([f,v])=>item({id:f,upstream:[f],...v},"unit count",{title:f,status:String(v.units||0)+" units"})),
- "Upgrades":r.evolution.map(x=>item(x,x.observed_at,{status:x.classification})),
+ "Upgrades":r.evolution.map(x=>item(x,"historical · "+x.observed_at,{status:x.classification})),
  "Deviations":r.deviations.map(x=>item({id:x.id,title:x.description,domain:x.domain},"registry",{raw:x,status:x.decision})),
 };
 for(const [version,delta] of Object.entries(r.versionCases||{})){
@@ -116,6 +116,11 @@ function anchor(name,side,sha,line){
 }
 function detail(x){
  const z=x.raw;let html='<div class="minor">'+esc(current)+'</div><h2>'+esc(x.title)+'</h2>'+badge(x.status)+' <code>'+esc(x.id)+'</code>';
+ if(current==="Findings"){
+  html+="<p>"+badge(z.severity)+" · Domain "+esc(z.domain)+" · Complexity "+esc(z.complexity)+" · Reviewed status "+badge(z.status)+"</p>";
+  if(x.status==="STALE")html+="<p>This historical finding requires a new review against the current source.</p>";
+ }
+ if(current==="Upgrades")html+="<p>Historical upgrade review · "+esc(z.observed_at)+"</p>";
  if(x.version){
   const change=r.changes[x.version],side=x.version.endsWith("python")?"python":"upstream";
   if(z.oldLine)html+="<h3>Before</h3>"+anchor(x.id,side,change.source,z.oldLine);
@@ -125,11 +130,12 @@ function detail(x){
   for(const side of ["upstream","python"]){
    const list=m[side];
    if(!Array.isArray(list)||!list.length)continue;
-   const commit=side==="python"?z.pythonCommit:(z.reference||z.changes?.[0]?.sha);
+   const commit=side==="python"?z.pythonCommit:(z.lastVerified?.upstream||z.reference);
    html+="<h3>"+(side==="python"?"Python":"OpenClaw")+"</h3>"+list.map(name=>anchor(name,side,commit||r.refs[side].commit)).join("");
   }
  }
- if(Array.isArray(z.tests))html+="<h3>Related tests</h3>"+z.tests.map(t=>{const side=t.startsWith("upstream:")?"upstream":"python";return t.startsWith("audit/")?esc(t):anchor(t.replace(/^upstream:/,""),side,side==="python"?z.pythonCommit:(z.lastVerified?.upstream||z.reference))}).join("");
+ const related=(z.tests||z.related_upstream_tests)&&data.testLinks[z.id];
+ if(related?.length)html+="<h3>Related tests</h3>"+related.map(([path,url])=>"<p>"+(url?link(url,path):esc(path))+"</p>").join("");
  if(current==="Scope"){
   html+="<p>Open investigation. Related evidence covers specific branches only.</p>";
   for(const id of z.related){

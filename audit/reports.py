@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import scope
+from .evolution.frozen import PYTHON, REVISIONS
 from .model import STATUSES
 from .sources import HERE, URL, digest, encode, read, write
 
@@ -152,6 +153,19 @@ def metrics(up: dict, py: dict, rows: list, tests: list, report: dict) -> dict:
     return result
 
 
+def upgrade_reviews() -> list:
+    """Keep line references on the exact endpoints inspected for each upgrade."""
+    return [
+        {
+            **row,
+            "pythonCommit": PYTHON,
+            "reference": REVISIONS[row["observed_at"]],
+            "historical": True,
+        }
+        for row in read(HERE / "evolution/changes.json")
+    ]
+
+
 def action_items(report: dict, observations: list) -> list:
     triage = read(HERE / "probes/triage.json")
     records = []
@@ -245,11 +259,16 @@ def backlog(items: list) -> str:
         "",
     ]
     for n, row in enumerate(items, 1):
+        provenance = ""
+        if row.get("historical"):
+            label = "Historical upgrade review" if "observed_at" in row else "STALE source review"
+            provenance = f" / {label} at `{row['pythonCommit'][:12]}`"
         lines.extend(
             [
                 f"## {n}. {row['id']} · {row['title']}",
                 "",
-                f"{row['severity']} / {row['domain']} / {row['workstream']} / {row['complexity']}",
+                f"{row['severity']} / {row['domain']} / {row['workstream']} / {row['complexity']}"
+                + provenance,
                 "",
                 row["impact"],
                 "",
@@ -299,10 +318,16 @@ def markdown(report: dict) -> str:
     for name, ref in report["refs"].items():
         url = URL["python" if name == "python" else "upstream"]
         lines.append(f"- {name} {ref.get('tag', '')} [{ref['commit']}]({url}/tree/{ref['commit']})")
-    lines += ["", "## Priority findings", ""]
+    lines += ["", "## Priority source reviews", ""]
+    if report["stale"]:
+        lines += [
+            "STALE entries describe earlier code. Recheck each risk against the current source and the paired evidence before acting.",
+            "",
+        ]
     for key, row in report["findings"].items():
         if row["severity"] == "P0" or key in ("LIFE-005", "SEARCH-003", "SEARCH-004", "HOST-001"):
-            lines.extend([f"**{key} · {row['title']}**", "", row["impact"], ""])
+            state = f" · STALE at {row['pythonCommit'][:12]}" if key in report["stale"] else ""
+            lines.extend([f"**{key} · {row['title']}{state}**", "", row["impact"], ""])
     lines += [
         "## Evidence",
         "",
@@ -352,6 +377,30 @@ def markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
+def review_test_links(report: dict, review: dict) -> list[tuple[str, str]]:
+    """Use the source pair from the review and the current run for audit artifacts."""
+    upstream = review.get("lastVerified", {}).get("upstream") or review["reference"]
+    tests = list(review.get("tests", []))
+    tests.extend("upstream:" + t for t in review.get("related_upstream_tests", []))
+    links = []
+    for test in tests:
+        path = test.removeprefix("upstream:")
+        if test.startswith("upstream:"):
+            target = f"{URL['upstream']}/blob/{upstream}/{path}"
+        elif path.startswith("audit/"):
+            # The original SDK revision predates the audit harness.
+            revision = report["refs"]["python"]["commit"]
+            target = f"{URL['python']}/blob/{revision}/{path}" if revision != PYTHON else ""
+            for evidence in report.get("recordedEvidence", {}).values():
+                if evidence["source"] == path:
+                    target = evidence["file"]
+                    break
+        else:
+            target = f"{URL['python']}/blob/{review['pythonCommit']}/{path}"
+        links.append((path, target))
+    return links
+
+
 def details(report: dict) -> str:
     lines = ["# Source reviews", ""]
     for key, r in sorted(report["findings"].items(), key=lambda item: item[1]["severity"]):
@@ -359,7 +408,8 @@ def details(report: dict) -> str:
             [
                 f"## {key} · {r['title']}",
                 "",
-                f"{r['severity']} / {r['status']} / {r['confidence']} confidence / {r['decision']}"
+                f"{r['severity']} / {r['domain']} / {r['status']} / {r['confidence']} confidence"
+                f" / {r['decision']} / complexity {r['complexity']}"
                 + (" / STALE" if key in report["stale"] else ""),
                 "",
             ]
@@ -385,7 +435,10 @@ def details(report: dict) -> str:
         if r.get("records"):
             lines += ["", "**Recorded evidence at the reviewed revisions**", ""]
             lines += [f"- [{record}]({record})" for record in r["records"]]
-        lines += ["", "**Related tests**", "", *["- \x60" + t + "\x60" for t in r["tests"]], ""]
+        lines += ["", "**Related tests**", ""]
+        for path, url in review_test_links(report, r):
+            lines.append(f"- [{path}]({url})" if url else f"- `{path}`")
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -442,7 +495,7 @@ def publish(
     write(folder / "scope.md", scope.markdown(subjects))
     report["recordedEvidence"] = supplements(folder, report["findings"])
     report["inventory"] = {"upstream": summary(up), "python": summary(py)}
-    report["evolution"] = read(HERE / "evolution/changes.json")
+    report["evolution"] = upgrade_reviews()
     report["metrics"] = metrics(up, py, rows, tests, report)
     report["modules"] = modules(up, rows)
     report["severity"] = dict(Counter(row["severity"] for row in report["findings"].values()))
@@ -489,6 +542,14 @@ def publish(
         key: read(folder / (key + "-observations.json")) for key in report["candidateResults"]
     }
     payload = dict(
+        testLinks={
+            row["id"]: review_test_links(report, row)
+            for row in [
+                *report["findings"].values(),
+                *report["evolution"],
+                *report.get("deviations", []),
+            ]
+        },
         experiments=candidate_cases,
         topics=subjects,
         guards=read(folder / "safety.json"),
