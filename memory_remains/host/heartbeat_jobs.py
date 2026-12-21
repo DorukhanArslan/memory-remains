@@ -162,6 +162,13 @@ class HeartbeatJobs:
             self.store._save(data)
             return monitor
 
+    def recover_running(self, now: int) -> list[AutomationJob]:
+        """Recheck under the store lock in case another worker has just settled."""
+        with self.store._locked() as data:
+            if self.store._repair_heartbeat_claims(data, self.agent, now):
+                self.store._save(data)
+            return self.tasks(data)
+
     def start(self, now: int) -> None:
         with self.store._locked() as data:
             changed = self._upgrade(data, now)

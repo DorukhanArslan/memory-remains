@@ -277,11 +277,20 @@ def _canonical_store_payload(path: Path) -> Any:
 def read_canonical_recall_store(
     path: Path, now_ms: int, *, for_publication: bool = False) -> dict[str, Any]:
     """Read the ranking view. Publication requires the stricter, fail-closed provenance view."""
+    from memory_remains.consolidation.corpus_archive import read_archive_snapshot
     from memory_remains.consolidation.store_normalization import normalize_short_term_recall_store
 
-    canonical = normalize_short_term_recall_store(
-        read_store_entries(path, "recall") if for_publication else _canonical_store_payload(path),
-        now_ms, for_publication=for_publication)
+    def read(source: Path):
+        if for_publication:
+            return read_store_entries(source, "recall")
+        return _canonical_store_payload(source)
+
+    raw, archive = read_archive_snapshot(path, read)
+    if archive and isinstance(raw, dict) and isinstance(raw.get("entries"), dict):
+        for key in archive.matching_keys(raw["entries"]):
+            # Remove by stored key before an empty key can overwrite a live generated key.
+            del raw["entries"][key]
+    canonical = normalize_short_term_recall_store(raw, now_ms, for_publication=for_publication)
     _enforce_short_term_recall_store_retention(canonical)
     return canonical
 
@@ -295,6 +304,8 @@ def read_canonical_phase_signal_store(path: Path, now_ms: int) -> dict[str, Any]
 
 def read_phase_signal_store(path: Path, now_ms: int, *, for_update: bool = False) -> dict[str, Any]:
     """Read phase signals, dropping entries idle for more than 30 days."""
+    from memory_remains.consolidation.store_normalization import phase_signal_rows
+
     try:
         raw = read_store_entries(path, "phase signal")
     except (OSError, ValueError):
@@ -303,12 +314,12 @@ def read_phase_signal_store(path: Path, now_ms: int, *, for_update: bool = False
         return empty_recall_store(now_ms)
     entries = raw["entries"]
     active_entries = {}
-    for key, entry in entries.items():
-        if not isinstance(key, str) or not isinstance(entry, dict):
+    for key, row in phase_signal_rows(entries):
+        if _phase_signal_is_expired(row, now_ms):
             continue
-        if _phase_signal_is_expired(entry, now_ms):
-            continue
-        active_entries[key] = normalize_phase_signal_entry(key, entry)
+        entry = normalize_phase_signal_entry(key, row)
+        if key not in active_entries or entry["lightHits"] > 0 or entry["remHits"] > 0:
+            active_entries[key] = entry
     return {
         "version": 1,
         "updatedAt": str(raw.get("updatedAt") or iso_ms(now_ms)),

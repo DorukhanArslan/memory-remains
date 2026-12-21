@@ -7,9 +7,10 @@ import stat
 from uuid import uuid4
 
 from memory_remains.consolidation._util import iso_ms
-from memory_remains.consolidation.dreaming_repair import prune_archived_recall_entries
+from memory_remains.consolidation.corpus_archive import prepare_corpus_archive
+from memory_remains.consolidation.dreaming_repair import prune_archived_recall_entries, resume_corpus_cleanup
 from memory_remains.consolidation.session_ingestion import SESSION_CORPUS_RELATIVE_DIR, SESSION_INGESTION_STATE_RELATIVE_PATH
-from memory_remains.consolidation.store import memory_workspace_lock, promotion_lock_path
+from memory_remains.consolidation.store import memory_workspace_lock, promotion_lock_path, recall_store_path
 
 
 def _directory(workspace: Path) -> Path:
@@ -72,6 +73,7 @@ def repair_dreaming_artifacts(workspace: Path, *, now_ms: int, archive_diary: bo
     warnings: list[str] = []
 
     def move(target: Path) -> bool:
+        pending = None
         try:
             target = _artifact(workspace, target.relative_to(workspace))
             mode = target.lstat().st_mode
@@ -83,7 +85,15 @@ def repair_dreaming_artifacts(workspace: Path, *, now_ms: int, archive_diary: bo
                 raise ValueError(f"Refusing to use symlinked archive directory: {archive}")
             archive.mkdir(parents=True, exist_ok=True)
             destination = archive / f"{target.name}.{uuid4()}"
-            target.rename(destination)
+            if target == workspace / SESSION_CORPUS_RELATIVE_DIR:
+                resume_corpus_cleanup(workspace)
+                pending = prepare_corpus_archive(recall_store_path(workspace), destination)
+            try:
+                target.rename(destination)
+            except OSError:
+                if pending and not destination.exists():
+                    pending.finish()
+                raise
             archived.append(str(destination))
         except FileNotFoundError:
             return False
@@ -91,11 +101,12 @@ def repair_dreaming_artifacts(workspace: Path, *, now_ms: int, archive_diary: bo
             warnings.append(str(exc))
             return False
         try:
-            prune_archived_recall_entries(workspace, target, now_ms)
+            prune_archived_recall_entries(workspace, target, now_ms, pending)
         except Exception as exc:
             warnings.append(
                 f"Archive completed but recall cleanup failed for {target.name}. "
-                f"Run repair_workspace_recall or wait for the next managed deep sweep. {exc}"
+                f"Run repair_workspace_recall or wait for the next managed deep sweep. "
+                f"If the recall store is unreadable, restore and repair it before reusing the path. {exc}"
             )
         return True
 

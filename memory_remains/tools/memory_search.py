@@ -48,6 +48,7 @@ from memory_remains.index.identity import lexical_format_upgrade
 from memory_remains.index.hybrid import HYBRID_METADATA_MISSING
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
+from memory_remains.session_catalog import _is_private_session
 from memory_remains.session_visibility import (
     SessionAgentSelectionRequiredError,
     SessionVisibilityContext,
@@ -159,6 +160,7 @@ MEMORY_SEARCH_PROVIDER_ERROR_WARNING = (
 MEMORY_SEARCH_PROVIDER_ERROR_ACTION = (
     "Check embedding provider configuration and retry memory_search."
 )
+_STORAGE_CLOSED_CODE = "SQLITE_READONLY_WORKER_SCOPE_CLOSED"
 MEMORY_SEARCH_SESSION_MIGRATION_CODE = "SESSION_CANONICAL_KEY_MIGRATION_REQUIRED"
 MEMORY_SEARCH_SESSION_MIGRATION_WARNING = (
     "Memory search is unavailable because the session catalog requires canonical-key migration."
@@ -203,13 +205,11 @@ def build_memory_search_unavailable_result(
     code: str | None = None,
     runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
 ) -> dict:
-    """``buildMemorySearchUnavailableResult`` (tools.shared.ts:92-150).
+    """``buildMemorySearchUnavailableResult`` (tools.shared.ts).
 
-    The warning/action pair is picked from the lower-cased reason (quota,
-    missing SQLite runtime, anything else) unless overridden. The SQLite pair
-    and the deadline action name the runtime, so they come from ``runtime_identity``.
-    ``deadline`` is the deadline owner's provenance, never read from the message: a
-    provider error can read exactly like this tool's timeout.
+    Trusted storage codes take precedence over provider and SQLite message
+    heuristics. A message alone cannot establish a closed worker scope or a
+    deadline. The host may override the warning and action independently.
     """
     reason = js_trim(error if error is not None else MEMORY_SEARCH_UNAVAILABLE_REASON)
     reason = reason or MEMORY_SEARCH_UNAVAILABLE_REASON
@@ -219,6 +219,8 @@ def build_memory_search_unavailable_result(
     if warning is None:
         if code == MEMORY_SEARCH_SESSION_MIGRATION_CODE:
             warning = "Memory search is unavailable because the session catalog requires session-key migration."
+        elif code == _STORAGE_CLOSED_CODE:
+            warning = "Memory search is unavailable because its storage scope closed."
         elif is_quota_error:
             warning = MEMORY_SEARCH_QUOTA_WARNING
         elif is_missing_sqlite:
@@ -230,6 +232,8 @@ def build_memory_search_unavailable_result(
     if action is None:
         if code == MEMORY_SEARCH_SESSION_MIGRATION_CODE:
             action = runtime_identity.memory_search_session_migration_action
+        elif code == _STORAGE_CLOSED_CODE:
+            action = runtime_identity.memory_search_storage_closed_action
         elif is_quota_error:
             action = MEMORY_SEARCH_QUOTA_ACTION
         elif is_missing_sqlite:
@@ -239,12 +243,6 @@ def build_memory_search_unavailable_result(
                 runtime_identity.december_memory_search_deadline_action_for_agent.format(agent_id=agent_id)
                 if agent_id else "Retry memory_search. If memory-corpus timeouts persist, inspect "
                 "this agent's memory index before rebuilding it."
-            )
-        elif deadline:
-            action = (
-                runtime_identity.memory_search_deadline_action_for_agent.format(agent_id=agent_id)
-                if agent_id
-                else runtime_identity.memory_search_deadline_action
             )
         else:
             action = MEMORY_SEARCH_PROVIDER_ERROR_ACTION
@@ -498,7 +496,8 @@ class MemorySearchRecallOwner:
         return config.workspace_dir.resolve(), config.resolved_store_path().resolve(), config.agent_id
 
     def submit(self, *, context: MemorySearchToolContext, store: SQLiteMemoryStore, config: MemoryConfig,
-               query: str, results: list[dict[str, Any]], now_ms: int) -> None:
+               query: str, results: list[dict[str, Any]], now_ms: int,
+               agent_session_key: str | None = None) -> None:
         if self._config_owner(config) != self._owner or self._config_owner(store.config) != self._owner:
             raise ValueError("Search recall recording belongs to a different workspace or index")
         # Capture the surfaced evidence before presentation mutates its shape.
@@ -509,7 +508,8 @@ class MemorySearchRecallOwner:
                 self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="memory-search-recall")
             self._pending = [future for future in self._pending if not future.done()]
             self._pending.append(self._executor.submit(_record_search_recalls,
-                context=context, store=store, config=config, query=query, results=captured, now_ms=now_ms))
+                context=context, store=store, config=config, query=query, results=captured, now_ms=now_ms,
+                agent_session_key=agent_session_key))
 
     def wait(self, timeout: float | None = None) -> None:
         """Join this owner's already submitted work at an explicit host boundary."""
@@ -521,7 +521,8 @@ class MemorySearchRecallOwner:
 
 
 def _record_search_recalls(*, context: MemorySearchToolContext, store: SQLiteMemoryStore,
-                           config: MemoryConfig, query: str, results: list[dict[str, Any]], now_ms: int) -> None:
+                           config: MemoryConfig, query: str, results: list[dict[str, Any]], now_ms: int,
+                           agent_session_key: str | None) -> None:
     owner = context.recall
     if owner is None:
         return
@@ -529,6 +530,8 @@ def _record_search_recalls(*, context: MemorySearchToolContext, store: SQLiteMem
         from memory_remains.consolidation.recall import record_short_term_recalls
 
         if owner._config_owner(config) != owner._owner or owner._config_owner(store.config) != owner._owner:
+            return
+        if not _allows_recall(store, config.agent_id, agent_session_key, context):
             return
         record_short_term_recalls(config=config, query=query, results=results, now_ms=now_ms,
                                  timezone=owner.timezone, origins=owner.origins, on_event=owner.on_event)
@@ -562,6 +565,8 @@ class MemorySearchToolContext:
     conversation_recall: Mapping[str, Any] | None = None
     source_policy: Mapping[str, Any] | None = None
     recall: MemorySearchRecallOwner | None = None
+    # A host can address a retained session after the active key has rotated.
+    requester_session_id: str | None = None
 
 
 def read_memory_search_params(params: object) -> MemorySearchParams:
@@ -887,6 +892,20 @@ def _store_owner(config: MemoryConfig, store: SQLiteMemoryStore) -> tuple[Path, 
     )
 
 
+def _allows_recall(
+    store: SQLiteMemoryStore, agent_id: str, session_key: str | None, context: MemorySearchToolContext,
+) -> bool:
+    """The optional recorder must stay silent when privacy cannot be established."""
+    if not session_key:
+        return True
+    try:
+        return not _is_private_session(
+            agent_id, session_key, store.session_catalog, context.session_visibility, context.requester_session_id,
+        )
+    except Exception:
+        return False
+
+
 def _run_memory_search_tool(
     config: MemoryConfig,
     store: SQLiteMemoryStore,
@@ -919,6 +938,8 @@ def _run_memory_search_tool(
     )
     searches_memory = requested_corpus != "wiki"
     searches_wiki = requested_corpus in {"wiki", "all"}
+    recording = (searches_memory and context.recall is not None
+                 and _allows_recall(store, config.agent_id, agent_session_key, context))
     initial_owner = _store_owner(config, store)
     cooldown = (
         read_memory_search_tool_cooldown_failure(
@@ -1219,10 +1240,11 @@ def _run_memory_search_tool(
     # receives the manager's corpus/citation/annotation presentation.
     surfaced = {id(result) for result in results}
     recalled = [result for result in memory_results if id(result) in surfaced]
-    if context.recall is not None and memory is not None and memory.outcome in {"ok", "partial"}:
+    if (recording and memory is not None and memory.outcome in {"ok", "partial"}
+            and _allows_recall(store, config.agent_id, agent_session_key, context)):
         try:
             context.recall.submit(context=context, store=store, config=config, query=params.query,
-                                  results=recalled, now_ms=int(context.clock()))
+                                  results=recalled, now_ms=int(context.clock()), agent_session_key=agent_session_key)
         except Exception:
             # Queue admission is also off the search failure/cooldown path.
             pass

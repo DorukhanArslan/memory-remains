@@ -15,6 +15,7 @@ from typing import Any, Literal
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_utf8_encode, truncate_utf16_safe, utf16_len
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
+from memory_remains.consolidation.corpus_archive import SESSION_CORPUS_RELATIVE_DIR
 from memory_remains.consolidation.daily_ingestion import (
     calculate_lookback_cutoff_ms,
     is_day_within_lookback,
@@ -31,7 +32,6 @@ from memory_remains.session_entry import (
 )
 from memory_remains.consolidation.store import memory_workspace_lock
 
-SESSION_CORPUS_RELATIVE_DIR = "memory/.dreams/session-corpus"
 SESSION_INGESTION_STATE_RELATIVE_PATH = Path("memory") / ".dreams" / "session-ingestion.json"
 SESSION_INGESTION_SCORE = 0.58
 SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP = 240

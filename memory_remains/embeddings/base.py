@@ -8,7 +8,8 @@ class EmbeddingProvider(Protocol):
     """Embedding callbacks; optional ``max_input_tokens`` declares their input byte budget.
 
     Without that metadata, pre-embedding splitting uses the pinned local/remote
-    defaults and batch ceiling. Existing providers need not define the attribute.
+    defaults and batch ceiling. An optional positive integer
+    ``max_inputs_per_request`` limits the number of documents per index request.
     """
     provider_id: str
     model: str

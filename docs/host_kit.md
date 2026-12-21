@@ -23,7 +23,7 @@ The short example omits maintenance. A due flush needs a separate `execute_flush
 
 To resume interrupted work, check the caller's current permission to run the agent. Send the restart event to the original session with a stable request ID. A removed or replaced session cannot receive the event.
 
-For incognito chats, use the in-memory session catalog directly. `HostSessionRunner` rejects incognito session keys.
+For [private chats](private_sessions.md), use an incognito key with the in-memory session catalog. `HostSessionRunner` rejects private keys and incognito flags from either the caller or the stored session.
 
 Use [`ManagedHostSession`](../memory_remains/host/managed_session.py) to manage the catalog and index together. Searches read the last published index. New session messages normally appear after 30 seconds without writes or active turns. A five-minute background check finds missed updates.
 
@@ -42,11 +42,25 @@ If your application already stores history, replace `call_my_llm` in the [HostKi
 
 See the [LangGraph guide](integrations/langgraph.md) or the [streaming example](../examples/live_streaming.py) for other model loops.
 
+## Recall missing context
+
+Use what the current turn already supplies. When an answer needs a missing detail about prior work, ask the model to use `memory_search` with the `corpus` field omitted. This searches the host's configured sources. The tool description mentions indexed session transcripts when ordinary searches include them. A host can index transcripts separately while limiting ordinary queries to memory files. Tool descriptions never grant access to additional sessions or files.
+
+Use `memory_get` for the necessary lines of a known memory file. For session hits, use only the session tools the host offers. Search line numbers cannot locate an excerpt in session history. Keep the recall section in the system prompt when an adapter defers tool descriptions.
+
+Request `corpus=all` when compiled wiki supplements are needed. If the wiki is optional, `not-registered` alone is informational. Report a top-level warning or action, `disabled=true` or `stale=true` to the user. A request for `corpus=wiki` alone can return a top-level warning when no wiki is registered.
+
 ## Limit search results
 
 Use a positive integer in `maxResults` to cap the results returned by `memory_search`. `HostKit.dispatch()` checks `maxResults`, `max_results` and `limit` in that order. The first key present wins, even if its value is invalid. For example, `{"query": "cedar", "max_results": 2, "limit": 1}` requests at most two results.
 
 If you use the registered search tool directly, call `tool.prepare_arguments(args)` before validating against `tool.parameters` and passing the prepared arguments to `tool.execute()`. The schema requires a positive integer when the count is present. Direct execution without schema validation accepts numeric text and treats `null` as an omitted count.
+
+## Diagnose an unavailable search
+
+If a storage bridge raises an exception with the exact code `SQLITE_READONLY_WORKER_SCOPE_CLOSED`, `memory_search` reports a closed storage scope. Reopen the memory store or restart the host. A second search in the same process can return the cached failure for up to one minute. This diagnostic alone does not trigger a store refresh or index rebuild.
+
+The code belongs to the backend exception. Similar text in a provider message or a model-supplied `code` argument cannot select this diagnosis. Preserve the returned `warning` and `action` when presenting the failure. Hosts using `OPENCLAW_COMPAT_RUNTIME_IDENTITY` receive the Gateway recovery instructions instead.
 
 ## Workspace context
 
@@ -96,6 +110,8 @@ The worker uses [OpenClaw’s scheduling rules](https://github.com/openclaw/open
 | Another conversation or job on the same agent is busy | With `idle_only=True` (the default), the worker retries after 30, 60, 120, 240 and then 300 seconds. A restart preserves the retry. Other agents can run. |
 | A recurring check falls outside `active_hours` | The worker skips that occurrence. The start is inclusive and the end is exclusive. Omit the window to run at any hour. |
 | The app missed checks during downtime | The first overdue job runs after two minutes. The worker spaces additional jobs five seconds apart. Each job runs once. |
+
+A temporary storage error after a check triggers one retry of the receipt write. Your reply and delivery callbacks run only once for that claim. If the worker stops before it can save a receipt, the next scan or scheduler startup can release the claim once storage is available and the worker is known to have stopped. Check the run history for an error with `deliveryStatus: unknown` before sending a replacement yourself. The scheduler skips the interrupted occurrence and keeps later checks eligible. A live worker or an older claim without enough ownership information stays reserved.
 
 `HostSessionRunner` and managed sessions report work in the same process automatically. Wrap other turns in `with kit.agent_activity(session):`. For work in another service, pass a synchronous `is_agent_busy` function to `heartbeat_scheduler()`. It must return a boolean.
 
