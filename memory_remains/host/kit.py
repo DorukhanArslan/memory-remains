@@ -703,6 +703,7 @@ class HostKit:
         untrusted_turn: bool | Callable[[], bool] = False,
         assert_current: Callable[[], None] | None = None,
         transcript_events: Sequence[Mapping[str, Any]] | None = None,
+        transcript_usage_available: bool = True,
         prompt_for_estimate: str = "",
         memory_flush_writable: bool = True,
         is_cli: bool = False,
@@ -714,7 +715,8 @@ class HostKit:
         with ``promptForEstimate: ""`` (src/agents/session-maintenance/run.ts:218-232).
         Fresh totals do not read transcript usage when that estimate is empty. Stale totals
         recover provider usage and projected trailing messages from ``transcript_events``
-        (or ``transcript`` wrapped as message events). ``context_window_tokens`` defaults to
+        (or ``transcript`` wrapped as message events) unless the host reports
+        ``transcript_usage_available=False``. ``context_window_tokens`` defaults to
         :data:`DEFAULT_CONTEXT_WINDOW_TOKENS`; without ``transcript_bytes`` the transcript-size
         gate stays off. Heartbeat sessions never flush. A due flush first creates its empty
         target (``ensure_memory_flush_target_file``, agent-runner-memory.ts:1447-1451), then
@@ -738,7 +740,8 @@ class HostKit:
             transcript=transcript,
             context_window_tokens=context_window_tokens, transcript_bytes=transcript_bytes,
             redact=redact, untrusted_turn=untrusted_turn, assert_current=assert_current,
-            transcript_events=transcript_events, prompt_for_estimate=prompt_for_estimate,
+            transcript_events=transcript_events, transcript_usage_available=transcript_usage_available,
+            prompt_for_estimate=prompt_for_estimate,
             memory_flush_writable=memory_flush_writable, is_cli=is_cli,
         )
 
@@ -763,6 +766,7 @@ class HostKit:
         recovery_context_token_budget: int | None = None,
         transcript_bytes: int | None = None,
         transcript_events: Sequence[Mapping[str, Any]] | None = None,
+        transcript_usage_available: bool = True,
         prompt_for_estimate: str = "",
         memory_flush_writable: bool = True,
         is_cli: bool = False,
@@ -776,7 +780,10 @@ class HostKit:
         This is the native maintenance admission path. Supply active context-eligible
         chronological ``transcript_events`` and their actual serialized ``transcript_bytes``
         from one host storage snapshot. If events are omitted, visible ``transcript`` messages
-        are used for usage recovery. The host persists the returned session and serializes
+        are used for usage recovery. Set ``transcript_usage_available=False`` when
+        the host cannot supply reliable history for estimation. In that case
+        neither the events nor the visible messages contribute an estimate.
+        The host persists the returned session and serializes
         maintenance per session; this kit neither owns a turn queue nor guesses byte sizes.
         ``prompt_for_estimate`` is empty for maintenance, or the next input for a preflight
         projection. ``memory_flush_writable`` and ``is_cli`` describe the host runtime.
@@ -808,12 +815,15 @@ class HostKit:
             return TurnRecord(session=recorded, flush_plan=None, flush_decision=skip)
         assert_current = self._flush_authority(session, assert_current)
         plan = self._flush_plan(window)
-        events = transcript_events if transcript_events is not None else tuple(
-            {"type": "message", "message": dict(message)} for message in transcript
-        )
+        events = transcript_events
+        if transcript_usage_available is not True:
+            events = ()
+        elif events is None:
+            events = tuple({"type": "message", "message": dict(message)} for message in transcript)
         accounting = resolve_memory_flush_runtime_accounting(
             entry=entry, plan=plan, context_window_tokens=window,
             transcript_events=events, transcript_byte_size=transcript_bytes,
+            transcript_usage_available=transcript_usage_available,
             prompt_for_estimate=prompt_for_estimate, session_key=recorded.session_key,
             identity=self._identity,
         )

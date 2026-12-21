@@ -542,6 +542,7 @@ def resolve_memory_flush_runtime_accounting(
     plan: MemoryFlushPlan | None,
     context_window_tokens: int | float,
     transcript_events: Sequence[Any] = (),
+    transcript_usage_available: bool = True,
     transcript_byte_size: int | float | None = None,
     prompt_for_estimate: str | None = "",
     session_key: str | None = None,
@@ -554,8 +555,14 @@ def resolve_memory_flush_runtime_accounting(
 
     Use the complete last context, including completion tokens.
     It consults the active transcript for an estimate only when a current count is absent.
+    Set ``transcript_usage_available=False`` when that read failed. A known
+    empty history contributes zero context, whereas an unknown history
+    cannot admit a flush on the next prompt alone. Fresh totals and an
+    independently verified byte size remain usable in both cases.
     The caller's entry and transcript are never mutated.
     """
+    if not isinstance(transcript_usage_available, bool):
+        raise ValueError("transcript_usage_available must be a boolean")
     copied_entry = deepcopy(dict(entry)) if entry is not None else None
     skip = resolve_memory_flush_runtime_skip(
         entry=copied_entry, session_key=session_key, memory_flush_writable=memory_flush_writable,
@@ -574,7 +581,7 @@ def resolve_memory_flush_runtime_accounting(
     ) if trimmed_prompt else None
     estimate = estimate if estimate is not None and estimate > 0 else None
     persisted = resolve_fresh_session_total_tokens(copied_entry)
-    read_usage = copied_entry is not None and (persisted is None)
+    read_usage = transcript_usage_available and copied_entry is not None and persisted is None
     if (copied_entry is not None) and read_usage and session_key:
         fork = copied_entry.get("forkSource")
         via = copied_entry.get("createdVia")
