@@ -32,7 +32,8 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
 
 # Read and score each stored row in one engine call. The per-query closure
 # owns its coordinates and runs on the search worker that created it.
-_INDEXED_COSINE = """queryHex => {
+_INDEXED_COSINE = """(queryHex, strictDimensions) => {
+    const invalidScore = strictDimensions ? null : 0;
     function binary64(hex) {
         const view = new DataView(Uint8Array.fromHex(hex).buffer);
         return Array.from({length: view.byteLength / 8}, (_, i) => view.getFloat64(i * 8, true));
@@ -49,13 +50,13 @@ _INDEXED_COSINE = """queryHex => {
             doc = binary64(wire);
         } else {
             try { doc = JSON.parse(wire); }
-            catch (error) { if (error instanceof SyntaxError) return 0; throw error; }
-            if (!Array.isArray(doc)) return 0;
+            catch (error) { if (error instanceof SyntaxError) return invalidScore; throw error; }
+            if (!Array.isArray(doc)) return invalidScore;
         }
         if (doc.length !== query.length) return null;
         let dot = 0, squared = 0;
         for (let i = 0; i < doc.length; i++) {
-            if (!Number.isFinite(doc[i])) return 0;
+            if (!Number.isFinite(doc[i])) return invalidScore;
             const x = f32(doc[i]);
             dot = f32(dot + f32(query[i] * x));
             squared = f32(squared + f32(x * x));
@@ -72,7 +73,7 @@ def sqlite_vec_scorer(
     """Score persisted rows with sqlite-vec 0.1.9 float32 distance precision."""
     coordinates = (float(value) if value is not None else 0.0 for value in query)
     query_bytes = struct.pack(f"<{len(query)}d", *coordinates)
-    indexed_score = quickjs.Context().eval(_INDEXED_COSINE)(query_bytes.hex())
+    indexed_score = quickjs.Context().eval(_INDEXED_COSINE)(query_bytes.hex(), strict_dimensions)
 
     def score(raw: str | bytes) -> float:
         if isinstance(raw, str):
@@ -80,9 +81,9 @@ def sqlite_vec_scorer(
         elif isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) % 8 == 0:
             result = indexed_score(raw.hex(), True)
         else:
-            return 0.0
+            return math.nan if strict_dimensions else 0.0
         if result is None:
-            # A declared width excludes incompatible rows from the candidate set.
+            # Only a finite vector can satisfy a declared width. A zero norm is still valid.
             if strict_dimensions:
                 return math.nan
             # Undeclared mixed dimensions use the CPU helper's binary64 shared prefix.
