@@ -156,6 +156,7 @@ def test_a_lineage_that_changes_while_planning_plans_again(tmp_path: Path) -> No
     (workspace / "MEMORY.md").write_text(
         f"# Memory\n\n<!-- {PRE}k1 -->\n- First.\n<!-- {PRE}k2 -->\n- Second.\n", "utf-8"
     )
+    original = (workspace / "MEMORY.md").read_bytes()
     calls: list[str] = []
 
     def corpus_entries(agent: str):
@@ -174,6 +175,9 @@ def test_a_lineage_that_changes_while_planning_plans_again(tmp_path: Path) -> No
     )
     assert len(calls) == 2  # planned twice: the tombstone transaction saw the new row and rolled back
     assert report.entry_keys == ["k1", "k2"]
+    assert report.byte_ranges == [
+        dict(relativePath="MEMORY.md", startByte=len(b"# Memory\n\n"), endByte=len(original), replacementBytes=0)
+    ]
     assert (workspace / "MEMORY.md").read_text("utf-8") == "# Memory\n\n"
     assert ledger.list("a") == []
     assert [t.session_id for t in ledger.list_session_tombstones("a")] == ["s1"]

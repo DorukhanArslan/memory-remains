@@ -114,6 +114,7 @@ def test_index_only_forget_recovers_retained_hits_after_reindex_and_reopen(
         )
         assert not report.refusals
         assert report.artifacts["memoryFiles"] == 0
+        assert report.byte_ranges == []
         assert report.artifacts["indexChunks"] == report.artifacts["ftsRows"] > 0
         assert [row.session_id for row in ledger.list_session_tombstones("main")] == ["target"]
         _assert_index(reader, path, set())
