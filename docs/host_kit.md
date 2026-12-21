@@ -128,7 +128,7 @@ Persist the returned state, including any preparation failure. Complete each req
 
 ## Reminders and scheduled jobs
 
-**Message triggers.** Pass an authenticated `IntentAudience` from `memory_remains.standing_intents` to `HostSessionRunner.run_turn()`. People who share an agent can use `intent` to list and cancel all its reminders. Only the creator's messages trigger a new reminder by default. The runner adds each eligible reminder to the current request once.
+**Message triggers.** Pass an authenticated `IntentAudience` from `memory_remains.standing_intents` to `HostSessionRunner.run_turn()`. People who share an agent can use `intent` to list and cancel all its reminders. Only the creator's messages trigger a new reminder by default. The runner adds each eligible reminder to the current request once. A stored reminder with a missing, unknown or inconsistent creator stays out of the prompt and keeps its remaining uses. Check its origin before restoring a damaged record.
 
 With `HostKit`, pass the same audience to `before_turn()` and `dispatcher()`. Supply `user_text` and prepend `turn.prepend_context` to the current user message.
 

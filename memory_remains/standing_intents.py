@@ -86,6 +86,34 @@ def _public(row):
     }
 
 
+def _match_candidate(row, audience):
+    """A persisted reminder must still have a known creator before spending a fire."""
+    if not isinstance(row["creator"], str):
+        return None
+    try:
+        identity = json.loads(row["creator"])
+        if not isinstance(identity, list) or len(identity) != 3:
+            return None
+        if not all(isinstance(value, str) and value and value == js_trim(value) for value in identity):
+            return None
+        provider, account, sender = identity
+        if sender.lower() == "unknown":
+            return None
+        # SQL has already matched any bound channel and sender to this audience.
+        # Shared, anywhere reminders need not have been created by the recipient.
+        if row["channel"] is not None or row["sender"] is not None:
+            if (provider, account) != (audience.provider, audience.account_id):
+                return None
+        if row["sender"] is not None and sender != audience.sender_id:
+            return None
+        record = _public(row)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    if record.get("creatorSender") != sender or record.get("id") != row["id"]:
+        return None
+    return record
+
+
 def render_standing_intents(intents):
     if not intents:
         return ""
@@ -240,7 +268,7 @@ class StandingIntentStore:
             audience.channel_scope("channel"),
             audience.channel_scope("conversation") if audience.conversation_id else None,
         ]
-        query = """SELECT i.* FROM intents AS i WHERE i.agent=? AND i.status='armed' AND
+        query = """SELECT i.* FROM intents AS i WHERE i.agent=? AND i.status='armed' AND i.creator IS NOT NULL AND
                    (i.channel IS NULL OR i.channel IN (?,?)) AND (i.sender IS NULL OR i.sender=?)"""
         args = (self.agent, *channels, audience.sender_scope())
         fts = " OR ".join('"' + term + '"' for term in sorted(terms))
@@ -262,8 +290,9 @@ class StandingIntentStore:
                     query + clause + " ORDER BY i.created,i.id LIMIT ?", (*params, remaining)
                 ):
                     remaining -= 1
-                    record = _public(r)
-
+                    record = _match_candidate(r, audience)
+                    if record is None:
+                        continue
                     if not any(
                         _matches_keyword(k, normalized, terms) for k in record["triggerKeywords"]
                     ):
