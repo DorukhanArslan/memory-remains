@@ -1320,7 +1320,7 @@ def _forget_workspace_memory(
 ) -> MemoryForgetReport | None:
     targets = context.targets
     session_ids = {target.session_id for target in targets}
-    all_origins = context.origins if context.origins is not None else ledger.list(agent_id)
+    all_origins = context.origins if context.origins is not None else ledger.list(agent_id, include_owner_aliases=True)
     for origin in all_origins:
         if origin.session_id in session_ids:
             context.selected_entry_keys.add(origin.entry_key)
@@ -1628,7 +1628,7 @@ def _forget_workspace_memory(
             return None
         context.tombstoned = True
     # The marker has committed: a purge failure leaves it durable for the retry.
-    if not lineage_is_current(ledger.list(agent_id)):
+    if not lineage_is_current(ledger.list(agent_id, include_owner_aliases=True)):
         return None
     # Only a marker present in both snapshots can authorize a no-op. Preserve
     # any work observed before a concurrent publication changed the rows.
@@ -1700,5 +1700,5 @@ def _forget_workspace_memory(
         report.artifacts["indexSources"] += len(late.sources)
         report.artifacts["ftsRows"] += late.fts_rows
         report.artifacts["embeddingCacheRows"] += late.embedding_cache_rows
-    ledger.delete(agent_id, list(entry_keys))
+    ledger.delete(agent_id, list(entry_keys), include_owner_aliases=True)
     return report

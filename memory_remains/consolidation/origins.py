@@ -136,6 +136,17 @@ def _row_to_origin(row: sqlite3.Row | tuple) -> MemoryEntryOrigin:
     )
 
 
+def _owner_predicate(
+    db: sqlite3.Connection, agent_id: str, *, aliases: bool,
+) -> tuple[str, str]:
+    """Use Forget's owner equivalence only inside the already selected ledger."""
+    owner = normalize_ledger_agent_id(agent_id) if aliases else ""
+    if not owner:
+        return "agent_id = ?", agent_id
+    db.create_function("memory_ledger_owner", 1, normalize_ledger_agent_id, deterministic=True)
+    return "memory_ledger_owner(agent_id) = ?", owner
+
+
 class MemoryEntryOriginLedger:
     """The origins ledger of a set of agents; ``path_for_agent`` names each agent's database."""
 
@@ -181,8 +192,13 @@ class MemoryEntryOriginLedger:
         *,
         session_ids: Sequence[str] | None = None,
         entry_keys: Sequence[str] | None = None,
+        include_owner_aliases: bool = False,
     ) -> list[MemoryEntryOrigin]:
-        """``listMemoryEntryOrigins``: rows ordered by ``entry_key`` then ``session_id``."""
+        """Read rows in entry and session order.
+
+        Forget includes case and whitespace variants in the selected ledger.
+        Promotion and rollback keep the exact spelling of the original writer.
+        """
         if session_ids is not None and len(session_ids) == 0:
             return []
         if entry_keys is not None and len(entry_keys) == 0:
@@ -193,7 +209,7 @@ class MemoryEntryOriginLedger:
         with closing(db):
             if not self._table_exists(db, "memory_entry_origins"):
                 return []
-            return self._read(db, agent_id, session_ids, entry_keys)
+            return self._read(db, agent_id, session_ids, entry_keys, include_owner_aliases=include_owner_aliases)
 
     @staticmethod
     def _read(
@@ -201,12 +217,15 @@ class MemoryEntryOriginLedger:
         agent_id: str,
         session_ids: Sequence[str] | None,
         entry_keys: Sequence[str] | None,
+        *,
+        include_owner_aliases: bool = False,
     ) -> list[MemoryEntryOrigin]:
+        predicate, owner = _owner_predicate(db, agent_id, aliases=include_owner_aliases)
         sql = (
             "SELECT entry_key, agent_id, session_id, session_key, origin_class, observed_at "
-            "FROM memory_entry_origins WHERE agent_id = ?"
+            f"FROM memory_entry_origins WHERE {predicate}"
         )
-        params: list[object] = [agent_id]
+        params: list[object] = [owner]
         # Binding counts are bounded the way upstream's callers bound them; chunk long lists.
         if session_ids is not None:
             sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
@@ -276,8 +295,10 @@ class MemoryEntryOriginLedger:
         agent_id: str,
         entry_keys: Sequence[str],
         session_ids: Sequence[str] | None = None,
+        *,
+        include_owner_aliases: bool = False,
     ) -> int:
-        """``deleteMemoryEntryOrigins``: remove the rows of ``entry_keys`` (and ``session_ids``)."""
+        """Remove selected rows. Forget alone requests the original owner's aliases."""
         if not entry_keys or (session_ids is not None and len(session_ids) == 0):
             return 0
         reader = self._open_read(agent_id)
@@ -286,16 +307,19 @@ class MemoryEntryOriginLedger:
         with closing(reader):
             if not self._table_exists(reader, "memory_entry_origins"):
                 return 0
-            if not self._read(reader, agent_id, session_ids, list(entry_keys)):
+            if not self._read(
+                reader, agent_id, session_ids, list(entry_keys), include_owner_aliases=include_owner_aliases,
+            ):
                 return 0
         with closing(self._open_write(agent_id)) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
+                predicate, owner = _owner_predicate(db, agent_id, aliases=include_owner_aliases)
                 sql = (
-                    "DELETE FROM memory_entry_origins WHERE agent_id = ? "
+                    f"DELETE FROM memory_entry_origins WHERE {predicate} "
                     f"AND entry_key IN ({','.join('?' * len(entry_keys))})"
                 )
-                params: list[object] = [agent_id, *entry_keys]
+                params: list[object] = [owner, *entry_keys]
                 if session_ids is not None:
                     sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
                     params.extend(session_ids)
@@ -327,7 +351,7 @@ class MemoryEntryOriginLedger:
     def list_session_tombstones(
         self, agent_id: str, session_ids: Sequence[str] | None = None
     ) -> list[MemorySessionTombstone]:
-        """``listMemorySessionTombstones``: the agent's tombstones ordered by session id."""
+        """Read this ledger owner's markers, retaining their spelling and exact session IDs."""
         if session_ids is not None and len(session_ids) == 0:
             return []
         db = self._open_read(agent_id)
@@ -336,11 +360,12 @@ class MemoryEntryOriginLedger:
         with closing(db):
             if not self._table_exists(db, "memory_session_tombstones"):
                 return []
+            predicate, owner = _owner_predicate(db, agent_id, aliases=True)
             sql = (
                 "SELECT session_id, agent_id, reason, created_at FROM memory_session_tombstones "
-                "WHERE agent_id = ?"
+                f"WHERE {predicate}"
             )
-            params: list[object] = [agent_id]
+            params: list[object] = [owner]
             if session_ids is not None:
                 sql += f" AND session_id IN ({','.join('?' * len(session_ids))})"
                 params.extend(session_ids)
@@ -413,7 +438,7 @@ class MemoryEntryOriginLedger:
             db.execute("BEGIN IMMEDIATE")
             try:
                 origins = (
-                    self._read(db, agent_id, None, None)
+                    self._read(db, agent_id, None, None, include_owner_aliases=True)
                     if self._table_exists(db, "memory_entry_origins")
                     else []
                 )
