@@ -229,6 +229,7 @@ def test_known_bare_opus_aliases_still_drop_on_cross_api_switch(alias):
         (_MESSAGES, _TRANSPORT, "anthropic", "canonical", "preserve"),
         (_TRANSPORT, _MESSAGES, "anthropic", "canonical", "preserve"),
         (_MESSAGES, _MESSAGES, "anthropic", "other-generation", "drop"),
+        (_MESSAGES, _MESSAGES, "anthropic", "other-bare-generation", "drop"),
         (_MESSAGES, _MESSAGES, "anthropic", "claude-sonnet-5", "drop"),
         (_MESSAGES, _MESSAGES, "anthropic", "other-deployment", "drop"),
         (_MESSAGES, _MESSAGES, "other", "canonical", "drop"),
@@ -249,6 +250,36 @@ def test_opus_alias_replay_requires_matching_concrete_model_and_route(
         response = canonical
     elif response == "other-generation":
         response = "claude-opus-5" if canonical == "claude-opus-5-5" else "claude-opus-5-5"
+    elif response == "other-bare-generation":
+        response = "opus-5" if canonical == "claude-opus-5-5" else "opus-5.5"
+    _assert_opus_replay(alias, source_api, target_api, provider, response, expected, transform)
+
+
+@pytest.mark.parametrize("alias,response", [("opus", "opus-5"), ("opus-5", "opus")])
+@pytest.mark.parametrize(
+    "source_api,target_api,provider,expected",
+    [
+        (_MESSAGES, _MESSAGES, "anthropic", "preserve"),
+        (_TRANSPORT, _TRANSPORT, "anthropic", "preserve"),
+        (_MESSAGES, _TRANSPORT, "anthropic", "preserve"),
+        (_TRANSPORT, _MESSAGES, "anthropic", "preserve"),
+        (_MESSAGES, _MESSAGES, "other", "drop"),
+        (_MESSAGES, "openai-responses", "anthropic", "drop"),
+        ("openai-responses", _MESSAGES, "anthropic", "drop"),
+    ],
+)
+@pytest.mark.parametrize(
+    "transform",
+    [None, transform_provider_messages, transform_transport_messages],
+    ids=["decision", "provider", "transport"],
+)
+def test_equivalent_bare_opus_response_requires_the_same_route(
+    alias, response, source_api, target_api, provider, expected, transform
+):
+    _assert_opus_replay(alias, source_api, target_api, provider, response, expected, transform)
+
+
+def _assert_opus_replay(alias, source_api, target_api, provider, response, expected, transform):
     if transform is None:
         source = {
             "api": source_api,
