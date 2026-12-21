@@ -164,3 +164,38 @@ def test_overflow_recovery_publishes_only_complete_placements(tmp_path, valid):
     _, tool, result, marker = reopened["visibleEvents"]
     assert tool["id"] != ids[1] and result["id"] != ids[2]
     assert marker["data"] == {"afterEntryId": tool["id"], "resultEntryIds": [result["id"]]}
+
+
+@pytest.mark.parametrize("display", [False, True])
+@pytest.mark.parametrize("flag", [{}, *({"excludeFromContext": value} for value in [True, False, None, 1, "true"])])
+def test_overflow_rewrite_preserves_custom_message_context_choice(tmp_path, display, flag):
+    manager = TranscriptSessionManager()
+    manager.append_message({"role": "user", "content": "question"})
+    manager.append_message({
+        "role": "toolResult",
+        "toolCallId": "lookup",
+        "content": [{"type": "text", "text": "long output " * 2500}],
+    })
+    receipt_id = manager.append_custom_message_entry("activity", "receipt text", display)
+    manager.append_message({"role": "user", "content": "follow-up"})
+    branch = manager.get_branch()
+    branch[2].update(flag)
+
+    path = tmp_path / "catalog.sqlite"
+    key = "agent:main:custom"
+    catalog = MemorySessionCatalog(path)
+    catalog.upsert_session(key, {"sessionId": "session"})
+    catalog.append_events("session", branch, session_key=key)
+    runner = SimpleNamespace(catalog=catalog, _cancel_requested=Event(), _clock=lambda: 1234)
+    session = _RecoverySession(runner, SimpleNamespace(session_id="session", session_key=key), "turn")
+    assert _truncate(session, 8192, 4096).truncated
+    reopened = MemorySessionCatalog(path).read_continuation("session", session_key=key)
+    receipt = reopened["visibleEvents"][2]
+    assert receipt["id"] != receipt_id
+    assert receipt["content"] == "receipt text"
+    assert receipt["display"] is display
+    assert ("excludeFromContext" in receipt) == bool(flag)
+    assert receipt.get("excludeFromContext") == flag.get("excludeFromContext")
+    visible = flag.get("excludeFromContext") is not True
+    assert [m["role"] for m in reopened["context"]["messages"]].count("custom") == int(visible)
+    assert [m["role"] for m in reopened["llmMessages"]].count("user") == 2 + int(visible)
