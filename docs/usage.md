@@ -14,7 +14,7 @@ Open the workspace with `memory = Memory.from_workspace(root)`. Your app or mode
 | "I keep mornings free for focused work." | `MEMORY.md` | `add_memory_entry()` |
 | "Finished the first draft." | `memory/YYYY-MM-DD.md` | `append_daily_note()` |
 
-To change a directive, pass the old text in `supersede`. To correct or delete a fact in `MEMORY.md`, call `replace_memory_entry()` or `remove_memory_entry()` with the old entry. The [two-user example](../examples/portable_memory.py) checks both operations across restarts.
+To change a directive the curator recorded, pass the old text in `supersede`. To correct or delete a fact in `MEMORY.md`, call `replace_memory_entry()` or `remove_memory_entry()` with the old entry. The [two-user example](../examples/portable_memory.py) checks both operations across restarts.
 
 The curator updates the index after each of these writes. If the result has an `after_write_error`, the file has already changed. Fix the error and run `memory.store.reindex(memory.workspace)` without repeating the write. Also refresh the index after a manual edit. Opening the workspace does this by default.
 
@@ -45,6 +45,24 @@ for hit in result["results"]:
 Keyword ranking uses Unicode simple case folding for word and path matches. A search for `iris` gives `IRIS-project.md` a filename boost. The same search gives `ıris.md` and `İris.md` no such boost. Their contents can still match. Exact filename priority uses the lowercased name, and SQLite selects candidates using its own tokenizer.
 
 For vector search, see [hybrid search](feature_flags.md#hybrid-search).
+
+## Change a preference
+
+```python
+curator = memory.curator()
+curator.upsert_user_directive("Prefer brief summaries.")
+update = curator.upsert_user_directive(
+    "Prefer detailed summaries.", supersede="Prefer brief summaries."
+)
+```
+
+The curator keeps both entries and their dates in the root `USER.md`. The old entry is marked superseded. Automatic workspace prompts and refreshed search indexes omit superseded bullets and their status comments. They also omit status comments above current directives. Citations keep the original line numbers. Explicit reads through `memory.get("USER.md")` still include the stored history.
+
+The SDK recognizes a dated status comment above a top-level `- ` bullet. Plain bullets, examples in code blocks and unrelated text remain visible. Repeating an existing plain bullet leaves the file unchanged. Edit plain bullets or directives with continuation lines directly. The curator refuses ambiguous replacements.
+
+For a project-specific preference, include the same project keys in the replacement. The curator refuses edits that would change project visibility, match a malformed project annotation or move a project comment onto another entry. These annotations control inclusion in workspace prompts. The host remains responsible for authorizing direct searches and file reads.
+
+The full stored file counts toward the curator's 4,000 UTF-16 unit limit. The prompt budget applies to the current view. Opening with `reindex=False` can keep results from an older version. After a manual edit or a failed refresh, run `memory.store.reindex(memory.workspace)` before relying on the index.
 
 ## Preview a session deletion
 

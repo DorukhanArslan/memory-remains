@@ -169,6 +169,7 @@ class IndexSourceSnapshot:
     canonical_path: str | None = None
     index_entry: Any | None = None
     archive_session_id: str | None = None
+    hidden_lines: frozenset[int] = frozenset()
 
     @property
     def publication_identity(self) -> tuple[str, str | None]:
@@ -1265,7 +1266,9 @@ class SQLiteMemoryStore:
                 prepared_snapshots[key] = candidate
             source_chunks = self._prepare_source_chunks(entry, chunk_tokens, chunk_overlap)
             if (entry.source == "memory"):
-                source_chunks = attach_memory_headings(source_chunks, entry.text, chunk_tokens)
+                source_chunks = attach_memory_headings(
+                    source_chunks, entry.text, chunk_tokens, hidden_lines=entry.hidden_lines,
+                )
             if provider is not None:
                 source_chunks = enforce_embedding_max_input_tokens(
                     embedding_provider, source_chunks, document_prefix=document_prefix,
@@ -1396,6 +1399,8 @@ class SQLiteMemoryStore:
         options = {"source": entry.source, "target_tokens": tokens, "overlap_tokens": overlap,
                    "per_entry": entry.source == "memory" and entry.path.replace("\\", "/")
                    in ("MEMORY.md", "USER.md")}
+        if entry.hidden_lines:
+            options["hidden_lines"] = entry.hidden_lines
         cutoff_index = -1
         if entry.source == "sessions" and entry.index_entry is not None:
             cutoff = entry.index_entry.reset_recall_cutoff
@@ -1433,6 +1438,17 @@ class SQLiteMemoryStore:
                     except (OSError, RuntimeError, ValueError):
                         canonical = None
                     entry = dataclasses.replace(entry, canonical_path=canonical)
+                    if entry.path == "USER.md":
+                        from memory_remains.curation import _hidden_profile_lines
+
+                        hidden = _hidden_profile_lines(entry.text)
+                        if hidden:
+                            # Invalidate existing raw-profile rows on ordinary
+                            # refresh. Keep the full digest for conflict checks,
+                            # including edits made only to the hidden history.
+                            entry = dataclasses.replace(
+                                entry, hash=f"profile-v1:{entry.hash}", hidden_lines=hidden,
+                            )
                 key = (entry.source, entry.path)
                 if key in snapshots:
                     raise ValueError("Duplicate memory index source")
