@@ -87,6 +87,13 @@ def extract_project_keys_from_curated_entry(text: str) -> CuratedProjectAnnotati
     )
 
 
+def iter_curated_project_entries(lines: list[str]) -> Iterator[tuple[int, int, CuratedProjectAnnotations]]:
+    """Use the same original line spans to evaluate prompt and edit visibility."""
+    boundaries = [0, *(i for i in range(1, len(lines)) if curated_markdown_entry_kind(lines[i])), len(lines)]
+    for start, end in zip(boundaries, boundaries[1:]):
+        yield start, end, extract_project_keys_from_curated_entry("\n".join(lines[start:end]))
+
+
 def filter_curated_project_entries(
     content: str, active: set[str], *, hidden_lines: frozenset[int] = frozenset(),
 ) -> str:
@@ -101,11 +108,8 @@ def filter_curated_project_entries(
             return content
         return "\n".join(line for i, line in enumerate(content.split("\n")) if i not in hidden_lines)
     lines = content.split("\n")
-    boundaries = [0, *(i for i in range(1, len(lines)) if curated_markdown_entry_kind(lines[i])), len(lines)]
     kept = []
-    for start, end in zip(boundaries, boundaries[1:]):
-        entry = "\n".join(lines[start:end])
-        annotations = extract_project_keys_from_curated_entry(entry)
-        if annotations.valid and active.issuperset(annotations.keys):
+    for start, end, annotation in iter_curated_project_entries(lines):
+        if annotation.valid and active.issuperset(annotation.keys):
             kept.extend(lines[i] for i in range(start, end) if i not in hidden_lines)
     return "\n".join(kept)
