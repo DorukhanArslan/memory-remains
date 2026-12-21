@@ -6,12 +6,13 @@ import hashlib
 import json
 import os
 import re
-import secrets
 import stat
 from collections.abc import Callable, Collection, Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
 
+from memory_remains import atomic_publication
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end, truncate_utf16_safe, utf16_len
 from memory_remains.consolidation._preimage_json import read_preimage_document
 from memory_remains.consolidation._util import iso_ms, write_json_atomic
@@ -21,7 +22,9 @@ from memory_remains.consolidation.origins import (
     prune_memory_entry_origins,
 )
 from memory_remains.consolidation.store import memory_workspace_lock
+from memory_remains.memory_read import read_memory_file_bytes
 from memory_remains.runtime_identity import RuntimeIdentity
+from memory_remains.tools.get_paths import MemoryGetReadPath
 
 CONSOLIDATION_BACKUP_LIMIT = 8
 PREIMAGE_FILE = "consolidation-preimages.json"
@@ -159,45 +162,90 @@ def read_recent_dream_diary_entries(workspace: str | Path, limit: int = 3) -> li
     return diary_context_entries(content)[-limit:][::-1]
 
 
-def write_dreams_file_atomic(path: Path, content: str) -> None:
-    """``writeDreamsFileAtomic``: refuses a symlink or non-file target, replaces atomically (0600 for new files)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        mode: int | None = os.lstat(path).st_mode
-    except FileNotFoundError:
-        mode = None
-    if mode is not None:
-        if stat.S_ISLNK(mode):
-            raise OSError("Refusing to write symlinked DREAMS.md")
-        if not stat.S_ISREG(mode):
-            raise OSError("Refusing to write non-file DREAMS.md")
-    temporary = path.with_name(f"{path.name}.dreams.{os.getpid()}.{secrets.token_hex(4)}.tmp")
-    fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(content)
-        if mode is not None:
-            os.chmod(temporary, stat.S_IMODE(mode))
-        os.replace(temporary, path)
-    except BaseException:
+_DIARY_CONFLICT = "DREAMS.md changed before the dreaming write could commit"
+
+
+@dataclass(frozen=True)
+class _DiaryPreimage:
+    raw: bytes
+    check: Callable[[], None]
+    read: Callable[[], bytes]
+
+
+def _diary_preimage(path: Path, workspace: Path) -> _DiaryPreimage:
+    """Bind both the chosen diary name and the original directory and file identities."""
+    root = path.parent
+    admitted = MemoryGetReadPath(path.name, path, root, suggest_read_fallback=False,
+                                 follow_parent_symlinks=False)
+
+    def generation():
+        directory = root.lstat()
+        if workspace.resolve() != root or not stat.S_ISDIR(directory.st_mode):
+            raise atomic_publication.MemoryWriteConflictError(_DIARY_CONFLICT)
+        if path.name in DREAMS_FILENAMES and resolve_dreams_path(root) != path:
+            raise atomic_publication.MemoryWriteConflictError(_DIARY_CONFLICT)
         try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+            info = path.lstat()
+        except FileNotFoundError:
+            current = None
+        else:
+            if stat.S_ISLNK(info.st_mode):
+                raise OSError("Refusing to write symlinked DREAMS.md")
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise OSError("DREAMS.md must be a regular file with one link")
+            current = info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+        return directory.st_dev, directory.st_ino, current
+
+    initial = generation()
+
+    def check():
+        if generation() != initial:
+            raise atomic_publication.MemoryWriteConflictError(_DIARY_CONFLICT)
+
+    def read():
+        raw = read_memory_file_bytes(admitted)
+        check()
+        if (raw is None) != (initial[2] is None):
+            raise atomic_publication.MemoryWriteConflictError(_DIARY_CONFLICT)
+        return raw or b""
+
+    return _DiaryPreimage(read(), check, read)
+
+
+def write_dreams_file_atomic(
+    path: Path, content: str, *, preimage: _DiaryPreimage | None = None,
+) -> None:
+    """Publish only while the diary used to compose this update remains current."""
+    if preimage is None:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        root = path.parent.resolve()
+        path = root / path.name
+        preimage = _diary_preimage(path, root)
+    preimage.check()
+    atomic_publication.commit_memory_content(
+        path, content=content.encode("utf-8"), expected_content=preimage.raw,
+        expected_hash=atomic_publication.hash_memory_content(preimage.raw),
+        conflict_message=_DIARY_CONFLICT, before_publish=preimage.check,
+        read_preimage=preimage.read, temp_prefix=path.name + ".dreams",
+    )
 
 
 def update_dreams_file(workspace: str | Path, updater: Callable[[str, Path], tuple[str | None, T]]) -> T:
-    """``updateDreamsFile``: read, let ``updater`` return ``(content, result)``, write with a final newline. A content value of None skips publication.
+    """Run the updater once under the workspace lease. None skips publication.
 
-    Takes the workspace lock (``withMemoryWorkspaceLock``), re-entering it when the caller, such
-    as the deep phase, already holds it; waits up to 10 s for another holder.
+    The lease permits nested writes, including Forget. Never replay a callback
+    with side effects or restore the pre-Forget contents over the nested update.
     """
-    with memory_workspace_lock(workspace):
-        path = resolve_dreams_path(workspace)
-        content, result = updater(read_dreams_file(path), path)
+    requested = Path(workspace)
+    root = requested.resolve()
+    with memory_workspace_lock(root):
+        path = resolve_dreams_path(root)
+        preimage = _diary_preimage(path, requested)
+        content, result = updater(preimage.raw.decode("utf-8"), requested / path.name)
         if content is not None:
-            write_dreams_file_atomic(path, content if content.endswith("\n") else f"{content}\n")
+            if not content.endswith("\n"):
+                content += "\n"
+            write_dreams_file_atomic(path, content, preimage=preimage)
         return result
 
 

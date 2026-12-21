@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 from memory_remains._intl_zone_names import en_us_short_time_zone_name
+from memory_remains.atomic_publication import MemoryWriteConflictError
 from memory_remains.bootstrap._js import JS_SPACE, js_trim, js_trim_end, truncate_utf16_safe, utf16_len
 from memory_remains.consolidation.artifacts import (
     diary_context_entries, update_dreams_file,
@@ -207,8 +208,14 @@ def run_dream_narrative(
             reply = complete(request)
         text = js_trim(reply["text"])
         if text:
-            published = append_narrative_entry(workspace=workspace_dir, narrative=text, source_entry_keys=source_entry_keys,
-                                               recent_diary_entries=recent_diary, now_ms=now_ms, timezone=timezone)
+            try:
+                published = append_narrative_entry(
+                    workspace=workspace_dir, narrative=text, source_entry_keys=source_entry_keys,
+                    recent_diary_entries=recent_diary, now_ms=now_ms, timezone=timezone,
+                )
+            except MemoryWriteConflictError:
+                # A fallback must not recreate a diary deleted by another writer.
+                return "skipped"
             return "completed" if published else "skipped"
     except Exception as error:
         _LOG.warning("Dream narrative completion or publication failed: %s", type(error).__name__)

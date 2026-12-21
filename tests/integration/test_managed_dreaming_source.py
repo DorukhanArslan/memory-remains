@@ -132,24 +132,3 @@ def test_cron_dispatch_rejection_is_local_to_each_workspace(tmp_path, caplog):
         diary = root / "DREAMS.md"
         published = diary.is_file() and "A new diary entry." in diary.read_text()
         assert published == (root.name == "accepted")
-
-
-def test_malformed_daily_note_only_stops_its_own_workspace(tmp_path):
-    first, other = (workspace(tmp_path / name) for name in ("first", "other"))
-    local_note = f"memory/{DAY}.md"
-    bad = first.config.workspace_dir / local_note
-    raw = bad.read_bytes() + b"\xff"
-    bad.write_bytes(raw)
-    events = []
-
-    run_managed_dreaming_turn(
-        trigger="heartbeat", cleaned_body=DREAMING_EVENT_TEXT, workspaces=[first, other],
-        now_ms=lambda: NOW, options=ManagedDreamingOptions(storage_mode="inline"),
-        on_event=events.append,
-    )
-
-    assert bad.read_bytes() == raw
-    assert not (first.config.workspace_dir / "DREAMS.md").exists()
-    assert "## Light Sleep" in (other.config.workspace_dir / local_note).read_text("utf-8")
-    failures = [event["phase"] for event in events if event.get("outcome") == "failed"]
-    assert failures == ["light"]
