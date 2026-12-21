@@ -46,7 +46,7 @@ from memory_remains.session_transcript_append import message_idempotency_key, re
 from memory_remains.transcript_tree import select_visible_transcript_events
 from memory_remains.standing_intents import IntentAudience
 from memory_remains.session_visibility import SessionVisibilityContext, is_incognito_session_key, resolve_session_agent_id
-from memory_remains.tools.common import format_error_message
+from memory_remains.tools.common import format_error_message, memory_tool_json_result
 from memory_remains.turn_tool_dispatch import TurnTool, TurnToolDispatcher
 from memory_remains.turn_trust import (
     TurnTrust, build_tool_execution_error_result, build_tool_result_message,
@@ -235,7 +235,9 @@ def _model_result(value: HostModelResult | None) -> HostModelResult:
     return value
 
 
-def _result_message_payload(result: Any, *, model_json: bool = False) -> dict[str, Any]:
+def _result_message_payload(
+    result: Any, *, model_json: bool = False, memory_read: bool = False
+) -> dict[str, Any]:
     """Adapt the SDK's mapping receipts to the ordinary agent-result owner.
 
     Native-shaped content/details pass unchanged. The SDK curation extension
@@ -246,6 +248,9 @@ def _result_message_payload(result: Any, *, model_json: bool = False) -> dict[st
         raise TypeError("Registered host tools must return a mapping receipt")
     if "content" in result:
         return dict(result)
+    if memory_read:
+        # HostKit returns only the details of the built-in read tools.
+        return memory_tool_json_result(deepcopy(dict(result)))
     text = (serialize_model_tool_json(result) if model_json else json.dumps(
         result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     return {"content": [{"type": "text", "text": text}], "details": deepcopy(dict(result))}
@@ -519,7 +524,11 @@ class HostTurn:
                 with _observe_memory_write_entry(before_memory_producer if receipt["memoryMutationOwner"] else None):
                     result = self._dispatcher.dispatch(call["name"], call["arguments"], tool_call_id=call["id"])
                 receipt["result"] = deepcopy(result)
-                payload = _result_message_payload(result, model_json=self._model_prompt is not None)
+                payload = _result_message_payload(
+                    result,
+                    model_json=self._model_prompt is not None,
+                    memory_read=self.flush_request is None and call["name"] in _READ_TOOL_NAMES,
+                )
                 failed = result.get("isError") is True or result.get("status") == "error"
             except Exception as error:
                 caught = error

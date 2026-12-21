@@ -225,8 +225,8 @@ def test_get_serializer_preserves_unknown_metadata_and_unicode():
     payload = {"status": "ok", "text": "世界 🌱", "pluginMetadata": {"optional": None}}
     result = serialize_get_tool_result(payload)
     assert result["details"] is payload
-    assert result["content"] == [{"type": "text", "text": json.dumps(payload, ensure_ascii=False,
-                                                                          indent=2)}]
+    expected = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    assert result["content"] == [{"type": "text", "text": expected}]
 
 
 def test_only_host_configuration_can_authorize_an_extra_read_root(tmp_path):

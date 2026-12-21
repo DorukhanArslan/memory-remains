@@ -21,13 +21,15 @@ must match the strict decimal/scientific token regex before they parse.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from memory_remains.bootstrap._js import js_trim
+from memory_remains.bootstrap._js import js_json_stringify, js_trim
 from memory_remains.redact import redact_sensitive_text
+from memory_remains.tool_result_text import js_stringify
 
 # Number.MAX_SAFE_INTEGER.
 MAX_SAFE_INTEGER = 2**53 - 1
@@ -41,6 +43,16 @@ _SNAKE_ACRONYM_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _SNAKE_BOUNDARY_RE = re.compile(r"([a-z0-9])([A-Z])")
 
 _MISSING = object()
+
+
+def memory_tool_json_result(payload: Any) -> dict[str, Any]:
+    """OpenClaw jsonResult uses compact JSON.stringify text and the original details."""
+    try:
+        text = js_stringify(payload)
+    except (TypeError, RecursionError):
+        # Let the standard encoder normalize Python-only keys or reject circular inputs.
+        text = js_stringify(json.loads(js_json_stringify(payload)))
+    return {"content": [{"type": "text", "text": text}], "details": payload}
 
 
 class MemoryToolError(ValueError):
