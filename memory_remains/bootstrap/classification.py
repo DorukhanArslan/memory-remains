@@ -41,8 +41,10 @@ def _builtin_memory_runtime_available(config: Mapping[str, Any] | None) -> bool:
     if selection.lower() == "none":
         return False
     selected = selection or OPENCLAW_BUILTIN_MEMORY_PLUGIN_ID
+    # Only policy keys are case-insensitive. Keep the declared runtime ID for dispatch.
+    policy_id = selected.lower()
     denied = plugins.get("deny")
-    if isinstance(denied, (list, tuple)) and selected in {
+    if isinstance(denied, (list, tuple)) and policy_id in {
         js_trim(item).lower() for item in denied if isinstance(item, str)
     }:
         return False
@@ -50,7 +52,7 @@ def _builtin_memory_runtime_available(config: Mapping[str, Any] | None) -> bool:
     enabled = None
     if isinstance(entries, Mapping):
         for key, entry in entries.items():
-            if isinstance(key, str) and js_trim(key).lower() == selected and isinstance(entry, Mapping):
+            if isinstance(key, str) and js_trim(key).lower() == policy_id and isinstance(entry, Mapping):
                 if type(entry.get("enabled")) is bool:
                     enabled = entry["enabled"]
     if enabled is False:
