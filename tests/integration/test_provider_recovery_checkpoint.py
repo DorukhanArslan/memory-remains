@@ -10,6 +10,7 @@ from memory_remains.compaction_replay import ReplayModel
 from memory_remains.config import MemoryConfig
 from memory_remains.flags import FeatureFlags
 from memory_remains.host import HostSessionRunner, ProviderTurnExecutor, SessionState
+from memory_remains.memory_flush import record_memory_flush_failure
 from memory_remains.memory_write_provenance import MemoryWriteProvenanceObserver
 from memory_remains.session_catalog import MemorySessionCatalog
 
@@ -19,6 +20,8 @@ LINE = "Remember to check the orchard at sunrise.\n"
 
 @pytest.mark.parametrize("mode", [
     "clean", "provider", "assistant-error", "repeated", "same-cycle", "disabled", "no-executor",
+    "current-success", "current-exhaustion", "current-heartbeat", "current-usage",
+    "during-success", "during-heartbeat", "during-cycle",
     "replaced-before", "replaced-during", "cancel-before", "cancel-after", "lost-ack", "summary-failure",
 ])
 def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypatch):
@@ -60,11 +63,29 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
         def replace_owner():
             catalog.upsert_session(key, {"sessionId": "replacement", "hostValue": 42})
 
+        def change_current():
+            current = catalog.get_session_entry(key)
+            cycle = current.get("compactionCount", 0)
+            if mode.endswith("-success"):
+                current["memoryFlush"] = {"kind": "succeeded", "compactionCount": cycle}
+            elif mode.endswith("-exhaustion"):
+                for _ in range(3):
+                    current = record_memory_flush_failure(current, error="Synthetic failure").entry
+            elif mode.endswith("-heartbeat"):
+                current["sdkHostLifecycle"]["kind"] = "heartbeat"
+            elif mode.endswith("-cycle"):
+                current["compactionCount"] = cycle + 1
+            else:
+                current.update(totalTokens=15_500, totalTokensVersion=2, totalTokensFresh=True)
+            catalog.upsert_session(key, current)
+
         async def stream(request):
             events.append("model")
             assistant = {"role": "assistant", "api": model.api, "provider": model.provider,
                          "model": model.id, "timestamp": clock, "stopReason": "stop",
                          "content": [{"type": "text", "text": "Done."}]}
+            if mode.startswith("current-") and events.count("model") == 1:
+                change_current()
             if mode == "replaced-before":
                 replace_owner()
             if mode != "clean" and (events.count("model") == 1 or mode == "repeated"):
@@ -94,10 +115,12 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
         async def checkpoint(turn):
             events.append("checkpoint")
             targets.append(workspace / turn.flush_request.target)
-            assert turn.flush_request.reason == "recovery"
+            assert turn.flush_request.reason == ("token_threshold" if mode == "current-usage" else "recovery")
+            if mode.startswith("during-"):
+                change_current()
             if mode == "replaced-during":
                 replace_owner()
-            if mode in {"provider", "lost-ack", "cancel-after", "summary-failure"}:
+            if mode.startswith("during-") or mode in {"provider", "lost-ack", "cancel-after", "summary-failure"}:
                 args = {"path": turn.flush_request.target, "content": LINE}
                 turn.record_message({"role": "assistant", "content": [
                     {"type": "toolCall", "name": "write", "id": "save", "arguments": args},
@@ -121,13 +144,27 @@ def test_provider_overflow_checkpoint_before_compaction(tmp_path, mode, monkeypa
         else:
             outcome = await operation
         assert events[0] == "model" and outcome.transcript_committed
-        skipped = mode in {"clean", "same-cycle", "disabled", "no-executor", "replaced-before"}
+        skipped = mode in {
+            "clean", "same-cycle", "disabled", "no-executor", "replaced-before",
+            "current-success", "current-exhaustion", "current-heartbeat",
+        }
         assert events.count("checkpoint") == (0 if skipped else 1)
         if skipped:
             assert not list((workspace / "memory").glob("*.md"))
         else:
             assert events[:2] == ["model", "checkpoint"]
         saved = MemorySessionCatalog(db).get_session_entry(key)
+        if mode.endswith("-heartbeat"):
+            assert saved["sdkHostLifecycle"]["kind"] == "heartbeat"
+        if mode.startswith("during-"):
+            assert outcome.failures and "summary" not in events
+            assert targets[0].read_bytes() == b""
+            assert saved.get("compactionCount", 0) == int(mode == "during-cycle")
+            if mode == "during-success":
+                assert saved["memoryFlush"] == {"kind": "succeeded", "compactionCount": 0}
+            else:
+                assert not saved.get("memoryFlush")
+            return
         if mode.startswith("replaced-"):
             assert outcome.failures and "summary" not in events
             assert saved["sessionId"] == "replacement" and saved["hostValue"] == 42

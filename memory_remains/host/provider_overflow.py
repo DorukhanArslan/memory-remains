@@ -529,7 +529,7 @@ class ProviderTurnExecutor:
                 if source is None and turn._before_overflow_compaction is not None:
                     checkpoint = turn._before_overflow_compaction
                     turn._before_overflow_compaction = None
-                    await checkpoint(branch.read())
+                    await checkpoint()
                 attempts = decision.next_overflow_compaction_attempts
                 self._emit("compaction-attempt", {"attempt": attempts})
                 ok, reason = await self._compact(
