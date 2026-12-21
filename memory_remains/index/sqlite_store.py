@@ -2188,7 +2188,7 @@ class SQLiteMemoryStore:
         self, hits: list[KeywordHit], max_results: int, min_score: float, *,
         active_project_keys: Sequence[str] | None = None, now_ms: int | None = None,
     ) -> list[HybridResult]:
-        """``finalizeKeywordOnlyResults``: decay, tier sort, strict then relaxed min score."""
+        """Apply the keyword relevance threshold before recency adjusts the ranking."""
         applies_decay = self.flags.temporal_decay
         inputs = hits
         if applies_decay:
@@ -2203,8 +2203,20 @@ class SQLiteMemoryStore:
                 else hit
                 for hit in hits
             ]
+        projects = list(active_project_keys) if active_project_keys else None
+        active = set(projects) if projects else None
+        weighted = apply_project_ranking(apply_importance_multiplier(inputs), projects)
+
+        def public_score(hit: KeywordHit) -> float:
+            # Exact paths use their adjusted body score only to rank within a tier.
+            if hit.exact_path_specificity > 0:
+                return _project_score_multiplier(hit.project_key, active)
+            return hit.score
+
+        strict = [hit for hit in weighted if public_score(hit) >= min_score]
+        eligible = strict or [hit for hit in weighted if hit.score >= 0]
         decayed = apply_temporal_decay_to_hybrid_results(
-            inputs,
+            eligible,
             temporal_decay=TemporalDecayConfig(
                 enabled=applies_decay,
                 half_life_days=self.config.temporal_decay_half_life_days,
@@ -2215,27 +2227,14 @@ class SQLiteMemoryStore:
             now_ms=now_ms,
         )
         ranked = sorted(
-            apply_project_ranking(
-                apply_importance_multiplier(decayed),
-                list(active_project_keys) if active_project_keys is not None else None,
-            ), key=lambda hit: keyword_hit_sort_key(hit, prefer_exact_body=not applies_decay)
+            decayed, key=lambda hit: keyword_hit_sort_key(hit, prefer_exact_body=not applies_decay)
         )
-        # Specificity and adjusted body relevance are preserved before the exact public
-        # scores are normalized.
-        ranked = [
-            dataclasses.replace(hit, score=_project_score_multiplier(
-                hit.project_key, set(active_project_keys) if active_project_keys else None,
-            )) if hit.exact_path_specificity > 0 else hit
-            for hit in ranked
-        ]
-        strict = [hit for hit in ranked if hit.score >= min_score]
-        selected = strict[:max_results] if strict else [h for h in ranked if h.score >= 0][:max_results]
         return [
             HybridResult(
                 path=hit.path,
                 start_line=hit.start_line,
                 end_line=hit.end_line,
-                score=hit.score,
+                score=public_score(hit),
                 vector_score=0.0,
                 text_score=hit.text_score,
                 snippet=hit.snippet,
@@ -2247,7 +2246,7 @@ class SQLiteMemoryStore:
                 source_mtime=hit.source_mtime,
                 _retrieval_mode="keyword",
             )
-            for hit in selected
+            for hit in ranked[:max_results]
         ]
 
     def _search_keyword_with_fallback(
