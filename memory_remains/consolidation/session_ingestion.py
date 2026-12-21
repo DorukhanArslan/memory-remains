@@ -13,7 +13,6 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from memory_remains.atomic_publication import MemoryWriteConflictError
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_utf8_encode, truncate_utf16_safe, utf16_len
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
@@ -739,6 +738,8 @@ def _append_session_corpus_batches(
         for key, row in entries.items():
             path = row.get("path") if isinstance(row, dict) else None
             if key not in archived and isinstance(path, str) and Path(normalize_memory_path(path)) in missing:
+                from memory_remains.atomic_publication import MemoryWriteConflictError
+
                 raise MemoryWriteConflictError("An existing claim still cites the missing session corpus")
 
     batches = []
