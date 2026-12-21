@@ -50,6 +50,16 @@ def _query(store, query="retainedcedar731"):
     return envelope["details"]
 
 
+def _assert_pending_rebuild(reply):
+    assert reply["stale"] is True
+    assert reply["warning"] == "Memory index has pending updates. Results use the last published index."
+    assert reply["action"] == (
+        "Retry after background indexing, or run: openclaw memory status --index --agent main. "
+        "Rebuilding uses keyword indexing only and does not call an embedding provider."
+    )
+    assert FORGOTTEN not in json.dumps(reply)
+
+
 def _invalidated(tmp_path):
     root = tmp_path / "workspace"
     (root / "memory/topics").mkdir(parents=True)
@@ -143,8 +153,9 @@ finally:
     assert actual["pendingLifecycle"]["memoryPublication"]["jobs"][-1]["fullRebuild"] is True
     assert actual["absent"]["results"] == []
     assert not actual["needsRebuild"]
-    assert "stale" not in actual["result"] and "action" not in actual["result"]
-    assert "warning" not in actual["result"]
+    _assert_pending_rebuild(actual["result"])
+    assert not {"stale", "warning", "action"}.intersection(actual["current"])
+    assert not {"stale", "warning", "action"}.intersection(actual["absent"])
     assert actual["lifecycle"]["repairs"] == []
     assert all(job["state"] == "completed"
                for job in actual["lifecycle"]["memoryPublication"]["jobs"])
@@ -157,6 +168,8 @@ def test_on_write_owner_keeps_explicit_recovery_for_a_populated_invalidated_inde
         result = _query(store)
         assert [hit["path"] for hit in result["results"]] == ["memory/topics/retained.md"]
         assert _needs_rebuild(store) and store.lifecycle_snapshot()["repairs"] == []
+        assert not {"stale", "warning", "action"}.intersection(result)
+        assert "dirty" not in store.status()
         store.reindex(workspace)
         assert not _needs_rebuild(store)
         assert len(_query(store)["results"]) == 2
@@ -183,6 +196,7 @@ def test_only_the_actual_fresh_publication_restores_rows_while_old_query_job_is_
         assert entered.wait(5)
         assert [hit["path"] for hit in result["results"]] == ["memory/topics/retained.md"]
         assert old.read_published_index() == purged and _needs_rebuild(old)
+        _assert_pending_rebuild(result)
         assert old.lifecycle_snapshot()["repairs"] == []
 
         fresh, fresh_workspace = _open(config)
@@ -193,7 +207,9 @@ def test_only_the_actual_fresh_publication_restores_rows_while_old_query_job_is_
         release.set()
         with old._condition:
             assert old._condition.wait_for(lambda: not old._memory_active, timeout=5)
-        assert len(_query(old)["results"]) == 2
+        current = _query(old)
+        assert len(current["results"]) == 2 and "stale" not in current
+        assert not _query(old, "forgottenwillow942")["results"]
         assert "lastSyncError" not in old.status()
     finally:
         release.set()
@@ -228,7 +244,7 @@ def test_failed_real_recovery_keeps_durable_invalidation_and_actual_error(tmp_pa
     try:
         actual = _query(store)
         assert [hit["path"] for hit in actual["results"]] == ["memory/topics/retained.md"]
-        assert "stale" not in actual and "warning" not in actual
+        _assert_pending_rebuild(actual)
         with store._condition:
             assert store._condition.wait_for(lambda: not store._memory_active, timeout=5)
         assert _needs_rebuild(store)
@@ -238,11 +254,14 @@ def test_failed_real_recovery_keeps_durable_invalidation_and_actual_error(tmp_pa
         failed = store.lifecycle_snapshot()["memoryPublication"]["jobs"][-1]
         assert failed["fullRebuild"] is True and not failed.get("fullRetry")
         journal.unlink()
-        assert _query(store)["stale"] is True  # this query retains its admitted old generation
+        retry = _query(store)
+        assert retry["stale"] is True and "unable to open database file" in retry["warning"]
         with store._condition:
             assert store._condition.wait_for(lambda: not store._memory_active, timeout=5)
         assert not _needs_rebuild(store) and "lastSyncError" not in store.status()
-        assert len(_query(store)["results"]) == 2
+        current = _query(store)
+        assert len(current["results"]) == 2 and "stale" not in current
+        assert not _query(store, "forgottenwillow942")["results"]
     finally:
         journal.unlink(missing_ok=True)
         store.close()
