@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import model, probes
+from . import guards, model, probes
 from .engine import run_audit, verify_output
 from .sources import HERE, PIN, IdentityError, checkout, package, read, resolve
 
@@ -109,15 +109,20 @@ def main(argv=None) -> int:
                 observed["missingCases"] = sorted(base - observed["cases"].keys())
                 if observed != expected:
                     raise ValueError(f"Observation classification changed for {name}")
+            safety = read(args.folder / "safety.json")
+            guards.validate(safety)
             if "pullRequest" in report:
-                from .pr_gate import comparison
+                from .pr_gate import comparison, verify_decision
 
+                if report["refs"]["upstream"]["commit"] != PIN["commit"]:
+                    raise ValueError("PR replay requires the accepted pin")
                 observed = comparison(
                     read(args.folder / "base-replay.json"), primary,
-                    read(args.folder / "safety.json"), frozen, report["contracts"], known,
+                    safety, frozen, report["contracts"], known,
                 )
-                if observed != report["pullRequest"]:
-                    raise ValueError("PR comparison changed")
+                verify_decision(
+                    report, observed, safety, read(args.folder / "product-changes.json")
+                )
             for name, expected in report["versionCases"].items():
                 left, right = name.split("-")
                 if (
@@ -127,6 +132,7 @@ def main(argv=None) -> int:
                     raise ValueError(f"Version classification changed for {name}")
             result = {"integrity": "valid", "id": report["id"], "originalResult": report["result"]}
         elif args.command == "check":
+            guards.controls()
             rows = model.reviews()
             model.validate_reviews(rows)
             model.validate_deviations(read(HERE / "deviations.json"), rows, probes.contracts())
