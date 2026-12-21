@@ -15,11 +15,10 @@ extension accepted as Q16 (on by default, gated by
   parsed by ``memory_remains.memory_budget.parse_memory_blocks``, the oracle-backed
   port of upstream ``parseMemoryBlocks``) and any line carrying a promotion
   marker (either prefix, ``memory_remains.consolidation.markers``) are read-only.
-- USER.md: ``upsert_user_directive(text, observed, supersede)`` writes one
-  directive as ``<!-- observed: YYYY-MM-DD | status: active -->``, a blank
-  line and ``- text``. With ``supersede`` the old active directive is marked
-  ``status: superseded`` and kept, and its replacement goes right after it.
-  USER.md is capped at 4000 chars (``USER_FILE_MAX_CHARS``).
+- USER.md keeps dated directive history by default. With the host's
+  ``user_directive_mode="current"``, new directives use plain bullets and
+  ``supersede`` replaces one active directive in place. The 4000-unit cap
+  applies to the stored file in both modes.
 - PROACTIVE_PREFERENCES.md (layouts that provide it): when and how the agent
   may act or reach out unprompted. ``set_proactive_preferences(text)``
   replaces the whole file; empty text clears it.
@@ -54,7 +53,7 @@ Safety rules shared by every operation:
   (``memory_remains.bootstrap.build_bootstrap_context_files`` with the policy's
   per-file and total caps) would truncate it or truncate another file that
   fits today. Shrinking writes are always allowed.
-- Every result ends with a newline; entry text is a single line.
+- Entry text is a single line. In-place USER.md replacements preserve its ending.
 - Nothing runs during a memory flush (``memory_flush=True``): the flush keeps
   its append-only daily-file write.
 - With the flag off, or an operation the policy does not allow, the tools are
@@ -100,6 +99,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from memory_remains.atomic_publication import (
@@ -123,7 +123,10 @@ from memory_remains.bootstrap import (
 )
 from memory_remains.bootstrap._js import js_trim_end, utf16_len
 from memory_remains.bootstrap.layout import PROACTIVE_PREFERENCES_FILENAME, USER_FILENAME
-from memory_remains.consolidation.markers import contains_promotion_marker
+from memory_remains.consolidation.markers import (
+    contains_promotion_marker,
+    line_range_overlaps_dreaming_fence,
+)
 from memory_remains.flags import FeatureFlags
 from memory_remains.memory_budget import PROMOTION_SECTION_HEADING_RE, _parse_memory_blocks
 from memory_remains.memory_flush import SILENT_REPLY_TOKEN
@@ -149,6 +152,7 @@ CURATION_OPERATIONS = (
 DAILY_NOTE_TARGET = "memory/YYYY-MM-DD.md"
 # The curator applies the 4,000-unit USER.md limit to the full stored file.
 USER_FILE_MAX_CHARS = 4_000
+_DirectiveMode = Literal["history", "current"]
 
 _LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])(?:\s+|$)")
 _LINE_PREFIX_RE = re.compile(r"^(\s*)((?:[-*+]|\d+[.)])\s+)?")
@@ -222,8 +226,12 @@ _ONE_LINE = "One line, without the leading '- '."
 _SECTION_FILTER = "Section heading, only needed when the entry appears in several sections."
 
 
-def _tool_specs(user_cap: int | None) -> dict[str, tuple[str, dict, tuple[str, ...]]]:
+def _tool_specs(user_cap: int | None, mode: _DirectiveMode) -> dict[str, tuple[str, dict, tuple[str, ...]]]:
     user_limit = f" USER.md is limited to {user_cap} characters." if user_cap else ""
+    replacement = (
+        "This replaces one active bullet in place without keeping its old text"
+        if mode == "current" else "The old entry stays, marked superseded"
+    )
     return {
         ADD_MEMORY_ENTRY: (
             "Add one entry to a MEMORY.md section. MEMORY.md keeps durable facts, decisions "
@@ -265,7 +273,7 @@ def _tool_specs(user_cap: int | None) -> dict[str, tuple[str, dict, tuple[str, .
         UPSERT_USER_DIRECTIVE: (
             "Record in USER.md a preference or standing instruction the user stated or "
             "confirmed. When it replaces an earlier directive, pass that directive as "
-            f"supersede: the old entry stays, marked superseded.{user_limit}",
+            f"supersede. {replacement}.{user_limit}",
             {
                 "text": {"type": "string", "description": f"The directive. {_ONE_LINE}"},
                 "supersede": {
@@ -313,6 +321,8 @@ class CurationPolicy:
     layout does not provide. ``max_file_chars`` and ``total_max_chars`` are the
     bootstrap budget the host injects with; ``file_caps`` adds stricter
     per-file caps (default: USER.md at ``USER_FILE_MAX_CHARS``).
+    Set ``user_directive_mode="current"`` to write plain preferences and
+    replace only explicitly selected active entries without retaining copies.
     """
 
     allowed_files: Mapping[str, Iterable[str]]
@@ -321,8 +331,11 @@ class CurationPolicy:
     file_caps: Mapping[str, int] = field(
         default_factory=lambda: {USER_FILENAME: USER_FILE_MAX_CHARS}
     )
+    user_directive_mode: _DirectiveMode = "history"
 
     def __post_init__(self) -> None:
+        if self.user_directive_mode not in ("history", "current"):
+            raise ValueError("user_directive_mode must be 'history' or 'current'")
         unknown = sorted(set(self.allowed_files) - set(CURATION_OPERATIONS))
         if unknown:
             raise ValueError(f"unknown curation operations: {', '.join(unknown)}")
@@ -361,12 +374,7 @@ class CurationPolicy:
             for operation, files in self.allowed_files.items()
             if operation not in operations
         }
-        return CurationPolicy(
-            allowed_files=allowed,
-            max_file_chars=self.max_file_chars,
-            total_max_chars=self.total_max_chars,
-            file_caps=self.file_caps,
-        )
+        return replace(self, allowed_files=allowed)
 
 
 # --- line model -------------------------------------------------------------
@@ -649,6 +657,7 @@ class _ProfileEntries:
     managed: list[UserDirective]
     plain: dict[int, str]
     last_lines: dict[int, int]
+    paragraphs: set[int]
 
 
 def _profile_entries(content: str) -> _ProfileEntries:
@@ -666,12 +675,15 @@ def _profile_entries(content: str) -> _ProfileEntries:
     markers = set()
     bullets = {}
     last_lines = {}
+    paragraphs = set()
     for block in MarkdownIt("commonmark").disable("inline").parse(markdown):
         if not block.map:
             continue
         start, stop = block.map
         if block.type == "html_block" and block.level == 0 and stop == start + 1:
             markers.add(start)
+        elif block.type == "paragraph_open" and block.level == 2 and stop == start + 1:
+            paragraphs.add(start)
         elif block.type == "list_item_open" and block.level == 1 and block.markup == "-":
             body = lines[start].body.strip()
             if body.startswith("- "):
@@ -692,7 +704,7 @@ def _profile_entries(content: str) -> _ProfileEntries:
             continue
         managed.append(item)
         del bullets[item.directive_line]
-    return _ProfileEntries(managed, bullets, last_lines)
+    return _ProfileEntries(managed, bullets, last_lines, paragraphs)
 
 
 def _hidden_profile_lines(content: str) -> frozenset[int]:
@@ -808,18 +820,96 @@ def _insert_directive(
     return updated
 
 
-def upsert_user_directive_text(
-    content: str, text: str, *, observed: str, supersede: str | None = None
-) -> tuple[str, str]:
-    """Add or supersede a USER.md directive; returns ``(content, action)``.
+def _check_current_text(text: str) -> None:
+    """Only a trailing project annotation can be owned by a plain edit."""
+    visible, comment, suffix = text.partition("<!--")
+    if "\r" in text or "-->" in visible:
+        raise CurationError("edit ambiguous USER.md comments or line breaks directly")
+    if comment and (
+        not visible.strip() or "<!--" in suffix
+        or not _TRAILING_COMMENT_RE.fullmatch(comment + suffix)
+        or not _directive_scope(comment + suffix)
+    ):
+        raise CurationError("edit ambiguous USER.md comments directly")
 
-    Without ``supersede`` the directive goes after the last existing directive
-    (or at the end of the file) unless an identical active one exists
-    (``unchanged``). With ``supersede`` the matching active directive is marked
-    superseded in place and the new one is inserted right after it.
+
+def _write_current_directive(
+    lines: list[_Line], profile: _ProfileEntries, scopes: list[frozenset[str] | None],
+    text: str, *, target: int | None = None, marker: int | None = None,
+) -> str:
+    """Edit one complete active item, preserving unrelated lines and their visibility."""
+    from memory_remains.consolidation.forget import has_session_context
+
+    _check_current_text(text)
+    bom = "\ufeff" if lines and lines[0].body.startswith("\ufeff") else ""
+    if bom and len(lines) == 1 and lines[0] == _Line(bom, ""):
+        lines, scopes = [], []
+    elif bom:
+        lines[0] = _Line(lines[0].body[1:], lines[0].ending)
+    newline = _file_newline(lines)
+    if target is None:
+        if lines:
+            _terminate(lines, len(lines) - 1, newline)
+            if lines[-1].body.strip() and len(lines) - 1 not in profile.last_lines:
+                lines.append(_Line("", newline))
+        start = stop = len(lines)
+        ending = newline
+    else:
+        start = marker if marker is not None else target
+        stop = target + 1
+        if profile.last_lines[target] != target or target not in profile.paragraphs:
+            raise CurationError("supersede requires a single bullet without a continuation")
+        if not lines[target].body.startswith("- "):
+            raise CurationError("edit indented USER.md bullets directly")
+        _check_current_text(lines[target].body[2:].strip(" \t"))
+        if has_session_context(_join_lines(lines), target):
+            raise CurationError("edit session references and session sections directly")
+        ending = lines[target].ending
+
+    # A malformed status or an ownership comment can govern a bullet even
+    # when the profile parser has no recognized active marker for it.
+    previous = next((line.body.strip() for line in reversed(lines[:start]) if line.body.strip()), "")
+    if previous.startswith("<!--") or (previous.endswith("-->") and not previous.startswith("- ")):
+        raise CurationError("the USER.md directive follows an ambiguous comment")
+    lines[start:stop] = [_Line(f"- {text}", ending)]
+    if line_range_overlaps_dreaming_fence([line.body for line in lines], start + 1, start + 1):
+        raise CurationError("cannot edit a managed dreaming block in USER.md")
+    body = _join_lines(lines)
+    if has_session_context(body, start):
+        raise CurationError("edit session references and session sections directly")
+    updated = bom + body
+    parsed = _profile_entries(updated)
+    if (
+        parsed.plain.get(start) != text or start not in parsed.paragraphs
+        or parsed.last_lines.get(start) != start
+    ):
+        raise CurationError("the new directive must be a standalone USER.md bullet")
+
+    current = _profile_scopes(lines)
+    if current[start] != _directive_scope(text):
+        raise CurationError("the new directive would inherit a different project scope")
+    for index, scope in enumerate(scopes):
+        if start <= index < stop:
+            continue
+        mapped = index if index < start else index - (stop - start) + 1
+        if lines[mapped].body.strip() and current[mapped] != scope:
+            raise CurationError("the write would change project scope in USER.md")
+    return updated
+
+
+def upsert_user_directive_text(
+    content: str, text: str, *, observed: str | None = None, supersede: str | None = None,
+    mode: _DirectiveMode = "history",
+) -> tuple[str, str]:
+    """Return the updated USER.md text and the action taken.
+
+    History mode retains dated entries. Current mode updates a unique plain
+    or active marked bullet in place and leaves previously stored history alone.
     """
+    if mode not in ("history", "current"):
+        raise CurationError("mode must be 'history' or 'current'")
     directive = _clean_line(text, "text")
-    day = _clean_date(observed, "observed")
+    day = _clean_date(observed, "observed") if mode == "history" or observed is not None else ""
     old = _clean_line(supersede, "supersede") if supersede is not None else None
     lines = _split_lines(content)
     newline = _file_newline(lines)
@@ -833,6 +923,8 @@ def upsert_user_directive_text(
     if old is None:
         if active_same:
             return content, "unchanged"
+        if mode == "current":
+            return _write_current_directive(lines, profile, scopes, directive), "added"
         after = profile.last_lines[directives[-1].directive_line] if directives else None
         updated = _insert_directive(lines, after, day, directive, newline, scopes)
         return updated, "added"
@@ -841,17 +933,25 @@ def upsert_user_directive_text(
         raise CurationError("supersede must name a different directive than text")
     matches = [item for item in directives if _same_directive(item.text, old)]
     targets = [item for item in matches if item.status == "active"]
-    count = len(targets) + sum(_same_directive(entry, old) for entry in profile.plain.values())
+    plain = [i for i, entry in profile.plain.items() if _same_directive(entry, old)]
+    count = len(targets) + len(plain)
     if count > 1:
         raise CurationError(f"supersede matches {count} active directives in USER.md")
-    if not targets:
-        if count:
-            raise CurationError("edit this plain USER.md bullet directly to preserve its history")
+    if not count:
         if matches:
             raise CurationError("that directive is already superseded")
         raise CurationError("no active directive in USER.md matches supersede")
+    if plain and mode == "history":
+        raise CurationError("edit this plain USER.md bullet directly to preserve its history")
     if active_same:
         raise CurationError("an active directive with this text already exists in USER.md")
+    if mode == "current":
+        updated = _write_current_directive(
+            lines, profile, scopes, directive,
+            target=plain[0] if plain else targets[0].directive_line,
+            marker=None if plain else targets[0].marker_line,
+        )
+        return updated, "superseded"
     target = targets[0]
     if profile.last_lines[target.directive_line] != target.directive_line:
         raise CurationError("supersede would detach a continuation in USER.md")
@@ -1009,7 +1109,7 @@ class MemoryCurator:
 
     def tool_definitions(self, *, memory_flush: bool = False, dated_daily_notes: bool = False) -> list[dict]:
         """``{"name", "description", "parameters"}`` specs for the offered operations."""
-        specs = _tool_specs(self.policy.file_caps.get(USER_FILENAME))
+        specs = _tool_specs(self.policy.file_caps.get(USER_FILENAME), self.policy.user_directive_mode)
         definitions = []
         for operation in self.available_operations(memory_flush=memory_flush):
             description, properties, required = specs[operation]
@@ -1193,11 +1293,15 @@ class MemoryCurator:
         supersede: str | None = None,
         memory_flush: bool = False,
     ) -> CurationResult:
-        """Record a directive in USER.md; ``observed`` defaults to today."""
+        """Record a directive using the host's USER.md storage policy."""
 
         def edit(content: str) -> tuple[str, str]:
-            day = observed if observed is not None else self.today()
-            return upsert_user_directive_text(content, text, observed=day, supersede=supersede)
+            day = observed
+            if day is None and self.policy.user_directive_mode == "history":
+                day = self.today()
+            return upsert_user_directive_text(
+                content, text, observed=day, supersede=supersede, mode=self.policy.user_directive_mode
+            )
 
         return self._edit(UPSERT_USER_DIRECTIVE, USER_FILENAME, edit, memory_flush=memory_flush)
 

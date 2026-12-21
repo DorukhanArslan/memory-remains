@@ -784,6 +784,33 @@ def _session_block_end(
     return end
 
 
+def has_session_context(content: str, index: int) -> bool:
+    """Could replacing this top-level row change what a session deletion owns?
+
+    A profile writer has no selected agent. Treat possible agent scopes as
+    citations and check enclosing sections even across nested headings.
+    """
+    def cites_session(line: str) -> bool:
+        if _SESSION_ID_LABEL_RE.search(line) or _SESSION_PATH_RE.search(line):
+            return True
+        return any(
+            not _CLOCK_RE.fullmatch(match[1].rstrip(".,!?"))
+            for match in re.finditer(rf"(?:^|[{_S}\[/:])([A-Za-z0-9_.-]+:{_SESSION_REFERENCE})", line)
+        )
+
+    lines = content.split("\n")
+    if cites_session(lines[index]):
+        return True
+    blocks = _markdown_boundaries(content)
+    for start in range(index):
+        line = lines[start]
+        if start in blocks.opaque or not line.startswith("#") or not _HEADING.match(line):
+            continue
+        if cites_session(line) and index < _session_block_end(lines, start, blocks, deletion_barriers=set()):
+            return True
+    return False
+
+
 def _outside_quotes(line: str, snippets: set[str]) -> str:
     """Keep only text outside the union of all matching quotation spans."""
     # A shorter match can expose a reference inside a longer one. Find spans
