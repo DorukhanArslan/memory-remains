@@ -10,8 +10,8 @@ import math
 import re
 from typing import Any
 
-from memory_remains.bootstrap._js import JS_SPACE, js_trim
-from memory_remains.consolidation._util import clamp_score, iso_ms
+from memory_remains.bootstrap._js import js_trim
+from memory_remains.consolidation._util import clamp_score, iso_ms, normalize_snippet
 from memory_remains.consolidation.concepts import MAX_CONCEPT_TAGS, derive_concept_tags
 from memory_remains.consolidation.policy import _UNDEFINED, _js_number
 from memory_remains.consolidation.recall import (
@@ -123,10 +123,11 @@ def normalize_short_term_recall_store(
         last_at = entry["lastRecalledAt"] if isinstance(entry.get("lastRecalledAt"), str) else now_iso
         claim = _nonblank(entry.get("claimHash"))
         project = normalize_project_key_list(entry.get("projectKey"))
-        snippet = re.sub(JS_SPACE + "+", " ", js_trim(entry["snippet"])) if isinstance(entry.get("snippet"), str) else ""
-        if snippet and is_contaminated_dreaming_snippet(
-            snippet, allow_transcript_turn_snippet=bool(_CORPUS_PATH.search(path))):
+        raw_snippet = entry["snippet"] if isinstance(entry.get("snippet"), str) else ""
+        if raw_snippet and is_contaminated_dreaming_snippet(
+            raw_snippet, allow_transcript_turn_snippet=bool(_CORPUS_PATH.search(path))):
             continue
+        snippet = normalize_snippet(raw_snippet)
         query_hashes = _strings(entry.get("queryHashes"))[:MAX_QUERY_HASHES]
         user_hashes = (_strings(entry["userQueryHashes"])[:MAX_QUERY_HASHES] if isinstance(entry.get("userQueryHashes"), list)
                        else query_hashes.copy() if daily == 0 and grounded == 0 else None)
@@ -145,6 +146,9 @@ def normalize_short_term_recall_store(
             **({"provenance": provenance} if provenance is not None else {}),
             **({"claimHash": claim} if claim else {}), **({"projectKey": project} if project else {}),
             **({"promotedAt": entry["promotedAt"]} if isinstance(entry.get("promotedAt"), str) and entry["promotedAt"] else {})}
+        daily_hash = entry.get("dailySourceHash")
+        if isinstance(daily_hash, str) and re.fullmatch(r"[0-9a-f]{64}", daily_hash):
+            normalized["dailySourceHash"] = daily_hash
         entries[key] = normalized
     return {"version": 1, "updatedAt": record["updatedAt"] if isinstance(record.get("updatedAt"), str) else now_iso, "entries": entries}
 
