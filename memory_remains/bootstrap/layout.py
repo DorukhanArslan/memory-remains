@@ -27,7 +27,7 @@ The presets use the OpenClaw workspace file layout.
   (Doruk, 2026-09-27): PROACTIVE_PREFERENCES.md next to the AGENTS.md "Automations - Be
   Proactive" template section, ``user/`` next to upstream's authenticated personal
   ``users/<profile-id>/USER.md`` overlay (``src/agents/workspace-personal-bootstrap.ts``,
-  not ported).
+  loaded separately when a host supplies a verified profile).
 """
 
 from __future__ import annotations

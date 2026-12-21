@@ -32,6 +32,11 @@ from memory_remains.bootstrap.budget import (
     trim_bootstrap_content,
 )
 from memory_remains.bootstrap.context import WorkspaceContext, build_workspace_context
+from memory_remains.bootstrap.personal import (
+    PersonalUserProfile,
+    UserProfileCatalog,
+    load_personal_user_bootstrap_file,
+)
 from memory_remains.bootstrap.files import (
     MAX_WORKSPACE_BOOTSTRAP_FILE_BYTES,
     BootstrapFileRead,
@@ -135,6 +140,9 @@ __all__ = [
     "ToolsMdMigrationResult",
     "TrimBootstrapResult",
     "WorkspaceBootstrapFile",
+    "PersonalUserProfile",
+    "UserProfileCatalog",
+    "load_personal_user_bootstrap_file",
     "WorkspaceBootstrapSeedConflictError",
     "WorkspaceContext",
     "WorkspaceInitResult",
