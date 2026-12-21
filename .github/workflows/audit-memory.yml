@@ -41,7 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          # Check ancestry when GitHub regenerates the proposal on a newer main.
+          fetch-depth: 0
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12.14'
@@ -65,7 +66,10 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: uv run --frozen python -m audit compare --gate --fresh --pr-base "$BASE_SHA" --out .audit/result
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          uv run --frozen python -m audit compare --gate --fresh \
+            --pr-base "$BASE_SHA" --pr-head "$HEAD_SHA" --out .audit/result
       - name: Discover upstream changes without executing candidate code
         if: github.event_name == 'schedule'
         run: uv run --frozen python -m audit monitor --out .audit/result

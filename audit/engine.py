@@ -212,6 +212,13 @@ def run_audit(args) -> tuple[dict, int]:
     extra = args.command == "full" and requested["commit"] != PIN["commit"]
     pin = resolve("pinned") if extra else requested
     pr_base = getattr(args, "pr_base", None)
+    pr_head = getattr(args, "pr_head", None)
+    if pr_head is not None:
+        from .pr_gate import event_parent
+
+        if pr_base is None:
+            raise ValueError("--pr-head requires --pr-base")
+        pr_base = event_parent(pr_base, pr_head)
     if pr_base is not None:
         from .pr_gate import base_identity
 
