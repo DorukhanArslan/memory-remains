@@ -1486,7 +1486,8 @@ def _active_branch(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _append_jsonl_entries(
-    path: Path, entries: list[dict[str, Any]], *, source: bytes, newline: bytes,
+    path: Path, entries: list[dict[str, Any]], *, source: bytes, source_stat: os.stat_result,
+    newline: bytes,
 ) -> None:
     if not entries:
         return
@@ -1500,7 +1501,12 @@ def _append_jsonl_entries(
     # concurrent recovery attempts must not publish plans from the same leaf.
     fd = os.open(path, os.O_RDWR | os.O_APPEND | getattr(os, "O_BINARY", 0))
     with os.fdopen(fd, "r+b") as handle, exclusive_file_lock(handle):
-        if handle.read() != source or not os.path.samestat(os.fstat(fd), path.stat()):
+        # A replacement session may share every byte of the old transcript.
+        if (
+            not os.path.samestat(source_stat, os.fstat(fd))
+            or handle.read() != source
+            or not os.path.samestat(source_stat, path.stat())
+        ):
             raise OSError("Session transcript changed during compaction")
         handle.write(payload)
         handle.flush()
@@ -1537,7 +1543,9 @@ def truncate_oversized_tool_results_in_session_file(
 
     path = Path(session_file)
     try:
-        source = path.read_bytes()
+        with path.open("rb") as handle:
+            source_stat = os.fstat(handle.fileno())
+            source = handle.read()
         entries, newline = _read_jsonl_entries(source)
     except (ValueError, RecursionError):
         return SessionToolResultTruncationResult(False, 0, "invalid session JSONL")
@@ -1634,7 +1642,9 @@ def truncate_oversized_tool_results_in_session_file(
         current_parent_id = new_id
         appended.append(next_entry)
     try:
-        _append_jsonl_entries(path, appended, source=source, newline=newline)
+        _append_jsonl_entries(
+            path, appended, source=source, source_stat=source_stat, newline=newline,
+        )
     except (OSError, ValueError, RecursionError) as exc:
         return SessionToolResultTruncationResult(False, 0, str(exc))
 
