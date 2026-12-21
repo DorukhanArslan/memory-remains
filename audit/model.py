@@ -196,6 +196,10 @@ def normalized(name: str) -> str:
 # Historical reviews retain their original anchors. A replacement only locates
 # code for a new inspection. Never inherit a verdict from the removed function.
 SUCCESSORS = {
+    ("SEARCH-030", "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._queue_memory_watch_publication:297"): (
+        "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._memory_watch_changed",
+        "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._run_memory_publication",
+    ),
     ("LIFE-004", "memory_remains/consolidation/policy.py#_memory_core_plugin_config:107"): (
         "memory_remains/consolidation/policy.py#_dreaming_settings",  # PR 146
     ),
