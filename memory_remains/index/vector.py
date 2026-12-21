@@ -61,7 +61,9 @@ _INDEXED_COSINE = """(queryHex, strictDimensions) => {
             dot = f32(dot + f32(query[i] * x));
             squared = f32(squared + f32(x * x));
         }
-        if (squared === 0 || queryNorm === 0) return 0;
+        // sqlite-vec has no cosine distance for a zero norm. A small nonzero
+        // vector can also reach this branch through float32 underflow.
+        if (squared === 0 || queryNorm === 0) return NaN;
         return 1 - f32(1 - dot / (queryNorm * Math.sqrt(squared)));
     };
 }"""
@@ -70,9 +72,9 @@ _INDEXED_COSINE = """(queryHex, strictDimensions) => {
 def sqlite_vec_scorer(
     query: Sequence[float], *, strict_dimensions: bool = False,
 ) -> Callable[[str | bytes], float]:
-    """Score persisted rows with sqlite-vec 0.1.9 float32 distance precision."""
-    coordinates = (float(value) if value is not None else 0.0 for value in query)
-    query_bytes = struct.pack(f"<{len(query)}d", *coordinates)
+    """Keep finite sqlite-vec scores and retry undefined distances on the CPU."""
+    coordinates = tuple(float(value) if value is not None else 0.0 for value in query)
+    query_bytes = struct.pack(f"<{len(coordinates)}d", *coordinates)
     indexed_score = quickjs.Context().eval(_INDEXED_COSINE)(query_bytes.hex(), strict_dimensions)
 
     def score(raw: str | bytes) -> float:
@@ -82,12 +84,13 @@ def sqlite_vec_scorer(
             result = indexed_score(raw.hex(), True)
         else:
             return math.nan if strict_dimensions else 0.0
-        if result is None:
-            # Only a finite vector can satisfy a declared width. A zero norm is still valid.
-            if strict_dimensions:
-                return math.nan
-            # Undeclared mixed dimensions use the CPU helper's binary64 shared prefix.
-            return cosine_similarity(query, decode_memory_embedding(raw))
+        if result is None and strict_dimensions:
+            # Malformed or wrong-width rows cannot participate in a fixed-width scan.
+            return math.nan
+        if result is None or not math.isfinite(result):
+            # Undeclared mixed widths and undefined float32 distances use the same
+            # binary64 query snapshot. The candidate scan discards nonfinite scores.
+            return cosine_similarity(coordinates, decode_memory_embedding(raw))
         return result
 
     return score

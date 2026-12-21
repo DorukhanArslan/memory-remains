@@ -54,7 +54,13 @@ A provider can declare `output_dimensions` as a positive integer shared by query
 
 With a declared width, both vector search paths skip stored vectors that cannot decode to that many finite numbers. A vector of zeros still has the declared width and scores zero. Keyword matches remain eligible independently.
 
-For custom providers, include a stable identifier for model weights and document settings in `cache_key_data`. A dimension check alone cannot distinguish two different models of the same width. Omit secrets from the identifier. Providers without a declared width retain their existing scoring behavior.
+For custom providers, include a stable identifier for model weights and document settings in `cache_key_data`. A dimension check alone cannot distinguish two different models of the same width. Omit secrets from the identifier. Providers without a declared width can still compare the shared prefix of vectors with different lengths.
+
+### Vector score precision
+
+`SQLiteMemoryStore.search_vector_candidates` uses the binary64 CPU scan. The initial vector pass in `search` emulates sqlite-vec 0.1.9 using float32 distance arithmetic. It preserves every finite indexed score, including zero. The two paths can produce different ties and cutoff decisions. For example, the query `[1, 0]` and document `[4, 3]` score `0.8` on the CPU and `0.7999999970197678` on the indexed path. A vector-only search with a minimum score of `0.8` excludes that indexed result.
+
+When a valid pair has an undefined float32 distance, the SDK retries that row with the CPU calculation. This covers overflow and norms rounded to zero. A true zero vector still scores zero. If the CPU score is also nonfinite, the scan skips the row. This recovery is local to the SDK. The pinned OpenClaw SQLite worker can reject a nonfinite distance for the entire query.
 
 ### OpenAI-compatible embedding batches
 
