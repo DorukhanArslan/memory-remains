@@ -433,3 +433,39 @@ def test_release_run_matches_catalog_and_smoke_identity():
     expected = review(actual["releaseCoverage"], json.loads(CATALOG.read_bytes())["cases"])
     assert expected == actual["caseReview"]
     assert expected["passed"] and expected["totals"] == {"passed": 92}
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_fresh_release_report_checks_every_current_recovery_variant(monkeypatch, missing):
+    from hashlib import sha256
+
+    from . import check_cases, release
+
+    # Replay a passing result structure without running a native checkout.
+    frozen = json.loads((HERE / "release.json").read_bytes())
+    coverage = frozen["releaseCoverage"]
+    original = json.loads(check_cases.CATALOG.read_bytes())["cases"]
+    current = check_cases.catalog()
+    variants = sorted(current.keys() - original.keys())
+    assert len(variants) == 7
+    module = "queued_checkpoint_recovery"
+    (cases,) = (
+        group["suites"][module]
+        for group in coverage["groups"].values()
+        if module in group["suites"]
+    )
+    for name in variants[int(missing):]:
+        assert name.startswith(f"tests/integration/test_{module}.py::")
+        cases.append({"test": name.split("::", 1)[1], "status": "passed"})
+    monkeypatch.setattr(release, "git", lambda *args: coverage["testTree"])
+    value = release.report({"sdk": {"commit": "HEAD"}, "releaseCoverage": coverage}, {})
+    summary = value["caseReview"]
+    assert summary["passed"] == (not missing)
+    assert summary["totals"] == {"passed": 99 - int(missing)}
+    assert summary["caseChanges"] == {
+        "added": [], "removed": variants[:int(missing)], "duplicate": [],
+    }
+    assert summary["byKind"]["sdk_only"]["passed"] == 39 - int(missing)
+    assert value["caseCatalog"] == current
+    payload = json.dumps(current, sort_keys=True, separators=(",", ":")).encode("ascii")
+    assert value["catalogSha256"] == sha256(payload).hexdigest()
