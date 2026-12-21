@@ -13,6 +13,7 @@ Their MIT notices are retained in LICENSE.openclaw.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import ExitStack
 import ctypes
 import errno
 import hashlib
@@ -210,6 +211,79 @@ def _assert_parent(parent: Path, descriptor: int, identity: tuple[int, int]) -> 
     if (not stat.S_ISDIR(current.st_mode) or stat.S_ISLNK(current.st_mode)
             or (current.st_dev, current.st_ino) != identity or (opened.st_dev, opened.st_ino) != identity):
         raise MemoryPublicationPathError("path-mismatch", "root path changed during operation")
+
+
+def append_owned_corpus_lines(path: Path, content: bytes) -> int:
+    """Count and append through one descriptor, keeping the original directory chain."""
+    path = path.absolute()
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise OSError("Cannot verify session corpus directories on this platform")
+
+    with ExitStack() as handles:
+        # Pin each component before looking up or creating a child. In particular,
+        # mkdir(parents=True) could populate a linked directory before a later refusal.
+        parent = None
+        directories = []
+        flags = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY | os.O_NOFOLLOW
+        for directory in reversed(path.parents):
+            name = directory.name or directory.anchor
+            try:
+                info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            except FileNotFoundError:
+                try:
+                    os.mkdir(name, 0o700, dir_fd=parent)
+                except FileExistsError:
+                    pass
+                info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if stat.S_ISLNK(info.st_mode):
+                raise OSError(f"{directory} is a symlink")
+            parent = os.open(name, flags, dir_fd=parent)
+            handles.callback(os.close, parent)
+            identity = info.st_dev, info.st_ino
+            _assert_parent(directory, parent, identity)
+            directories.append((directory, parent, identity))
+
+        flags = os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK
+        try:
+            previous = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            previous = None
+            flags |= os.O_CREAT | os.O_EXCL
+        else:
+            _identity(previous, path, pathname=True)
+        fd = os.open(path.name, flags, 0o600, dir_fd=parent)
+        handles.callback(os.close, fd)
+        opened = os.fstat(fd)
+        owner = _identity(opened, path, pathname=True)
+        if previous is not None and not os.path.samestat(previous, opened):
+            raise OSError("Session corpus file changed before open")
+
+        def check_owner() -> None:
+            for directory, descriptor, identity in directories:
+                _assert_parent(directory, descriptor, identity)
+            _assert_current(fd, path, owner)
+
+        check_owner()
+        # CRLF and LF both end a line. Counting bytes preserves malformed UTF-8
+        # and avoids decoding or retaining the entire corpus.
+        lines = 0
+        remaining = opened.st_size
+        while remaining:
+            block = os.read(fd, min(remaining, 64 * 1024))
+            if not block:
+                raise OSError("Session corpus was shortened during the read")
+            remaining -= len(block)
+            lines += block.count(b"\n")
+            if not remaining and not block.endswith(b"\n"):
+                lines += 1
+        current = os.fstat(fd)
+        if (current.st_size, current.st_mtime_ns, current.st_ctime_ns) != (
+            opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns
+        ):
+            raise OSError("Session corpus changed while counting lines")
+        _write_all(fd, content, before_write=check_owner)
+        check_owner()
+        return lines
 
 
 def append_memory_content(

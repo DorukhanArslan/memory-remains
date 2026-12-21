@@ -6,6 +6,16 @@ Use `memory_remains.consolidation.execute_session_backfill_batch` to preview or 
 
 Session ingestion and backfill now check each message for pasted transcript turns before joining lines or wrapping long text. A message containing a separate line such as `> User: quoted text` is skipped as a whole, including in diary previews and grounded recall. Ordinary inline mentions remain eligible. This filter leaves the original transcript and ordinary session search unchanged. It does not remove older imports.
 
+## Prepare the live session corpus
+
+For live ingestion, `ingest_session_transcript_signals()` appends to `memory/.dreams/session-corpus/YYYY-MM-DD.txt`. `Memory.from_workspace()` resolves the workspace path when it creates the default configuration. If you supply your own `MemoryConfig`, set `workspace_dir` to the physical path of the intended workspace.
+
+The writer refuses symbolic links anywhere along the supplied destination path, including the workspace and its ancestors. An existing corpus file must be a regular file with one link. The writer preserves its permissions and requests modes `0700` for new directories and `0600` for new files.
+
+The append requires descriptor-relative `open`, `stat` and `mkdir`, directory opens with `O_DIRECTORY`, and link checks with `O_NOFOLLOW` and `follow_symlinks=False`. We verified this path on Linux x86-64 with Python 3.12.14. The SDK stops the append if the host lacks these operations.
+
+If a link is refused, preserve the original and have the workspace owner provide an independent file at the intended path. If a write was interrupted, check the last rows before retrying. An append can leave partial output.
+
 ## Connect the host catalog
 
 Use the workspace's existing `MemoryConfig` and `MemoryEntryOriginLedger` so the operation can honor Forget. Supply a trusted host provider. Only the host can authenticate session ownership and the sender of each turn. Keep this API out of model-facing tools.

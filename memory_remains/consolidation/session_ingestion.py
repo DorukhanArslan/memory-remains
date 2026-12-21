@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from memory_remains.atomic_publication import MemoryPublicationPathError, append_owned_corpus_lines
 from memory_remains.bootstrap._js import JS_SPACE_CLASS, js_trim, js_utf8_encode, truncate_utf16_safe, utf16_len
 from memory_remains.config import SAFE_AGENT_ID_RE, MemoryConfig
 from memory_remains.consolidation._util import write_json_atomic
@@ -673,28 +674,14 @@ def write_session_ingestion_state(workspace_dir: str | Path, state: SessionInges
 
 
 def append_session_corpus_text(file_path: str | Path, content: str, *, workspace_dir: str | Path | None = None) -> int:
-    """``appendSessionCorpusText``: append to a corpus file (symlinked parents refused), return the lines it held."""
+    """Append to a single-owner corpus file and return its previous line count."""
     path = Path(file_path)
-    if workspace_dir is not None:
-        current = Path(workspace_dir)
-        for part in path.relative_to(workspace_dir).parts[:-1]:
-            current = current / part
-            if current.is_symlink():
-                raise OSError(f"{part} is a symlink; session corpus writes never follow symlinks")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if workspace_dir is not None and ".." in path.relative_to(workspace_dir).parts:
+        raise ValueError("Session corpus must stay in its workspace")
     try:
-        existing = path.read_bytes().decode("utf-8", errors="replace")
-    except FileNotFoundError:
-        existing = ""
-    normalized = existing.replace("\r\n", "\n")
-    existing_lines = (
-        len((normalized[:-1] if normalized.endswith("\n") else normalized).split("\n")) if normalized else 0
-    )
-    if path.is_symlink():
-        raise OSError(f"{path.name} is a symlink; session corpus writes never follow symlinks")
-    with path.open("ab") as handle:
-        handle.write(content.encode("utf-8", "surrogatepass"))
-    return existing_lines
+        return append_owned_corpus_lines(path, content.encode("utf-8", "surrogatepass"))
+    except MemoryPublicationPathError as error:
+        raise OSError(f"Cannot append to session corpus ({error.code}): {error}") from error
 
 
 def append_session_corpus_lines(
