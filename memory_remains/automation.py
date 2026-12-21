@@ -498,6 +498,60 @@ class AutomationJobConflictError(RuntimeError):
     """A job definition changed during a proposed task migration."""
 
 
+def _check_expected_jobs(
+    stored: list, jobs: Sequence[AutomationJob], expected: Sequence[tuple[AutomationJob | None, AutomationJob]],
+    removed: set[str],
+) -> None:
+    """Bind each conditional write to the same stored job checked under the lock."""
+    writes = {}
+    for job in jobs:
+        if job.id in writes:
+            raise AutomationJobConflictError(job.id)
+        writes[job.id] = job
+
+    checked = set()
+    declarations = set()
+    for previous, proposed in expected:
+        ident, key = proposed.id, proposed.declaration_key
+        if ident in checked or ident in removed:
+            raise AutomationJobConflictError(ident)
+        checked.add(ident)
+        if key is not None:
+            if not isinstance(key, str) or key in declarations:
+                raise AutomationJobConflictError(ident)
+            declarations.add(key)
+
+        # A migration can verify unchanged rows without writing them again.
+        normalized = _persisted_job(proposed)
+        if normalized is None or writes.pop(ident, previous) != normalized:
+            raise AutomationJobConflictError(ident)
+        encoded = normalized.to_json()
+        if encoded.get("agentId", "main") != proposed.agent_id or encoded.get("declarationKey") != key:
+            raise AutomationJobConflictError(ident)
+
+        # Ordinary jobs have no declaration. Only an explicit key participates
+        # in the additional uniqueness check for legacy migrations.
+        matches = [
+            row for row in stored if isinstance(row, dict)
+            and (row.get("id") == ident or (key is not None and row.get("declarationKey") == key))
+        ]
+        if previous is None:
+            if matches:
+                raise AutomationJobConflictError(ident)
+            continue
+        if (previous.id != ident or previous.agent_id != proposed.agent_id
+                or previous.declaration_key != key or len(matches) != 1):
+            raise AutomationJobConflictError(ident)
+        try:
+            current = AutomationJob.from_json(matches[0])
+        except (TypeError, ValueError) as exc:
+            raise AutomationJobConflictError(ident) from exc
+        if current != previous:
+            raise AutomationJobConflictError(ident)
+    if writes:
+        raise AutomationJobConflictError(next(iter(writes)))
+
+
 class AutomationStore(HeartbeatScratchStore, Protocol):
     """Where a host keeps the monitor scratch and the automation jobs (the migrations' store).
 
@@ -1168,6 +1222,12 @@ class FileAutomationStore:
         a job it refuses raises ``ValueError`` before anything is written (upstream's cron
         store runs ``assertCronStoreCanPersist`` on every save).
 
+        A nonempty ``expected_jobs`` guards every upsert with a pair of
+        (previous snapshot or None for creation, proposed job). Unchanged
+        pairs may be omitted from ``jobs``. Keep the ID, agent and declaration
+        of an existing job. A mismatch raises ``AutomationJobConflictError``
+        and leaves both the store and scratch unchanged.
+
         For an owned scratch commit, ``scratch_job_id`` and
         ``scratch_owner_generation`` retain a writer's captured owner. Removing
         a monitor id through ``remove`` retires that owner and cleans its scratch
@@ -1197,18 +1257,10 @@ class FileAutomationStore:
                     self._put_scratch(data, scratch_agent_id, new_state)
                 if not result.ok:
                     return result
-            for previous, proposed in expected_jobs:
-                matches = [row for row in data["jobs"] if isinstance(row, dict)
-                           and row.get("declarationKey") == proposed.declaration_key]
-                if previous is None:
-                    conflict = bool(matches) or any(isinstance(row, dict) and row.get("id") == proposed.id
-                                                    for row in data["jobs"])
-                else:
-                    conflict = len(matches) != 1 or AutomationJob.from_json(matches[0]) != previous
-                if conflict:
-                    raise AutomationJobConflictError(proposed.id)
-            by_id = {job.id: job for job in jobs}
             removed = set(remove)
+            if expected_jobs:
+                _check_expected_jobs(data["jobs"], jobs, expected_jobs, removed)
+            by_id = {job.id: job for job in jobs}
             for job_id in removed:
                 data.get("heartbeatSchedules", {}).pop(job_id, None)
             if self._owned(data):
