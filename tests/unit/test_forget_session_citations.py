@@ -166,6 +166,57 @@ def test_booking_urls_do_not_protect_selected_quotes(tmp_path: Path, url: str) -
     _check_quotation_removal(tmp_path, quote, f"- {quote} [main/sessions/main/other#L2]\r\n", "")
 
 
+@pytest.mark.parametrize(
+    "links",
+    [
+        pytest.param(
+            "`https://events.example.org/sessions/keynote`,`sessions/main/other#L1`",
+            id="other-session",
+        ),
+        pytest.param(
+            "`https://events.example.org/sessions/keynote`,`sessions/other/target#L1`",
+            id="other-agent",
+        ),
+        pytest.param(
+            "``https://example.org/book`ing``;``sessions/main/other``", id="double-backtick"
+        ),
+        pytest.param(
+            "`//example.org/talk`,`sessions/main/target#L1`,`sessions/main/other#L2`",
+            id="three-spans",
+        ),
+    ],
+)
+def test_inline_url_cannot_hide_a_separate_session_citation(tmp_path: Path, links: str) -> None:
+    shared = f"- [main/sessions/main/target#L1] {QUOTE} My correction. See {links}\r\n"
+    _check_selected_quotes(tmp_path, shared, f"- Candidate: {QUOTE}\n", QUOTE)
+
+
+@pytest.mark.parametrize(
+    "links",
+    [
+        pytest.param(
+            "`https://example.org/sessions/keynote`,`sessions/main/target#L1`", id="selected"
+        ),
+        pytest.param("`https://example.org/sessions/main/other#L2`", id="url-only"),
+        pytest.param(
+            "https://example.org/conference(2026)/`sessions/main/other#L1`", id="raw-path"
+        ),
+        pytest.param("``https://example.org/`/sessions/main/other#L1``", id="literal-backtick"),
+        pytest.param(
+            "`https://example.org` then https://example.org/`sessions/main/other#L1`",
+            id="separate-raw-url",
+        ),
+    ],
+)
+def test_inline_url_does_not_protect_a_selected_quote(tmp_path: Path, links: str) -> None:
+    _check_selected_quotes(tmp_path, "Keep.\r\n", f"- {QUOTE} See {links}\n", QUOTE)
+
+
+def test_backtick_in_url_path_cannot_authorize_deletion() -> None:
+    retained = "## https://example.org/conference(2026)`/sessions/main/target#L1\nKeep this.\n"
+    assert _scrub(retained) == retained
+
+
 def test_url_alone_cannot_select_a_session_heading() -> None:
     retained = "## See https://example.org/sessions/main/target\nKeep this.\n"
     assert _scrub(retained) == retained

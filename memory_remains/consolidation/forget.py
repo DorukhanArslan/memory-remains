@@ -426,7 +426,24 @@ def _citation_ids(line: str, agent_id: str) -> Iterator[str | None]:
 
 def _cites_unselected_session(line: str, agent_id: str, session_ids: set[str]) -> bool:
     """A shared quotation or a link to a target cannot establish exclusive ownership."""
-    return any(sid not in session_ids for sid in _citation_ids(line, agent_id))
+    if any(sid not in session_ids for sid in _citation_ids(line, agent_id)):
+        return True
+    if "`" not in line or "//" not in line or "sessions/" not in line:
+        return False
+
+    # URL masking can swallow a separate code span in `https://example.org`,`sessions/a/b`.
+    # Check for another owner across real span boundaries. A raw backtick in a URL
+    # must never expose a path that could authorize deleting a session section.
+    from markdown_it import MarkdownIt
+
+    after_url = False
+    for token in MarkdownIt("commonmark").parseInline(line)[0].children or ():
+        if after_url and token.type == "code_inline" and "sessions/" in token.content:
+            if any(sid not in session_ids for sid in _citation_ids(token.content, agent_id)):
+                return True
+        if _URL_PATH_RE.search(token.content):
+            after_url = token.type == "code_inline"
+    return False
 
 
 @dataclass
