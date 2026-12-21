@@ -57,10 +57,13 @@ for path in sorted(folder.glob("*.tsv")):
         for row in csv.DictReader(stream, delimiter="\t"):
             name = row["endpoint"]
             unit = expected[name]
-            assert name not in seen
-            assert row["lines"] == f'L{unit["line"]}-L{unit["end"]}'
+            if name in seen:
+                raise ValueError(f"Duplicate endpoint {name}")
+            if row["lines"] != f'L{unit["line"]}-L{unit["end"]}':
+                raise ValueError(f"Changed source range for {name}")
             seen.add(name)
-assert seen == set(expected)
+if seen != set(expected):
+    raise ValueError("Incomplete SDK inventory")
 print(len(seen), "unique current endpoints")
 CHECK
 ~~~
