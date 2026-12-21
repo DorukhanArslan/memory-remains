@@ -1267,6 +1267,7 @@ def forget_memory_entries(
     if not session_ids and not hook_sources and not participants:
         raise ValueError("memory forget requires a session, hook source, or participant selector")
     workspace = Path(config.workspace_dir)
+    participants = tuple(participants or ())
     targets = resolve_memory_session_targets(
         agent_id,
         session_ids=session_ids or (),
@@ -1297,11 +1298,13 @@ def forget_memory_entries(
                 return report
         raise RuntimeError("memory forget could not settle: the origin lineage kept changing")
 
-    if dry_run:
-        return run()
-    # Hold the same workspace lock as recall writers through tombstoning and publication.
-    with memory_workspace_lock(workspace):
-        return run()
+    # Planning, retries, tombstoning and deletion must use the same ledger.
+    with origins._dispatch([agent_id]):
+        if dry_run:
+            return run()
+        # Hold the same workspace lock as recall writers through publication.
+        with memory_workspace_lock(workspace):
+            return run()
 
 
 def _forget_workspace_memory(
