@@ -238,3 +238,75 @@ def test_empty_generated_archive_projection_loses_its_published_source(tmp_path)
     with closing(store.connect()) as db:
         assert not db.execute(f"SELECT * FROM {INDEX_SOURCES_TABLE}").fetchall()
         assert not db.execute(f"SELECT * FROM {INDEX_ARCHIVE_OWNERS_TABLE}").fetchall()
+
+
+@pytest.mark.parametrize("classification", [
+    {"generated_by_dreaming_narrative": True},
+    {"generated_by_cron_run": True},
+    {"session_kind": "heartbeat"},
+    {"session_kind": "cron"},
+])
+@pytest.mark.parametrize("identity", [
+    "owner", "foreign", "key", "directory", "store", "redirect", "split-alias", "shared-alias",
+])
+def test_only_the_corpus_owner_can_exclude_a_whole_session(tmp_path, monkeypatch, classification, identity):
+    path, entry, options = _fixture(tmp_path)
+    store = options["store"]
+    source = path.read_bytes()
+    foreign = tmp_path / "agents/other/sessions" / path.name
+    if identity == "redirect":
+        foreign.parent.mkdir(parents=True)
+        path.rename(foreign)
+        path.symlink_to(foreign)
+    if identity == "shared-alias":
+        options["origins"] = MemoryEntryOriginLedger(lambda _: tmp_path / "shared.sqlite")
+    declarations = {
+        "foreign": {"agent_id": "other"},
+        "key": {"session_key": "agent:other:chat"},
+        "directory": {"session_file": str(foreign)},
+        "store": {"store_path": str(foreign.parent / "sessions.json")},
+        "split-alias": {"agent_id": "MAIN"},
+        "shared-alias": {"agent_id": "MAIN", "session_key": "agent:MAIN:chat"},
+    }
+    entry = replace(entry, **classification, **declarations.get(identity, {}))
+    options["corpus_entries"] = lambda _: [entry]
+    _index(store, "sessions/main/" + path.name, owner="archive")
+    _index(store, "sessions/main/archive.jsonl", key="live")
+    _index(store, f"sessions/archive.jsonl.reset.{STAMP}", key="sibling", owner="archive")
+    _index(store, "sessions/main/target.jsonl", key="target")
+    _index(store, "sessions/main/keep.jsonl", key="keep")
+
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("Explicitly classified, unselected transcripts must not be read")
+
+    monkeypatch.setattr(forget, "_build_corpus_entry", unexpected_read)
+    preview = forget.forget_memory_entries(**options, dry_run=True)
+    assert _hits(store) == ["archive", "keep", "live", "sibling", "target"]
+    report = forget.forget_memory_entries(**options)
+    assert report.to_json() == {**preview.to_json(), "dryRun": False}
+    assert report.session_ids == ["target"] and report.curated_writes == []
+    authorized = identity in ("owner", "shared-alias")
+    reopened = SQLiteMemoryStore(options["config"], None)
+    assert _hits(reopened) == (["keep"] if authorized else ["archive", "keep", "live", "sibling"])
+    expected = 4 if authorized else 1
+    assert report.artifacts["indexChunks"] == report.artifacts["indexSources"] == expected
+    assert report.artifacts["ftsRows"] == expected
+    assert path.read_bytes() == source
+    markers = options["origins"].list_session_tombstones("main")
+    assert [marker.session_id for marker in markers] == ["target"]
+    assert not any(forget.forget_memory_entries(**options).artifacts.values())
+
+
+@pytest.mark.parametrize("suffix", ["", ".zst"])
+@pytest.mark.parametrize("generated", [False, True])
+def test_selected_foreign_transcript_does_not_supply_an_observation(tmp_path, suffix, generated):
+    name = f"target.jsonl.reset.{STAMP}{suffix}"
+    path, entry, options = _fixture(tmp_path, name=name, payload=FIRST, session="target")
+    entry = replace(entry, agent_id="other", generated_by_dreaming_narrative=generated)
+    options["corpus_entries"] = lambda _: [entry]
+    _index(options["store"], "sessions/main/target.jsonl", key="target")
+    original = path.read_bytes()
+    report = forget.forget_memory_entries(**options)
+    assert report.curated_writes == []
+    assert report.session_ids == ["target"] and report.artifacts["indexChunks"] == 1
+    assert path.read_bytes() == original

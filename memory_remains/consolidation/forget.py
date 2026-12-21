@@ -1543,6 +1543,10 @@ def _forget_workspace_memory(
             generated_by_cron_run=entry.generated_by_cron_run,
             session_kind=entry.session_kind,
         )
+        # A host may return exports from several agents. A matching session
+        # ID alone cannot authorize a session-wide exclusion or a write observation.
+        if (selected or not indexable) and not _matches_corpus_owner(entry, agent_id, ledger):
+            continue
         if not indexable:
             excluded_session_ids.add(entry.session_id)
             if not selected:
@@ -1564,7 +1568,6 @@ def _forget_workspace_memory(
             entry.artifact_kind != "archive-artifact"
             or entry.transcript_source != "file"
             or not parse_usage_counted_session_id_from_file_name(name)
-            or not _matches_corpus_owner(entry, agent_id, ledger)
         ):
             continue
         _build_corpus_entry(
