@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from memory_remains.bootstrap._js import (
@@ -115,9 +115,10 @@ def _redact_inline_data_uris(value: str) -> str:
 def _js_key_order(keys: Sequence[str]) -> list[str]:
     """Own property order of a JS object: array-index keys ascending, then insertion order."""
 
-    index_keys = [key for key in keys if _ARRAY_INDEX.match(key) and int(key) < 2**32 - 1]
+    index_keys = [key for key in keys if _ARRAY_INDEX.fullmatch(key) and int(key) < 2**32 - 1]
     index_keys.sort(key=int)
-    others = [key for key in keys if key not in set(index_keys)]
+    indices = set(index_keys)
+    others = [key for key in keys if key not in indices]
     return index_keys + others
 
 
@@ -137,9 +138,11 @@ def _stringify(value: Any, replacer: Callable[[Any, str, Any], Any] | None) -> s
             if isinstance(node, float) and not math.isfinite(node):
                 return "null"
             return _js_number_to_string(node)
-        if isinstance(node, list):
+        if isinstance(node, (list, tuple)):
             parts = [walk(node, str(i), item) or "null" for i, item in enumerate(node)]
             return "[" + ",".join(parts) + "]"
+        if not isinstance(node, Mapping):
+            raise TypeError(f"Unsupported JSON value: {type(node).__name__}")
         parts = []
         for name in _js_key_order(list(node)):
             text = walk(node, name, node[name])
