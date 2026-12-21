@@ -1222,6 +1222,8 @@ def estimate_responses_input(
 ) -> int | float:
     """``estimateResponsesInput``: tokens of a Responses ``input`` array."""
 
+    if compaction_output_tokens is not None and not _is_safe_index(compaction_output_tokens):
+        raise ValueError("Compaction output usage must be a non-negative safe integer")
     tokens: int | float = 0
     for entry in items:
         if not isinstance(entry, dict):

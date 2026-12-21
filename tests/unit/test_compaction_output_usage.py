@@ -146,3 +146,10 @@ def test_reported_usage_counts_toward_the_storage_limit(monkeypatch):
     assert cr.read_openai_responses_compaction_window(replay, MODEL)
     replay["compactedWindow"]["outputTokens"] = 0
     assert cr.read_openai_responses_compaction_window(replay, MODEL) is None
+
+
+@pytest.mark.parametrize("value", [v for v in INVALID if v is not None])
+def test_direct_estimate_rejects_invalid_output_usage(value):
+    item = {"type": "compaction", "encrypted_content": "opaque"}
+    with pytest.raises(ValueError, match="non-negative safe integer"):
+        cr.estimate_responses_input([item], cr.default_replay_pressure_estimator(), compaction_output_tokens=value)
