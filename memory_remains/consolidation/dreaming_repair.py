@@ -17,9 +17,38 @@ from memory_remains.consolidation.store_normalization import (
 )
 
 
+def _repair_view(payload: dict, now_ms: int) -> dict:
+    """Keep both physical rows when a generated key overlaps an explicit one."""
+    rows = payload["entries"]
+    if "" not in rows:
+        return normalize_short_term_recall_store(payload, now_ms)
+    named = {key: row for key, row in rows.items() if key}
+    store = normalize_short_term_recall_store({**payload, "entries": named}, now_ms)
+    fallback = normalize_short_term_recall_store({"entries": {"": rows[""]}}, now_ms)
+    for key, entry in fallback["entries"].items():
+        slot = "" if key in store["entries"] else key
+        store["entries"][slot] = entry
+    return store
+
+
+def _preserve_collision_rows(payload: dict, original: dict, store: dict) -> dict:
+    """Preserve physical identities and extension fields in the ambiguous document."""
+    retained = store["entries"]
+    for slot, entry in retained.items():
+        # Only the repaired dates and concept tags belong to this pass.
+        updates = {
+            field: entry[field] for field in ("recallDays", "conceptTags")
+            if entry[field] != original[slot][field]
+        }
+        retained[slot] = {**payload["entries"][slot], **updates}
+    return {**payload, **store}
+
+
 def _dangling_keys(workspace: Path, store: dict) -> set[str]:
     entries = store["entries"]
-    live = filter_live_short_term_recall_entries(workspace, list(entries.values()))
+    # Two different source files may have the same canonical key.
+    candidates = [entry if slot else {**entry, "key": slot} for slot, entry in entries.items()]
+    live = filter_live_short_term_recall_entries(workspace, candidates)
     return entries.keys() - {entry["key"] for entry in live}
 
 
@@ -39,7 +68,7 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
             ShortTermAuditIssue("error", "recall-store-unreadable",
                                 "Short-term recall store could not be read.", False),),
             store_path=str(path), lock_path=str(lock))
-    store = normalize_short_term_recall_store(raw, now_ms)
+    store = _repair_view(raw, now_ms)
     entries = list(store["entries"].values())
     exists = bool(raw["entries"])
     invalid = len(raw["entries"]) - len(entries)
@@ -47,7 +76,7 @@ def audit_workspace_recall(workspace: Path, now_ms: int):
     if archived:
         for key in archived:
             del raw["entries"][key]
-        store = normalize_short_term_recall_store(raw, now_ms)
+        store = _repair_view(raw, now_ms)
     dangling = len(archived) + len(_dangling_keys(workspace, store))
     if invalid:
         noun = "entry" if invalid == 1 else "entries"
@@ -174,7 +203,7 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
         rewrote = bool(archived)
         if path.exists():
             payload = _read_for_cleanup(path)
-            store = normalize_short_term_recall_store(payload, now_ms)
+            store = _repair_view(payload, now_ms)
             original = deepcopy(store["entries"])
             invalid = max(0, len(payload.get("entries", {})) - len(original))
             for entry in store["entries"].values():
@@ -187,10 +216,20 @@ def repair_workspace_recall(workspace: Path, now_ms: int):
             dangling = _dangling_keys(workspace, store)
             for key in dangling:
                 del store["entries"][key]
-            overflow = _enforce_short_term_recall_store_retention(store)
+            rows = store["entries"]
+            if len(rows) > SHORT_TERM_RECALL_MAX_ENTRIES and "" in rows and rows[""]["key"] in rows:
+                # The duplicate has no independent ranking slot. At capacity it
+                # must not evict a named entry or displace its own explicit owner.
+                del rows[""]
+                overflow = 1
+            overflow += _enforce_short_term_recall_store_retention(store)
             if invalid or dangling or overflow or store["entries"] != original:
                 store["updatedAt"] = timestamp
-                _write_repaired_recall(workspace, store, dangling)
+                retained = store["entries"]
+                phase_keys = dangling - {entry["key"] for entry in retained.values()}
+                if "" in original:
+                    store = _preserve_collision_rows(payload, original, store)
+                _write_repaired_recall(workspace, store, phase_keys)
                 rewrote = True
     return ShortTermRepairResult(
         rewrote or removed_lock, invalid, rewrote, removed_lock, archived + len(dangling), overflow
