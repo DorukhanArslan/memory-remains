@@ -20,6 +20,8 @@ from memory_remains.consolidation import (
     record_short_term_recalls,
     run_dreaming_sweep,
 )
+from memory_remains.consolidation.artifacts import CONSOLIDATION_BACKUP_LIMIT, store_memory_preimage
+from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
 from memory_remains.consolidation.policy import DeepDreamingPolicy
 from memory_remains.consolidation.llm_consolidation import (
     ConsolidationRequest,
@@ -29,6 +31,7 @@ from memory_remains.consolidation.markers import (
     MEMORY_REMAINS_PROMOTION_MARKER_PREFIX,
     OPENCLAW_PROMOTION_MARKER_PREFIX,
     extract_promotion_markers,
+    format_promotion_marker,
 )
 from memory_remains.embeddings.base import FakeEmbeddingProvider
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
@@ -331,3 +334,72 @@ def test_invalid_optional_history_does_not_block_memory_promotion(tmp_path, capl
     assert result.files_changed == ("MEMORY.md",)
     assert diary.read_bytes() == raw
     assert "DREAMS.md summary failed" in caplog.text
+
+
+def _expiring_origins(root):
+    ledger = MemoryEntryOriginLedger(lambda agent: root / f"{agent}.sqlite")
+    expired = ["in-diary", "unreferenced"]
+    for agent in ("main", "other"):
+        ledger.record(agent, [MemoryEntryOrigin(k, agent, "source", None, "owner", NOW_MS) for k in expired])
+    store_memory_preimage(root, "\n".join(map(format_promotion_marker, expired)), NOW_MS - 100)
+    for i in range(1, CONSOLIDATION_BACKUP_LIMIT):
+        store_memory_preimage(root, f"Earlier snapshot {i}", NOW_MS - 100 + i)
+    return ledger
+
+
+@pytest.mark.parametrize("name", ["DREAMS.md", "dreams.md"])
+@pytest.mark.parametrize("suffix", [b"\xff", b""])
+def test_rotating_preimage_only_prunes_after_reading_every_diary(tmp_path, name, suffix):
+    ledger = _expiring_origins(tmp_path)
+    diary = tmp_path / name
+    raw = format_promotion_marker("in-diary").encode() + b"\r\n" + suffix
+    diary.write_bytes(raw)
+    retained = store_memory_preimage(
+        tmp_path, MEMORY, NOW_MS, agent_ids=["main", "other"], ledger=ledger,
+    )
+    snapshots = read_memory_preimages(tmp_path)
+    assert len(snapshots) == CONSOLIDATION_BACKUP_LIMIT
+    assert snapshots[-1]["content"] == MEMORY
+    assert not retained
+    assert diary.read_bytes() == raw
+    for agent in ("main", "other"):
+        expected = {"in-diary", "unreferenced"} if suffix else {"in-diary"}
+        assert {row.entry_key for row in ledger.list(agent)} == expected
+
+
+@pytest.mark.parametrize("name", ["DREAMS.md", "dreams.md"])
+def test_rotation_during_consolidation_keeps_origins_when_diary_is_malformed(tmp_path, name):
+    config, store = _workspace(tmp_path)
+    root = config.workspace_dir
+    ledger = _expiring_origins(root)
+    diary = root / name
+    raw = b"unreadable \xe2\x82"
+    diary.write_bytes(raw)
+    result = _deep(config, store, consolidation=_consolidation(_added), origins=ledger, agent_id="main")
+    assert result.promotion is not None and result.promotion.consolidation is not None
+    assert result.files_changed == ("MEMORY.md",)
+    assert (root / "MEMORY.md").read_text() == result.promotion.consolidation.content
+    assert diary.read_bytes() == raw
+    assert {r.entry_key for r in ledger.list("main")} >= {"in-diary", "unreferenced"}
+    snapshots = read_memory_preimages(root)
+    assert len(snapshots) == CONSOLIDATION_BACKUP_LIMIT
+    assert snapshots[0]["content"] == "Earlier snapshot 1"
+    assert snapshots[-1]["content"] == MEMORY
+
+
+def test_rotating_preimage_retains_origins_if_second_diary_cannot_be_read(tmp_path, monkeypatch):
+    ledger = _expiring_origins(tmp_path)
+    (tmp_path / "DREAMS.md").write_text("No markers here.")
+    blocked = tmp_path / "dreams.md"
+    blocked.write_text(format_promotion_marker("in-diary"))
+    original = Path.read_bytes
+
+    def read_bytes(path):
+        if path == blocked:
+            raise PermissionError(path)
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    store_memory_preimage(tmp_path, MEMORY, NOW_MS, agent_ids=["main"], ledger=ledger)
+    assert {row.entry_key for row in ledger.list("main")} == {"in-diary", "unreferenced"}
+    assert read_memory_preimages(tmp_path)[-1]["content"] == MEMORY
