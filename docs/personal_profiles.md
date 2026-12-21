@@ -34,6 +34,8 @@ A stale snapshot cannot establish current authority. Use a live catalog or a hos
 
 ## Read and fallback rules
 
+When the selected profile reaches the final prompt, the project context explains its scope once, before the file bodies. The selected person's preferences take precedence over conflicting shared preferences. Higher-priority instructions still apply. A filename alone cannot activate this guidance. If the profile is omitted, the guidance is omitted too.
+
 The SDK accepts an ASCII letter or digit followed by up to 127 ASCII letters, digits, underscores or hyphens. It reads only `users/<canonical-id>/USER.md` inside the given canonical workspace. The default context, noninteractive turns, group and channel conversations, jobs, subagents, lightweight contexts and suppressed injections perform no personal lookup. The host must opt in separately on each eligible main or direct turn.
 
 The guarded reader keeps the directories and file open, refuses aliases and hard links, bounds the read at 2 MiB and verifies identity again. It omits an unavailable or changed overlay. This includes hosts without descriptor-relative filesystem support. The personal file must fit entirely within the remaining budget and the 4,000 UTF-16 unit USER limit. The shared file retains its existing budget and filtering rules.

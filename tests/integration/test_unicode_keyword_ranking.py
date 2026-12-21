@@ -18,9 +18,9 @@ NOW = 1_794_182_400_000
 SESSION = SessionState.new(session_key="agent:main:dm:fixture", session_id="fixture")
 UNBOOSTED = 0.4029856716411941
 BOOSTED = 0.46091698113153645
-NEUTRAL = {"aa.md": "iris", "ıris.md": "iris"}
-PRIORITY = {**NEUTRAL, "iris.md": "iris", "iris-project.md": "iris", "İris-copy.md": "iris"}
-FALLBACK = {"aa.md": "ibis beacon", "bb.md": "ıris beacon", "cc.md": "island", "dd.md": "beacon"}
+NEUTRAL = {"aa.md": "iris", "\u0131ris.md": "iris"}
+PRIORITY = {**NEUTRAL, "iris.md": "iris", "iris-project.md": "iris", "\u0130ris-copy.md": "iris"}
+FALLBACK = {"aa.md": "ibis beacon", "bb.md": "\u0131ris beacon", "cc.md": "island", "dd.md": "beacon"}
 RECENT_LETTERS = {
     "\u1c89.md": "first",
     "note\u1c89x.md": "second",
@@ -38,13 +38,13 @@ RECENT_LETTERS = {
 @pytest.mark.parametrize(
     ("notes", "query", "limit", "threshold", "expected"),
     [
-        (NEUTRAL, "iris", 10, 0, [("aa.md", UNBOOSTED), ("ıris.md", UNBOOSTED)]),
+        (NEUTRAL, "iris", 10, 0, [("aa.md", UNBOOSTED), ("\u0131ris.md", UNBOOSTED)]),
         (NEUTRAL, "IRIS", 1, 0, [("aa.md", UNBOOSTED)]),
         # With no result above the threshold the keyword fallback keeps both.
-        (NEUTRAL, "iris", 10, 0.45, [("aa.md", UNBOOSTED), ("ıris.md", UNBOOSTED)]),
+        (NEUTRAL, "iris", 10, 0.45, [("aa.md", UNBOOSTED), ("\u0131ris.md", UNBOOSTED)]),
         (PRIORITY, "iris", 2, 0, [("iris.md", 1), ("iris-project.md", BOOSTED)]),
         (PRIORITY, "iris", 10, 0.45, [("iris.md", 1), ("iris-project.md", BOOSTED)]),
-        (PRIORITY, "ıris", 10, 0, [("ıris.md", 1)]),
+        (PRIORITY, "\u0131ris", 10, 0, [("\u0131ris.md", 1)]),
         # The initial AND probe misses. The OR fallback finds beacon in three
         # notes, and none earns a second word match for the dotless spelling.
         (
@@ -116,7 +116,7 @@ def test_ranked_tool_reply_survives_reopen(
     for row, (name, _) in zip(replies[0], expected, strict=True):
         assert row["citation"] == f"memory/{name}#L1"
         assert row["snippet"] == f"{notes[name]}\n\nSource: memory/{name}#L1"
-        if notes in (NEUTRAL, PRIORITY) and query != "ıris":
+        if notes in (NEUTRAL, PRIORITY) and query != "\u0131ris":
             assert row["textScore"] == 9.99999000001e-7
         if notes is RECENT_LETTERS:
             assert row["textScore"] == 0

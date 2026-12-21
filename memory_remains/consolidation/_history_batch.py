@@ -29,7 +29,7 @@ from memory_remains.consolidation.origins import (
     MemoryEntryOriginLedger,
     read_owned_session_tombstones,
 )
-from memory_remains.consolidation.recall import _merge_short_term_recalls
+from memory_remains.consolidation.recall import _merge_short_term_recalls, normalize_memory_path
 from memory_remains.consolidation.session_backfill import (
     SESSION_BACKFILL_QUERY_PREFIX,
     SessionBackfillCandidate,
@@ -277,7 +277,10 @@ def _check_citations(entries: dict, insertions: dict) -> None:
     }
     for row in entries.values():
         path = row.get("path")
-        if isinstance(path, str) and path in limits:
+        if not isinstance(path, str):
+            continue
+        path = Path(normalize_memory_path(path)).as_posix()
+        if path in limits:
             start, end = row.get("startLine"), row.get("endLine")
             _require(
                 type(start) is type(end) is int and 1 <= start <= end <= limits[path],

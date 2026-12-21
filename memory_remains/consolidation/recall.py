@@ -24,30 +24,29 @@ from pathlib import Path, PurePosixPath
 from string import punctuation
 from typing import Any
 
-from memory_remains.bootstrap._js import js_i_pattern, js_trim
+from memory_remains.bootstrap._js import js_i_pattern, js_trim, truncate_utf16_safe
 from memory_remains.config import MemoryConfig
+from memory_remains.consolidation._phase_signals import record_phase_signals
 from memory_remains.consolidation._util import (
     clamp_score,
     hash_query,
     iso_ms,
     normalize_snippet,
     to_int,
-    write_json_atomic,
 )
 from memory_remains.consolidation.concepts import derive_concept_tags
 from memory_remains.consolidation.host_events import build_recall_recorded_event, build_recall_skipped_event
 from memory_remains.consolidation.markers import contains_promotion_marker
 from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
 from memory_remains.consolidation.store import (
-    normalize_phase_signal_entry,
     phase_signal_store_path,
-    read_phase_signal_store,
     read_recall_store,
     memory_workspace_lock,
     recall_store_path,
     truncate_short_term_snippet,
     write_recall_store,
 )
+from memory_remains.current_time import resolve_date_timestamp_ms
 
 DREAMING_SIGNAL_PHASES = frozenset({"light", "rem"})
 
@@ -173,8 +172,8 @@ def normalize_iso_day(iso_like: object) -> str | None:
     """``normalizeIsoDay``: the leading ``YYYY-MM-DD`` of a timestamp, else ``None``."""
     if not isinstance(iso_like, str):
         return None
-    match = re.match(r"(\d{4}-\d{2}-\d{2})", iso_like.strip())
-    return match.group(1) if match else None
+    match = re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", js_trim(iso_like))
+    return match.group(0) if match else None
 
 
 def normalize_project_key_list(value: object) -> str | None:
@@ -252,6 +251,9 @@ def record_short_term_recalls(
     Contaminated dreaming snippets are skipped. A path outside the workspace is skipped (a
     memory-remains hardening). Returns the number of entries written.
 
+    A numeric clock outside the JavaScript Date range falls back to the current time once
+    per recording. A nonnumeric clock cannot authorize an update.
+
     Host events (``on_event``, :mod:`memory_remains.consolidation.host_events`): after the recall store is
     written, a ``memory.recall.recorded`` event lists the admitted hits (never for the ``grounded``
     signal), and a ``memory.recall.skipped`` event the memory hits outside the short-term paths
@@ -275,7 +277,18 @@ def record_short_term_recalls(
     query = js_trim(query)
     if not query:
         return 0
-    memory_results = [r for r in results if r.get("source", "memory") == "memory"]
+    # Capture the same hit for the tombstone check, lineage and publication.
+    # The host lookup and workspace guard can both let the caller resume.
+    memory_results = []
+    for result in results:
+        if result.get("source", "memory") != "memory":
+            continue
+        hit = dict(result)
+        for field in ("sessionOrigin", "provenance"):
+            nested = hit.get(field)
+            if isinstance(nested, Mapping):
+                hit[field] = dict(nested)
+        memory_results.append(hit)
     relevant = [r for r in memory_results if is_short_term_memory_path(str(r.get("path") or ""))]
     skipped_hits = (
         [r for r in memory_results if not is_short_term_memory_path(str(r.get("path") or ""))]
@@ -283,6 +296,10 @@ def record_short_term_recalls(
     )
     if not relevant and not skipped_hits:
         return 0
+    # Resolve one clock for the store, local day, session lineage and both host events.
+    if isinstance(now_ms, bool) or not isinstance(now_ms, (int, float)):
+        raise TypeError("now_ms must be a numeric timestamp")
+    now_ms = resolve_date_timestamp_ms(now_ms)
     source_sessions: dict[str, set[str]] = {}
     if origins is not None:
         for result in chain(relevant, skipped_hits):
@@ -625,26 +642,7 @@ def record_short_term_phase_signals(
         raise ValueError(f"unsupported dreaming phase: {phase}")
     path = phase_signal_store_path(config.workspace_dir)
     with memory_workspace_lock(config.workspace_dir):
-        store = read_phase_signal_store(path, now_ms, for_update=True)
-        now_iso = iso_ms(now_ms)
-        changed = 0
-        for key in keys:
-            if not key:
-                continue
-            entry = normalize_phase_signal_entry(key, store["entries"].get(key))
-            if phase == "light":
-                entry["lightHits"] += 1
-                entry["lastLightAt"] = now_iso
-            else:
-                entry["remHits"] += 1
-                entry["lastRemAt"] = now_iso
-            entry["updatedAt"] = now_iso
-            store["entries"][key] = entry
-            changed += 1
-        if changed:
-            store["updatedAt"] = now_iso
-            write_json_atomic(path, store)
-        return changed
+        return record_phase_signals(path, keys, phase, now_ms, iso_ms(now_ms))
 
 
 def undecorate_search_results(results: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -751,9 +749,8 @@ def _consume_dreaming_lead_prefix(snippet: str) -> str:
 
 def _has_dreaming_narrative_lead(snippet: str) -> bool:
     without_prefix = _consume_dreaming_lead_prefix(snippet)
-    if re.match(js_i_pattern(r"^(?:Candidate|Reflections?):"), without_prefix):
-        return True
-    head = without_prefix[:200]
+    # Only the first 200 code points can contribute to the host's 200 UTF-16 units.
+    head = truncate_utf16_safe(without_prefix[:200], 200)
     return (
         re.search(js_i_pattern(r"\b(?:Candidate|Reflections?):"), head) is not None
         or re.search(js_i_pattern(r"#{1,6}\s+Reflections?\b"), head) is not None

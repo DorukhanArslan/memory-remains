@@ -642,3 +642,31 @@ def test_unmapped_whitespace_owner_cannot_publish_an_unaddressable_citation(tmp_
         result = _ingest(tmp_path, [entry], selected, agent=" main ")
         assert not result.batches and not result.changed
         assert not _body(tmp_path) and not _records(tmp_path)
+
+
+def test_corpus_link_refusal_keeps_checkpoint_and_allows_one_retry(tmp_path, mode):
+    source = _source(tmp_path, mode)
+    target = tmp_path / ingestion.SESSION_CORPUS_RELATIVE_DIR / "2026-12-12.txt"
+    target.parent.mkdir(parents=True)
+    sibling = tmp_path / "existing.txt"
+    sibling.write_bytes(b"Existing note.\n")
+    target.hardlink_to(sibling)
+    events = []
+    state = tmp_path / ingestion.SESSION_INGESTION_STATE_RELATIVE_PATH
+
+    with pytest.raises(OSError):
+        _ingest(tmp_path, [source], None, events=events)
+    assert sibling.read_bytes() == b"Existing note.\n"
+    assert not events
+    assert not state.exists()
+    assert not recall_store_path(tmp_path).exists()
+
+    target.unlink()
+    result = _ingest(tmp_path, [source], None, events=events)
+    assert len(result.batches) == 1
+    assert result.batches[0].results[0]["startLine"] == 1
+    checkpoint = state.read_bytes()
+    assert not _ingest(tmp_path, [source], None, events=events).batches
+    assert state.read_bytes() == checkpoint
+    assert target.read_text().count(PRIVATE) == 1
+    assert sibling.read_bytes() == b"Existing note.\n"
