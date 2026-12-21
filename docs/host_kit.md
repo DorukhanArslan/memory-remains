@@ -42,6 +42,14 @@ If your application already stores history, replace `call_my_llm` in the [HostKi
 
 See the [LangGraph guide](integrations/langgraph.md) or the [streaming example](../examples/live_streaming.py) for other model loops.
 
+## Report unavailable transcript usage
+
+If your adapter cannot read the history used for token estimation, pass `transcript_usage_available=False` to `kit.prepare_flush()` or `kit.after_turn()`. The same keyword works in `resolve_memory_flush_runtime_accounting()`. A new prompt alone cannot reach the threshold when earlier usage is unknown. A fresh positive token total or an independently verified transcript byte count can still trigger a checkpoint. Only supply a byte count for the current session and compaction cycle.
+
+The default is `True`. Pass `transcript_events=()` for a readable empty history. In that case the new prompt contributes to the estimate. Omitting events or passing `None` uses the visible `transcript` for estimation as before. The flag affects estimation only. A request still uses the visible messages you supply. If you cannot verify their ownership, visibility or trust, defer maintenance until you can obtain the current session and its visible messages together.
+
+Use positive whole numbers for model token limits and nonnegative whole numbers for token thresholds and byte counts. Validate these values in your adapter. Direct numeric helpers do not support strings, nulls or non-finite numbers. Set `timezone` to your host timezone and `flush_timezone` to the user's preference if available. The kit rechecks the target date when preparing the file.
+
 ## Recall missing context
 
 Use what the current turn already supplies. When an answer needs a missing detail about prior work, ask the model to use `memory_search` with the `corpus` field omitted. This searches the host's configured sources. The tool description mentions indexed session transcripts when ordinary searches include them. A host can index transcripts separately while limiting ordinary queries to memory files. Tool descriptions never grant access to additional sessions or files.
@@ -74,15 +82,39 @@ Call `store.close()` before opening another owner. It waits for admitted writes,
 
 To confirm a specific edit, capture `versions = store.memory_watcher.capture_versions([path])` just after the edit. Before closing, call `store.wait_for_memory_watches(versions, timeout=10)` and check for a returned `status` of `"completed"`. The wait observes an existing publication. A timeout or a refused or failed job leaves the edit unconfirmed. [Shutdown tests](../tests/unit/test_managed_watch_close.py)
 
+If SQLite rejects a full-text query expression, the SDK can retry with normalized literal terms on the same read snapshot. The retry keeps the source filter and result limit. Literal body matches contribute zero BM25 confidence. Filename hits remain eligible even if the body query fails. The SDK logs a diagnostic without the query text. Cancellation, storage errors and corruption are handled separately from expression failures.
+
+In a filename query that combines ASCII words with Unicode substrings, repeated identical ASCII words receive one BM25 weight. If a long substring expression exceeds SQLite's depth limit, combined search can still return body matches. The next search runs normally. A direct call to `search_path_candidates` propagates any depth error left after path recovery.
+
 ## Workspace context
 
 Send the system prompt that the SDK prepares for each turn. It selects files by session type and applies size limits. A direct chat can use `AGENTS.md` for instructions, `SOUL.md` for tone, `IDENTITY.md` for the agent's identity, `USER.md` for preferences and `MEMORY.md` for decisions. Use `memory_search` to find [daily notes](usage.md#choose-where-to-write) and other details on demand.
+
+## Trust after explicit recall
+
+`HostSessionRunner` carries file trust into later writes on the same turn. If `memory_get` reads a quarantined file, or `memory_search` returns a tracked file hit with untrusted provenance, subsequent tracked writes inherit that status. A later miss cannot clear it. The next user turn starts with its own trust state. Both tools keep their usual result format.
+
+A session hit, a wiki supplement or a result filtered out by the search limit cannot establish file provenance. Search checks both the indexed provenance of each surfaced file and the current ledger. Either can mark the turn untrusted. A direct read checks the admitted file against the host's ledger. Changing a quarantined file outside the tracked writer does not remove its quarantine.
+
+A file with no record remains readable. If an existing record cannot be decoded or validated, the tool withholds the result and returns a fixed diagnostic. It leaves the damaged record unchanged. Repair the ledger and retry. The next explicit read checks the repaired record even if the index has not been refreshed. Ordinary ledger reads keep their existing behavior unless the caller requests `require_valid=True`.
+
+Combined reads and searches include the ledger lookup in their existing time budget. A late lookup cannot mark the next write. A completed primary read can still carry its classification when only a supplement times out.
+
+For direct `HostKit` calls, bind the same `TurnTrust.write_observer(...)` to reads and writes through `kit.dispatcher(session, write_provenance=observer)`. Create a fresh trust owner for each new user turn. This protection works with either Dreaming option and when both are off.
 
 ## Project memory
 
 Pass trusted project IDs in `active_project_keys` when you open the kit. A tagged entry in `MEMORY.md` or `USER.md` reaches the prompt only when all its keys are active. Untagged entries remain visible.
 
 On an owner's direct turn, the kit also reads trusted, indexed project facts from `MEMORY.md` and includes source lines in the request. If the index is unavailable or the read takes more than one second, the kit omits this section. For another sender, use `sender_is_owner=False` with the runner or `allow_project_recall=False` with `kit.before_turn()`.
+
+## Checkpoint before overflow recovery
+
+When an admitted request is rejected by the provider for context overflow, `ProviderTurnExecutor` can request one recovery checkpoint before compaction. Supply `execute_flush` on the runner to enable this path. It can run below the normal threshold. A prediction from the local budget check still uses the ordinary token and size thresholds. The callback can see `turn.flush_request.reason == "recovery"`. Token and size triggers keep their existing reasons. The runner rechecks session ownership, the compaction cycle and the recorded flush at recovery and before dispatch. Check the current daily note before retrying a write whose acknowledgement was lost.
+
+If you own the model loop, call `kit.prepare_flush(state, context_window_tokens=model_limit, recovery_context_token_budget=budget, ...)` once per turn after the provider rejects the request and recovery has selected compaction. Both budgets are positive token counts. The smaller limit governs the plan. Omit the recovery budget for ordinary maintenance. Pass the current session, an authority check and the visible transcript and byte count from one readable snapshot. Defer maintenance when the store is unavailable. An empty sequence means a readable empty transcript. Set `timezone` to the host zone for missing or invalid user preferences and supply `flush_timezone` for a user override.
+
+Persist the returned state, including any preparation failure. Complete each request and persist its updated session before summarizing. Cancellation or an uncertain write requires reconciliation before proceeding. After three ordinary failures the stored cycle suppresses further attempts. Inspect `failure.exhausted` to distinguish this case from a successful write. Private, heartbeat, CLI, read-only and disabled runs stay excluded. The SDK's file writer grants no permission for provider-owned tools.
 
 ## Reminders and scheduled jobs
 

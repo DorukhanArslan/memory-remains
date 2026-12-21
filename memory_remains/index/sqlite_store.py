@@ -8,12 +8,14 @@ import json
 import logging
 import math
 import os
+import re
 import sqlite3
 import stat
 import threading
 import time
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import closing, contextmanager, nullcontext
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
@@ -47,7 +49,7 @@ from memory_remains.index.embedding_policy import (
     run_memory_embedding_batch_retry_with_split,
     run_memory_embedding_retry_loop,
 )
-from memory_remains.index.fts import bm25_rank_to_score, build_fallback_fts_query, build_fts_query
+from memory_remains.index.fts import bm25_rank_to_score, build_fallback_fts_query, build_fts_query, keyword_query_terms
 from memory_remains.bootstrap._js import js_json_stringify, js_trim, js_utf8_encode, locale_sort_key
 from memory_remains.index.cjk_chars import truncate_utf16_safe
 from memory_remains.index.hybrid import (
@@ -116,7 +118,10 @@ from memory_remains.index.temporal_decay import (
     apply_temporal_decay_to_hybrid_results,
 )
 from memory_remains.index.vector import cosine_similarity, decode_memory_embedding, sqlite_vec_scorer
+from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
 from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
+from memory_remains.session_corpus import MemoryRemainsSessionCorpus
+from memory_remains.session_visibility import ActiveMemoryRecallSources, is_active_memory_recall_session
 from memory_remains.workspace import MemoryFile, MemoryWorkspace, workspace_index_lock
 
 # OpenClaw caps per-keyword FTS fallback probes so long conversational queries
@@ -213,6 +218,42 @@ def _eligible_index_rows(db: sqlite3.Connection, key: tuple[str, str], model: st
     return eligible
 
 
+def _read_index_file(path: Path) -> tuple[bytes, os.stat_result] | None:
+    """Read a regular file and check that its name still identifies the read."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    for delay in (0.025, 0.05, None):
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                return None
+            descriptor = os.open(path, flags)
+            try:
+                before = os.fstat(descriptor)
+                if not stat.S_ISREG(before.st_mode):
+                    return None
+                with os.fdopen(descriptor, "rb", closefd=False) as stream:
+                    raw = stream.read()
+                # A descriptor can still read successfully after an unlink or
+                # atomic rename. An in-place rewrite can also span the read.
+                after = path.lstat()
+                if (not os.path.samestat(before, after) or before.st_size != len(raw)
+                        or after.st_size != len(raw) or before.st_mtime_ns != after.st_mtime_ns
+                        or before.st_ctime_ns != after.st_ctime_ns):
+                    raise MemoryIndexSourceChangedError(
+                        "Memory source changed during the file read; retry the index refresh."
+                    )
+                return raw, after
+            finally:
+                os.close(descriptor)
+        except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+            return None
+        except OSError as error:
+            if error.errno == errno.ELOOP:
+                return None
+            if delay is None or error.errno not in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK):
+                raise
+            time.sleep(delay)
+
+
 def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
     """Inspect one source without changing newline or invalid-UTF-8 semantics.
 
@@ -253,23 +294,10 @@ def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
             index_entry=deepcopy(index_entry),
             archive_session_id=getattr(file, "archive_session_id", None),
         )
-    try:
-        info = file.abs_path.lstat()
-        if not stat.S_ISREG(info.st_mode):
-            return None
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        descriptor = os.open(file.abs_path, flags)
-        with os.fdopen(descriptor, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return None
-            raw = stream.read()
-    except (FileNotFoundError, NotADirectoryError):
+    read = _read_index_file(file.abs_path)
+    if read is None:
         return None
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            return None
-        raise
+    raw, info = read
     text = raw.decode("utf-8", errors="replace")
     return IndexSourceSnapshot(
         file.rel_path, file.source, _text_hash(text), text, info.st_mtime_ns / 1_000_000, info.st_size,
@@ -331,6 +359,7 @@ class SQLiteMemoryStore:
         # assignable after construction, ``None`` (default) means no fence.
         self.revision_fence = revision_fence
         self.session_catalog: MemorySessionCatalog | None = None
+        self._recall_source_reader: Callable[[], ActiveMemoryRecallSources] | None = None
         # Hosts may share their write observer's trust ledger with indexing.
         # Merely binding it must not create or read the provenance database.
         self.artifact_provenance = artifact_provenance
@@ -542,9 +571,53 @@ class SQLiteMemoryStore:
 
     def bind_session_catalog(self, workspace: MemoryWorkspace) -> None:
         """Share the host's archive identities and the index's origins lookup."""
+        self._bind_recall_sources(workspace)
         if workspace.session_catalog is not None:
             self.session_catalog = workspace.session_catalog
             workspace.origin_tombstones = self.origin_tombstones
+
+    def _bind_recall_sources(self, workspace: MemoryWorkspace) -> None:
+        if workspace.session_catalog is not None:
+            self._recall_source_reader = workspace.session_catalog.active_memory_recall_sources
+        elif workspace.openclaw_state_dir is not None:
+            self._recall_source_reader = MemoryRemainsSessionCorpus(
+                workspace.openclaw_state_dir, agent_id=workspace.agent_id,
+            ).file_recall_sources
+
+    def _search_source_filter(self, db: sqlite3.Connection, sources: set[str] | None) -> _SourceFilter:
+        """Apply the same ownership decision before every body, path and vector limit."""
+        result = _source_filter_clause(sources)
+        if sources and "sessions" not in sources:
+            return result
+        helpers = ActiveMemoryRecallSources(normalize_session_agent_id(self.config.agent_id))
+        if self._recall_source_reader is not None:
+            # Empty transcripts retain source and path rows, but every hit
+            # requires a chunk. Skip the catalog in this case and exclude
+            # sessions explicitly even on a caller's autocommit connection.
+            if not db.execute("SELECT 1 FROM chunks WHERE source='sessions' LIMIT 1").fetchone():
+                result.and_sql += " AND c.source <> 'sessions'"
+                return result
+            helpers = self._recall_source_reader()
+        # A recorded owner can survive the loss of its catalog entry. If
+        # the binding changed, wait for a refresh of that archive. Unregistered
+        # historical archives retain their ordinary filename-derived identity.
+        current = dict(helpers.archive_owners)
+        excluded = set()
+        for path, owner in db.execute(
+            f"SELECT path,session_id FROM {INDEX_ARCHIVE_OWNERS_TABLE} WHERE source='sessions'"
+        ):
+            name = path.replace("\\", "/").rsplit("/", 1)[-1]
+            if is_active_memory_recall_session(owner) or (
+                self._recall_source_reader is not None
+                and (current.get(name) or parse_usage_counted_session_id_from_file_name(name)) != owner
+            ):
+                excluded.add(name)
+        if excluded:
+            helpers = dataclasses.replace(helpers, archives=helpers.archives | excluded)
+        result.recall_sources = helpers
+        db.create_function("memory_recall_prompt", 1, lru_cache(maxsize=256)(helpers.excludes), deterministic=True)
+        result.and_sql += " AND (c.source <> 'sessions' OR memory_recall_prompt(c.path) = 0)"
+        return result
 
     def is_session_forgotten(self, session_id: str) -> bool:
         """Read the current origins marker without changing the host catalog."""
@@ -974,6 +1047,12 @@ class SQLiteMemoryStore:
 
     def _reindex_locked(self, workspace: MemoryWorkspace, *, force: bool,
                         selection: _IndexSourceSelection | None = None, force_sources: bool = False) -> int:
+        # Direct store clients can publish without a host binding. Keep the
+        # reader for later metadata changes without mutating their workspace.
+        if (self._recall_source_reader is None
+                and (selection is None or "sessions" in selection.sources)
+                and (workspace.index_sources is None or "sessions" in workspace.index_sources)):
+            self._bind_recall_sources(workspace)
         fence = self.revision_fence
         expected_fence = fence.read() if fence is not None else None
         same_database = fence is not None and fence.same_database(self.path)
@@ -1168,6 +1247,13 @@ class SQLiteMemoryStore:
                 raise MemoryIndexSourceChangedError(
                     "Memory source changed while refresh was being prepared; retry the index refresh."
                 )
+            if candidate is None:
+                # A save can preserve decoded content while changing the file's
+                # time or byte count. Use the verified file for both the source
+                # row and chunk provenance. Keep session projections intact.
+                for key in changed:
+                    if key[0] == "memory":
+                        snapshots[key] = current[key]
 
         metadata_updates = {key for key in snapshots.keys() - changed if key[0] == "sessions"
                             and previous_source_metadata.get(key) !=
@@ -1699,11 +1785,13 @@ class SQLiteMemoryStore:
         try:
             if db is not None:
                 return self._search_vector_candidates(
-                    db, score_embedding, limit, models, sources, snippet_max_chars, signal, candidate_ids
+                    db, score_embedding, limit, models, self._search_source_filter(db, sources),
+                    snippet_max_chars, signal, candidate_ids,
                 )
             with self._search_connection(signal) as connection:
                 return self._search_vector_candidates(
-                    connection, score_embedding, limit, models, sources, snippet_max_chars, signal, candidate_ids
+                    connection, score_embedding, limit, models, self._search_source_filter(connection, sources),
+                    snippet_max_chars, signal, candidate_ids,
                 )
         except sqlite3.OperationalError:
             # A signal may interrupt SQLite before the next bounded-scan checkpoint.
@@ -1716,12 +1804,11 @@ class SQLiteMemoryStore:
         score_embedding: Callable[[str | bytes], float],
         limit: int,
         models: list[str],
-        sources: set[str] | None,
+        source_filter: _SourceFilter,
         snippet_max_chars: int,
         signal: CancellationSignal | None,
         candidate_ids: Sequence[str] | None = None,
     ) -> list[HybridVectorResult]:
-        source_filter = _source_filter_clause(sources)
         model_filter = (
             "d.model = ?" if len(models) == 1
             else f"d.model IN ({', '.join('?' for _ in models)})"
@@ -1807,7 +1894,6 @@ class SQLiteMemoryStore:
         on_partial_results: Callable[[list[HybridResult] | None], None] | None = None,
         pending_format_upgrade: bool = False,
     ) -> list[HybridResult]:
-        source_filter = _source_filter_clause(sources)
         candidates = min(200, max(1, max_results * HYBRID_CANDIDATE_MULTIPLIER))
         keyword: list[KeywordHit] = []
         vector_ready = self.flags.vector_search and not pending_format_upgrade
@@ -1822,6 +1908,7 @@ class SQLiteMemoryStore:
 
         prepared_keyword: list[KeywordHit] | None = None
         prepared_revision: int | None = None
+        prepared_helpers: ActiveMemoryRecallSources | None = None
         if vector_ready and self.flags.text_search and on_partial_results is not None:
             # Publish actual FTS work before embedding can block. Release the
             # transaction while waiting so an uncooperative provider cannot
@@ -1832,6 +1919,8 @@ class SQLiteMemoryStore:
                     return []
                 self._on_search_snapshot(db)
                 prepared_revision = self.index_revision(db=db)
+                source_filter = self._search_source_filter(db, sources)
+                prepared_helpers = source_filter.recall_sources
                 prepared_keyword = self._search_keyword_with_fallback(
                     db, query, candidates, source_filter, signal,
                 )
@@ -1875,7 +1964,11 @@ class SQLiteMemoryStore:
                     on_partial_results(None)
                 return []
             self._on_search_snapshot(db)
+            # Ownership may change while the query provider runs, independently
+            # of the index generation. Discard stale keyword candidates too.
+            source_filter = self._search_source_filter(db, sources)
             same_generation = (prepared_revision is not None
+                               and prepared_helpers == source_filter.recall_sources
                                and self.index_revision(db=db) == prepared_revision)
             if (prepared_revision is not None and not same_generation
                     and on_partial_results is not None):
@@ -1900,7 +1993,7 @@ class SQLiteMemoryStore:
                 models = list(dict.fromkeys(identity["model"] for identity in provider_identity))
                 vector_candidates = self._search_vector_candidates(
                     db, sqlite_vec_scorer(query_embedding, strict_dimensions=query_dimensions is not None),
-                    candidates, models, sources, SNIPPET_MAX_CHARS, signal,
+                    candidates, models, source_filter, SNIPPET_MAX_CHARS, signal,
                 )
                 vector = vector_candidates
                 if keyword:
@@ -2082,31 +2175,33 @@ class SQLiteMemoryStore:
         source_filter: _SourceFilter,
         signal: CancellationSignal | None,
     ) -> list[KeywordHit]:
-        """``searchKeywordWithFallback``: the full query, then per-keyword probes for a thin pool."""
-        full = self._search_keyword(db, query, limit, source_filter)
-        _checkpoint(signal)
-        # A path hit preserves AND precision too. December expands only the body query.
-        if full or not self.flags.text_search or limit <= 0:
-            return full
-        body = self._query_body_hits(db, query, limit, source_filter, query, match_any=True)
-        return limit_keyword_search_hits(merge_keyword_search_hits([body], query), limit)
-
-    def _search_keyword(
-        self,
-        db: sqlite3.Connection,
-        query: str,
-        limit: int,
-        source_filter: _SourceFilter,
-        *,
-        exact_path_query: str | None = None,
-        ranking_query: str | None = None,
-    ) -> list[KeywordHit]:
+        """Try both precise surfaces before widening a genuinely empty search."""
         if not self.flags.text_search or limit <= 0:
             return []
-        exact_query = exact_path_query if exact_path_query is not None else query
-        body = self._query_body_hits(db, query, limit, source_filter, ranking_query or query)
-        paths = self._query_path_hits(db, query, exact_query, limit, source_filter)
-        return limit_keyword_search_hits(merge_keyword_search_hits([body, paths], exact_query), limit)
+
+        def probe(surface: str, search: Callable[[], list[KeywordHit]]) -> list[KeywordHit] | None:
+            _checkpoint(signal)
+            try:
+                return search()
+            except sqlite3.OperationalError as error:
+                _checkpoint(signal)
+                if not _keyword_expression_error(error):
+                    raise
+                # The exception text may contain a user-supplied query.
+                logging.getLogger(__name__).warning("Memory %s keyword query failed", surface)
+                return None
+
+        def body_search(match_any: bool = False) -> list[KeywordHit]:
+            return self._query_body_hits(db, query, limit, source_filter, query, match_any=match_any, signal=signal)
+
+        body = probe("body", body_search)
+        paths = probe("path", lambda: self._query_path_hits(db, query, query, limit, source_filter, signal=signal))
+        # A failed surface is distinct from a successful empty probe. A filename
+        # hit preserves AND precision too. Only the body query can expand.
+        if body == [] and paths == []:
+            body = probe("body", lambda: body_search(match_any=True))
+        _checkpoint(signal)
+        return limit_keyword_search_hits(merge_keyword_search_hits([body or [], paths or []], query), limit)
 
     def _query_body_hits(
         self,
@@ -2117,43 +2212,46 @@ class SQLiteMemoryStore:
         ranking_query: str,
         *,
         match_any: bool = False,
+        signal: CancellationSignal | None = None,
     ) -> list[KeywordHit]:
-        fts_query = build_fallback_fts_query(query) if match_any else build_fts_query(
-            query)
+        fts_query = build_fallback_fts_query(query) if match_any else build_fts_query(query)
         if not fts_query:
             return []
         matchers = prepare_query_matchers(ranking_query)
-        hits: list[KeywordHit] = []
-        for row in db.execute(
-            """
-            SELECT c.id, c.path, c.start_line, c.end_line, c.source, c.text,
-                   bm25(chunks_fts) AS rank
-            FROM chunks_fts
-            JOIN chunks c ON c.id = chunks_fts.id
-            WHERE chunks_fts MATCH ?"""
-            + source_filter.and_sql
-            + """
-            ORDER BY rank
-            LIMIT ?
-            """,
-            (fts_query, *source_filter.params, limit),
-        ):
-            text_score = bm25_rank_to_score(float(row[6]))
-            hits.append(
-                KeywordHit(
-                    id=row[0],
-                    path=row[1],
-                    start_line=row[2],
-                    end_line=row[3],
-                    source=row[4],
+
+        def load(predicate: str, params: Sequence[str], *, ranked: bool) -> list[KeywordHit]:
+            rank = "bm25(chunks_fts)" if ranked else "NULL"
+            sql = (
+                f"SELECT c.id, c.path, c.start_line, c.end_line, c.source, c.text, {rank} AS rank "
+                "FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.id "
+                f"WHERE {predicate}" + source_filter.and_sql
+                + (" ORDER BY rank" if ranked else "") + " LIMIT ?"
+            )
+            hits: list[KeywordHit] = []
+            for row in db.execute(sql, (*params, *source_filter.params, limit)):
+                text_score = bm25_rank_to_score(float(row[6])) if row[6] is not None else 0.0
+                hits.append(KeywordHit(
+                    id=row[0], path=row[1], start_line=row[2], end_line=row[3], source=row[4],
                     snippet=truncate_utf16_safe(row[5], SNIPPET_MAX_CHARS),
                     score=score_fallback_keyword_result(
                         query_matchers=matchers, path=row[1], text=row[5], fts_score=text_score,
-                        ),
+                    ),
                     text_score=text_score,
-                )
-            )
-        return hits
+                ))
+            return hits
+
+        try:
+            return load("chunks_fts MATCH ?", [fts_query], ranked=True)
+        except sqlite3.OperationalError as error:
+            _checkpoint(signal)
+            if not _keyword_expression_error(error):
+                raise
+        logging.getLogger(__name__).warning("Memory body MATCH failed, retrying with literal terms")
+        terms = keyword_query_terms(query, match_any=match_any)
+        db.create_function("memory_normalized_contains", 2, prepare_literal_contains(terms), deterministic=True)
+        joiner = " OR " if match_any else " AND "
+        predicate = joiner.join("memory_normalized_contains(chunks_fts.text, ?) = 1" for _ in terms)
+        return load(f"({predicate})", terms, ranked=False)
 
     def search_path_candidates(
         self,
@@ -2177,15 +2275,14 @@ class SQLiteMemoryStore:
         if limit <= 0:
             return []
         exact_query = query if exact_path_query is None else exact_path_query
-        source_filter = _source_filter_clause(sources)
         if db is not None:
             return self._query_path_hits(
-                db, query, exact_query, limit, source_filter,
+                db, query, exact_query, limit, self._search_source_filter(db, sources),
                 exact_path_limit=exact_path_limit, snippet_max_chars=snippet_max_chars,
             )
         with self._search_connection(None) as connection:
             return self._query_path_hits(
-                connection, query, exact_query, limit, source_filter,
+                connection, query, exact_query, limit, self._search_source_filter(connection, sources),
                 exact_path_limit=exact_path_limit, snippet_max_chars=snippet_max_chars,
             )
 
@@ -2199,6 +2296,7 @@ class SQLiteMemoryStore:
         *,
         exact_path_limit: int | None = EXACT_PATH_CANDIDATE_LIMIT,
         snippet_max_chars: int = SNIPPET_MAX_CHARS,
+        signal: CancellationSignal | None = None,
     ) -> list[KeywordHit]:
         """``searchPathKeyword`` with bounded, live paths and coherent first chunks."""
         if limit <= 0:
@@ -2217,7 +2315,7 @@ class SQLiteMemoryStore:
         exact_limit = max(0, math.floor(limit if exact_path_limit is None else exact_path_limit))
         patterns = build_exact_path_candidate_patterns(exact_path_query)
         match_query, initial_terms, _ = plans[0] if plans else (None, [], query)
-        path_filter = source_filter.and_sql.replace("c.source", "paths_fts.source")
+        path_filter = source_filter.and_sql.replace("c.", "paths_fts.")
         bounded_snippet = type(snippet_max_chars) is int and 0 < snippet_max_chars <= 2**53 - 1
         projection = (
             "COALESCE(substr(CAST(c.text AS BLOB), 1, ?), CAST(c.text AS BLOB))"
@@ -2285,8 +2383,9 @@ class SQLiteMemoryStore:
             lexical = exact_path_query.isascii() and (match_query is not None or bool(initial_terms))
             try:
                 rows = exact_rows(lexical)
-            except sqlite3.OperationalError:
-                if not lexical:
+            except sqlite3.OperationalError as error:
+                _checkpoint(signal)
+                if not lexical or not _keyword_expression_error(error):
                     raise
                 rows = exact_rows(False)
             for identifier, path, source, first, last, text, specificity in rows:
@@ -2327,8 +2426,9 @@ class SQLiteMemoryStore:
             used_match = match is not None
             try:
                 rows = load_partitions(match, terms)
-            except sqlite3.OperationalError:
-                if match is None:
+            except sqlite3.OperationalError as error:
+                _checkpoint(signal)
+                if match is None or not _keyword_expression_error(error):
                     raise
                 fallback = list(dict.fromkeys([*_path_tokens(plan_query), *terms]))
                 rows = load_partitions(None, fallback)
@@ -2377,6 +2477,21 @@ def _path_hit_sort_key(hit: KeywordHit):
     )
 
 
+def _keyword_expression_error(error: sqlite3.OperationalError) -> bool:
+    """Only query-local FTS or literal predicate failures permit a second probe."""
+    if getattr(error, "sqlite_errorcode", sqlite3.SQLITE_ERROR) != sqlite3.SQLITE_ERROR:
+        return False
+    # SQLite reports the connection's configured limit. Require the native
+    # code and full diagnostic before discarding a failed literal path probe.
+    if re.fullmatch(r"Expression tree is too large \(maximum depth [0-9]+\)", str(error)):
+        return getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_ERROR
+    return str(error).lower().startswith((
+        "fts5:", "fts5 match failed", "malformed match expression", "unterminated string",
+        "unable to use function match", "unable to use function bm25",
+        "no such function: memory_normalized_contains", "no such function: memory_exact_path_specificity",
+    ))
+
+
 def _path_tokens(value: str) -> list[str]:
     """Literal path terms: Unicode letters, marks and numbers, plus underscore."""
     tokens: list[str] = []
@@ -2409,7 +2524,9 @@ def _path_plans(query: str) -> list[tuple[str | None, list[str], str]]:
         substring_terms = [token for token in tokens if not token.isascii()]
         if not substring_terms:
             continue
-        ascii_tokens = [token for token in tokens if token.isascii()]
+        # buildMatchQueryFromTerms counts each spelling once for BM25.
+        # The Unicode substring predicates retain their original order and count.
+        ascii_tokens = dict.fromkeys(token for token in tokens if token.isascii())
         match_query = (
             " AND ".join('"' + token.replace('"', "") + '"' for token in ascii_tokens)
             if ascii_tokens
@@ -2449,6 +2566,7 @@ def _checkpoint(signal: CancellationSignal | None) -> None:
 
 class _SourceFilter:
     def __init__(self, sources: set[str] | None):
+        self.recall_sources: ActiveMemoryRecallSources | None = None
         if not sources:
             self.sql = ""
             self.and_sql = ""

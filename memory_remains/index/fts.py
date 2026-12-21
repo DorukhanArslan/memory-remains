@@ -72,14 +72,11 @@ def _unicode61_match_clause(term: str) -> str:
     return next(iter(forms.values())) if len(forms) == 1 else "(" + " OR ".join(forms.values()) + ")"
 
 
-def build_fts_query(raw: str) -> str | None:
-    terms = dict.fromkeys(unicode_word_tokens(raw))
-    return " AND ".join(_unicode61_match_clause(term) for term in terms) or None
-
-
-def build_fallback_fts_query(query: str) -> str | None:
-    """Build December's single OR query after both precise retrieval surfaces were empty."""
+def keyword_query_terms(query: str, *, match_any: bool = False) -> list[str]:
+    """Use the same literal terms for MATCH and its substring retry."""
     terms = dict.fromkeys(unicode_word_tokens(query))
+    if not match_any:
+        return list(terms)
 
     def canonical_key(term: str) -> str:
         return "".join(_simple_fold(char) for char in normalize_nfc(term))
@@ -91,6 +88,16 @@ def build_fallback_fts_query(query: str) -> str | None:
         if key not in keys:
             keys.add(key)
             terms[term] = None
+    return list(terms)
+
+
+def build_fts_query(raw: str) -> str | None:
+    return " AND ".join(_unicode61_match_clause(term) for term in keyword_query_terms(raw)) or None
+
+
+def build_fallback_fts_query(query: str) -> str | None:
+    """Build December's single OR query after both precise retrieval surfaces were empty."""
+    terms = keyword_query_terms(query, match_any=True)
     return " OR ".join(_unicode61_match_clause(term) for term in terms) or None
 
 
