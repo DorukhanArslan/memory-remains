@@ -47,7 +47,7 @@ from memory_remains.index.embedding_policy import (
     run_memory_embedding_batch_retry_with_split,
     run_memory_embedding_retry_loop,
 )
-from memory_remains.index.fts import bm25_rank_to_score, build_fallback_fts_query, build_fts_query
+from memory_remains.index.fts import bm25_rank_to_score, build_fallback_fts_query, build_fts_query, keyword_query_terms
 from memory_remains.bootstrap._js import js_json_stringify, js_trim, js_utf8_encode, locale_sort_key
 from memory_remains.index.cjk_chars import truncate_utf16_safe
 from memory_remains.index.hybrid import (
@@ -2082,31 +2082,33 @@ class SQLiteMemoryStore:
         source_filter: _SourceFilter,
         signal: CancellationSignal | None,
     ) -> list[KeywordHit]:
-        """``searchKeywordWithFallback``: the full query, then per-keyword probes for a thin pool."""
-        full = self._search_keyword(db, query, limit, source_filter)
-        _checkpoint(signal)
-        # A path hit preserves AND precision too. December expands only the body query.
-        if full or not self.flags.text_search or limit <= 0:
-            return full
-        body = self._query_body_hits(db, query, limit, source_filter, query, match_any=True)
-        return limit_keyword_search_hits(merge_keyword_search_hits([body], query), limit)
-
-    def _search_keyword(
-        self,
-        db: sqlite3.Connection,
-        query: str,
-        limit: int,
-        source_filter: _SourceFilter,
-        *,
-        exact_path_query: str | None = None,
-        ranking_query: str | None = None,
-    ) -> list[KeywordHit]:
+        """Try both precise surfaces before widening a genuinely empty search."""
         if not self.flags.text_search or limit <= 0:
             return []
-        exact_query = exact_path_query if exact_path_query is not None else query
-        body = self._query_body_hits(db, query, limit, source_filter, ranking_query or query)
-        paths = self._query_path_hits(db, query, exact_query, limit, source_filter)
-        return limit_keyword_search_hits(merge_keyword_search_hits([body, paths], exact_query), limit)
+
+        def probe(surface: str, search: Callable[[], list[KeywordHit]]) -> list[KeywordHit] | None:
+            _checkpoint(signal)
+            try:
+                return search()
+            except sqlite3.OperationalError as error:
+                _checkpoint(signal)
+                if not _keyword_expression_error(error):
+                    raise
+                # The exception text may contain a user-supplied query.
+                logging.getLogger(__name__).warning("Memory %s keyword query failed", surface)
+                return None
+
+        def body_search(match_any: bool = False) -> list[KeywordHit]:
+            return self._query_body_hits(db, query, limit, source_filter, query, match_any=match_any, signal=signal)
+
+        body = probe("body", body_search)
+        paths = probe("path", lambda: self._query_path_hits(db, query, query, limit, source_filter, signal=signal))
+        # A failed surface is distinct from a successful empty probe. A filename
+        # hit preserves AND precision too. Only the body query can expand.
+        if body == [] and paths == []:
+            body = probe("body", lambda: body_search(match_any=True))
+        _checkpoint(signal)
+        return limit_keyword_search_hits(merge_keyword_search_hits([body or [], paths or []], query), limit)
 
     def _query_body_hits(
         self,
@@ -2117,43 +2119,46 @@ class SQLiteMemoryStore:
         ranking_query: str,
         *,
         match_any: bool = False,
+        signal: CancellationSignal | None = None,
     ) -> list[KeywordHit]:
-        fts_query = build_fallback_fts_query(query) if match_any else build_fts_query(
-            query)
+        fts_query = build_fallback_fts_query(query) if match_any else build_fts_query(query)
         if not fts_query:
             return []
         matchers = prepare_query_matchers(ranking_query)
-        hits: list[KeywordHit] = []
-        for row in db.execute(
-            """
-            SELECT c.id, c.path, c.start_line, c.end_line, c.source, c.text,
-                   bm25(chunks_fts) AS rank
-            FROM chunks_fts
-            JOIN chunks c ON c.id = chunks_fts.id
-            WHERE chunks_fts MATCH ?"""
-            + source_filter.and_sql
-            + """
-            ORDER BY rank
-            LIMIT ?
-            """,
-            (fts_query, *source_filter.params, limit),
-        ):
-            text_score = bm25_rank_to_score(float(row[6]))
-            hits.append(
-                KeywordHit(
-                    id=row[0],
-                    path=row[1],
-                    start_line=row[2],
-                    end_line=row[3],
-                    source=row[4],
+
+        def load(predicate: str, params: Sequence[str], *, ranked: bool) -> list[KeywordHit]:
+            rank = "bm25(chunks_fts)" if ranked else "NULL"
+            sql = (
+                f"SELECT c.id, c.path, c.start_line, c.end_line, c.source, c.text, {rank} AS rank "
+                "FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.id "
+                f"WHERE {predicate}" + source_filter.and_sql
+                + (" ORDER BY rank" if ranked else "") + " LIMIT ?"
+            )
+            hits: list[KeywordHit] = []
+            for row in db.execute(sql, (*params, *source_filter.params, limit)):
+                text_score = bm25_rank_to_score(float(row[6])) if row[6] is not None else 0.0
+                hits.append(KeywordHit(
+                    id=row[0], path=row[1], start_line=row[2], end_line=row[3], source=row[4],
                     snippet=truncate_utf16_safe(row[5], SNIPPET_MAX_CHARS),
                     score=score_fallback_keyword_result(
                         query_matchers=matchers, path=row[1], text=row[5], fts_score=text_score,
-                        ),
+                    ),
                     text_score=text_score,
-                )
-            )
-        return hits
+                ))
+            return hits
+
+        try:
+            return load("chunks_fts MATCH ?", [fts_query], ranked=True)
+        except sqlite3.OperationalError as error:
+            _checkpoint(signal)
+            if not _keyword_expression_error(error):
+                raise
+        logging.getLogger(__name__).warning("Memory body MATCH failed, retrying with literal terms")
+        terms = keyword_query_terms(query, match_any=match_any)
+        db.create_function("memory_normalized_contains", 2, prepare_literal_contains(terms), deterministic=True)
+        joiner = " OR " if match_any else " AND "
+        predicate = joiner.join("memory_normalized_contains(chunks_fts.text, ?) = 1" for _ in terms)
+        return load(f"({predicate})", terms, ranked=False)
 
     def search_path_candidates(
         self,
@@ -2199,6 +2204,7 @@ class SQLiteMemoryStore:
         *,
         exact_path_limit: int | None = EXACT_PATH_CANDIDATE_LIMIT,
         snippet_max_chars: int = SNIPPET_MAX_CHARS,
+        signal: CancellationSignal | None = None,
     ) -> list[KeywordHit]:
         """``searchPathKeyword`` with bounded, live paths and coherent first chunks."""
         if limit <= 0:
@@ -2285,8 +2291,9 @@ class SQLiteMemoryStore:
             lexical = exact_path_query.isascii() and (match_query is not None or bool(initial_terms))
             try:
                 rows = exact_rows(lexical)
-            except sqlite3.OperationalError:
-                if not lexical:
+            except sqlite3.OperationalError as error:
+                _checkpoint(signal)
+                if not lexical or not _keyword_expression_error(error):
                     raise
                 rows = exact_rows(False)
             for identifier, path, source, first, last, text, specificity in rows:
@@ -2327,8 +2334,9 @@ class SQLiteMemoryStore:
             used_match = match is not None
             try:
                 rows = load_partitions(match, terms)
-            except sqlite3.OperationalError:
-                if match is None:
+            except sqlite3.OperationalError as error:
+                _checkpoint(signal)
+                if match is None or not _keyword_expression_error(error):
                     raise
                 fallback = list(dict.fromkeys([*_path_tokens(plan_query), *terms]))
                 rows = load_partitions(None, fallback)
@@ -2375,6 +2383,17 @@ def _path_hit_sort_key(hit: KeywordHit):
         hit.start_line,
         locale_sort_key(hit.id),
     )
+
+
+def _keyword_expression_error(error: sqlite3.OperationalError) -> bool:
+    """Only query-local FTS or literal predicate failures permit a second probe."""
+    if getattr(error, "sqlite_errorcode", sqlite3.SQLITE_ERROR) != sqlite3.SQLITE_ERROR:
+        return False
+    return str(error).lower().startswith((
+        "fts5:", "fts5 match failed", "malformed match expression", "unterminated string",
+        "unable to use function match", "unable to use function bm25",
+        "no such function: memory_normalized_contains", "no such function: memory_exact_path_specificity",
+    ))
 
 
 def _path_tokens(value: str) -> list[str]:
