@@ -99,6 +99,20 @@ The report publishes each numerator, denominator, unit, evidence file and exclus
 
 [GitHub Actions](../.github/workflows/audit-memory.yml) has read-only repository permissions. Pull requests validate contracts and collection, run tooling tests, inspect Python changes and execute the pinned catalog. Changed coverage or unreviewed product additions appear in `product-changes.json`. Broken anchors and new mismatches fail. A weekly job resolves new sources and statically compares candidates without running candidate code. A manual full audit accepts a trusted reference. It can fail while still producing useful evidence. Inspect the job summary and download the 30-day artifact before retention expires. Archive reviewed runs separately. Never auto-approve an upgrade from CI.
 
+### Compare a pull request with its actual base
+
+The workflow tests GitHub’s proposed merge and replays the **same pinned inputs** against a clean export of its first parent. The recorded event SHA must equal that parent. To reproduce the pair from a local merge checkout with both parents available, choose a new output directory and run the following commands.
+
+~~~sh
+base=$(git rev-parse HEAD^1)
+uv run --frozen python -m audit compare --gate --fresh --pr-base "$base" --out .audit/pair
+uv run --frozen python -m audit verify .audit/pair
+~~~
+
+The original comparison remains in `result`, `classification` and `frozenGateExit`. The PR result is recorded separately in `pullRequest` and `pullRequestExit`. The [base replay](pr_gate.py) rejects missing cases, changed inputs, an unavailable oracle and mismatched reference observations. A newly changed discrepancy or a return to a historical mismatch after a repair fails the PR. The independent deletion controls also run in both SDK versions. A new unsafe result fails even if its text appeared in the old register.
+
+An existing unresolved discrepancy can be unchanged across the PR even when its current value differs from the original frozen value. In this case the case ID must already be registered, both observations must agree exactly on their full compared data, and the workflow annotates the historical failure. Review the two SDK outputs in `base-replay.json` and `observations.json`. The classification remains open for a product decision. The strict comparison without `--pr-base` and a full audit still return the original failing result. No command approves a deviation or edits frozen evidence.
+
 ## Maintenance, invalidation and upgrades
 
 1. Run `uv run --frozen python -m audit discover`. Save exact identities and the previous sealed run. Resolve an official release with `fetch --target latest`. Pin the returned tag in subsequent commands so a moving release cannot change halfway through review. Check tag, tree, package integrity and the upstream package manager lock. Use a separate trusted installation for the native probes.
