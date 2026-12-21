@@ -81,20 +81,27 @@ class MemorySessionTombstone:
 def read_owned_session_tombstones(
     path: Path, agent_id: str, session_ids: Sequence[str],
 ) -> Iterator[MemorySessionTombstone]:
-    """Capture the requested IDs now and stream their markers in bounded batches."""
-    return _read_owned_session_tombstones(path, agent_id, tuple(dict.fromkeys(session_ids)))
+    """Capture the database and requested IDs before returning the marker iterator."""
+    selected = tuple(dict.fromkeys(session_ids))
+    if not selected:
+        return iter(())
+    route = _OriginRoute(path.resolve())
+    route.checked_path()
+    if route.identity is None:
+        return iter(())
+    return _read_owned_session_tombstones(route, agent_id, selected)
 
 
 def _read_owned_session_tombstones(
-    path: Path, agent_id: str, session_ids: tuple[str, ...],
+    route: _OriginRoute, agent_id: str, session_ids: tuple[str, ...],
 ) -> Iterator[MemorySessionTombstone]:
-    if not session_ids or not path.exists():
-        return
+    path = route.checked_path()
     agent = normalize_ledger_agent_id(agent_id)
     # The host catalog has a table of the same name with a different schema.
     # Never create an origins table or copy markers into that catalog.
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=30)) as db:
         db.execute("BEGIN")
+        route.checked_path()
         if db.execute(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_session_tombstones'"
         ).fetchone() is None:
