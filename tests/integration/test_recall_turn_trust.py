@@ -570,3 +570,65 @@ def test_combined_read_includes_record_lookup_in_absolute_budget(tmp_path, monke
     finally:
         release.set()
         runner.kit.close()
+
+
+@pytest.mark.parametrize("origin", ["agent", "untrusted"])
+def test_completed_file_classification_survives_a_slow_wiki(tmp_path, monkeypatch, origin):
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    from importlib import import_module
+    import threading
+
+    from memory_remains.tools.deadline import MemoryToolDeadlineContext
+
+    runner = _runner(tmp_path)
+    ready, started, release = threading.Event(), threading.Event(), threading.Event()
+    timers = []
+
+    def schedule(_delay, callback):
+        active = threading.Event()
+        active.set()
+        timers.append((active, callback))
+        return active.clear
+
+    class Wiki:
+        def search(self, **options):
+            started.set()
+            assert release.wait(5)
+            return []
+
+    try:
+        _register(runner, DAILY, origin=origin)
+        runner.kit.memory.store.reindex(runner.kit.memory.workspace)
+        execution = MemoryToolDeadlineContext(schedule=schedule)
+        create = kit_module.create_memory_search_tool
+        search = import_module("memory_remains.tools.memory_search")
+        settle = search._settle_memory_attempt
+
+        def bind(*args, context, **kwargs):
+            return create(*args, context=replace(context, execution=execution), supplements=[Wiki()], **kwargs)
+
+        def settled(*args, **kwargs):
+            result = settle(*args, **kwargs)
+            ready.set()
+            return result
+
+        monkeypatch.setattr(kit_module, "create_memory_search_tool", bind)
+        monkeypatch.setattr(search, "_settle_memory_attempt", settled)
+        trust, dispatch = _bound_tools(runner)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            work = pool.submit(dispatch, "memory_search", {"query": QUERY, "corpus": "all"})
+            try:
+                assert started.wait(3) and ready.wait(3)
+                assert not trust.is_tainted()
+                for active, callback in list(timers):
+                    if active.is_set():
+                        callback()
+                result = work.result(timeout=2)
+                assert FACT in json.dumps(result)
+                assert trust.is_tainted() is (origin == "untrusted")
+            finally:
+                release.set()
+    finally:
+        release.set()
+        runner.kit.close()
