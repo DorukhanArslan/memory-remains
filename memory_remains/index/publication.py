@@ -209,6 +209,12 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
     if prepared.replace_all and any(retained.values()):
         raise ValueError("Full index replacement cannot retain rows from the previous index")
     check_source_schema(db)
+    # Preserve the old positional INSERT's width check. Silently defaulting an
+    # extra writable field could discard its previous value on replacement.
+    # Like SQLite's positional writes, table_info excludes generated columns.
+    width = len(db.execute("PRAGMA table_info(chunks)").fetchall())
+    if width > 7 and any(not chunk.retained for entry in prepared.sources for chunk in entry.chunks):
+        raise sqlite3.OperationalError(f"table chunks has {width} columns but 7 values were supplied")
     if prepared.replace_all:
         db.execute("DELETE FROM chunks")
         db.execute("DELETE FROM chunks_fts")
@@ -252,7 +258,8 @@ def write_prepared_index(db: sqlite3.Connection, prepared: PreparedIndexRevision
                 # metadata; keep one corresponding FTS row here as its triggers do.
                 existing = db.execute("SELECT 1 FROM chunks WHERE id = ?", (chunk.id,)).fetchone()
                 db.execute(
-                    "INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "INSERT INTO chunks (id, path, start_line, end_line, source, text, embedding) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(id) DO UPDATE SET text=excluded.text, embedding=excluded.embedding",
                     (chunk.id, chunk.path, chunk.start_line, chunk.end_line, chunk.source,
                      chunk.text, json.dumps(list(chunk.embedding), allow_nan=False)),
