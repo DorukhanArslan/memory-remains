@@ -6,7 +6,7 @@ ownership proofs and cursor metadata. It never backs up a workspace document.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
@@ -149,9 +149,11 @@ class _Change:
     before: bytes | None
     after: bytes | None
 
-    def publish(self, root: Path) -> None:
+    def publish(self, root: Path, *, guard: Callable[[], None] | None = None) -> None:
         def verify() -> None:
             _require(_read(root, self.path) == self.before, "Shared file changed during publication")
+            if guard is not None:
+                guard()
 
         if self.before == self.after:
             return

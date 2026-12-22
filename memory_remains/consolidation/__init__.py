@@ -74,6 +74,10 @@ from memory_remains.consolidation._history_batch import (
     SessionBackfillConflict,
     rollback_session_backfill_batch,
 )
+from memory_remains.consolidation.backfill_maintenance import (
+    SessionBackfillMaintenance,
+    maintain_session_backfill,
+)
 from memory_remains.consolidation.llm_consolidation import (
     CONSOLIDATION_SYSTEM_PROMPT,
     ConsolidationModel,
@@ -179,12 +183,14 @@ __all__ = [
     "SessionBackfillBaseline",
     "SessionBackfillConflict",
     "SessionBackfillInterrupted",
+    "SessionBackfillMaintenance",
     "SessionBackfillRun",
     "SessionBackfillProvider",
     "SessionBackfillResult",
     "SessionHistorySource",
     "SessionHistoryTranscript",
     "execute_session_backfill_batch",
+    "maintain_session_backfill",
     "recover_legacy_session_backfill_batch",
     "run_session_backfill",
     "rollback_session_backfill_batch",
