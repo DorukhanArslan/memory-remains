@@ -17,12 +17,17 @@ def _files(root):
             if path.is_file() and not path.is_symlink()}
 
 
+def _force_stat_backend(monkeypatch):
+    def unavailable():
+        raise OSError("actual inotify initialization unavailable")
+
+    monkeypatch.setattr(module, "_Inotify", unavailable)
+
+
 @contextmanager
 def _watch(root, *, stat_backend=False, monkeypatch=None, **options):
     if stat_backend:
-        def unavailable():
-            raise OSError("actual inotify initialization unavailable")
-        monkeypatch.setattr(module, "_Inotify", unavailable)
+        _force_stat_backend(monkeypatch)
     calls, dirty, errors = queue.Queue(), threading.Event(), []
     watcher = MemoryFileWatcher(root, on_dirty=dirty.set, on_change=lambda: calls.put(_files(root)),
         on_unavailable=errors.append, debounce_ms=20, settle_ms=30, poll_interval_ms=10, **options)
@@ -96,29 +101,70 @@ def test_exact_root_files_and_watch_filters_skip_symlinks_and_ignored_paths(tmp_
         _until(calls, lambda files: "USER.md" not in files)
 
 
-def test_real_partial_write_is_debounced_until_complete_bytes_settle(tmp_path):
+@pytest.mark.parametrize("stat_backend", [False, True], ids=["platform-backend", "stat-fallback"])
+def test_real_partial_write_is_debounced_until_complete_bytes_settle(tmp_path, monkeypatch, stat_backend):
     root = tmp_path / "workspace"
     (root / "memory").mkdir(parents=True)
     target = root / "memory" / "fact.md"
-    target.write_text("before")
-    calls, dirty = queue.Queue(), threading.Event()
-    watcher = MemoryFileWatcher(root, on_dirty=dirty.set, on_change=lambda: calls.put(target.read_text()),
-                                debounce_ms=70, poll_interval_ms=10, settle_ms=30)
+    target.write_text("old")
+    if stat_backend:
+        _force_stat_backend(monkeypatch)
+    partial, resume = queue.Queue(), threading.Event()
+    calls = []
+
+    def on_dirty():
+        # The debounce starts when this hook returns. Keep both writes in
+        # one burst even if fsync or the writer is delayed by the scheduler.
+        deliveries = watcher.snapshot()["deliveries"]
+        if deliveries and deliveries[-1]["version"]["size"] == len("first"):
+            partial.put(watcher.delivery_generation)
+            resume.wait()
+
+    def on_change():
+        calls.append((time.monotonic_ns(), watcher.settling_generation, target.read_text()))
+
+    debounce_ms, settle_ms = 70, 30
+    watcher = MemoryFileWatcher(root, on_dirty=on_dirty, on_change=on_change,
+                                debounce_ms=debounce_ms, poll_interval_ms=10, settle_ms=settle_ms)
     watcher.start()
     try:
-        with target.open("w") as writer:
+        # Avoid introducing a separate truncation event on open.
+        with target.open("r+") as writer:
             writer.write("first")
             writer.flush()
             os.fsync(writer.fileno())
-            assert dirty.wait(4)
+            first_generation = partial.get(timeout=4)
             writer.write(" complete")
             writer.flush()
             os.fsync(writer.fileno())
-        assert calls.get(timeout=4) == "first complete"
-        with pytest.raises(queue.Empty):
-            calls.get(timeout=0.15)
+        complete = watcher.capture_versions([target])
+        resume.set()
+        receipt = watcher.wait_for_versions(complete, timeout=4)
     finally:
+        resume.set()
         watcher.close()
+    last, = receipt["deliveries"]
+    assert first_generation < last["generation"]
+    (called_at, generation, content), = calls
+    assert generation == last["generation"] == receipt["settledGeneration"]
+    assert content == "first complete"
+    assert called_at - int(last["observedAtNs"]) >= (debounce_ms + settle_ms) * 1_000_000
+
+
+@pytest.mark.parametrize("stat_backend", [False, True], ids=["platform-backend", "stat-fallback"])
+def test_write_after_settlement_starts_a_new_burst_on_the_same_handle(tmp_path, monkeypatch, stat_backend):
+    target = tmp_path / "MEMORY.md"
+    target.write_text("old")
+    with _watch(tmp_path, stat_backend=stat_backend, monkeypatch=monkeypatch) as (watcher, calls, _, _):
+        with target.open("r+") as writer:
+            for chunk, expected in (("first", "first"), (" complete", "first complete")):
+                writer.write(chunk)
+                writer.flush()
+                os.fsync(writer.fileno())
+                watcher.wait_for_versions(watcher.capture_versions([target]), timeout=4)
+                assert calls.get_nowait() == {"MEMORY.md": expected}
+    assert calls.empty()
+    assert watcher.snapshot()["completedCallbacks"] == 2
 
 
 def test_changes_during_callback_are_delivered_by_a_later_nonoverlapping_pass(tmp_path):
