@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from memory_remains.bootstrap._js import js_trim
 from memory_remains.flags import FeatureFlags
 from memory_remains.project_name import workspace_state_dir
 
@@ -12,6 +15,91 @@ from memory_remains.project_name import workspace_state_dir
 DEFAULT_MEMORY_WATCH_DEBOUNCE_MS = 1500
 
 SAFE_AGENT_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+@dataclass(frozen=True)
+class MemoryIndexRoot:
+    """A Markdown indexing grant. MemoryConfig stores absolute, lexical paths."""
+
+    path: str
+    pattern: str | None = None
+    evergreen: bool = False
+
+    def matches(self, candidate: Path, *, directory: bool = False) -> bool:
+        """Check selection only. Discovery and reading enforce file and link policy."""
+        from memory_remains.workspace import _matches_extra_path
+
+        root = Path(self.path)
+        absolute = Path(os.path.abspath(candidate))
+        return absolute.is_relative_to(root) and _matches_extra_path(
+            (root, self.pattern), absolute, directory=directory
+        )
+
+
+_IndexRootInput = MemoryIndexRoot | str | Path | Mapping[str, object]
+
+
+def _normalize_index_roots(
+    workspace: Path, configured: Sequence[_IndexRootInput]
+) -> tuple[MemoryIndexRoot, ...]:
+    if not isinstance(configured, Sequence) or isinstance(configured, (str, bytes)):
+        raise TypeError("index_extra_paths must be a sequence of indexing grants")
+    if not configured:
+        return ()
+    base = Path(workspace).resolve()
+    rules = {}
+    for entry in configured:
+        path: object
+        pattern: object = None
+        evergreen: object = False
+        if isinstance(entry, MemoryIndexRoot):
+            path, pattern, evergreen = entry.path, entry.pattern, entry.evergreen
+        elif isinstance(entry, Mapping):
+            if "path" not in entry or entry.keys() - {"path", "pattern", "evergreen"}:
+                raise ValueError("Expected an index root with path, optional pattern and evergreen")
+            path = entry["path"]
+            pattern = entry.get("pattern")
+            evergreen = entry.get("evergreen", False)
+        else:
+            path = entry
+        if not isinstance(path, (str, Path)) or not isinstance(evergreen, bool):
+            raise TypeError("An index root requires a path and a boolean evergreen policy")
+        value = js_trim(str(path))
+        if not value or "\0" in value:
+            raise ValueError("An index root must be a nonempty path")
+        if value == "~" or value.startswith(("~/", "~\\")):
+            value = str(Path.home()) + "/" + value[2:]
+        # A literal backslash would collide with a slash in the portable scope hash.
+        if os.sep == "/" and "\\" in value:
+            raise ValueError("Use native separators in index root paths")
+        absolute = os.path.abspath(base / value)
+        if os.sep == "/":
+            # Node resolves a double leading slash to one POSIX root. Keeping
+            # two would make a workspace alias fail lexical containment.
+            absolute = "/" + absolute.lstrip("/")
+        if pattern is not None:
+            if not isinstance(pattern, str):
+                raise TypeError("An index root pattern must be a string")
+            pattern = js_trim(pattern).replace("\\", "/")
+            if not pattern or "\0" in pattern or pattern.startswith("/") or ".." in pattern.split("/"):
+                raise ValueError("An index root pattern must be nonempty and root-relative")
+        # Lexical aliases share one rule. As in OpenClaw the last occurrence
+        # decides recency, and different patterns for a root form a union.
+        rules[absolute, pattern] = MemoryIndexRoot(absolute, pattern, evergreen)
+    return tuple(rules.values())
+
+
+class _IndexExtraPaths:
+    """Dataclass descriptor accepting host input and exposing only immutable rules."""
+
+    def __get__(
+        self, instance: MemoryConfig | None, owner: type[MemoryConfig]
+    ) -> tuple[MemoryIndexRoot, ...]:
+        # Class access supplies the dataclass field default.
+        return () if instance is None else instance.__dict__["index_extra_paths"]
+
+    def __set__(self, instance: MemoryConfig, entries: Sequence[_IndexRootInput]) -> None:
+        instance.__dict__["index_extra_paths"] = _normalize_index_roots(instance.workspace_dir, entries)
 
 
 @dataclass(frozen=True)
@@ -50,6 +138,10 @@ class MemoryConfig:
     search_min_score: float = 0.35
     embedding_input_format: EmbeddingInputFormat | None = None
     embedding_query_instruction: str | None = None
+
+    # Separate from memory_get and tool description grants. Freeze nested
+    # host input so an edit to a mapping cannot silently broaden the index.
+    index_extra_paths: _IndexExtraPaths = _IndexExtraPaths()
 
     def effective_flags(self) -> FeatureFlags:
         """Resolve feature flags; explicit `flags` wins over legacy booleans."""

@@ -851,11 +851,21 @@ def _rebase_config_onto_subject(config: MemoryConfig, workspace: Path) -> Memory
     ``ValueError``, because one index file would then serve every subject and
     each reindex would delete the other subjects' chunks.
     """
+    subject_root = workspace.resolve()
+    config_root = Path(config.workspace_dir).resolve()
+    # MemoryConfig has already expanded relative grants. Keep their lexical
+    # locations under the subject so a shared config cannot expose a sibling.
+    roots = []
+    for rule in config.index_extra_paths:
+        path = Path(rule.path)
+        if not path.is_relative_to(subject_root):
+            if not path.is_relative_to(config_root):
+                raise ValueError("config.index_extra_paths must be local to the subject or config workspace")
+            path = subject_root / path.relative_to(config_root)
+        roots.append(replace(rule, path=str(path)))
     store_path = config.store_path
     if store_path is not None:
         resolved_store = Path(store_path).resolve()
-        subject_root = workspace.resolve()
-        config_root = Path(config.workspace_dir).resolve()
         if subject_root not in resolved_store.parents:
             if config_root not in resolved_store.parents:
                 raise ValueError(
@@ -863,7 +873,7 @@ def _rebase_config_onto_subject(config: MemoryConfig, workspace: Path) -> Memory
                     f"workspace, so every subject would share it: {store_path}"
                 )
             store_path = workspace / resolved_store.relative_to(config_root)
-    return replace(config, workspace_dir=workspace, store_path=store_path)
+    return replace(config, workspace_dir=workspace, store_path=store_path, index_extra_paths=roots)
 
 
 def _validate_required_identity_files(

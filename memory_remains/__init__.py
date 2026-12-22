@@ -15,7 +15,7 @@ from memory_remains.bootstrap import (
     WorkspaceStateMigrationRequiredError,
 )
 from memory_remains.client import Memory
-from memory_remains.config import MemoryConfig
+from memory_remains.config import MemoryConfig, MemoryIndexRoot
 from memory_remains.curation import CurationError
 from memory_remains.embeddings import EmbeddingProvider, OpenAICompatibleEmbeddingProvider
 from memory_remains.flags import FeatureFlags
@@ -75,6 +75,7 @@ __all__ = [
     # The core handle a kit is built on, and its configuration.
     "Memory",
     "MemoryConfig",
+    "MemoryIndexRoot",
     "FeatureFlags",
     # Hybrid search needs an embedder.
     "EmbeddingProvider",

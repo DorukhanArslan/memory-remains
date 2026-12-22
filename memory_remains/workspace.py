@@ -22,9 +22,11 @@ from memory_remains.memory_paths import (
     UnsafeMemoryPathError,
     validate_daily_memory_path,
 )
+from memory_remains.project_name import LEGACY_SLUG, STATE_DIRNAME
 from memory_remains.session_corpus import MemoryRemainsSessionCorpus, is_memory_session_indexable
 
 if TYPE_CHECKING:
+    from memory_remains.config import MemoryIndexRoot
     from memory_remains.session_catalog import MemorySessionCatalog
     from memory_remains.memory_write_provenance import MemoryWriteProvenanceObserver
     from memory_remains.session_entry import SessionEntry
@@ -260,6 +262,7 @@ def _collect_memory_files_from_dir(
     directory: Path, files: list[Path], *, multimodal: Mapping[str, object] | None = None,
     should_skip_path: Callable[[Path], bool] | None = None,
     extra_path_entries: Sequence[tuple[Path, str | None]] | None = None,
+    admit_directory: Callable[[Path], bool] | None = None,
 ) -> None:
     # collectMemoryFilesFromDir over @openclaw/fs-safe walkDirectory with
     # `symlinks: "skip"`: each directory is visited once by realpath, entries
@@ -270,7 +273,10 @@ def _collect_memory_files_from_dir(
 
     def visit(current: Path) -> None:
         try:
-            if current != directory and stat.S_ISLNK(os.lstat(current).st_mode):
+            if admit_directory is not None:
+                if not admit_directory(current):
+                    return
+            elif current != directory and stat.S_ISLNK(os.lstat(current).st_mode):
                 return
         except (FileNotFoundError, NotADirectoryError):
             return
@@ -312,6 +318,180 @@ def _collect_memory_files_from_dir(
     visit(directory)
     files.extend(sorted(collected, key=lambda item: str(item).encode("utf-16-be", "surrogatepass")))
 
+
+# Additional Markdown roots are index-only grants. Keep discovery, the watcher
+# and live result checks on the same lexical policy. Built-in paths, including
+# the session corpus and curated USER.md, keep their original admission rules.
+_EXTRA_IGNORED = frozenset({
+    OPENCLAW_REPAIR_DIRNAME, ".git", "node_modules", ".pnpm-store",
+    ".venv", "venv", ".tox", "__pycache__",
+})
+
+
+def _reserved_extra_path(workspace: Path, path: Path) -> bool:
+    if not path.is_absolute() or ".." in path.parts or "\\" in path.as_posix():
+        return True
+    if any(part.lower() in _EXTRA_IGNORED for part in path.parts):
+        return True
+    if not path.is_relative_to(workspace):
+        return False
+    parts = path.relative_to(workspace).parts
+    return bool(parts) and parts[0].lower() in {
+        "memory", "memory.md", "user.md", "dreams.md", "users", "sessions",
+        ".openclaw", STATE_DIRNAME, f".{LEGACY_SLUG}",
+    }
+
+
+def matches_extra_index_path(
+    workspace: Path, roots: Sequence[MemoryIndexRoot], candidate: Path, *, directory: bool = False,
+) -> bool:
+    """Lexical selection, including paths that have just disappeared."""
+    return (
+        (directory or candidate.name.endswith(".md"))
+        and not _reserved_extra_path(workspace, candidate)
+        and any(root.matches(candidate, directory=directory) for root in roots)
+    )
+
+
+def extra_index_parent(path: Path) -> Path | None:
+    """Walk from the filesystem root, stopping before the first missing or linked parent."""
+    parent = None
+    for directory in reversed(path.parents):
+        try:
+            if not stat.S_ISDIR(os.lstat(directory).st_mode):
+                break
+        except (FileNotFoundError, NotADirectoryError):
+            break
+        parent = directory
+    return parent
+
+
+def _extra_stat(path: Path) -> os.stat_result | None:
+    if not path.is_absolute() or ".." in path.parts:
+        return None
+    if path != path.parent and extra_index_parent(path) != path.parent:
+        return None
+    try:
+        info = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    if stat.S_ISDIR(info.st_mode) or (stat.S_ISREG(info.st_mode) and info.st_nlink == 1):
+        return info
+    return None
+
+
+def is_builtin_index_path(rel_path: str) -> bool:
+    """Match stored built-in paths without stripping a leading ../ component."""
+    return rel_path in ("MEMORY.md", "USER.md") or rel_path.startswith("memory/")
+
+
+def is_live_extra_index_path(workspace: Path, roots: Sequence[MemoryIndexRoot], rel_path: str) -> bool:
+    """Admit only the same relative name that discovery could publish today."""
+    try:
+        candidate = Path(os.path.abspath(workspace / rel_path))
+        if os.path.relpath(candidate, workspace).replace(os.sep, "/") != rel_path:
+            return False
+        if not matches_extra_index_path(workspace, roots, candidate):
+            return False
+        info = _extra_stat(candidate)
+        return bool(info and stat.S_ISREG(info.st_mode))
+    except (OSError, ValueError):
+        return False
+
+
+def list_extra_index_files(
+    workspace: Path, roots: Sequence[MemoryIndexRoot], *,
+    on_directory: Callable[[Path, os.stat_result], None] | None = None,
+    on_file: Callable[[Path, os.stat_result], None] | None = None,
+) -> list[Path]:
+    """Enumerate distinct authorized files. Missing roots are empty, IO failures are fatal."""
+    groups: dict[Path, list[tuple[Path, str | None]]] = {}
+    for grant in roots:
+        path = Path(grant.path)
+        if not _reserved_extra_path(workspace, path):
+            groups.setdefault(path, []).append((path, grant.pattern))
+
+    def inspect(path: Path) -> os.stat_result | None:
+        try:
+            return _extra_stat(path)
+        except OSError as exc:
+            raise MemorySourceScanError(path, exc, operation="lstat") from exc
+
+    def admit_directory(path: Path) -> bool:
+        info = inspect(path)
+        if info is None or not stat.S_ISDIR(info.st_mode):
+            return False
+        if on_directory is not None:
+            on_directory(path, info)
+        return True
+
+    found: dict[Path, None] = {}
+    for path, patterns in groups.items():
+        info = inspect(path)
+        if info is None:
+            continue
+        names: list[Path] = []
+        if stat.S_ISDIR(info.st_mode):
+            _collect_memory_files_from_dir(
+                path, names, extra_path_entries=patterns,
+                should_skip_path=lambda child: _reserved_extra_path(workspace, child),
+                admit_directory=admit_directory,
+            )
+        elif path.name.endswith(".md"):
+            # As in explicit reads, patterns restrict descendants, not individual files.
+            names.append(path)
+        for name in names:
+            if name in found:
+                continue
+            info = inspect(name)
+            if info is not None and stat.S_ISREG(info.st_mode):
+                found[name] = None
+                if on_file is not None:
+                    on_file(name, info)
+    return list(found)
+
+
+def read_extra_index_file(path: Path) -> tuple[bytes, os.stat_result] | None:
+    """Recheck every component after discovery and pin the source across the byte read."""
+    from memory_remains.index.sqlite_store import MemoryIndexSourceChangedError
+
+    if not path.name.endswith(".md"):
+        return None
+    before = _extra_stat(path)
+    if before is None or not stat.S_ISREG(before.st_mode):
+        return None
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with ExitStack() as stack:
+        try:
+            if os.name == "posix":
+                # Resolve each component relative to a pinned directory. A rename
+                # cannot redirect a later lookup through an intervening link.
+                parent = None
+                directories = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY | os.O_NOFOLLOW
+                for directory in reversed(path.parents):
+                    parent = os.open(directory.name or directory.anchor, directories, dir_fd=parent)
+                    stack.callback(os.close, parent)
+                fd = os.open(path.name, flags, dir_fd=parent)
+            else:
+                fd = os.open(path, flags)
+        except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+            return None
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                return None
+            raise
+        stack.callback(os.close, fd)
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened) or opened.st_nlink != 1:
+            return None
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            raw = stream.read()
+        after = _extra_stat(path)
+        if (after is None or not os.path.samestat(before, after)
+                or before.st_size != len(raw) or after.st_size != len(raw)
+                or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns):
+            raise MemoryIndexSourceChangedError("Additional Markdown source changed during the file read")
+        return raw, after
 
 
 # One lock per (workspace root, file) for this process: curated writes and the memory flush's
@@ -557,6 +737,7 @@ class MemoryFile:
     index_size: int | None = None
     # A retained archive can be named after a different session.
     archive_session_id: str | None = None
+    extra_index_source: bool = False
 
 
 @dataclass(frozen=True)
@@ -661,15 +842,21 @@ class MemoryWorkspace:
                 ))
         return files
 
+    @property
+    def effective_index_sources(self) -> tuple[str, ...]:
+        """An explicit empty selection also disables automatic memory watching."""
+        return self.index_sources if self.index_sources is not None else ("memory", "sessions")
+
     def discover_indexable_files(self, *, sources: Collection[str] | None = None,
-                                 paths: Collection[str] | None = None) -> list[MemoryFile]:
+                                 paths: Collection[str] | None = None,
+                                 index_extra_paths: Sequence[MemoryIndexRoot] = ()) -> list[MemoryFile]:
         # memory-remains extension: files under memory/.dreams/session-corpus/ are
         # indexed once, as source "sessions" (the lab writes its chat corpus
         # there as YYYY-MM-DD.md). Upstream has no sessions scan of that
         # directory; its recursive memory walk would index such a `.md` as a
         # memory file, and upstream's own corpus files are `.txt`, which the
         # memory walk never picks up.
-        configured = set(self.index_sources) if self.index_sources is not None else {"memory", "sessions"}
+        configured = set(self.effective_index_sources)
         selected = configured if sources is None else configured.intersection(sources)
         session_files = (self.discover_session_transcript_files() if paths is None else
                          self.discover_session_transcript_files(paths=paths)) if "sessions" in selected else []
@@ -689,6 +876,12 @@ class MemoryWorkspace:
             file for file in self.discover_memory_files() if selected_memory(file)
         ] if "memory" in selected else [
         ]
+        if "memory" in selected and index_extra_paths:
+            for path in list_extra_index_files(self.root, index_extra_paths):
+                relative = os.path.relpath(path, self.root).replace(os.sep, "/")
+                file = MemoryFile(relative, path, extra_index_source=True)
+                if selected_memory(file):
+                    memory_files.append(file)
         return [*memory_files, *session_files]
 
     def normalize_memory_path(self, rel_path: str) -> str:
