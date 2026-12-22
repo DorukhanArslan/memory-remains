@@ -27,11 +27,11 @@
       "The release decision covers four registered synthetic tool-result routes. SDK tests verify masking in the next request, reopened history and replay. A change at any boundary invalidates the recorded comparison. Native behavior here comes from the retained release fixture."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "pythonCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     "decision": "APPROVED",
     "source": "docs/openclaw-2026-12-4.md#release-boundaries",
     "lastVerified": {
-      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "reviewedAt": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
       "method": "Source and decision review against the pinned contract"
     },
@@ -65,11 +65,11 @@
       "The pin consults its profile catalog. The SDK rechecks the selected canonical ID and sharing eligibility through a host-supplied catalog. Tests exercise retired profiles, aliases and changed identities. Host authentication remains external."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "pythonCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     "decision": "NEEDS_REVIEW",
     "source": "memory_remains/bootstrap/personal.py:92",
     "lastVerified": {
-      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "reviewedAt": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
       "method": "Source and decision review against the pinned contract"
     },
@@ -101,11 +101,11 @@
       "The Gateway can wait for idle and recheck active hours. The SDK checks local occupancy again after the host probe and reserves a job. Scheduler and settlement tests cover busy targets and resuming interrupted settlement."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "pythonCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     "decision": "NEEDS_REVIEW",
     "source": "https://github.com/DorukhanArslan/memory-remains/pull/123",
     "lastVerified": {
-      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "reviewedAt": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
       "method": "Source and decision review against the pinned contract"
     },
@@ -124,10 +124,10 @@
     "symbols": [
       "src/memory-host-sdk/dreaming.ts#resolveMemoryDreamingConfig:245",
       "extensions/memory-core/src/dreaming-cron.ts#reconcileShortTermDreamingCronJob:179",
-      "memory_remains/consolidation/automatic.py#_DreamQueue.submit:42",
-      "memory_remains/consolidation/automatic.py#_DreamQueue.close:56",
-      "memory_remains/consolidation/automatic.py#_DreamQueue._work:66",
-      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149",
+      "memory_remains/consolidation/automatic.py#_DreamQueue.submit:43",
+      "memory_remains/consolidation/automatic.py#_DreamQueue.close:57",
+      "memory_remains/consolidation/automatic.py#_DreamQueue._work:67",
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:148",
       "memory_remains/client.py#Memory.from_workspace:92",
       "memory_remains/host/kit.py#HostKit._refresh_flush_index:406"
     ],
@@ -141,11 +141,11 @@
       "The pin resolves a cron frequency and depends on host scheduling. The SDK uses a local monotonic queue. Tests exercised batching, sibling handle isolation, close, new work during completion and private searches. Process restart durability is outside this contract. The scheduler checks service availability and owner status in extensions/memory-core/src/dreaming.ts at lines 415–446."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "pythonCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     "decision": "PROPOSED",
     "source": "https://github.com/DorukhanArslan/memory-remains/pull/125",
     "lastVerified": {
-      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "reviewedAt": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
       "method": "Source and decision review against the pinned contract"
     },
@@ -180,11 +180,11 @@
       "The two frozen expiry cases still differ with the SDK default. The OpenClaw identity matches both. Tests cover rollover, compact timestamps, local time, offsets and the future cutoff. This comparison excludes the full V8 date grammar."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "pythonCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     "decision": "PROPOSED",
     "source": "audit/reviews/host.json",
     "lastVerified": {
-      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "reviewedAt": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
       "method": "Source and decision review against the pinned contract"
     },
@@ -203,8 +203,8 @@
     "symbols": [
       "extensions/memory-core/src/tools.shared.ts#buildMemorySearchUnavailableResult:69",
       "extensions/memory-core/src/tools.ts#createMemorySearchTool:215",
-      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:198",
-      "memory_remains/tools/memory_search.py#_is_closed_store_error:898",
+      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:199",
+      "memory_remains/tools/memory_search.py#_is_closed_store_error:918",
       "memory_remains/runtime_identity.py#RuntimeIdentity:14"
     ],
     "contracts": [
@@ -229,14 +229,14 @@
       "The original provider diagnosis is preserved in audit/baseline/initial/evidence.json.gz."
     ],
     "reference": "v2026.12.4",
-    "pythonCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+    "pythonCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     "decision": "APPROVED",
     "source": "audit/reviews/search-007.md",
     "lastVerified": {
-      "reviewedAt": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+      "reviewedAt": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
       "upstream": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
       "method": "Source review and paired replay with both runtime identities",
-      "replayCommit": "e8fbbb5d584f46af8d7d045f88205b5e34ce2e3e"
+      "replayCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7"
     },
     "review": "Reassess on changes to the input, either runtime, the recovery wording or the pinned reference. The exact default mismatch stays OPEN."
   }

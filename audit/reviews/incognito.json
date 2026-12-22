@@ -12,7 +12,7 @@
       "memory_remains/host/lifecycle.py#HostSessionRunner.open:739",
       "memory_remains/host/lifecycle.py#HostSessionRunner._load:915",
       "memory_remains/host/lifecycle.py#HostSessionRunner._produce:1384",
-      "memory_remains/session_catalog.py#MemorySessionCatalog.upsert_session:854",
+      "memory_remains/session_catalog.py#MemorySessionCatalog.upsert_session:909",
       "memory_remains/session_visibility.py#SessionVisibilityPolicy.effective_visibility:124",
       "memory_remains/host/lifecycle.py#_durable_session:673"
     ],

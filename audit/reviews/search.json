@@ -13,7 +13,7 @@
     ],
     "python": [
       "memory_remains/tools/search_factory.py#prepare_memory_search_arguments:37",
-      "memory_remains/tools/memory_search.py#read_memory_search_params:575",
+      "memory_remains/tools/memory_search.py#read_memory_search_params:585",
       "memory_remains/host/kit.py#HostKit.dispatch:475"
     ],
     "tests": [
@@ -53,7 +53,7 @@
       "memory_remains/index/keywords.py#_tokenize:181",
       "memory_remains/index/keywords.py#extract_keywords:221",
       "memory_remains/index/fts.py#build_fallback_fts_query:98",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:2279",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:2348",
       "memory_remains/index/fts.py#keyword_query_terms:75"
     ],
     "tests": [
@@ -92,7 +92,7 @@
     "python": [
       "memory_remains/embeddings/openai_compatible.py#OpenAICompatibleEmbeddingProvider._embed:118",
       "memory_remains/index/embedding_cache.py#validate_memory_embedding_batch:301",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:1135",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:1190",
       "memory_remains/embeddings/openai_compatible.py#_ordered_vectors:21"
     ],
     "tests": [
@@ -130,9 +130,9 @@
       "extensions/memory-core/src/memory-search-tool-query.ts#executeMemorySearchToolQuery:61"
     ],
     "python": [
-      "memory_remains/config.py#MemoryConfig:25",
-      "memory_remains/tools/memory_search.py#_resolved_source_policy:735",
-      "memory_remains/tools/memory_search.py#_memory_sources_for_corpus:719",
+      "memory_remains/config.py#MemoryConfig:113",
+      "memory_remains/tools/memory_search.py#_resolved_source_policy:755",
+      "memory_remains/tools/memory_search.py#_memory_sources_for_corpus:739",
       "memory_remains/session_visibility.py#resolve_memory_search_source_policy:285"
     ],
     "tests": [
@@ -153,7 +153,7 @@
     "complexity": "M",
     "regression": "Cover no catalog, catalog alone, explicit indexed-only sessions, ordinary sessions enabled, disabled history, and visibility changes while a query is in flight.",
     "reviewOutcome": "decision",
-    "verification": "Compared normalizeSources and resolveMemorySearchIndexConfig with MemoryConfig and the SDK fallback policy. The current SDK replay and recorded pin confirm the difference. Host tests distinguish indexed sessions from ordinary searches under explicit policies."
+    "verification": "Compared normalizeSources and resolveMemorySearchIndexConfig with MemoryConfig and the SDK fallback policy. The current SDK replay and recorded pin confirm the difference. Host tests distinguish indexed sessions from ordinary searches under explicit policies. The repeated catalog example returned the authorized sessions/main/fixture.jsonl in the SDK. Explicit memory-only policy and session admission are exercised separately in test_host_source_policy.py."
   },
   {
     "id": "SEARCH-005",
@@ -248,8 +248,8 @@
       "extensions/memory-core/src/tools.ts#createMemorySearchTool:215"
     ],
     "python": [
-      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:198",
-      "memory_remains/tools/memory_search.py#_is_closed_store_error:898",
+      "memory_remains/tools/memory_search.py#build_memory_search_unavailable_result:199",
+      "memory_remains/tools/memory_search.py#_is_closed_store_error:918",
       "memory_remains/runtime_identity.py#RuntimeIdentity:14"
     ],
     "tests": [
@@ -320,10 +320,10 @@
       "extensions/memory-core/src/memory/manager-search-keyword.ts#searchKeywordWithFallback:6"
     ],
     "python": [
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2315",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_path_hits:2407",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:2279",
-      "memory_remains/index/sqlite_store.py#_keyword_expression_error:2617"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2384",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_path_hits:2476",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_keyword_with_fallback:2348",
+      "memory_remains/index/sqlite_store.py#_keyword_expression_error:2686"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-keyword-retrieval.test.ts",
@@ -392,7 +392,7 @@
       "extensions/memory-core/src/memory/manager-embedding-ops.ts#prepareIndexEntry:559"
     ],
     "python": [
-      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:605",
+      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:786",
       "memory_remains/embeddings/base.py#EmbeddingProvider:7"
     ],
     "tests": [
@@ -429,8 +429,8 @@
       "extensions/memory-core/src/memory/manager-postgres-reindex.ts#publishPostgresMemoryStage:42"
     ],
     "python": [
-      "memory_remains/config.py#MemoryConfig.resolved_store_path:63",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.connect:402"
+      "memory_remains/config.py#MemoryConfig.resolved_store_path:155",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.connect:413"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/tools.postgres.test.ts",
@@ -454,10 +454,10 @@
   {
     "id": "SEARCH-013",
     "domain": "storage",
-    "title": "An external read grant does not extend the SDK index",
+    "title": "Hosts can grant indexing of additional Markdown paths independently of reads",
     "severity": "P2",
-    "status": "PARTIAL",
-    "category": "incomplete",
+    "status": "STATICALLY_MATCHED",
+    "category": "aligned",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/memory/manager-reindex-state.ts#resolveConfiguredScopeHash:162",
@@ -465,11 +465,17 @@
       "src/agents/memory-search.ts#resolveMemorySearchIndexConfig:124"
     ],
     "python": [
-      "memory_remains/index/identity.py#resolve_configured_scope_hash:181",
-      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:605",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1600",
-      "memory_remains/index/temporal_decay.py#_extract_timestamp:80",
-      "memory_remains/tools/search_factory.py#create_memory_search_tool:202"
+      "memory_remains/index/identity.py#resolve_configured_scope_hash:182",
+      "memory_remains/workspace.py#MemoryWorkspace.discover_memory_files:786",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1655",
+      "memory_remains/index/temporal_decay.py#_extract_timestamp:84",
+      "memory_remains/tools/search_factory.py#create_memory_search_tool:205",
+      "memory_remains/config.py#_normalize_index_roots:42",
+      "memory_remains/workspace.py#list_extra_index_files:402",
+      "memory_remains/workspace.py#read_extra_index_file:454",
+      "memory_remains/host/memory_watcher.py#_inventory:58",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_source_filter:631",
+      "memory_remains/live/__init__.py#_rebase_config_onto_subject:843"
     ],
     "tests": [
       "tests/unit/test_storage_boundaries.py",
@@ -477,20 +483,25 @@
       "tests/unit/test_search_factory.py",
       "upstream:extensions/memory-core/src/memory/temporal-decay.test.ts",
       "upstream:extensions/memory-core/src/memory/manager-reindex-state.test.ts",
-      "tests/unit/test_optional_search_capabilities.py"
+      "tests/unit/test_optional_search_capabilities.py",
+      "tests/unit/test_index_extra_discovery.py",
+      "tests/unit/test_index_extra_watch.py",
+      "tests/unit/test_index_extra_policy.py",
+      "tests/integration/test_index_extra_paths.py",
+      "tests/unit/test_search_deadline_contract.py"
     ],
     "expected": "Resolve configured extra paths and patterns into the index scope, include selection in the scope hash, and exempt matching evergreen extra notes from temporal decay.",
-    "actual": "Discovery and memory_get accept separate path grants. Extra paths on the search factory affect its description. The built-in scope hash still uses an empty extraPaths list and temporal decay has no external evergreen setting.",
-    "trigger": "A host configures an extra directory in the low-level discovery or read factory and expects the regular SDK index to include it.",
-    "cause": "No equivalent MemoryConfig field connects discovery, publication, watching and decay. The search factory docstring delegates indexing.",
-    "origin": "Documented and tested in #161. See the external-root workflow in docs/optional_search.md.",
-    "reproduction": "Run test_external_discovery_and_authorized_reads_never_extend_the_index. Inspect the granted read, embedded text, persisted paths, scope hash and search results after reopen.",
-    "impact": "A note can be readable by explicit path yet absent from search. A hosted implementation needs consistent state ownership for external files.",
-    "recommendation": "Do not infer indexing authority from a read grant. A future opt-in root policy should govern scan, scope identity, watching, revocation and decay.",
+    "actual": "MemoryConfig.index_extra_paths admits selected Markdown files and directory patterns for scanning, managed watching and retrieval. Selection changes the scope hash. Evergreen affects ranking only. Explicit discovery, tool guidance and memory_get grants remain separate.",
+    "trigger": "A host wants a searchable directory outside the default memory tree.",
+    "cause": "The host grants index access separately because selected text can be embedded and exposed through search snippets.",
+    "origin": "PR #247. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run the index_extra suites for discovery, policy, watchers and end-to-end retrieval. Compare the same note before and after narrowing the grant.",
+    "impact": "A mismatched publication stops serving memory hits before a full rebuild. Revocation does not erase caches or backups.",
+    "recommendation": "Retire old handles on scope changes and use the matching provider to rebuild. Keep read grants separate and limit rules to trusted directories.",
     "complexity": "L",
     "regression": "Cover patterns, evergreen toggles, aliases, symlinks, revocation, out-of-scope reads, hash invalidation and rebuild.",
-    "reviewOutcome": "partial",
-    "verification": "The pin includes root paths and patterns in scope identity and can exempt extra notes from decay. In the SDK support test a granted Markdown read succeeds, while reindex and reopen leave the external phrase outside search."
+    "reviewOutcome": "corrected",
+    "verification": "A selected external note appeared in body and path search. Excluded files, links and media stayed outside the publication. Tests cover alias selection, owner changes, revocation, late partial results, watcher replacement and evergreen ranking."
   },
   {
     "id": "SEARCH-014",
@@ -508,8 +519,8 @@
     ],
     "python": [
       "memory_remains/client.py#Memory.from_workspace:92",
-      "memory_remains/index/sqlite_store.py#validate_store_config:326",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:1053",
+      "memory_remains/index/sqlite_store.py#validate_store_config:337",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:1095",
       "memory_remains/embeddings/base.py#EmbeddingProvider:7"
     ],
     "tests": [
@@ -584,9 +595,9 @@
       "extensions/memory-core/src/tools.ts#recordMemorySearchToolCooldown:109"
     ],
     "python": [
-      "memory_remains/tools/memory_search.py#memory_search_tool_cooldown_key:368",
-      "memory_remains/tools/memory_search.py#record_memory_search_tool_cooldown:429",
-      "memory_remains/tools/memory_search.py#read_memory_search_tool_cooldown_failure:386"
+      "memory_remains/tools/memory_search.py#memory_search_tool_cooldown_key:369",
+      "memory_remains/tools/memory_search.py#record_memory_search_tool_cooldown:430",
+      "memory_remains/tools/memory_search.py#read_memory_search_tool_cooldown_failure:387"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/tools.test.ts",
@@ -623,8 +634,8 @@
     "python": [
       "memory_remains/index/vector.py#sqlite_vec_scorer:72",
       "memory_remains/index/vector.py#cosine_similarity:11",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_candidates:1980",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.search_vector_candidates:1833"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._search_candidates:2042",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.search_vector_candidates:1895"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-search.test.ts",
@@ -660,10 +671,10 @@
       "extensions/memory-core/src/memory/manager-publication.ts#publishMemorySource:122"
     ],
     "python": [
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:1135",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.publish_prepared_index:726",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._reindex_locked:1190",
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.publish_prepared_index:765",
       "memory_remains/index/publication.py#write_prepared_index:258",
-      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._automatic_reindex:596"
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._automatic_reindex:598"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/manager-reindex-resume.test.ts",
@@ -723,39 +734,43 @@
   {
     "id": "SEARCH-020",
     "domain": "tools",
-    "title": "Reopen timing can expose different search staleness snapshots",
+    "title": "An unchanged resident reopen can report pending work before reconciliation",
     "severity": "P2",
-    "status": "UNVERIFIED",
+    "status": "BEHAVIORAL_MISMATCH",
     "category": "decision",
-    "confidence": "medium",
+    "confidence": "high",
     "upstream": [
       "packages/memory-host-sdk/src/host/types.ts#resolveMemorySearchStaleness:385",
-      "extensions/memory-core/src/tools.ts#createMemorySearchTool:215"
+      "extensions/memory-core/src/tools.ts#createMemorySearchTool:215",
+      "extensions/memory-core/src/memory/manager.ts#MemoryIndexManager:55"
     ],
     "python": [
       "memory_remains/host/kit.py#HostKit.open:347",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:1053",
-      "memory_remains/tools/memory_search.py#_resolve_search_staleness:819"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore.refresh_on_open:1095",
+      "memory_remains/tools/memory_search.py#_resolve_search_staleness:839",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._refresh_memory_dirty:251",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._run_memory_publication:437"
     ],
     "tests": [
       "tests/unit/test_search_contract.py",
       "tests/integration/test_index_rebuild_recovery_source.py",
       "upstream:extensions/memory-core/src/tools.test.ts",
       "tests/unit/test_managed_index.py",
-      "tests/unit/test_managed_on_search_publication.py"
+      "tests/unit/test_managed_on_search_publication.py",
+      "audit/tests/test_search_reopen.py"
     ],
     "expected": "During pending updates the tool returns stale=true and guidance to retry or rebuild. A clean index may omit these fields.",
-    "actual": "The current SDK replay returns the same canonical hits as the recorded pin without the five pending warnings seen on upstream reopen. For equal dirty and error states the SDK reports the expected warnings. Default recovery actions use the Python API.",
-    "trigger": "Close and reopen the manager after a successful publication. Issue searches immediately.",
-    "cause": "An immediate search can observe different refresh stages. Comparing the diagnostic builders on identical status objects isolates reporting from scheduling.",
+    "actual": "The resident OpenClaw manager starts dirty even when the note is unchanged. The managed SDK compares live snapshots with the publication. Both serve the previous generation with a warning during pending and failed refreshes, then only fresh hits after retry. Synchronous HostKit.open waits for refresh and propagates failure.",
+    "trigger": "Search a published workspace immediately after reopening, or hold an admitted refresh across an offline edit.",
+    "cause": "The resident manager marks memory dirty at startup. The managed SDK computes source dirtiness from its snapshot. Equal dirty and error states produce corresponding warnings.",
     "origin": "The original replay is in audit/reviews/evidence/search.json. The current review separates those timing observations from controlled status inputs.",
-    "reproduction": "Compare first and reopened canonical results, then pass clean, dirty and lastSyncError states to both diagnostic helpers for agent main. Inspect stale, warning and action separately.",
-    "impact": "Clients can receive different guidance with the same hits. The timing sample does not prove a stale read or establish a repeatable race.",
-    "recommendation": "Use explicit pending, failed and completed refresh barriers in both managers before deciding whether reopen scheduling needs to change.",
+    "reproduction": "Follow the seven stages in audit/reviews/closeout.md. Run audit/tests/test_search_reopen.py for the real managed publication and SQLite refusal.",
+    "impact": "A caller can receive a pending warning only on the OpenClaw side despite identical results on an unchanged reopen. The controlled sample found no stale hit after successful refresh.",
+    "recommendation": "Keep the SDK snapshot check. Use explicit refresh completion when the caller requires a particular edit. Compare the stale flag, warning and recovery action independently from hits.",
     "complexity": "M",
-    "regression": "Repeat with a blocked refresh, a completed refresh and a failed refresh in both runtimes. Assert diagnostic text separately from result freshness.",
+    "regression": "Reopen an unchanged file and then an edited file. Hold the publisher, refuse a SQLite insert, release a successful retry and verify both old and fresh markers.",
     "reviewOutcome": "decision",
-    "verification": "Six identical status inputs yielded the same stale flag and warning in both runtimes. OpenClaw compatibility mode also matched the actions. The default SDK uses Python recovery guidance. Reopen scheduling remains unverified."
+    "verification": "All 21 result arrays agreed across seven stages. Nine controlled responses matched including diagnostics with the OpenClaw identity. Only the three unchanged reopen probes differed in diagnostics. Default Python recovery guidance is host-specific."
   },
   {
     "id": "SEARCH-021",
@@ -890,28 +905,29 @@
       "extensions/memory-core/src/memory/temporal-decay.ts#extractTimestamp:31"
     ],
     "python": [
-      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_score:39",
-      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_hybrid_results:122",
-      "memory_remains/index/temporal_decay.py#_extract_timestamp:80"
+      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_score:43",
+      "memory_remains/index/temporal_decay.py#apply_temporal_decay_to_hybrid_results:138",
+      "memory_remains/index/temporal_decay.py#_extract_timestamp:84"
     ],
     "tests": [
       "upstream:extensions/memory-core/src/memory/temporal-decay.test.ts",
       "tests/integration/test_hybrid_ranking_source.py",
       "tests/unit/test_hybrid_scoring.py",
-      "tests/integration/test_memory_tools.py"
+      "tests/integration/test_memory_tools.py",
+      "tests/unit/test_index_extra_policy.py"
     ],
     "expected": "Use exponential half-life decay with nonnegative age. Treat undated workspace topics and canonical memory as evergreen.",
     "actual": "The SDK uses nonnegative age and a half-life in days. Dated memory notes take their embedded UTC date. Undated topics, MEMORY.md and USER.md remain evergreen. A session without an indexed activity time does not use a same-named local file.",
     "trigger": "Positive half-life, ordinary UTC dates and supplied timestamp metadata.",
     "cause": "Both implementations use the half-life constant ln(2) and separate timestamp selection from scoring.",
-    "origin": "The static comparison excludes extra roots, ancient dates and invalid dates.",
+    "origin": "The earlier ranking sample covered workspace dates. PR #247 added a separate host policy for matching external notes.",
     "reproduction": "Freeze the clock, set a 30-day half-life and compare one dated note at 30 days, a future note and an evergreen topic.",
     "impact": "A change in timestamp provenance could incorrectly suppress evergreen or recent results.",
     "recommendation": "Pin all timestamp inputs when assessing ordering.",
     "complexity": "S",
     "regression": "Compare a half-life boundary, future date, undated topic, missing session mtime and a daylight-saving transition.",
     "reviewOutcome": "aligned",
-    "verification": "The two timestamp selectors use indexed session activity, UTC dates and evergreen canonical memory. All 24 decay-enabled hybrid probes matched. Local tests also cover an empty indexed map and evergreen topics. Selective extra-root policies are outside this comparison."
+    "verification": "The two timestamp selectors use indexed session activity, UTC dates and evergreen canonical memory. All 24 decay-enabled hybrid probes matched. Local tests also cover an empty indexed map and evergreen topics. Selective extra-root policies are outside this comparison. External evergreen selection and canonical date precedence are covered separately in test_index_extra_policy.py."
   },
   {
     "id": "SEARCH-025",
@@ -963,8 +979,8 @@
       "extensions/memory-core/src/tools.ts#mergeMemorySearchCorpusResults:179"
     ],
     "python": [
-      "memory_remains/tools/memory_search.py#_merge_ranked_streams:1437",
-      "memory_remains/tools/memory_search.py#_merge_corpus_results:1459"
+      "memory_remains/tools/memory_search.py#_merge_ranked_streams:1465",
+      "memory_remains/tools/memory_search.py#_merge_corpus_results:1487"
     ],
     "tests": [
       "tests/unit/test_search_contract_boundaries.py",
@@ -1067,7 +1083,7 @@
     ],
     "python": [
       "memory_remains/index/fts.py#bm25_rank_to_score:104",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2315"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._query_body_hits:2384"
     ],
     "tests": [
       "tests/unit/test_keywords.py",
@@ -1104,11 +1120,11 @@
       "extensions/memory-core/src/memory/manager-watch-ops.ts#MemoryManagerWatchOps.closeWatchResources:93"
     ],
     "python": [
-      "memory_remains/host/memory_watcher.py#MemoryFileWatcher.start:223",
-      "memory_remains/host/memory_watcher.py#MemoryFileWatcher.close:586",
-      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._memory_watch_changed:300",
-      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._run_memory_publication:435",
-      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore.close:1080"
+      "memory_remains/host/memory_watcher.py#MemoryFileWatcher.start:271",
+      "memory_remains/host/memory_watcher.py#MemoryFileWatcher.close:649",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._memory_watch_changed:302",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore._run_memory_publication:437",
+      "memory_remains/host/managed_index.py#ManagedSQLiteMemoryStore.close:1082"
     ],
     "tests": [
       "tests/integration/test_index_watch_source.py",
@@ -1116,7 +1132,8 @@
       "tests/unit/test_managed_watch_close.py",
       "tests/unit/test_managed_memory_watch_join.py",
       "tests/unit/test_managed_memory_watcher.py",
-      "tests/unit/test_memory_watcher.py"
+      "tests/unit/test_memory_watcher.py",
+      "tests/unit/test_index_extra_watch.py"
     ],
     "expected": "Settle changes before publication. Stop admitting new watcher work on shutdown and join previously admitted operations before returning.",
     "actual": "The managed SDK records the settled generation, coalesces it behind a running publication and joins the detector, admitted operations and executor on close. OpenClaw retires its watcher and waits for outstanding asynchronous work.",
@@ -1129,6 +1146,6 @@
     "complexity": "L",
     "regression": "Cover queued, written and rolled-back publication with both detectors. Verify the settled receipt, stopped worker, final generation, both deleted paths and an unrelated note after reopen.",
     "reviewOutcome": "corrected",
-    "verification": "All nine managed shutdown regressions passed, including eight queue, write or rollback variants across the default and polling detectors plus a callback blocked while reading its revision. Successful reopen checks retain unrelated rows and omit both renamed paths. Exact event ordering across runtimes remains untested."
+    "verification": "All nine managed shutdown regressions passed, including eight queue, write or rollback variants across the default and polling detectors plus a callback blocked while reading its revision. Successful reopen checks retain unrelated rows and omit both renamed paths. Exact event ordering across runtimes remains untested. The managed watcher tests also cover grant filtering, replacement and missing roots on the platform backend and with polling."
   }
 ]

@@ -1,6 +1,6 @@
 # Memory compatibility assessment · 19 December 2026
 
-> **Historical assessment.** The [December 21 source review](reviews/README.md) revisits all 71 records. The counts and priorities below describe the original checkout.
+> **Historical assessment.** The [December 22 source review](reviews/README.md) revisits all 71 records. The counts and priorities below describe the original checkout.
 
 **The SDK implements substantial memory behavior. Full port fidelity remains unverified.** The first operational priority is to protect neighboring notes during deletion. The next two are to protect private activity and to reject ambiguous embedding responses before indexing. The reviewed SDK still has all three risks. This branch adds diagnostics and repeatable checks. No production behavior, reference, public API or release decision changed.
 

@@ -1,6 +1,6 @@
 # OpenClaw memory compatibility engineering
 
-Start with the [current 71 source reviews](reviews/README.md) and the [original assessment](STATUS.md). The accepted target is the [project reference](../equivalence/reference.json). The [other frozen sources](references.json) remain independent comparisons. The audit runs from this repository and writes under `.audit/` by default. The SDK does not import this package. Nothing here edits the accepted target or installs audit tooling in the SDK distribution.
+Start with the [December closeout](reviews/closeout.md), the [current 71 source reviews](reviews/README.md) and the [original assessment](STATUS.md). The accepted target is the [project reference](../equivalence/reference.json). The [other frozen sources](references.json) remain independent comparisons. The audit runs from this repository and writes under `.audit/` by default. The SDK does not import this package. Nothing here edits the accepted target or installs audit tooling in the SDK distribution.
 
 The [SDK responsibility review at 168ac0b4](reviews/sdk-roles-168ac0b4/README.md) links each of the 3,565 measured Python definitions to a counterpart, an SDK extension or an open question. It is a historical supplement to the formal mapping register.
 

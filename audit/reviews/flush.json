@@ -13,8 +13,8 @@
     "python": [
       "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:550",
       "memory_remains/memory_flush.py#explain_memory_flush_trigger:651",
-      "memory_remains/host/kit.py#HostKit.request_flush:894",
-      "memory_remains/host/kit.py#HostKit.prepare_flush:765"
+      "memory_remains/host/kit.py#HostKit.request_flush:893",
+      "memory_remains/host/kit.py#HostKit.prepare_flush:764"
     ],
     "tests": [
       "audit/flush/observations.json",
@@ -51,8 +51,8 @@
       "memory_remains/memory_flush.py#build_memory_flush_plan_from_config:282",
       "memory_remains/current_time.py#resolve_user_timezone:64",
       "memory_remains/host/kit.py#HostKit.__init__:246",
-      "memory_remains/host/kit.py#HostKit._flush_plan:1229",
-      "memory_remains/host/kit.py#HostKit.prepare_flush:765"
+      "memory_remains/host/kit.py#HostKit._flush_plan:1228",
+      "memory_remains/host/kit.py#HostKit.prepare_flush:764"
     ],
     "tests": [
       "audit/flush/observations.json",
@@ -124,7 +124,7 @@
     ],
     "python": [
       "memory_remains/memory_flush.py#resolve_memory_flush_runtime_accounting:550",
-      "memory_remains/host/kit.py#HostKit.prepare_flush:765"
+      "memory_remains/host/kit.py#HostKit.prepare_flush:764"
     ],
     "tests": [
       "audit/flush/observations.json",
