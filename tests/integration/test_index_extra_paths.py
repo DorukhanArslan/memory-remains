@@ -5,7 +5,8 @@ import os
 
 import pytest
 
-from memory_remains import FeatureFlags, Memory, MemoryConfig, MemoryIndexRoot
+from memory_remains import FeatureFlags, Memory, MemoryConfig
+from memory_remains.config import MemoryIndexRoot
 from memory_remains.embeddings.base import FakeEmbeddingProvider
 from memory_remains.index.identity import resolve_configured_scope_hash
 from memory_remains.index.sqlite_store import (

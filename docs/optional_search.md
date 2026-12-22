@@ -47,7 +47,7 @@ with Memory.from_workspace(workspace, config=config, initialize=False, reindex=T
     results = memory.search("handover")["results"]
 ```
 
-Each entry can be a string, a `Path`, a `MemoryIndexRoot` or a mapping with a required `path`. Relative paths start at the workspace. A directory includes Markdown descendants matching the optional root-relative glob. Multiple patterns form a union. An explicitly selected Markdown file is eligible on its own. Matching `evergreen` notes keep their score as they age. Changing that flag alone takes effect on reopen without a rebuild.
+Each entry can be a string, a `Path`, a `memory_remains.config.MemoryIndexRoot` or a mapping with a required `path`. Relative paths start at the workspace. A directory includes Markdown descendants matching the optional root-relative glob. Multiple patterns form a union. An explicitly selected Markdown file is eligible on its own. Matching `evergreen` notes keep their score as they age. Changing that flag alone takes effect on reopen without a rebuild.
 
 The index skips symlinks, multiply linked extra files, repair directories and ignored development directories. Built-in memory, profile and private workspace paths keep their own access rules. `SubjectMemory.open` rebases roots under the shared configuration directory into each subject’s workspace. It rejects paths outside both directories. [Selection tests](../tests/unit/test_index_extra_discovery.py)
 
