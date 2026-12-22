@@ -11,16 +11,15 @@ def test_reviewed_source_pair_keeps_original_behavioral_inputs_and_decisions():
     register = read(HERE / "baseline/inputs.json")
     assert register == {
         **frozen,
-        "python": "132f9a206eda3ddd2e3f05f2414ce05c18767869fe9d4877e9f1be76c080a2ba",
-        "sdkCommit": "5dcef2f97feb6b63288a1f1ccb63a7484d7840d7",
+        "python": "d063a72bc829df8cd502e6d1ba93293859b5f2a29a2bcf23a27db9555af7f450",
+        "sdkCommit": "9722e4df3e84901dab14436ae50b1c77aeb7b1f7",
     }
     rows = model.review_metadata(model.reviews())
     assert len(rows) == 71
     assert Counter(r["reviewOutcome"] for r in rows.values()) == {
-        "corrected": 23,
+        "corrected": 30,
         "aligned": 15,
-        "decision": 14,
-        "partial": 6,
+        "decision": 13,
         "approved": 1,
         "safeguard": 5,
         "optional": 5,

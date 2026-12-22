@@ -13,8 +13,8 @@
       "extensions/memory-core/src/memory-forget.ts#forgetMemoryEntries:81"
     ],
     "python": [
-      "memory_remains/consolidation/forget.py#scrub_memory_content:820",
-      "memory_remains/consolidation/forget.py#forget_memory_entries:1428",
+      "memory_remains/consolidation/forget.py#scrub_memory_content:847",
+      "memory_remains/consolidation/forget.py#forget_memory_entries:1455",
       "memory_remains/consolidation/forget.py#_session_block_end:715"
     ],
     "tests": [
@@ -91,8 +91,8 @@
       "extensions/memory-core/src/short-term-promotion-utils.ts#isShortTermSessionCorpusPath:501"
     ],
     "python": [
-      "memory_remains/consolidation/recall.py#is_short_term_memory_path:129",
-      "memory_remains/consolidation/recall.py#is_short_term_session_corpus_path:125"
+      "memory_remains/consolidation/recall.py#is_short_term_memory_path:133",
+      "memory_remains/consolidation/recall.py#is_short_term_session_corpus_path:129"
     ],
     "tests": [
       "tests/unit/test_recall_citation_boundary.py",
@@ -197,8 +197,8 @@
     ],
     "python": [
       "memory_remains/consolidation/_util.py#normalize_snippet:23",
-      "memory_remains/consolidation/recall.py#build_claim_hash:141",
-      "memory_remains/consolidation/recall.py#is_contaminated_dreaming_snippet:687",
+      "memory_remains/consolidation/recall.py#build_claim_hash:145",
+      "memory_remains/consolidation/recall.py#is_contaminated_dreaming_snippet:722",
       "memory_remains/consolidation/promotion.py#_format_promoted_snippet_for_memory:1578"
     ],
     "tests": [
@@ -266,10 +266,10 @@
       "extensions/memory-core/src/dreaming-cron.ts#reconcileShortTermDreamingCronJob:179"
     ],
     "python": [
-      "memory_remains/consolidation/automatic.py#_DreamQueue.submit:42",
-      "memory_remains/consolidation/automatic.py#_DreamQueue.close:56",
-      "memory_remains/consolidation/automatic.py#_DreamQueue._work:66",
-      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149",
+      "memory_remains/consolidation/automatic.py#_DreamQueue.submit:43",
+      "memory_remains/consolidation/automatic.py#_DreamQueue.close:57",
+      "memory_remains/consolidation/automatic.py#_DreamQueue._work:67",
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:148",
       "memory_remains/client.py#Memory.from_workspace:92",
       "memory_remains/host/kit.py#HostKit._refresh_flush_index:406"
     ],
@@ -305,8 +305,8 @@
     ],
     "python": [
       "memory_remains/consolidation/dreaming.py#ingest_phase_signals:148",
-      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions:55",
-      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:149"
+      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions:56",
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming.run:148"
     ],
     "tests": [
       "tests/unit/test_host_automatic_dreaming.py",
@@ -323,15 +323,15 @@
     "recommendation": "Require explicit authorized corpus and completion bindings when a host needs managed ingestion. Keep session visibility and provenance controls on that path.",
     "regression": "Use synthetic live, forgotten, private, generated and archived sessions to prove that any optional ingestion path enforces admission and deletion.",
     "reviewOutcome": "decision",
-    "verification": "The pinned managed path discovers session sources from host configuration. AutomaticDreaming.run creates a workspace with default ingestion and no completion binding. The SDK automatic and host tests cover saved evidence and phase execution. They do not establish live model parity."
+    "verification": "The pinned managed path discovers session sources from host configuration. AutomaticDreaming.run creates a workspace with default ingestion and no completion binding. The SDK automatic and host tests cover saved evidence and phase execution. They do not establish live model parity. The explicit SQLite catalog binding added for LIFE-021 does not populate a background worker automatically."
   },
   {
     "id": "LIFE-010",
     "domain": "sessions",
-    "title": "Bounded history preview and apply rely on host-controlled continuation",
-    "status": "PARTIAL",
+    "title": "History imports can drain bounded batches or publish a grounded REM diary",
+    "status": "HOST_RESPONSIBILITY",
     "severity": "P1",
-    "category": "incomplete",
+    "category": "aligned",
     "complexity": "L",
     "confidence": "high",
     "upstream": [
@@ -342,40 +342,45 @@
       "extensions/memory-core/src/session-backfill.ts#buildSessionBackfillDiaryEntries:248"
     ],
     "python": [
-      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:220",
-      "memory_remains/consolidation/session_backfill.py#coalesce_backfill_claims:188",
-      "memory_remains/consolidation/session_backfill.py#build_session_backfill_diary_entries:80",
-      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:439",
-      "memory_remains/consolidation/history.py#execute_session_backfill_batch:175",
-      "memory_remains/consolidation/history.py#_admitted:82",
-      "memory_remains/consolidation/_history_batch.py#apply_batch:336"
+      "memory_remains/consolidation/session_backfill.py#record_session_backfill_day:219",
+      "memory_remains/consolidation/session_backfill.py#coalesce_backfill_claims:187",
+      "memory_remains/consolidation/session_backfill.py#build_session_backfill_diary_entries:79",
+      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:517",
+      "memory_remains/consolidation/history.py#execute_session_backfill_batch:178",
+      "memory_remains/consolidation/history.py#_admitted:85",
+      "memory_remains/consolidation/_history_batch.py#apply_batch:406",
+      "memory_remains/consolidation/history.py#run_session_backfill:441",
+      "memory_remains/consolidation/_session_rem.py#render_session_rem:410"
     ],
     "tests": [
       "tests/unit/test_origins_callers.py",
       "tests/unit/test_ingestion_helpers.py",
       "upstream:extensions/memory-core/src/session-backfill.test.ts",
       "tests/integration/test_history_backfill.py",
-      "tests/integration/test_history_backfill_transcript_roles.py"
+      "tests/integration/test_history_backfill_transcript_roles.py",
+      "tests/integration/test_history_backfill_run.py",
+      "tests/integration/test_history_backfill_rem.py",
+      "tests/unit/test_session_backfill_rem.py"
     ],
     "expected": "Provide a bounded preview, apply or REM operation over selected days, with source discovery, admission, resumable scans, publication and progress receipts.",
-    "actual": "execute_session_backfill_batch previews a date range or publishes one authorized batch. A committed batch stores diary and corpus text, grounded claims, origins and cursor progress. The host supplies snapshots, follows has_more and records the batch ID. There is no automatic drain or model-generated REM preview.",
-    "trigger": "Import a date-bounded archive and inspect changes before committing.",
-    "cause": "The SDK bounds each call to one agent and delegates catalog authority and continuation to an explicit host provider.",
-    "origin": "3f5c16c9 added a batch coordinator to the earlier c71dadaa helpers. docs/session_backfill.md describes the API scope.",
-    "reproduction": "Call execute_session_backfill_batch on the integration provider with a limited day range. Compare preview and apply, repeat while has_more and check the final empty batch.",
-    "impact": "A host stopping after one bounded batch can leave eligible days unprocessed. Native orchestration requires additional host integration.",
-    "recommendation": "Keep continuation and provider authority explicit. Evaluate automated draining and REM separately before extending the importer.",
+    "actual": "run_session_backfill follows the fixed inclusive day range across admitted snapshots. Apply drains batches up to a safety ceiling. Preview and deterministic REM default to one batch. REM stores diary and lineage data without staging ordinary corpus entries.",
+    "trigger": "A host supplies more eligible messages than one batch can accept.",
+    "cause": "The run API groups independently recoverable batches and keeps the host in charge of snapshot selection.",
+    "origin": "PR #239. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run test_history_backfill_run.py and test_history_backfill_rem.py with multiple days and interruptions.",
+    "impact": "Earlier committed batches survive a later failure. The host can resume or use each receipt to roll back.",
+    "recommendation": "Check has_more, completed batch IDs and any pending journal before resuming. Keep discovery and visibility decisions in the host.",
     "regression": "Retain read-only preview, admission, continuation without skipped records, interrupted batches, shared claims and independent-agent controls.",
-    "reviewOutcome": "partial",
-    "verification": "The pin can coordinate day selection, draining and REM. The SDK exposes bounded batches with a trusted provider. Integration tests covered read-only preview, inclusive dates, deferred messages, visibility, source changes, tombstones and repeat apply. Native REM orchestration remains outside the API."
+    "reviewOutcome": "corrected",
+    "verification": "The SDK tests cover bounded preview, exhaustion, interrupted continuation and grounded REM output. The 100-message delivery exercise processed 80 messages in the first batch and drained the range in apply mode. No hosted scheduler was exercised."
   },
   {
     "id": "LIFE-011",
     "domain": "sessions",
-    "title": "Scoped backfill receipts support rewind without a legacy reset",
-    "status": "PARTIAL",
+    "title": "Verified import history can restore a missing backfill receipt",
+    "status": "PYTHON_EXTENSION",
     "severity": "P1",
-    "category": "incomplete",
+    "category": "safeguard",
     "complexity": "L",
     "confidence": "high",
     "upstream": [
@@ -385,33 +390,36 @@
       "extensions/memory-core/src/session-backfill-lifecycle.ts#markSessionBackfillRewindBaseline:50"
     ],
     "python": [
-      "memory_remains/consolidation/_history_batch.py#apply_batch:336",
-      "memory_remains/consolidation/_history_batch.py#_undo_checkpoint:461",
-      "memory_remains/consolidation/_history_batch.py#_undo_recall:489",
-      "memory_remains/consolidation/_history_batch.py#rollback_session_backfill_batch:537"
+      "memory_remains/consolidation/_history_batch.py#apply_batch:406",
+      "memory_remains/consolidation/_history_batch.py#_undo_checkpoint:579",
+      "memory_remains/consolidation/_history_batch.py#_undo_recall:609",
+      "memory_remains/consolidation/_history_batch.py#rollback_session_backfill_batch:778",
+      "memory_remains/consolidation/history.py#recover_legacy_session_backfill_batch:215"
     ],
     "tests": [
       "tests/unit/test_origins_callers.py",
       "upstream:extensions/memory-core/src/session-backfill.test.ts",
-      "tests/integration/test_history_backfill.py"
+      "tests/integration/test_history_backfill.py",
+      "tests/integration/test_history_backfill_legacy.py",
+      "tests/integration/test_history_backfill_legacy_guards.py"
     ],
     "expected": "Journal the selected offsets and message identities. Rollback removes backfill diary entries and grounded-only evidence, rewinds ingestion progress and permits reapplication.",
-    "actual": "The SDK persists cursor metadata, ownership digests and insertion ranges. Explicit rollback removes owned changes and restores affected checkpoints. It supports interrupted operations and refuses conflicting updates. Legacy imports without receipts require separate reconciliation.",
-    "trigger": "Undo an applied historical import, then reapply the same interval.",
-    "cause": "Rollback uses per-batch ownership evidence. The native agent-scoped fallback for pre-journal imports has no SDK equivalent.",
-    "origin": "3f5c16c9 added scoped receipts and replayable rollback under memory/.dreams/session-backfill/.",
-    "reproduction": "Apply a batch, retain its ID and call rollback_session_backfill_batch twice. Check unrelated records, changed offsets, a false second result and reapplication. Repeat across interrupted publication boundaries.",
-    "impact": "Receipt-backed imports can be undone within scope. A host cannot safely rewind an older unjournaled import using this API.",
-    "recommendation": "Keep the receipt ownership guards. Define an explicit legacy migration only if there is evidence identifying owned historical writes.",
+    "actual": "recover_legacy_session_backfill_batch reconstructs the missing receipt from verified source and pre-import records. Ordinary rollback then revalidates the targets and rewinds the owned changes. Ambiguous or absent evidence stops recovery.",
+    "trigger": "A historical import lacks the receipt needed for a scoped rollback.",
+    "cause": "Ownership cannot be reconstructed from a cursor alone. The host supplies the evidence for the original import.",
+    "origin": "PR #240. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run the legacy recovery and guard tests with a missing receipt, an unrelated edit and an interrupted rollback.",
+    "impact": "A proven batch can be reapplied while independent operator notes and neighboring agents remain intact. Unprovable imports require separate investigation.",
+    "recommendation": "Retain pre-import snapshots. Undo newer dependent receipts first. Use the separate maintenance operation for unowned diary history.",
     "regression": "Exercise rollback after success, interruption, legacy offsets, mixed claims and prior manual diary edits. Compare exact survivors after a second apply.",
-    "reviewOutcome": "partial",
-    "verification": "The pin can rewind journaled offsets or reset older agent state. The SDK checks ownership from a batch receipt. Integration tests covered interruption, reapply, retained host edits, cursor conflicts and repeat rollback. No SDK operation resets unjournaled imports."
+    "reviewOutcome": "corrected",
+    "verification": "The recovery tests check repeat calls, retained hashes and manual notes, missing preimages, conflict refusal and byte-level rollback. Recovery publishes only a receipt."
   },
   {
     "id": "LIFE-012",
     "domain": "curation",
-    "title": "Automatic profile views hide superseded directives while the source retains history",
-    "status": "PARTIAL",
+    "title": "Current mode replaces superseded USER.md directives in place",
+    "status": "BEHAVIORAL_MISMATCH",
     "severity": "P1",
     "category": "decision",
     "complexity": "M",
@@ -420,31 +428,35 @@
       "src/agents/embedded-agent-helpers/bootstrap.ts#buildBootstrapContextFiles:299"
     ],
     "python": [
-      "memory_remains/curation.py#upsert_user_directive_text:811",
-      "memory_remains/curation.py#MemoryCurator.upsert_user_directive:1188",
-      "memory_remains/curation.py#_tool_specs:225",
-      "memory_remains/curation.py#_hidden_profile_lines:698",
+      "memory_remains/curation.py#upsert_user_directive_text:900",
+      "memory_remains/curation.py#MemoryCurator.upsert_user_directive:1288",
+      "memory_remains/curation.py#_tool_specs:229",
+      "memory_remains/curation.py#_hidden_profile_lines:710",
       "memory_remains/bootstrap/render.py#filter_project_files:134",
-      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1600"
+      "memory_remains/index/sqlite_store.py#SQLiteMemoryStore._read_source_snapshots:1655",
+      "memory_remains/curation.py#CurationPolicy:315"
     ],
     "tests": [
       "tests/unit/test_curation.py",
       "tests/unit/test_curation_tools.py",
       "tests/unit/test_curation_memory.py",
       "tests/integration/test_profile_preference_projection.py",
-      "tests/integration/test_profile_directive_scope.py"
+      "tests/integration/test_profile_directive_scope.py",
+      "tests/integration/test_profile_current_publication.py",
+      "tests/unit/test_curation_current_policy.py",
+      "tests/unit/test_current_user_directives.py"
     ],
     "expected": "The pinned USER and AGENTS templates direct the agent to keep current directives and move useful history to daily memory. The bootstrap reader enforces a 4,000-character cap but does not rewrite the profile.",
-    "actual": "The curator keeps marked history in USER.md. Automatic prompt rendering and refreshed search hide recognized metadata and superseded directives. A plain bullet can satisfy an existing preference, but superseding it requires a direct edit.",
-    "trigger": "Change an existing preference through the curator or pass a plain current-format profile to supersede.",
-    "cause": "The curator requires a uniquely owned active marker to supersede a directive. Rendering and indexing filter recognized history separately from the durable source.",
-    "origin": "1d0f1599 introduced the marked format. 75b90317 added filtering, reindexing and scope checks. Pinned docs/reference/templates/USER.md lines 19–22 still call for current-only source text.",
-    "reproduction": "Supersede a managed directive and compare the file, rendered profile and search before and after reopen. Repeat with an unmarked manual bullet and check the explicit edit requirement.",
-    "impact": "Automatic views avoid recognized superseded instructions. History still consumes source budget and remains visible to direct readers. Unrecognized manual content is preserved.",
-    "recommendation": "Keep source-preserving filtering. A change to current-only storage or migration of prior directives needs an explicit decision about history retention and deletion lineage.",
+    "actual": "CurationPolicy.for_layout(user_directive_mode=\"current\") selects checked replacement in USER.md. The default policy still retains marked history and projects current directives in prompts and refreshed search.",
+    "trigger": "An updated preference must also be current in the physical file consumed by an external reader.",
+    "cause": "The host selects a retention policy. Changing the default would alter how existing installations store history.",
+    "origin": "PR #241. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run test_current_user_directives.py, test_curation_current_policy.py and test_profile_current_publication.py under both policies.",
+    "impact": "Raw file readers can still see historical text under the default policy. Current mode supports a single current directive without silently converting unrelated entries.",
+    "recommendation": "Select current mode before writing when raw readers need the current value. Review existing historical data separately.",
     "regression": "Check legacy and plain profiles, ambiguous duplicates, budget boundaries, search refresh, prompt contents, race protection and rollback.",
-    "reviewOutcome": "partial",
-    "verification": "Pinned templates request current directives and the bootstrap reader budgets the source. SDK prompt and refreshed search tests exclude recognized history, retain line references and reject ambiguous updates. The SDK source format and low-level reads still expose managed history."
+    "reviewOutcome": "corrected",
+    "verification": "The SDK exercises plain bullets, supersession, ambiguous matches, concurrent edits, prompt and search publication. The pinned profile loader exercise in PR #241 observed the different retained text under the two modes."
   },
   {
     "id": "LIFE-013",
@@ -462,7 +474,7 @@
     ],
     "python": [
       "memory_remains/session_memory.py#save_session_memory:1091",
-      "memory_remains/host/kit.py#HostKit.on_new_session:948"
+      "memory_remains/host/kit.py#HostKit.on_new_session:947"
     ],
     "tests": [
       "tests/unit/test_session_memory_save.py",
@@ -501,8 +513,8 @@
     ],
     "python": [
       "memory_remains/consolidation/dream_narrative.py#run_dream_narrative:166",
-      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:155",
-      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions.narrative_timeout_ms:77"
+      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:156",
+      "memory_remains/consolidation/managed_dreaming.py#ManagedDreamingOptions.narrative_timeout_ms:78"
     ],
     "tests": [
       "tests/integration/test_managed_dreaming_source.py",
@@ -572,9 +584,9 @@
       "extensions/memory-core/src/short-term-promotion-record.ts#resolveShortTermSourcePathCandidates:386"
     ],
     "python": [
-      "memory_remains/consolidation/recall.py#is_workspace_contained_path:89",
+      "memory_remains/consolidation/recall.py#is_workspace_contained_path:93",
       "memory_remains/consolidation/promotion.py#_resolve_short_term_source_path_candidates:1655",
-      "memory_remains/consolidation/recall.py#record_short_term_recalls:230"
+      "memory_remains/consolidation/recall.py#record_short_term_recalls:258"
     ],
     "tests": [
       "tests/unit/test_live_subject_consolidation.py",
@@ -591,7 +603,7 @@
     "recommendation": "Retain containment. Test alternate sources and aliases without assuming broader eligibility is desirable.",
     "regression": "Require no recall, publication or out-of-workspace reads across symlinks, absolute paths and alternate path representations.",
     "reviewOutcome": "safeguard",
-    "verification": "Compared the pin path predicate and candidate resolution with SDK checks before recall and promotion. Subject-isolation and promotion identity tests cover the local workspace boundary. This is a Python safeguard."
+    "verification": "Compared the pin path predicate and candidate resolution with SDK checks before recall and promotion. Subject-isolation and promotion identity tests cover the local workspace boundary. This is a Python safeguard. Origin admission now also requires a valid ledger for declared session origins. See LIFE-022."
   },
   {
     "id": "LIFE-017",
@@ -607,8 +619,8 @@
       "extensions/memory-core/src/dreaming.ts#runShortTermDreamingPromotion:61"
     ],
     "python": [
-      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:155",
-      "memory_remains/consolidation/managed_dreaming.py#_run_deep:107",
+      "memory_remains/consolidation/managed_dreaming.py#run_managed_dreaming_turn:156",
+      "memory_remains/consolidation/managed_dreaming.py#_run_deep:108",
       "memory_remains/consolidation/dreaming.py#publish_dreaming_phase:187"
     ],
     "tests": [
@@ -717,15 +729,15 @@
     "confidence": "high",
     "upstream": [],
     "python": [
-      "memory_remains/curation.py#MemoryCurator._require:1135",
-      "memory_remains/curation.py#MemoryCurator.add_memory_entry:1150",
-      "memory_remains/curation.py#MemoryCurator.replace_memory_entry:1160",
-      "memory_remains/curation.py#MemoryCurator.remove_memory_entry:1175",
-      "memory_remains/curation.py#MemoryCurator.append_daily_note:1218",
-      "memory_remains/curation.py#MemoryCurator._edit:1245",
-      "memory_remains/curation.py#MemoryCurator._run_after_write:1275",
-      "memory_remains/curation.py#MemoryCurator._check_caps:1328",
-      "memory_remains/curation.py#MemoryCurator._write_target:1386"
+      "memory_remains/curation.py#MemoryCurator._require:1235",
+      "memory_remains/curation.py#MemoryCurator.add_memory_entry:1250",
+      "memory_remains/curation.py#MemoryCurator.replace_memory_entry:1260",
+      "memory_remains/curation.py#MemoryCurator.remove_memory_entry:1275",
+      "memory_remains/curation.py#MemoryCurator.append_daily_note:1322",
+      "memory_remains/curation.py#MemoryCurator._edit:1349",
+      "memory_remains/curation.py#MemoryCurator._run_after_write:1379",
+      "memory_remains/curation.py#MemoryCurator._check_caps:1432",
+      "memory_remains/curation.py#MemoryCurator._write_target:1490"
     ],
     "tests": [
       "tests/unit/test_curation.py",
@@ -749,10 +761,10 @@
   {
     "id": "LIFE-021",
     "domain": "sessions",
-    "title": "Live ingestion of SQLite transcripts still requires an exported file",
-    "status": "PARTIAL",
+    "title": "Live ingestion can use an authorized SQLite transcript without an export",
+    "status": "HOST_RESPONSIBILITY",
     "severity": "P2",
-    "category": "incomplete",
+    "category": "aligned",
     "complexity": "M",
     "confidence": "high",
     "upstream": [
@@ -762,76 +774,85 @@
       "extensions/memory-core/src/session-ingestion.ts#sessionExclusionReasons:201"
     ],
     "python": [
-      "memory_remains/consolidation/session_ingestion.py#session_ingestion_source_from_corpus:235",
-      "memory_remains/consolidation/session_ingestion.py#session_exclusion_reason:312",
-      "memory_remains/consolidation/session_ingestion.py#_stat_fingerprint:390",
-      "memory_remains/consolidation/session_ingestion.py#build_session_file_entry:399",
-      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:439",
-      "memory_remains/consolidation/session_ingestion.py#collect_session_ingestion_batches:876",
-      "memory_remains/consolidation/history.py#execute_session_backfill_batch:175",
-      "memory_remains/consolidation/session_ingestion.py#_scan_session_entry:474"
+      "memory_remains/consolidation/session_ingestion.py#session_ingestion_source_from_corpus:243",
+      "memory_remains/consolidation/session_ingestion.py#session_exclusion_reason:323",
+      "memory_remains/consolidation/session_ingestion.py#_stat_fingerprint:406",
+      "memory_remains/consolidation/session_ingestion.py#build_session_file_entry:415",
+      "memory_remains/consolidation/session_ingestion.py#scan_session_ingestion_source:517",
+      "memory_remains/consolidation/session_ingestion.py#collect_session_ingestion_batches:998",
+      "memory_remains/consolidation/history.py#execute_session_backfill_batch:178",
+      "memory_remains/consolidation/session_ingestion.py#_scan_session_entry:570",
+      "memory_remains/consolidation/session_ingestion.py#_catalog_entry:455",
+      "memory_remains/consolidation/session_ingestion.py#_reserve_catalog_sources:970"
     ],
     "tests": [
       "tests/unit/test_ingestion_helpers.py",
       "tests/unit/test_session_corpus_admission.py",
       "upstream:extensions/memory-core/src/session-ingestion.test.ts",
-      "tests/integration/test_session_ingestion_ownership.py"
+      "tests/integration/test_session_ingestion_ownership.py",
+      "tests/integration/test_session_ingestion_sqlite.py",
+      "tests/integration/test_session_ingestion_sqlite_admission.py"
     ],
     "expected": "With agentId and storePath, statSessionSource consults the session store and uses its revision when available. The native scan streams the export, validating checkpoints against content.",
-    "actual": "The live SDK scanner derives a SQLite session scope but checks the physical export before invoking a custom builder. A missing JSONL export returns absent. Historical backfill can scan a separately supplied snapshot.",
-    "trigger": "Supply a logical SQLite transcript path with no materialized export.",
-    "cause": "The live path calls os.stat on the export and uses its timestamp and size. The pinned path can consult the session store revision for a logical source.",
-    "origin": "Commit 88c6716f strengthened live ownership and deletion checks for host exports. Commit 3f5c16c9 added a distinct historical snapshot path.",
-    "reproduction": "Construct SessionCorpusEntry with transcript_source set to sqlite and store_path provided. Pass a missing session_file and a build_entry callback that raises if invoked. Scan with empty seen_messages.",
-    "impact": "A host exposing only a logical SQLite transcript can miss live ingestion. The materialized export tests do not establish native revision tracking.",
-    "recommendation": "Require a current export for live ingestion until a paired store-stat and export adapter is available. Preserve admission and deletion checks.",
+    "actual": "A host-bound MemorySessionCatalog supplies ordered events by logical session key. The scanner checks owner, privacy, transcript generation and tombstones, rechecks contributing windows after callbacks and reserves them through publication. Exported source files are still supported.",
+    "trigger": "A session exists in the active catalog without a JSONL export.",
+    "cause": "The live scanner distinguishes a missing active window from a storage failure and validates partial cursors against the observed events.",
+    "origin": "PR #243. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run the two session_ingestion_sqlite suites with a catalog-only transcript, replacement, privacy changes and an unavailable store.",
+    "impact": "A missing active window clears its cursor. Unavailable storage preserves the previous cursor. The host still authenticates the catalog.",
+    "recommendation": "Bind the live catalog explicitly. Treat supplied historical snapshots as a separate import path.",
     "regression": "Pair SQLite revision changes without mtime changes, missing versus unavailable stores, retained and checkpoint artifacts, capped appends and reset aliases under a real provider.",
-    "reviewOutcome": "partial",
-    "verification": "Compared statSessionSource with the SDK live scanner and tested a SQLite-shaped entry. A missing export returned absent without a builder call. A materialized export reached the builder. The separate history provider can scan supplied snapshots."
+    "reviewOutcome": "corrected",
+    "verification": "The SDK tests cover an absent export, partial continuation, generation changes including an in-place restore, ownership checks, deletion and callback-time changes."
   },
   {
     "id": "LIFE-022",
     "domain": "privacy",
-    "title": "Session recall lineage depends on an optional host ledger",
+    "title": "Session recall publication requires valid lineage and a bound ledger",
     "status": "HOST_RESPONSIBILITY",
     "severity": "P1",
-    "category": "decision",
+    "category": "safeguard",
     "complexity": "M",
     "confidence": "high",
     "upstream": [
       "extensions/memory-core/src/short-term-promotion-record.ts#recordShortTermRecalls:121"
     ],
     "python": [
-      "memory_remains/consolidation/recall.py#record_short_term_recalls:230",
-      "memory_remains/consolidation/origins.py#MemoryEntryOriginLedger.guard_session_publication:521",
-      "memory_remains/consolidation/automatic.py#AutomaticDreaming.recall_owner:142"
+      "memory_remains/consolidation/recall.py#record_short_term_recalls:258",
+      "memory_remains/consolidation/origins.py#MemoryEntryOriginLedger.guard_session_publication:534",
+      "memory_remains/consolidation/automatic.py#AutomaticDreaming.recall_owner:143"
     ],
     "tests": [
       "tests/unit/test_origins_callers.py",
       "tests/unit/test_forget_publication_guard.py",
       "upstream:extensions/memory-core/src/short-term-promotion-recording.test.ts",
       "tests/unit/test_recall_owner_boundaries.py",
-      "tests/integration/test_recall_concurrent_publication.py"
+      "tests/integration/test_recall_concurrent_publication.py",
+      "tests/integration/test_recall_origin_hosts.py",
+      "tests/integration/test_recall_origin_ingestion.py",
+      "tests/integration/test_recall_origin_publication.py",
+      "tests/unit/test_recall_origin_admission.py",
+      "tests/unit/test_recall_origin_binding.py"
     ],
     "expected": "The pinned recorder groups supplied session origins by agent and rechecks forgotten IDs inside the workspace mutation lock before publishing.",
-    "actual": "With an origins ledger, the SDK groups session IDs by owner, guards publication, rechecks tombstones and records lineage before publishing. Direct calls without a ledger still admit the hit and ignore sessionOrigin.",
-    "trigger": "An embedding host submits session-derived hits directly while omitting the origins ledger.",
-    "cause": "The SDK cannot resolve arbitrary host stores by itself. Automatic recall takes the ledger from the store revision fence when present.",
-    "origin": "Ledger injection dates to c71dadaa. Commit 5a68b306 aligned owner identity across recall and Forget when a ledger is supplied.",
-    "reproduction": "Run test_no_ledger_and_anonymous_inputs_preserve_existing_contract, test_alias_forget_removes_existing_lineage_and_blocks_republication and test_a_tombstone_recorded_between_scan_and_lock_drops_the_hit.",
-    "impact": "A host that omits the ledger can lose later deletion linkage. This observation does not establish a leak through a ledger-bound automatic search.",
-    "recommendation": "Bind the authoritative ledger for session-derived writes. Retain the host decision on rejecting unbound session origins.",
+    "actual": "A declared session origin must carry both identifiers and use a bound origins ledger. The recorder rejects unbound or malformed session hits and holds the selected owner through publication. Forget and replay consult the ledger.",
+    "trigger": "A host records session hits during or after deletion, or calls the recorder directly without a ledger.",
+    "cause": "The host supplies an explicit ledger or obtains it from a compatible store fence. The ledger cannot change owners while the call waits.",
+    "origin": "PR #242. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run the recall_origin tests for host, ingestion, publication, admission and binding, including replay after a real Forget.",
+    "impact": "Unauthorized session hits cannot create durable recall or observer events. Independent hits remain eligible. A host must bind the same ledger for recording and deletion.",
+    "recommendation": "Keep the original ledger with the workspace and recheck authority on reopen.",
     "regression": "Exercise forgotten sources with and without a ledger, ledger exceptions, mixed-agent results and a concurrent purge just before publication.",
-    "reviewOutcome": "decision",
-    "verification": "The pin groups sessions by owner and checks deletion under the workspace lock. The SDK tests exercise bound and absent ledgers, normalized agent aliases, a concurrent deletion and an unrelated owner."
+    "reviewOutcome": "corrected",
+    "verification": "Regression coverage exercises missing identifiers and bindings, mixed hits, tombstones, concurrent publication, delayed binding changes and reopened recording."
   },
   {
     "id": "LIFE-023",
     "domain": "dreaming",
-    "title": "Receipt-based backfill rollback covers only the owning batch",
-    "status": "PARTIAL",
+    "title": "Historical maintenance can replace marked blocks and prune grounded-only evidence",
+    "status": "PYTHON_EXTENSION",
     "severity": "P2",
-    "category": "incomplete",
+    "category": "safeguard",
     "complexity": "M",
     "confidence": "high",
     "upstream": [
@@ -841,10 +862,12 @@
       "extensions/memory-core/src/short-term-promotion-artifacts.ts#removeGroundedShortTermCandidates:234"
     ],
     "python": [
-      "memory_remains/consolidation/history.py#execute_session_backfill_batch:175",
-      "memory_remains/consolidation/_history_batch.py#_diary_insert:183",
-      "memory_remains/consolidation/_history_batch.py#apply_batch:336",
-      "memory_remains/consolidation/_history_batch.py#rollback_session_backfill_batch:537"
+      "memory_remains/consolidation/history.py#execute_session_backfill_batch:178",
+      "memory_remains/consolidation/_history_batch.py#_diary_insert:229",
+      "memory_remains/consolidation/_history_batch.py#apply_batch:406",
+      "memory_remains/consolidation/_history_batch.py#rollback_session_backfill_batch:778",
+      "memory_remains/consolidation/backfill_maintenance.py#maintain_session_backfill:74",
+      "memory_remains/consolidation/backfill_maintenance.py#_protect_receipts:41"
     ],
     "tests": [
       "tests/unit/test_origins_callers.py",
@@ -852,18 +875,21 @@
       "upstream:extensions/memory-core/src/short-term-promotion-artifacts.settlement.test.ts",
       "upstream:extensions/memory-core/src/session-backfill.test.ts",
       "tests/integration/test_history_backfill.py",
-      "tests/integration/test_history_backfill_transcript_roles.py"
+      "tests/integration/test_history_backfill_transcript_roles.py",
+      "tests/integration/test_backfill_maintenance.py",
+      "tests/unit/test_backfill_diary.py",
+      "tests/unit/test_backfill_prune.py"
     ],
     "expected": "An import can replace marked blocks or preserve and deduplicate them. Undo strips marked blocks and deletes evidence with positive groundedCount and zero dailyCount and recallCount. A successful prune also persists the filtered phase signals.",
-    "actual": "The SDK applies marked diary entries, skips identical blocks and records grounded evidence. Receipt-based rollback reverts owned changes after checking for conflicts. It has no independent operation to replace all historical blocks, deduplicate an arbitrary diary or prune all grounded-only candidates and their phase signals.",
-    "trigger": "Request cleanup of an existing mixed diary and grounded evidence without a matching batch receipt.",
-    "cause": "The SDK proves ownership from a batch receipt. The pin also provides separate block filtering, fingerprint deduplication and workspace-wide evidence cleanup.",
-    "origin": "Commit 3f5c16c9 added bounded historical batches and guarded rollback. The pinned lifecycle also has independent maintenance operations.",
-    "reproduction": "Run test_matching_diary_block_is_not_repeated_and_keeps_the_first_lineage and test_rollback_only_owns_new_rows_without_touching_user_bytes_or_other_sessions. Compare their ownership scope with the pinned cleanup helpers.",
-    "impact": "A host can rewind an owned batch. Existing mixed diaries and grounded-only evidence outside that receipt do not have the same maintenance operations.",
-    "recommendation": "Keep receipt ownership checks intact. Define a separate maintenance contract for selective cleanup and phase-signal settlement before expanding scope.",
+    "actual": "maintain_session_backfill supports preview and checked application. Hosts choose diary maintenance and evidence pruning separately. Pending imports and overlapping receipt ownership prevent the operation.",
+    "trigger": "An operator needs to clean historical diary or evidence records without a batch receipt.",
+    "cause": "Maintenance uses marked sections and evidence counts. Scoped rollback continues to use a receipt.",
+    "origin": "PR #246. The earlier assessment is preserved at 5dcef2f9 in the same review file.",
+    "reproduction": "Run test_backfill_maintenance.py, test_backfill_diary.py and test_backfill_prune.py, then repeat maintenance on the same files.",
+    "impact": "Handwritten blocks and claims with live evidence survive. A crash may leave a completed prefix of individually atomic file updates.",
+    "recommendation": "Preview before applying workspace-wide pruning. Obtain a new preview after interruption. Keep independent text outside marked blocks.",
     "regression": "Replay preservation and replacement with duplicate fingerprints, mixed live evidence, absent diaries, partial storage failures and pending sibling writes.",
-    "reviewOutcome": "partial",
-    "verification": "Compared apply_batch and rollback_session_backfill_batch with pinned marked-block editing and removeGroundedShortTermCandidates. Tests cover replay, duplicate blocks and scoped rollback. Arbitrary diary cleanup and global grounded-only pruning remain outside that scope."
+    "reviewOutcome": "corrected",
+    "verification": "The SDK tests exercise replacement, deduplication, conflict detection, preservation of mixed evidence and phase signals, repeat application and interrupted publication."
   }
 ]

@@ -1,5 +1,7 @@
 # Memory Core upgrade review
 
+The [December 22 follow-up](review-9722e4df.md) checks the 47 historical groups against the updated SDK.
+
 Keep **v2026.12.4** as the compatibility target until a separate adoption decision. The immediate exception to investigate is selective deletion. Python can match the reference exactly and still erase an unrelated note. A second risk appears when an SDK workspace is opened by a build that retires Dreaming. Its cleanup selector recognizes live SDK files.
 
 This is a historical review. [Frozen identities](frozen.py), [release metadata](../references.json) and the full [change register](changes.json) let a later review distinguish new evidence from this snapshot. `head` means the selected main commit throughout this directory. It has no implied release status.

@@ -10,8 +10,8 @@
       "extensions/memory-core/src/memory-forget-content.ts#scrubMemoryContent:29"
     ],
     "python": [
-      "memory_remains/consolidation/forget.py#scrub_memory_content:820",
-      "memory_remains/consolidation/forget.py#forget_memory_entries:1428",
+      "memory_remains/consolidation/forget.py#scrub_memory_content:847",
+      "memory_remains/consolidation/forget.py#forget_memory_entries:1455",
       "memory_remains/consolidation/forget.py#_session_block_end:715"
     ],
     "tests": [

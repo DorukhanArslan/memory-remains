@@ -24,7 +24,7 @@ The script returns 0 for equal observations, 1 for differences and 2 for a handl
 | `first/mixed` | `memory/a.md` containing API | `memory/b.md` containing the adjacent Han pair | SEARCH-002 loses ASCII between U+5C71 and U+6C34 |
 | `first/dotless` | Both rows score 0.7425926276433248 | The stem starting with U+0131 scores 0.767570162427261 | SEARCH-005 changes the boost without changing this order |
 | `first/snippet` | The long note matches but the marker is beyond the prefix | Same full projected row | SEARCH-029 establishes a bounded example of prefix selection |
-| `reopened/canonical` | The same hit plus pending work guidance | The same hit with no pending warning | SEARCH-020 needs synchronization before assigning cause |
+| `reopened/canonical` | The same hit plus pending work guidance | The same hit with no pending warning | See the subsequent [controlled reopen replay](closeout.md#search-020) |
 | `sources` | Memory only | Memory and sessions | SEARCH-004 compares configured admission. The SDK-only catalog example demonstrates one effect |
 | `batch/0` | Requests of 5, 2, 2, 1 | Requests of 5, 3, 2, 1, 2 | SEARCH-006 changes provider load despite equal final values |
 | `batch/1` and `batch/2` | Ordered recovery by splitting | Aggregate rejection stops after one request and timeout after three | SEARCH-006 changes completion |

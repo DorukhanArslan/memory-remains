@@ -1,0 +1,408 @@
+{
+  "reference": {
+    "tag": "v2026.12.4",
+    "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+    "tree": "dea0ff1f7df9ecf7158edd894dd2484942b0424e",
+    "nodeVersion": "v24.22.1",
+    "packageVersion": "2026.12.4",
+    "packageSha256": "85d1d12d1ab923eba37cabc086a37db8cce070f208867a5f2af2102053cc18f0"
+  },
+  "fixture": {
+    "before": "CedarWitness OldMarker",
+    "after": "CedarWitness FreshMarker",
+    "mtime": 1794182400,
+    "queries": {
+      "witness": {
+        "query": "CedarWitness",
+        "minScore": 0,
+        "maxResults": 5
+      },
+      "before": {
+        "query": "OldMarker",
+        "minScore": 0,
+        "maxResults": 5
+      },
+      "after": {
+        "query": "FreshMarker",
+        "minScore": 0,
+        "maxResults": 5
+      }
+    }
+  },
+  "upstream": {
+    "first": {
+      "dirty": false,
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ]
+        },
+        "before": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ]
+        },
+        "after": {
+          "results": []
+        }
+      }
+    },
+    "reopenedUnchanged": {
+      "dirty": true,
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "before": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "after": {
+          "results": [],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        }
+      }
+    },
+    "unchangedSettled": {
+      "dirty": false,
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ]
+        },
+        "before": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ]
+        },
+        "after": {
+          "results": []
+        }
+      }
+    },
+    "reopenedChanged": {
+      "dirty": true,
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "before": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "after": {
+          "results": [],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        }
+      }
+    },
+    "pending": {
+      "dirty": true,
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "before": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "after": {
+          "results": [],
+          "stale": true,
+          "warning": "Memory index has pending updates. Results use the last published index.",
+          "action": "Retry after background indexing, or run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        }
+      }
+    },
+    "refusal": "fixture publication refused",
+    "failed": {
+      "dirty": true,
+      "lastSyncError": "fixture publication refused",
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index is stale: fixture publication refused. Search results may be incomplete.",
+          "action": "Run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "before": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.4074079999994074,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness OldMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182400000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ],
+          "stale": true,
+          "warning": "Memory index is stale: fixture publication refused. Search results may be incomplete.",
+          "action": "Run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        },
+        "after": {
+          "results": [],
+          "stale": true,
+          "warning": "Memory index is stale: fixture publication refused. Search results may be incomplete.",
+          "action": "Run: openclaw memory status --index --agent main. Rebuilding uses keyword indexing only and does not call an embedding provider."
+        }
+      }
+    },
+    "completed": {
+      "dirty": false,
+      "queries": {
+        "witness": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.41176529411705887,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness FreshMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182460000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ]
+        },
+        "before": {
+          "results": []
+        },
+        "after": {
+          "results": [
+            {
+              "path": "memory/note.md",
+              "startLine": 1,
+              "endLine": 1,
+              "score": 0.41176529411705887,
+              "textScore": 9.99999000001e-07,
+              "snippet": "CedarWitness FreshMarker\n\nSource: memory/note.md#L1",
+              "source": "memory",
+              "provenance": {
+                "originClass": "agent",
+                "sessionKind": "unknown",
+                "observedAt": 1794182460000
+              },
+              "corpus": "memory",
+              "citation": "memory/note.md#L1"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
