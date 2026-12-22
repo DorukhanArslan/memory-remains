@@ -7,8 +7,9 @@ import json
 import math
 import os
 import re
+import sqlite3
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -32,6 +33,8 @@ from memory_remains.consolidation.recall import (
 from memory_remains.consolidation.session_backfill import _contains_nested_turn
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
+from memory_remains.session_catalog import MemorySessionCatalog
+from memory_remains.session_corpus import _classify_session_entry, _cron_generated_session_keys
 from memory_remains.session_entry import (
     SessionEntry,
     _default_strip_runtime_context,
@@ -65,7 +68,7 @@ ScanStatus = Literal["absent", "excluded", "unavailable", "unchanged", "scanned"
 
 @dataclass(frozen=True)
 class SessionCorpusEntry:
-    """The part of ``SessionTranscriptCorpusEntry`` ingestion reads (a JSONL transcript the host owns)."""
+    """A host-owned JSONL export or an active transcript in an explicitly bound catalog."""
 
     agent_id: str
     session_id: str
@@ -81,6 +84,7 @@ class SessionCorpusEntry:
     updated_at_ms: float | None = None
     generated_by_dreaming_narrative: bool = False
     generated_by_cron_run: bool = False
+    catalog: MemorySessionCatalog | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +108,7 @@ class SessionIngestionSource:
     session_origin: Mapping[str, str] | None = None
     legacy_scope: str | None = None
     citation: str | None = None
+    catalog: MemorySessionCatalog | None = None
 
 
 @dataclass
@@ -114,6 +119,7 @@ class SessionIngestionFileState:
     line_count: int
     last_content_line: int
     excluded_reason: str | None = None
+    catalog_revision: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -125,6 +131,8 @@ class SessionIngestionFileState:
         }
         if self.excluded_reason:
             out["excludedReason"] = self.excluded_reason
+        if self.catalog_revision:
+            out["catalogRevision"] = self.catalog_revision
         return out
 
 
@@ -249,6 +257,8 @@ def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIn
         options["sessionKey"] = entry.session_key
     if entry.store_path:
         options["storePath"] = entry.store_path
+    elif sqlite and entry.catalog is not None:
+        options["storePath"] = str(entry.catalog.store_path)
     if entry.updated_at_ms is not None:
         options["updatedAtMs"] = entry.updated_at_ms
     if entry.generated_by_dreaming_narrative:
@@ -266,6 +276,7 @@ def session_ingestion_source_from_corpus(entry: SessionCorpusEntry) -> SessionIn
         build_options=options,
         legacy_scope=build_session_scope(entry.agent_id, entry.session_id) if sqlite else None,
         citation=f"{entry.agent_id}/{_session_citation_path(entry)}",
+        catalog=entry.catalog if sqlite else None,
     )
 
 
@@ -333,6 +344,10 @@ def session_exclusion_reason(
     if policy is None or load_session_metadata is None:
         return None
     metadata = load_session_metadata(dict(source.session_origin), source.build_options.get("storePath"))
+    return _metadata_exclusion(policy, metadata)
+
+
+def _metadata_exclusion(policy: SessionAdmissionPolicy, metadata: Mapping[str, Any] | None) -> str | None:
     if not metadata:
         return None
     hook_source = metadata.get("hookExternalContentSource")
@@ -385,6 +400,7 @@ class SessionFileEntry:
     entry: SessionEntry
     mtime_ms: float
     size: int
+    catalog_revision: str | None = None
 
 
 def _stat_fingerprint(path: str) -> tuple[int, int] | None:
@@ -436,6 +452,68 @@ def _empty_scan(status: ScanStatus, file_state: SessionIngestionFileState | None
     )
 
 
+def _catalog_entry(
+    source: SessionIngestionSource,
+    previous: SessionIngestionFileState | None,
+    *,
+    origins: MemoryEntryOriginLedger | None,
+    policy: SessionAdmissionPolicy | None,
+    redact_text: Callable[[str], str] | None = None,
+    runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
+    verify_content: bool = False,
+    validate_only: bool = False,
+) -> SessionFileEntry | SessionIngestionScan:
+    """Stat and export one live generation. No host callbacks run inside the read transaction."""
+    catalog = source.catalog
+    assert catalog is not None
+    options = source.build_options
+    key = options.get("sessionKey")
+    if not key or not _matches_live_source(source, origins):
+        return _empty_scan("unavailable", previous)
+    if options.get("generatedByDreamingNarrative") or options.get("generatedByCronRun"):
+        return _empty_scan("excluded")
+    try:
+        info = catalog.path.stat()
+        with catalog._live_transcript(options["sessionId"], key) as reader:
+            if reader is None:
+                return _empty_scan("absent")
+            if not os.path.samestat(info, catalog.path.stat()):
+                return _empty_scan("unavailable", previous)
+            row = reader.window
+            lineage = reader.lineage()
+            cron = _cron_generated_session_keys(lineage)
+            if any(_classify_session_entry(name, lineage[name], cron)["session_kind"] != "interactive"
+                   for name in {reader.session_key, row["session_key"]}):
+                return _empty_scan("excluded")
+            if policy and any(_metadata_exclusion(policy, metadata) for metadata in reader.metadata()):
+                return _empty_scan("excluded")
+            # Keep activity time for undated messages. A revision belongs only
+            # to this database, owner and window, never to a prior JSONL export.
+            activity = row["transcript_updated_at"] if row["transcript_updated_at"] is not None else row["updated_at"]
+            # An in-place database restore can reuse the inode and revision counter.
+            identity = [str(catalog.path), info.st_dev, info.st_ino, catalog.agent_id, reader.session_key,
+                        row["session_id"], row["generation"], row["revision"], row["mutation_at"]]
+            revision = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+            same = previous is not None and previous.catalog_revision == revision and previous.mtime_ms == math.floor(activity)
+            if validate_only:
+                return _empty_scan("unchanged" if same else "unavailable", previous)
+            if (not verify_content and same and previous and previous.content_hash
+                    and previous.last_content_line >= previous.line_count):
+                try:
+                    if reader.size_bytes() == previous.size:
+                        return _empty_scan("unchanged", previous)
+                except sqlite3.Error:
+                    pass  # An unknown stat can still have a readable export.
+            events, size = reader.export()
+    except (OSError, sqlite3.Error, ValueError, RecursionError):
+        return _empty_scan("unavailable", previous)
+    entry = _build_ingestion_entry(
+        events=events, mtime_ms=activity, session_kind="interactive", session_key=key,
+        redact_text=redact_text, runtime_identity=runtime_identity,
+    )
+    return SessionFileEntry(entry, activity, size, revision)
+
+
 def scan_session_ingestion_source(
     *,
     source: SessionIngestionSource,
@@ -447,21 +525,39 @@ def scan_session_ingestion_source(
     accept_provenance: Callable[[Mapping[str, Any]], bool] | None = None,
     classify_day: Callable[[str], DayDisposition],
     build_entry: Callable[[SessionIngestionSource], SessionFileEntry | None] | None = None,
+    origins: MemoryEntryOriginLedger | None = None,
+    admission_policy: SessionAdmissionPolicy | None = None,
+    redact_text: Callable[[str], str] | None = None,
+    runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
 ) -> SessionIngestionScan:
     """``scanSessionIngestionSource``."""
-    fingerprint = _stat_fingerprint(source.absolute_path)
-    if fingerprint is None:
-        return _empty_scan("absent")
-    if (
-        not verify_content
-        and previous is not None
-        and previous.mtime_ms == fingerprint[0]
-        and previous.size == fingerprint[1]
-        and len(previous.content_hash) > 0
-        and previous.last_content_line >= previous.line_count
-    ):
-        return _empty_scan("unchanged", previous)
-    built = (build_entry or build_session_file_entry)(source)
+    if source.catalog is not None:
+        built = _catalog_entry(
+            source, previous, origins=origins, policy=admission_policy, verify_content=verify_content,
+            redact_text=redact_text, runtime_identity=runtime_identity,
+        )
+        if isinstance(built, SessionIngestionScan):
+            return built
+    elif build_entry and source.build_options.get("agentId") and source.build_options.get("storePath"):
+        # An explicitly supplied SQLite snapshot builder owns the logical path.
+        built = build_entry(source)
+    else:
+        fingerprint = _stat_fingerprint(source.absolute_path)
+        if fingerprint is None:
+            return _empty_scan("absent")
+        if (
+            not verify_content
+            and previous is not None
+            and previous.catalog_revision is None
+            and previous.mtime_ms == fingerprint[0]
+            and previous.size == fingerprint[1]
+            and len(previous.content_hash) > 0
+            and previous.last_content_line >= previous.line_count
+        ):
+            return _empty_scan("unchanged", previous)
+        built = build_entry(source) if build_entry else build_session_file_entry(
+            source, redact_text=redact_text, runtime_identity=runtime_identity, origins=origins,
+        )
     if built is None:
         # Transient failures collapse to None; the stat above owns absence, so keep the checkpoint.
         return _empty_scan("unavailable", previous)
@@ -489,12 +585,15 @@ def _scan_session_entry(
     file_mtime = math.floor(max(0, built.mtime_ms))
     file_size = math.floor(max(0, built.size))
     lines = entry.content.split("\n") if entry.content else []
-    terminal = SessionIngestionFileState(file_mtime, file_size, js_trim(entry.hash), len(lines), len(lines))
+    terminal = SessionIngestionFileState(
+        file_mtime, file_size, js_trim(entry.hash), len(lines), len(lines), catalog_revision=built.catalog_revision,
+    )
     if entry.generated_by_dreaming_narrative or entry.generated_by_cron_run:
         return _empty_scan("excluded", terminal)
     if (
         previous is not None
         and previous.mtime_ms == file_mtime
+        and previous.catalog_revision == built.catalog_revision
         and previous.size == file_size
         and previous.content_hash == terminal.content_hash
         and previous.line_count == len(lines)
@@ -577,9 +676,7 @@ def _scan_session_entry(
     return SessionIngestionScan(
         "scanned",
         candidates,
-        SessionIngestionFileState(
-            terminal.mtime_ms, terminal.size, terminal.content_hash, terminal.line_count, scanned_end_index
-        ),
+        replace(terminal, last_content_line=scanned_end_index),
         progress_block_index,
         scanned_end_index,
     )
@@ -644,6 +741,7 @@ def normalize_session_ingestion_state(raw: object) -> SessionIngestionState:
                 line_count,
                 min(line_count, last_content_line),
                 js_trim(reason) if isinstance(reason, str) and js_trim(reason) else None,
+                value.get("catalogRevision") if isinstance(value.get("catalogRevision"), str) else None,
             )
     seen_raw = record.get("seenMessages")
     if isinstance(seen_raw, Mapping):
@@ -828,6 +926,17 @@ def _matches_live_source(
     store_path = source.build_options.get("storePath")
     if store_path and not _matches_live_path(store_path, source.agent_id, origins):
         return False
+    if source.catalog is not None:
+        catalog = source.catalog
+        if not same_ledger_owner(source.agent_id, catalog.agent_id, origins):
+            return False
+        try:
+            if not store_path or Path(store_path).resolve() != catalog.store_path:
+                return False
+        except (OSError, RuntimeError):
+            return False
+        if not _matches_live_path(str(catalog.path), source.agent_id, origins):
+            return False
     return _matches_live_path(source.absolute_path, source.agent_id, origins, opened=opened)
 
 
@@ -856,6 +965,34 @@ def _mark_forgotten_sources(
             updated = math.floor(source.build_options.get("updatedAtMs") or 0)
             files[source.state_key] = SessionIngestionFileState(updated, 0, "", 0, 0, "forgotten")
     return blocked
+
+
+def _reserve_catalog_sources(
+    reservations: ExitStack,
+    pending: Sequence[tuple[SessionIngestionSource, SessionIngestionFileState]],
+    origins: MemoryEntryOriginLedger,
+    policy: SessionAdmissionPolicy | None,
+) -> set[tuple[str, str]]:
+    """Defer affected sessions if a callback changed their source before publication."""
+    catalogs = {s.catalog.path: s.catalog for s, _ in pending if s.catalog is not None}
+    unavailable = set()
+    # Reserve each shared database once, in path order, after host callbacks.
+    for path, catalog in sorted(catalogs.items()):
+        try:
+            reservations.enter_context(catalog._reserve_live_transcripts())
+        except (OSError, sqlite3.Error):
+            unavailable.add(path)
+    deferred = set()
+    for source, checkpoint in pending:
+        identity = _live_session_key(source)
+        if source.catalog is None or identity is None:
+            continue
+        if source.catalog.path not in unavailable:
+            check = _catalog_entry(source, checkpoint, origins=origins, policy=policy, validate_only=True)
+            if isinstance(check, SessionIngestionScan) and check.status == "unchanged":
+                continue
+        deferred.add(identity)
+    return deferred
 
 
 def collect_session_ingestion_batches(
@@ -918,11 +1055,19 @@ def collect_session_ingestion_batches(
                 os.path.basename(entry.session_file)
             ):
                 continue
+            loader = load_session_metadata
+            if source.catalog is not None:
+                if not _matches_live_source(source, origins):
+                    continue
+                # The bound reader checks both policy snapshots in its read-only
+                # transaction. Preserve any additional host admission restrictions.
+                if loader == source.catalog.load_session_metadata:
+                    loader = None
             excluded = session_exclusion_reason(
                 source,
                 admission_policy,
                 forgotten,
-                load_session_metadata=load_session_metadata,
+                load_session_metadata=loader,
             )
             if excluded:
                 # Record the exclusion before any content is read; the empty fingerprint makes
@@ -952,6 +1097,7 @@ def collect_session_ingestion_batches(
     blocked = _mark_forgotten_sources(sources, origins, next_files)
     sorted_sources = sorted((s for s in sources if _live_session_key(s) not in blocked), key=cmp_to_key(compare))
     contributors = []
+    pending_catalog: list[tuple[SessionIngestionSource, SessionIngestionFileState]] = []
     total_cap = SESSION_INGESTION_MAX_MESSAGES_PER_SWEEP
     remaining = total_cap
     per_file_cap = _session_file_cap(len(sorted_sources))
@@ -968,9 +1114,8 @@ def collect_session_ingestion_batches(
             timezone=timezone,
             max_candidates=file_cap,
             classify_day=lambda day: "include" if is_day_within_lookback(day, cutoff) else "skip",
-            build_entry=lambda src: build_session_file_entry(
-                src, redact_text=redact_text, runtime_identity=runtime_identity, origins=origins
-            ),
+            redact_text=redact_text, runtime_identity=runtime_identity, origins=origins,
+            admission_policy=admission_policy,
         )
         if scan.status == "absent":
             next_files.pop(source.state_key, None)
@@ -983,6 +1128,9 @@ def collect_session_ingestion_batches(
             batch_by_day.setdefault(candidate.day, []).append(candidate)
         if scan.candidates:
             contributors.append(source)
+            if source.catalog is not None:
+                assert scan.file_state is not None
+                pending_catalog.append((source, scan.file_state))
             next_seen[source.scope] = merge_tracked_message_hashes(
                 next_seen.get(source.scope, []), [candidate.hash for candidate in scan.candidates]
             )
@@ -993,9 +1141,16 @@ def collect_session_ingestion_batches(
         origins.guard_session_publication(s.agent_id for s in contributors)
         if contributors else nullcontext()
     )
-    with guard:
+    with guard, ExitStack() as reservations:
         blocked = _mark_forgotten_sources(contributors, origins, next_files)
+        deferred = _reserve_catalog_sources(reservations, pending_catalog, origins, admission_policy) - blocked
+        blocked.update(deferred)
         for source in contributors:
+            if _live_session_key(source) in deferred:
+                if source.state_key in state.files:
+                    next_files[source.state_key] = state.files[source.state_key]
+                else:
+                    next_files.pop(source.state_key, None)
             if _live_session_key(source) in blocked:
                 if source.scope in state.seen_messages:
                     next_seen[source.scope] = state.seen_messages[source.scope]
