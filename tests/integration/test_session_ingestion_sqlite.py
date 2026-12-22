@@ -126,13 +126,21 @@ def test_unknown_stat_attempts_export_and_failed_export_keeps_cursor(tmp_path, e
     assert failed.status == "unavailable" and failed.file_state is previous and not failed.candidates
 
 
-def test_same_stat_in_different_catalog_does_not_inherit_cursor(tmp_path, entry):
+@pytest.mark.parametrize("restore_in_place", [False, True])
+def test_same_stat_in_different_catalog_does_not_inherit_cursor(tmp_path, entry, restore_in_place):
     entry.catalog.replace_events("s1", _events("blue"))
     first = _ingest(tmp_path, entry).next_state.files[SCOPE]
     other = MemorySessionCatalog(tmp_path / "other.sqlite", clock_ms=lambda: NOW)
     other.upsert_session(KEY, {"sessionId": "s1", "updatedAt": NOW - 100})
     other.replace_events("s1", _events("gold"))
-    result = _ingest(tmp_path, replace(entry, catalog=other))
+    if restore_in_place:
+        inode = entry.catalog.path.stat().st_ino
+        with closing(sqlite3.connect(other.path)) as src, closing(sqlite3.connect(entry.catalog.path)) as dest:
+            src.backup(dest)
+        assert entry.catalog.path.stat().st_ino == inode
+    else:
+        entry = replace(entry, catalog=other)
+    result = _ingest(tmp_path, entry)
     second = result.next_state.files[SCOPE]
     assert (first.size, first.mtime_ms) == (second.size, second.mtime_ms)
     assert _snippets(result) == ["User: Meet in the gold room."]

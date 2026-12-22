@@ -490,8 +490,9 @@ def _catalog_entry(
             # Keep activity time for undated messages. A revision belongs only
             # to this database, owner and window, never to a prior JSONL export.
             activity = row["transcript_updated_at"] if row["transcript_updated_at"] is not None else row["updated_at"]
+            # An in-place database restore can reuse the inode and revision counter.
             identity = [str(catalog.path), info.st_dev, info.st_ino, catalog.agent_id, reader.session_key,
-                        row["session_id"], row["revision"], row["mutation_at"]]
+                        row["session_id"], row["generation"], row["revision"], row["mutation_at"]]
             revision = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
             same = previous is not None and previous.catalog_revision == revision and previous.mtime_ms == math.floor(activity)
             if validate_only:

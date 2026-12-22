@@ -1715,8 +1715,9 @@ class MemorySessionCatalog:
             db.row_factory = sqlite3.Row
             db.execute("BEGIN")
             row = db.execute(
-                "SELECT w.*, n.entry_json AS current_json FROM memory_session_windows w "
+                "SELECT w.*, n.entry_json AS current_json, s.generation FROM memory_session_windows w "
                 "JOIN memory_session_nodes n ON n.agent=w.agent AND n.session_key=? "
+                "LEFT JOIN memory_session_transcript_state s ON s.agent=w.agent AND s.session_id=w.session_id "
                 "WHERE w.agent=? AND w.session_id=? AND NOT EXISTS ("
                 "SELECT 1 FROM memory_session_tombstones t WHERE t.agent=w.agent AND t.session_id=w.session_id)",
                 (key, self.agent_id, session_id),
