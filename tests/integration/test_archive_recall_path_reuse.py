@@ -22,6 +22,7 @@ from memory_remains.consolidation import (
     store,
 )
 from memory_remains.consolidation._util import iso_ms
+from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 from memory_remains.consolidation.promotion import (
     rank_short_term_promotion_candidates,
     run_short_term_promotion,
@@ -43,6 +44,7 @@ def _record(root, hit, now, *, daily=False):
             query="preference",
             results=[hit],
             now_ms=now,
+            origins=MemoryEntryOriginLedger(lambda _: root / "origins.sqlite"),
             signal_type="daily" if daily else "recall",
         )
         == 1
