@@ -67,7 +67,7 @@ def _hit(**over: Any) -> dict[str, Any]:
 # --- recall lineage ---------------------------------------------------------------------------
 
 
-def test_recall_ignores_session_origins_without_a_ledger(tmp_path: Path) -> None:
+def test_recall_rejects_an_unbound_session_origin(tmp_path: Path) -> None:
     config = _config(tmp_path)
     written = record_short_term_recalls(
         config=config,
@@ -75,7 +75,8 @@ def test_recall_ignores_session_origins_without_a_ledger(tmp_path: Path) -> None
         results=[_hit(sessionOrigin={"agentId": "a", "sessionId": "s"})],
         now_ms=NOW_MS,
     )
-    assert written == 1
+    assert written == 0
+    assert not (config.workspace_dir / "memory/.dreams/short-term-recall.json").exists()
 
 
 def test_a_failed_ledger_write_leaves_no_staged_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

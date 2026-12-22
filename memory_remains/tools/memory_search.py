@@ -95,7 +95,7 @@ from memory_remains.tools.common import (
 )
 
 if TYPE_CHECKING:
-    from memory_remains.consolidation.origins import MemoryEntryOriginLedger
+    from memory_remains.consolidation.origins import IndexRevisionFence, MemoryEntryOriginLedger
 
 MEMORY_SEARCH_TOOL_NAME = "memory_search"
 MEMORY_SEARCH_CORPORA = ("memory", "wiki", "all", "sessions")
@@ -502,6 +502,7 @@ class MemorySearchRecallOwner:
             raise ValueError("Search recall recording belongs to a different workspace or index")
         # Capture the surfaced evidence before presentation mutates its shape.
         # Persistence runs independently of the reply and never changes it.
+        binding = self.origins if self.origins is not None else getattr(store, "revision_fence", None)
         captured = copy.deepcopy(results)
         with self._lock:
             if self._executor is None:
@@ -509,7 +510,7 @@ class MemorySearchRecallOwner:
             self._pending = [future for future in self._pending if not future.done()]
             self._pending.append(self._executor.submit(_record_search_recalls,
                 context=context, store=store, config=config, query=query, results=captured, now_ms=now_ms,
-                agent_session_key=agent_session_key))
+                agent_session_key=agent_session_key, binding=binding))
 
     def wait(self, timeout: float | None = None) -> None:
         """Join this owner's already submitted work at an explicit host boundary."""
@@ -522,19 +523,27 @@ class MemorySearchRecallOwner:
 
 def _record_search_recalls(*, context: MemorySearchToolContext, store: SQLiteMemoryStore,
                            config: MemoryConfig, query: str, results: list[dict[str, Any]], now_ms: int,
-                           agent_session_key: str | None) -> None:
+                           agent_session_key: str | None,
+                           binding: MemoryEntryOriginLedger | IndexRevisionFence | None) -> None:
     owner = context.recall
     if owner is None:
         return
     try:
-        from memory_remains.consolidation.recall import record_short_term_recalls
+        from memory_remains.consolidation.recall import record_short_term_recalls, resolve_recall_origins
 
         if owner._config_owner(config) != owner._owner or owner._config_owner(store.config) != owner._owner:
             return
         if not _allows_recall(store, config.agent_id, agent_session_key, context):
             return
+        # Never redirect an earlier result into a new ledger while it waits.
+        # Independent hits in the same batch can still be recorded.
+        origins = None
+        if binding is not None and any(hit.get("sessionOrigin") is not None for hit in results):
+            current = owner.origins if owner.origins is not None else getattr(store, "revision_fence", None)
+            if current is binding:
+                origins = resolve_recall_origins(config, store, owner.origins)
         record_short_term_recalls(config=config, query=query, results=results, now_ms=now_ms,
-                                 timezone=owner.timezone, origins=owner.origins, on_event=owner.on_event)
+                                 timezone=owner.timezone, origins=origins, on_event=owner.on_event)
     except Exception:
         # Native tools.ts queues recall persistence off the reply latency path
         # and ignores failures, including a host event sink failure after commit.

@@ -576,7 +576,6 @@ class HostKit:
             runtime_identity=self._identity,
             dreaming_enabled=recording,
             dreaming_timezone=self._timezone,
-            recall_origins=(memory.store.revision_fence.ledger if memory.store.revision_fence is not None else None),
             on_event=on_event,
         )
         if tool is None:

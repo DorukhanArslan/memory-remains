@@ -23,7 +23,7 @@ from memory_remains.consolidation.daily_ingestion import (
     is_day_within_lookback,
     normalize_memory_day,
 )
-from memory_remains.consolidation.origins import MemoryEntryOriginLedger, normalize_ledger_agent_id
+from memory_remains.consolidation.origins import MemoryEntryOriginLedger, normalize_ledger_agent_id, same_ledger_owner
 from memory_remains.consolidation.recall import (
     contains_transcript_turn,
     normalize_memory_path,
@@ -781,23 +781,10 @@ def _session_file_cap(source_count: int) -> int:
     )
 
 
-def _same_live_owner(owner: str, candidate: str, origins: MemoryEntryOriginLedger | None) -> bool:
-    """Case and whitespace aliases require evidence of one shared ledger."""
-    if owner == candidate:
-        return True
-    if origins is None or normalize_ledger_agent_id(candidate) != normalize_ledger_agent_id(owner):
-        return False
-    try:
-        return origins.database_path(owner).resolve() == origins.database_path(candidate).resolve()
-    except (LookupError, OSError, RuntimeError, ValueError):
-        # A host may only expose a mapping for the requested spelling.
-        return False
-
-
 def live_citation_owner(agent_id: str, origins: MemoryEntryOriginLedger | None) -> str:
     """Use a stable spelling only where the host confirms the same ledger."""
     normalized = normalize_ledger_agent_id(agent_id)
-    return normalized if _same_live_owner(agent_id, normalized, origins) else agent_id
+    return normalized if same_ledger_owner(agent_id, normalized, origins) else agent_id
 
 
 def _matches_live_owner(
@@ -810,12 +797,12 @@ def _matches_corpus_owner(
     entry: SessionCorpusEntry, agent_id: str, origins: MemoryEntryOriginLedger | None,
 ) -> bool:
     """A host export may have an opaque name, but explicit owners must agree."""
-    if not normalize_ledger_agent_id(agent_id) or not _same_live_owner(agent_id, entry.agent_id, origins):
+    if not normalize_ledger_agent_id(agent_id) or not same_ledger_owner(agent_id, entry.agent_id, origins):
         return False
     key = js_trim(entry.session_key or "")
     if key[:6].lower() == "agent:":
         keyed, _, tail = key[6:].partition(":")
-        if not _same_live_owner(agent_id, keyed, origins) or not js_trim(tail) or tail.startswith(":"):
+        if not same_ledger_owner(agent_id, keyed, origins) or not js_trim(tail) or tail.startswith(":"):
             return False
     return all(_matches_live_path(path, agent_id, origins) for path in (entry.session_file, entry.store_path) if path)
 
@@ -828,7 +815,7 @@ def _matches_live_path(
         resolved = Path(path).resolve()
         for name in (path, str(resolved)):
             agent = extract_agent_id_from_session_path(name)
-            if agent is not None and not _same_live_owner(owner, agent, origins):
+            if agent is not None and not same_ledger_owner(owner, agent, origins):
                 return False
         return opened is None or os.path.samestat(opened, resolved.stat())
     except (OSError, RuntimeError):
@@ -852,12 +839,10 @@ def _live_session_key(source: SessionIngestionSource | SessionIngestionCandidate
 
 def _mark_forgotten_sources(
     sources: Sequence[SessionIngestionSource],
-    origins: MemoryEntryOriginLedger | None,
+    origins: MemoryEntryOriginLedger,
     files: dict[str, SessionIngestionFileState],
 ) -> set[tuple[str, str]]:
     """Check exact session IDs again after host callbacks, once per owner."""
-    if origins is None:
-        return set()
     blocked = {
         (agent, row.session_id)
         for agent in {source.agent_id for source in sources}
@@ -889,6 +874,10 @@ def collect_session_ingestion_batches(
     runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
 ) -> SessionIngestionCollection:
     """``collectSessionIngestionBatches``: scan the sources of ``agent_ids`` (``None``: no workspace agents)."""
+    if origins is None:
+        # Every live transcript has a session owner. Defer before scanning or
+        # appending so a later bound retry can still process every message.
+        return SessionIngestionCollection([], state, False)
     if agent_ids is None:
         next_state = SessionIngestionState()
         return SessionIngestionCollection(
@@ -906,11 +895,7 @@ def collect_session_ingestion_batches(
         if not SAFE_AGENT_ID_RE.fullmatch(owner):
             continue
         known_state_keys: set[str] = set()
-        forgotten = (
-            {tombstone.session_id for tombstone in origins.list_session_tombstones(agent_id)}
-            if origins is not None
-            else set()
-        )
+        forgotten = {tombstone.session_id for tombstone in origins.list_session_tombstones(agent_id)}
         consistent = True
         for entry in corpus_entries(agent_id):
             if not _matches_live_owner(entry, agent_id, origins):
@@ -1006,7 +991,7 @@ def collect_session_ingestion_batches(
     # corpus append too, without holding ledger locks across host callbacks.
     guard = (
         origins.guard_session_publication(s.agent_id for s in contributors)
-        if origins is not None and contributors else nullcontext()
+        if contributors else nullcontext()
     )
     with guard:
         blocked = _mark_forgotten_sources(contributors, origins, next_files)
@@ -1042,7 +1027,10 @@ def ingest_session_transcript_signals(
     runtime_identity: RuntimeIdentity = MEMORY_REMAINS_RUNTIME_IDENTITY,
     on_event: Callable[[dict[str, Any]], None] | None = None,
 ) -> SessionIngestionCollection:
-    """``ingestSessionTranscriptSignals``: record each day's new transcript messages as ``daily`` signals."""
+    """Record new transcript messages as daily signals when the host supplies a ledger.
+
+    With no ledger, return an empty batch and preserve the current checkpoint for retry.
+    """
     from memory_remains.consolidation.promotion import format_memory_dreaming_day
 
     workspace = Path(config.workspace_dir)

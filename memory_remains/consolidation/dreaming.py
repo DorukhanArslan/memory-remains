@@ -58,7 +58,7 @@ from memory_remains.consolidation.promotion import (
     rank_short_term_promotion_candidates,
     run_short_term_promotion,
 )
-from memory_remains.consolidation.recall import record_short_term_phase_signals
+from memory_remains.consolidation.recall import record_short_term_phase_signals, resolve_recall_origins
 from memory_remains.consolidation.session_ingestion import (
     SessionAdmissionPolicy,
     SessionCorpusEntry,
@@ -287,7 +287,7 @@ def run_dreaming_sweep(
     try:
         daily_result, session_result, lookback = ingest_phase_signals(
             config=config, phase=phase, now_ms=now_ms, timezone=timezone, identity=identity,
-            ingestion=ingestion, origins=origins, on_event=on_event,
+            ingestion=ingestion, origins=resolve_recall_origins(config, store, origins), on_event=on_event,
         )
         if options is not None:
             return publish_dreaming_phase(config=config, phase=phase, now_ms=now_ms, timezone=timezone,

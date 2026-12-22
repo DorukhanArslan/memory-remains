@@ -16,6 +16,7 @@ from memory_remains.consolidation.managed_dreaming import (
     ManagedDreamingOptions,
     run_managed_dreaming_turn,
 )
+from memory_remains.consolidation.recall import resolve_recall_origins
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import RuntimeIdentity
 from memory_remains.tools.memory_search import MemorySearchRecallOwner
@@ -140,10 +141,8 @@ class AutomaticDreaming:
                 _LOG.warning("Dreaming observer failed (%s)", type(error).__name__)
 
     def recall_owner(self, events: list[dict[str, Any]]) -> MemorySearchRecallOwner:
-        fence = self.store.revision_fence
         return MemorySearchRecallOwner(
-            self.store.config, origins=fence.ledger if fence else None,
-            timezone=self.timezone, on_event=events.append,
+            self.store.config, timezone=self.timezone, on_event=events.append,
         )
 
     def run(self) -> None:
@@ -158,12 +157,11 @@ class AutomaticDreaming:
         events: list[dict[str, Any]] = []
         with (root / guard).open("a+b") as handle, exclusive_file_lock(handle), workspace_index_lock(root):
             store = self.store
-            fence = store.revision_fence
             config = replace(store.config, workspace_dir=root)
             index = store if hasattr(store, "bound_workspace") else _BoundIndex(self.workspace, store)
             target = DreamingWorkspace(
                 config, index, (config.agent_id,),
-                origins=fence.ledger if fence else None, artifact_provenance=store.artifact_provenance,
+                origins=resolve_recall_origins(config, store), artifact_provenance=store.artifact_provenance,
             )
             run_managed_dreaming_turn(
                 trigger="heartbeat", cleaned_body=DREAMING_EVENT_TEXT,

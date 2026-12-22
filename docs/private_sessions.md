@@ -61,7 +61,11 @@ These safeguards describe SDK host behavior. The [pinned OpenClaw search tool](h
 
 ## Deletion and session-derived recall
 
-When a host submits a memory hit derived from a conversation to `record_short_term_recalls`, supply its `sessionOrigin` and the same `origins` ledger used for Forget. A hit without a session origin remains anonymous. For compatibility, a call without a ledger still accepts a supplied origin as an anonymous hit. Forget cannot follow that missing link.
+When a host submits a memory hit derived from a conversation to `record_short_term_recalls`, supply its `sessionOrigin` and the same `origins` ledger used for Forget. This also applies to daily signals and grounded candidates. A declared origin requires a nonblank string `agentId` and `sessionId`. If either is invalid or the ledger is missing, the SDK skips that hit before updating any entry or emitting a recorded or skipped event. Other eligible hits in the batch still count.
+
+Earlier releases could record a supplied session origin as anonymous when the ledger was missing. Pass the ledger explicitly on direct calls. For search tools, `recall_origins` takes precedence over a matching store's `revision_fence.ledger`. Subject recall and Dreaming can also use the store's bound ledger. The SDK never chooses a database from a path alone. A queued search cannot acquire a new ledger while waiting. If its ledger changes, the worker skips its session-derived hits. An authorized search still returns its results.
+
+An absent or null `sessionOrigin` still identifies an independent hit. Keep the original session metadata on conversation-derived hits. The SDK cannot reconstruct missing links from old anonymous entries. A source ledger failure stops publication. Direct callers receive the error and can retry with the same ledger.
 
 The host chooses the database. Inside that database, Forget, ingestion and recall compare agent IDs after trimming surrounding whitespace and converting to lowercase. Session IDs and punctuation stay distinct. Use the same database mapping for each spelling of an agent ID. The SDK never searches another database to find a matching owner.
 

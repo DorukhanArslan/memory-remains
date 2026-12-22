@@ -38,6 +38,7 @@ from memory_remains.consolidation import (
     run_short_term_promotion,
     undecorate_search_results,
 )
+from memory_remains.consolidation.recall import resolve_recall_origins
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 
 if TYPE_CHECKING:
@@ -83,8 +84,10 @@ class SubjectConsolidation:
         the ``memory.recall.*`` host events (:func:`record_short_term_recalls`).
         """
         self._require_enabled()
+        memory = self.subject.memory
         return record_short_term_recalls(
-            config=self.subject.memory.config,
+            config=memory.config,
+            origins=resolve_recall_origins(memory.config, memory.store),
             query=query,
             results=undecorate_search_results(results),
             now_ms=now_ms,
