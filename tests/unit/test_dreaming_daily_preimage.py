@@ -51,7 +51,9 @@ def test_bad_daily_bytes_block_every_inline_write(tmp_path, phase, mode, content
 
 
 @pytest.mark.parametrize("stage", ["commit", "staged"])
-@pytest.mark.parametrize("change", ["edit", "delete", "replace", "create", "empty", "delete-empty", "malformed"])
+@pytest.mark.parametrize("change", [
+    "edit", "edit-old-atime", "delete", "replace", "replace-old-atime", "create", "empty", "delete-empty", "malformed",
+])
 def test_daily_target_change_refuses_the_stale_block(tmp_path, monkeypatch, phase, stage, change):
     note = tmp_path / NOTE
     note.parent.mkdir()
@@ -61,16 +63,38 @@ def test_daily_target_change_refuses_the_stale_block(tmp_path, monkeypatch, phas
     commit = light.commit_memory_content
     captured = []
 
+    def snapshot():
+        try:
+            info = note.stat()
+        except FileNotFoundError:
+            return None
+        # Reading the note can advance atime even when the stale write is refused.
+        return (
+            info.st_dev,
+            info.st_ino,
+            info.st_mode,
+            info.st_nlink,
+            info.st_uid,
+            info.st_gid,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+            note.read_bytes(),
+        )
+
     def intervene():
         if change in ("delete", "delete-empty"):
             note.unlink()
-        elif change == "replace":
+        elif change in ("replace", "replace-old-atime"):
             other = tmp_path / "fresh"
             other.write_bytes(PRIOR)
             other.replace(note)
         else:
             note.write_bytes({"empty": b"", "malformed": b"\xff"}.get(change, edited))
-        captured.append((note.stat(), note.read_bytes()) if note.exists() else None)
+        if change.endswith("-old-atime"):
+            # Let the first read advance atime across a whole second without sleeping.
+            os.utime(note, ns=(0, note.stat().st_mtime_ns))
+        captured.append(snapshot())
 
     def concurrent(path, **kwargs):
         if path == note:
@@ -91,7 +115,7 @@ def test_daily_target_change_refuses_the_stale_block(tmp_path, monkeypatch, phas
     events = []
     with pytest.raises(MemoryWriteConflictError):
         _write(tmp_path, phase, events)
-    assert captured == [(note.stat(), note.read_bytes()) if note.exists() else None]
+    assert captured == [snapshot()]
     assert events == []
     assert list(note.parent.iterdir()) == ([note] if note.exists() else [])
 
