@@ -174,15 +174,19 @@ def test_workspace_rejections_do_not_reach_observers(tmp_path, kind, mixed):
         assert not events
 
 
-def test_no_ledger_and_anonymous_inputs_preserve_existing_contract(tmp_path):
+def test_unbound_replay_cannot_revive_a_session_but_anonymous_hits_still_work(tmp_path):
     config = _config(tmp_path)
     ledger = MemoryEntryOriginLedger(lambda _: tmp_path / "lineage.sqlite")
     ledger.record_session_tombstones("main", ["target"])
     anonymous = _hit(line=2)
     del anonymous["sessionOrigin"]
-    assert _record(config, None, [_hit()], []) == 1
+    events = []
+    assert _record(config, None, [_hit()], events) == 0
+    assert not events and not recall_store_path(config.workspace_dir).exists()
+    assert _record(config, None, [anonymous], []) == 1
     assert _record(config, ledger, [anonymous], []) == 1
-    assert ledger.list("main") == [] and len(_entries(config)) == 2
+    entry, = _entries(config).values()
+    assert ledger.list("main") == [] and entry["recallCount"] == 2
 
 
 def test_skipped_observation_requires_successful_marker_read_and_releases_guard(tmp_path, monkeypatch):

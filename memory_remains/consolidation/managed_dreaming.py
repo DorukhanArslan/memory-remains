@@ -27,6 +27,7 @@ from memory_remains.consolidation.light_phase import LightDreamingOptions, _mana
 from memory_remains.consolidation.llm_consolidation import DeepConsolidation, LlmConsolidationOptions
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 from memory_remains.consolidation.policy import DeepDreamingPolicy
+from memory_remains.consolidation.recall import resolve_recall_origins
 from memory_remains.consolidation.promotion import (
     DEFAULT_MEMORY_FILE_MAX_CHARS, ReindexableStore, format_memory_dreaming_day,
     rank_short_term_promotion_candidates, run_short_term_promotion,
@@ -214,8 +215,9 @@ def run_managed_dreaming_turn(
             source = replace(ingestion, agent_ids=ids, limit=limit,
                              provenance=ingestion.provenance or target.artifact_provenance)
             try:
+                origins = resolve_recall_origins(target.config, target.store, target.origins)
                 result = ingest_phase_signals(config=target.config, phase=phase, now_ms=now, timezone=options.timezone,
-                                              identity=identity, ingestion=source, origins=target.origins, on_event=on_event)
+                                              identity=identity, ingestion=source, origins=origins, on_event=on_event)
             except Exception as error:
                 failed_phase(phase, error)
                 workspace_failed = True

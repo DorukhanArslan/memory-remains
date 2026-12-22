@@ -37,7 +37,11 @@ from memory_remains.consolidation._util import (
 from memory_remains.consolidation.concepts import derive_concept_tags
 from memory_remains.consolidation.host_events import build_recall_recorded_event, build_recall_skipped_event
 from memory_remains.consolidation.markers import contains_promotion_marker
-from memory_remains.consolidation.origins import MemoryEntryOrigin, MemoryEntryOriginLedger
+from memory_remains.consolidation.origins import (
+    MemoryEntryOrigin,
+    MemoryEntryOriginLedger,
+    same_ledger_owner,
+)
 from memory_remains.consolidation.store import (
     phase_signal_store_path,
     read_recall_store,
@@ -227,6 +231,30 @@ def merge_recall_provenance(existing: dict | None, incoming: dict) -> dict:
     return merged
 
 
+def resolve_recall_origins(
+    config: MemoryConfig, store: object, origins: MemoryEntryOriginLedger | None = None,
+) -> MemoryEntryOriginLedger | None:
+    """Use the host's explicit ledger or the matching store's revision fence.
+
+    A reindex-only adapter may have no fence. A path alone cannot identify
+    the host's origins database, which may be separate from the index.
+    """
+    if origins is not None:
+        return origins
+    fence = getattr(store, "revision_fence", None)
+    if fence is None:
+        return None
+    owner = getattr(store, "config", None)
+    if (
+        owner is None or owner.agent_id != config.agent_id
+        or owner.workspace_dir.resolve() != config.workspace_dir.resolve()
+        or owner.resolved_store_path().resolve() != config.resolved_store_path().resolve()
+        or not same_ledger_owner(config.agent_id, fence.agent_id, fence.ledger)
+    ):
+        return None
+    return fence.ledger
+
+
 def record_short_term_recalls(
     *,
     config: MemoryConfig,
@@ -269,8 +297,9 @@ def record_short_term_recalls(
     are dropped; every other entry written records one ``memory_entry_origins`` row per source
     session (its ``provenance`` origin class and ``observedAt``) in ``origins`` *before* the
     recall store is published, so a failed ledger write leaves no staged entry without its
-    lineage. Without an ``origins`` ledger ``sessionOrigin`` is ignored (upstream always has the
-    agent database).
+    lineage. A non-null ``sessionOrigin`` requires both identifiers and a bound ledger.
+    Otherwise the hit is omitted from the store and both events. Absent and null
+    origins still represent independent hits.
     """
     from memory_remains.consolidation.promotion import format_memory_dreaming_day
 
@@ -288,6 +317,10 @@ def record_short_term_recalls(
             nested = hit.get(field)
             if isinstance(nested, Mapping):
                 hit[field] = dict(nested)
+        # Do not downgrade a declared session source to an anonymous hit,
+        # even on the skipped-only event path.
+        if hit.get("sessionOrigin") is not None and (origins is None or _session_origin(hit) is None):
+            continue
         memory_results.append(hit)
     relevant = [r for r in memory_results if is_short_term_memory_path(str(r.get("path") or ""))]
     skipped_hits = (
@@ -593,6 +626,8 @@ def _session_origin(result: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     agent_id, session_id = origin.get("agentId"), origin.get("sessionId")
     if not isinstance(agent_id, str) or not isinstance(session_id, str):
+        return None
+    if not js_trim(agent_id) or not js_trim(session_id):
         return None
     session_key = origin.get("sessionKey")
     return {

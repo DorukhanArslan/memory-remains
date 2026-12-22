@@ -223,9 +223,10 @@ def create_memory_search_tool(
     A live getter takes precedence over the supplied configuration snapshot.
     Native model-facing tools record surfaced recall signals by default. Hosts
     can explicitly disable that policy, including through a live callable.
-    ``recall_origins`` and ``on_event`` bind actual host-owned lineage and event
-    storage; no ledger or durable event log is inferred. Direct retrieval keeps
-    its default context without this recording owner.
+    ``recall_origins`` takes precedence over the store's revision fence. Without
+    either, session-derived hits are omitted from recall recording and events.
+    ``on_event`` binds the host's event sink. Direct retrieval keeps its default
+    context without this recording owner.
     """
     current = get_config() if get_config is not None else config
     execution_context = context if context is not None else MemorySearchToolContext()

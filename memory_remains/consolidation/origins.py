@@ -65,6 +65,19 @@ def normalize_ledger_agent_id(value: str) -> str:
     return js_trim(value).lower()
 
 
+def same_ledger_owner(owner: str, candidate: str, origins: MemoryEntryOriginLedger | None) -> bool:
+    """Case and whitespace aliases require evidence of one shared ledger."""
+    if owner == candidate:
+        return True
+    if origins is None or normalize_ledger_agent_id(candidate) != normalize_ledger_agent_id(owner):
+        return False
+    try:
+        return origins.database_path(owner).resolve() == origins.database_path(candidate).resolve()
+    except (LookupError, OSError, RuntimeError, ValueError):
+        # A host may only expose a mapping for the requested spelling.
+        return False
+
+
 class MemoryIndexRevisionConflictError(Exception):
     """``MemoryIndexRevisionConflictError``: the index changed while a full reindex was building."""
 
