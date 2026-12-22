@@ -90,6 +90,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
             raise ValueError("ManagedSQLiteMemoryStore currently supports provider-none indexes only")
         self._workspace = workspace
         self._bound_workspace = workspace.root.resolve()
+        self._bound_extra_paths = config.index_extra_paths
         self._bound_index = config.resolved_store_path().resolve()
         self._bound_agent = normalize_session_agent_id(config.agent_id)
         self._bound_catalog = workspace.session_catalog
@@ -139,9 +140,9 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
             self.bind_session_catalog(workspace)
         elif memory_publication == "on-search" and workspace.is_session_forgotten is None:
             workspace.is_session_forgotten = self.is_session_forgotten
-        if (memory_publication == "on-search"
-                and "memory" in (workspace.index_sources or ("memory", "sessions"))):
+        if memory_publication == "on-search" and "memory" in workspace.effective_index_sources:
             self._memory_watcher = MemoryFileWatcher(workspace.root,
+                index_extra_paths=config.index_extra_paths,
                 on_dirty=self._memory_watch_dirty, on_change=self._memory_watch_changed,
                 on_unavailable=self._memory_watch_unavailable)
             try:
@@ -185,6 +186,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
     def _assert_workspace(self, workspace: MemoryWorkspace) -> None:
         if (workspace is not self._workspace or workspace.root.resolve() != self._bound_workspace
                 or self.config.workspace_dir.resolve() != self._bound_workspace
+                or self.config.index_extra_paths != self._bound_extra_paths
                 or self.path.resolve() != self._bound_index or self.config.resolved_store_path().resolve() != self._bound_index
                 or normalize_session_agent_id(self.config.agent_id) != self._bound_agent
                 or normalize_session_agent_id(workspace.agent_id) != self._bound_agent
@@ -227,7 +229,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         counts = {source: count for source, count in db.execute("SELECT source,COUNT(*) FROM chunks GROUP BY source")}
         needs_rebuild = bool(db.execute(
             f"SELECT needs_rebuild FROM {INDEX_SYNC_TABLE} WHERE id=1").fetchone()[0])
-        sources = self._workspace.index_sources or ("memory", "sessions")
+        sources = self._workspace.effective_index_sources
         return {"identity": identity, "hasContent": bool(chunks or fts_content), "chunks": chunks,
                 "ftsAvailable": fts_available, "needsRebuild": needs_rebuild,
                 "sourceCounts": [{"source": source, "chunks": counts.get(source, 0)} for source in sources]}
@@ -723,7 +725,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
                         self._last_sync_error = format_error_message(error)
                         self._whole_failure_revision += 1
                         self._full_retry_required = self._memory_publication == "on-search" and not unopened
-                        self._whole_failure_sources = frozenset(self._workspace.index_sources or ("memory", "sessions"))
+                        self._whole_failure_sources = frozenset(self._workspace.effective_index_sources)
                         if generation is not None:
                             generation["unopened"] = unopened
                         producer_notice = getattr(self._local, "automatic_repair_notice", None)

@@ -125,7 +125,15 @@ from memory_remains.session_artifacts import parse_usage_counted_session_id_from
 from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
 from memory_remains.session_corpus import MemoryRemainsSessionCorpus
 from memory_remains.session_visibility import ActiveMemoryRecallSources, is_active_memory_recall_session
-from memory_remains.workspace import MemoryFile, MemoryWorkspace, workspace_index_lock
+from memory_remains.workspace import (
+    MemoryFile,
+    MemoryWorkspace,
+    is_builtin_index_path,
+    is_live_extra_index_path,
+    matches_extra_index_path,
+    read_extra_index_file,
+    workspace_index_lock,
+)
 
 # OpenClaw caps per-keyword FTS fallback probes so long conversational queries
 # cannot fan out into unbounded sqlite work (memory-core manager.ts).
@@ -194,6 +202,7 @@ class IndexSourceSnapshot:
     index_entry: Any | None = None
     archive_session_id: str | None = None
     hidden_lines: frozenset[int] = frozenset()
+    extra_index_source: bool = False
 
     @property
     def publication_identity(self) -> tuple[str, str | None]:
@@ -313,13 +322,15 @@ def read_index_source(file: MemoryFile) -> IndexSourceSnapshot | None:
             index_entry=deepcopy(index_entry),
             archive_session_id=getattr(file, "archive_session_id", None),
         )
-    read = _read_index_file(file.abs_path)
+    extra = getattr(file, "extra_index_source", False)
+    read = read_extra_index_file(file.abs_path) if extra else _read_index_file(file.abs_path)
     if read is None:
         return None
     raw, info = read
     text = raw.decode("utf-8", errors="replace")
     return IndexSourceSnapshot(
         file.rel_path, file.source, _text_hash(text), text, info.st_mtime_ns / 1_000_000, info.st_size,
+        extra_index_source=extra,
     )
 
 
@@ -620,6 +631,34 @@ class SQLiteMemoryStore:
     def _search_source_filter(self, db: sqlite3.Connection, sources: set[str] | None) -> _SourceFilter:
         """Apply the same ownership decision before every body, path and vector limit."""
         result = _source_filter_clause(sources)
+        if not sources or "memory" in sources:
+            # Direct path/vector candidate APIs can bypass the ordinary identity
+            # gate. Never let them expose a publication from a revoked scope.
+            roots = self.config.index_extra_paths
+            meta = self.read_index_meta(db=db)
+            scope = meta.get("scopeHash") if isinstance(meta, dict) else None
+            if ((roots or scope is not None) and scope != resolve_configured_scope_hash(extra_paths=roots)
+                    or roots and self._owned_keyword_revision(db) is None):
+                result.and_sql += " AND c.source <> 'memory'"
+                result.memory_admitted = lambda path: False
+            elif not roots and scope is None:
+                # A damaged publication cannot establish an external grant.
+                result.and_sql += (" AND (c.source <> 'memory' OR c.path IN ('MEMORY.md', 'USER.md')"
+                                   " OR c.path GLOB 'memory/*')")
+                result.memory_admitted = is_builtin_index_path
+            elif roots:
+                workspace = Path(self.config.workspace_dir).resolve()
+
+                @lru_cache(maxsize=256)
+                def admitted(path: str) -> bool:
+                    return (is_builtin_index_path(path)
+                            or is_live_extra_index_path(workspace, roots, path))
+
+                # Apply before top-K, including early keyword results. A missing
+                # file or new symlink is ineligible while the watcher catches up.
+                result.memory_admitted = admitted
+                db.create_function("memory_index_path_admitted", 1, admitted)
+                result.and_sql += " AND (c.source <> 'memory' OR memory_index_path_admitted(c.path))"
         if sources and "sessions" not in sources:
             return result
         helpers = ActiveMemoryRecallSources(normalize_session_agent_id(self.config.agent_id))
@@ -920,6 +959,9 @@ class SQLiteMemoryStore:
         provider = self._index_provider()
         identities = self._provider_identities()
         provider_key = identities[0]["providerKey"]
+        if self.config.index_extra_paths and isinstance(meta, dict) and self._owned_keyword_revision(db) is None:
+            return {"status": "mismatched", "owner": "configuration", "code": "scope",
+                    "reason": "The extra index paths belong to a different or invalidated workspace"}
         if self._automatic_keywords and isinstance(meta, dict):
             revision = self._owned_keyword_revision(db)
             if revision is None:
@@ -942,7 +984,7 @@ class SQLiteMemoryStore:
             provider_key_known=provider_key_known,
             declared_dimensions=provider.get("dimensions") if provider is not None else None,
             configured_sources=resolve_configured_sources_for_meta(CONFIGURED_SOURCES),
-            configured_scope_hash=resolve_configured_scope_hash(),
+            configured_scope_hash=resolve_configured_scope_hash(extra_paths=self.config.index_extra_paths),
             chunk_tokens=CHUNK_TOKENS,
             chunk_overlap=CHUNK_OVERLAP,
             vector_ready=self._index_provider() is not None,
@@ -961,7 +1003,7 @@ class SQLiteMemoryStore:
             "provider": provider["id"] if provider is not None else NO_PROVIDER_ID,
             "providerKey": provider_key,
             "sources": resolve_configured_sources_for_meta(CONFIGURED_SOURCES),
-            "scopeHash": resolve_configured_scope_hash(),
+            "scopeHash": resolve_configured_scope_hash(extra_paths=self.config.index_extra_paths),
             "chunkTokens": CHUNK_TOKENS,
             "chunkOverlap": CHUNK_OVERLAP,
             **versions,
@@ -1119,11 +1161,24 @@ class SQLiteMemoryStore:
         if isinstance(paths, (str, bytes)):
             raise ValueError("Selected paths must be a collection of canonical relative paths")
         selected_paths = frozenset(paths) if paths is not None else None
-        if selected_paths is not None and any(
-            not isinstance(path, str) or not path or "\\" in path
-            or PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts
-            or str(PurePosixPath(path)) != path for path in selected_paths
-        ):
+        def valid_path(path: str) -> bool:
+            if not isinstance(path, str) or not path or "\\" in path or "\0" in path:
+                return False
+            relative = PurePosixPath(path)
+            if relative.is_absolute() or str(relative) != path:
+                return False
+            if ".." not in relative.parts:
+                return True
+            # Only an exact published name under a granted root can select a
+            # sibling note. Do not follow links or require a deleted file to exist.
+            candidate = Path(os.path.abspath(workspace.root / path))
+            return (
+                selected_sources == {"memory"}
+                and matches_extra_index_path(workspace.root, self.config.index_extra_paths, candidate)
+                and os.path.relpath(candidate, workspace.root).replace(os.sep, "/") == path
+            )
+
+        if selected_paths is not None and not all(valid_path(path) for path in selected_paths):
             raise ValueError("Selected paths must be canonical relative paths")
         if type(force_sources) is not bool:
             raise TypeError("force_sources must be a boolean")
@@ -1225,7 +1280,7 @@ class SQLiteMemoryStore:
             or archive_owners.get(key) != entry.archive_session_id
             or previous_sources[key][1] != previous_counts.get(key, 0)
             or content_hash(key, previous_sources[key][0]) != content_hash(key, entry.hash)
-            or (track_metadata and key[0] == "memory"
+            or ((track_metadata or entry.extra_index_source) and key[0] == "memory"
                 and previous_source_metadata[key][1:] != (entry.mtime, entry.size))
         }
         previous_keys = set(previous_sources) | set(previous_counts)
@@ -1605,12 +1660,19 @@ class SQLiteMemoryStore:
             workspace = copy(workspace)
             workspace.origin_tombstones = self.origin_tombstones
         snapshots = {}
-        files = (workspace.discover_indexable_files() if selection is None else
-                 workspace.discover_indexable_files(sources=selection.sources, paths=selection.paths))
+        options = {}
+        if selection is not None:
+            options.update(sources=selection.sources, paths=selection.paths)
+        if self.config.index_extra_paths:
+            if (Path(self.config.workspace_dir).resolve() != workspace.root
+                    or normalize_session_agent_id(self.config.agent_id) != normalize_session_agent_id(workspace.agent_id)):
+                raise ValueError("Extra index roots require their configured workspace and agent")
+            options["index_extra_paths"] = self.config.index_extra_paths
+        files = workspace.discover_indexable_files(**options)
         for file in files:
             entry = read_index_source(file)
             if entry is not None:
-                if entry.source == "memory":
+                if entry.source == "memory" and not entry.extra_index_source:
                     try:
                         canonical = file.abs_path.resolve(strict=True).relative_to(workspace.root).as_posix()
                     except (OSError, RuntimeError, ValueError):
@@ -1737,7 +1799,7 @@ class SQLiteMemoryStore:
             if self.index_identity(db=db)["status"] != "valid":
                 return []
             hits = self._search_keyword_with_fallback(
-                db, normalized, candidates, _source_filter_clause({"memory"}), None
+                db, normalized, candidates, self._search_source_filter(db, {"memory"}), None
             )
             hits = self.attach_recall_metadata(hits, db=db)
         return [dataclasses.replace(result, source_mtime=HYBRID_METADATA_MISSING)
@@ -2073,6 +2135,11 @@ class SQLiteMemoryStore:
             same_generation = (prepared_revision is not None
                                and prepared_helpers == source_filter.recall_sources
                                and self.index_revision(db=db) == prepared_revision)
+            if same_generation and source_filter.memory_admitted is not None:
+                same_generation = all(
+                    source_filter.memory_admitted(hit.path)
+                    for hit in prepared_keyword or () if hit.source == "memory"
+                )
             if (prepared_revision is not None and not same_generation
                     and on_partial_results is not None):
                 on_partial_results(None)
@@ -2128,8 +2195,9 @@ class SQLiteMemoryStore:
         decay = TemporalDecayConfig(
             enabled=self.flags.temporal_decay,
             half_life_days=self.config.temporal_decay_half_life_days,
+            extra_paths=self.config.index_extra_paths,
         )
-        workspace_dir = str(self.config.workspace_dir)
+        workspace_dir = str(Path(self.config.workspace_dir).resolve())
         session_mtimes = self._source_mtimes("sessions", [*keyword, *vector])
         memory_mtimes = self._source_mtimes("memory", [*keyword, *vector])
         if not self.flags.text_search:
@@ -2247,8 +2315,9 @@ class SQLiteMemoryStore:
             temporal_decay=TemporalDecayConfig(
                 enabled=applies_decay,
                 half_life_days=self.config.temporal_decay_half_life_days,
+                extra_paths=self.config.index_extra_paths,
             ),
-            workspace_dir=str(self.config.workspace_dir),
+            workspace_dir=str(Path(self.config.workspace_dir).resolve()),
             session_source_mtimes=self._source_mtimes("sessions", hits),
             memory_source_mtimes=self._source_mtimes("memory", hits),
             now_ms=now_ms,
@@ -2703,6 +2772,7 @@ def _checkpoint(signal: CancellationSignal | None) -> None:
 
 class _SourceFilter:
     def __init__(self, sources: set[str] | None):
+        self.memory_admitted: Callable[[str], bool] | None = None
         self.recall_sources: ActiveMemoryRecallSources | None = None
         if not sources:
             self.sql = ""

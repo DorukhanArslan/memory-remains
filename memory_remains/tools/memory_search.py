@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, Any
 
 from memory_remains.bootstrap._js import js_trim
 from memory_remains.cancellation import CancellationSignal, resolve_memory_search_abort_error
-from memory_remains.config import MemoryConfig
+from memory_remains.config import MemoryConfig, MemoryIndexRoot
 from memory_remains.index.identity import lexical_format_upgrade
 from memory_remains.index.hybrid import HYBRID_METADATA_MISSING
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
@@ -59,6 +59,7 @@ from memory_remains.session_visibility import (
 from memory_remains.supplements import (
     MemoryCorpusResult, MemoryCorpusSupplement, RegisteredMemoryCorpusSupplement, sort_corpus_results,
 )
+from memory_remains.workspace import is_builtin_index_path
 from memory_remains.tools.citations import (
     build_memory_search_presentation,
     resolve_memory_citations_mode,
@@ -640,6 +641,16 @@ def execute_memory_search_tool(
     recall = _conversation_recall(context)
     source_policy = _resolved_source_policy(config, context)
     requested_corpus = "sessions" if recall and recall.get("corpus") == "sessions" else parsed.corpus
+    if requested_corpus != "wiki" and (
+        config.index_extra_paths or getattr(getattr(store, "config", None), "index_extra_paths", ())
+    ):
+        expected = (Path(config.workspace_dir).resolve(), config.resolved_store_path().resolve(),
+                    config.agent_id, frozenset(config.index_extra_paths))
+        if _store_owner(config, store) != expected:
+            raise MemoryToolError(
+                "Memory search needs a matching workspace, index, agent and index root policy.",
+                tool=MEMORY_SEARCH_TOOL_NAME,
+            )
     if (requested_corpus == "sessions" and "sessions" not in source_policy["searchSources"]
             and recall is None):
         return build_memory_search_unavailable_result(
@@ -655,7 +666,7 @@ def execute_memory_search_tool(
     # Do not replay backend error text from a broader security context.
     access_scope = json.dumps(
         [source_policy, asdict(visibility) if visibility else None, bool(context.sandboxed),
-         agent_session_key],
+         agent_session_key, config.index_extra_paths],
         sort_keys=True, default=str, separators=(",", ":"),
     )
     active_projects = tuple(active_project_keys) if active_project_keys is not None else None
@@ -912,13 +923,16 @@ def _is_closed_store_error(error: BaseException) -> bool:
     ))
 
 
-def _store_owner(config: MemoryConfig, store: SQLiteMemoryStore) -> tuple[Path, Path, str]:
+def _store_owner(
+    config: MemoryConfig, store: SQLiteMemoryStore,
+) -> tuple[Path, Path, str, frozenset[MemoryIndexRoot]]:
     owner_config = getattr(store, "config", None) or config
     store_path = getattr(store, "path", None)
     return (
         Path(owner_config.workspace_dir).resolve(),
         Path(store_path if store_path is not None else owner_config.resolved_store_path()).resolve(),
         owner_config.agent_id,
+        frozenset(getattr(owner_config, "index_extra_paths", ())),
     )
 
 
@@ -1054,6 +1068,11 @@ def _run_memory_search_tool(
                 return
             candidates = [_serialize_result(item) for item in items]
             candidates = [item for item in candidates if item.get("source") == "memory"]
+            if config.index_extra_paths:
+                # A provider can outlive the deadline. Returning an external
+                # snippet then would require a fresh filesystem admission check
+                # beyond the budget, so retain only built-in partial evidence.
+                candidates = [item for item in candidates if is_builtin_index_path(item["path"])]
             if not candidates:
                 return
             filtered = filter_memory_search_hits_by_session_visibility(

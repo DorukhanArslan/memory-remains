@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypeVar
+
+from memory_remains.config import MemoryIndexRoot
 from memory_remains.index._js_exp import exp as _js_exp
 from memory_remains.memory_paths import parse_dated_memory_path
 
@@ -19,6 +22,7 @@ DAY_MS = 24 * 60 * 60 * 1000
 class TemporalDecayConfig:
     enabled: bool = False
     half_life_days: float = 30.0
+    extra_paths: tuple[MemoryIndexRoot, ...] = ()
 
 
 def _to_decay_lambda(half_life_days: float) -> float:
@@ -84,12 +88,24 @@ def _extract_timestamp(
     workspace_dir: str | None,
     session_source_mtimes: Mapping[str, float | None] | None = None,
     memory_source_mtimes: Mapping[str, float | None] | None = None,
+    evergreen_roots: tuple[MemoryIndexRoot, ...] = (),
 ) -> int | None:
     if source == "sessions":
         # Session paths are logical identities, not workspace files: ranking uses the indexed
         # source activity (a host-supplied mtime in ms), never a same-named file.
         mtime = (session_source_mtimes or {}).get(file_path)
         return _time_clip(mtime)
+    if source == "memory" and workspace_dir and evergreen_roots:
+        # A broad external grant must never exempt canonical dated memories.
+        # External paths can themselves contain a directory named memory.
+        workspace = Path(os.path.abspath(workspace_dir))
+        candidate = Path(os.path.abspath(workspace / file_path))
+        if (
+            candidate not in (workspace / "MEMORY.md", workspace / "USER.md")
+            and not candidate.is_relative_to(workspace / "memory")
+            and any(root.matches(candidate) for root in evergreen_roots)
+        ):
+            return None
     from_path = _parse_memory_date_from_path(file_path)
     if from_path is not None:
         return int(from_path.timestamp() * 1000)
@@ -135,6 +151,7 @@ def apply_temporal_decay_to_hybrid_results(
     effective_now_ms = (
         now_ms if now_ms is not None else int(datetime.now(tz=UTC).timestamp() * 1000)
     )
+    evergreen_roots = tuple(root for root in config.extra_paths if root.evergreen)
     timestamp_cache: dict[tuple[str | None, str], int | None] = {}
     decayed: list[T] = []
 
@@ -149,6 +166,7 @@ def apply_temporal_decay_to_hybrid_results(
                 workspace_dir=workspace_dir,
                 session_source_mtimes=session_source_mtimes,
                 memory_source_mtimes=memory_source_mtimes,
+                evergreen_roots=evergreen_roots,
             )
 
         timestamp = timestamp_cache[cache_key]

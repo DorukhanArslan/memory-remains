@@ -23,6 +23,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from memory_remains.bootstrap._js import js_json_stringify, js_trim
+from memory_remains.config import MemoryIndexRoot
 from memory_remains.embeddings.input_format import embedding_input_format_version
 from memory_remains.project_name import LEGACY_PACKAGE_NAME
 
@@ -180,20 +181,27 @@ def _normalize_meta_sources(meta: object) -> list[str]:
 
 def resolve_configured_scope_hash(
     *,
+    extra_paths: Sequence[MemoryIndexRoot] = (),
     multimodal_enabled: bool = False,
     modalities: Sequence[str] = (),
     max_file_bytes: int = DEFAULT_MEMORY_MULTIMODAL_MAX_FILE_BYTES,
 ) -> str:
-    """``resolveConfiguredScopeHash`` with no ``extraPaths`` (memory-remains has none).
+    """Hash normalized roots and selection patterns. Evergreen only affects ranking.
 
     With multimodal disabled, upstream normalizes ``modalities`` to ``[]``
     before hashing (``normalizeMemoryMultimodalSettings``); pass the
     normalized settings.
     """
+    roots: list[str | dict[str, str]] = []
+    for entry in extra_paths:
+        path = entry.path.replace("\\", "/")
+        roots.append({"path": path, "pattern": entry.pattern} if entry.pattern else path)
+    # Match JS comparison of JSON strings even for non-BMP characters.
+    roots.sort(key=lambda value: js_json_stringify(value).encode("utf-16-be"))
     return hash_text(
         js_json_stringify(
             {
-                "extraPaths": [],
+                "extraPaths": roots,
                 "multimodal": {
                     "enabled": multimodal_enabled,
                     "modalities": sorted(modalities),

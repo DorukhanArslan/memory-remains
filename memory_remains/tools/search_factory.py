@@ -14,7 +14,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 from memory_remains.cancellation import CancellationSignal
-from memory_remains.config import MemoryConfig
+from memory_remains.config import MemoryConfig, MemoryIndexRoot
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.supplements import MemoryCorpusSupplement
@@ -62,8 +62,9 @@ def _enabled(context: MemorySearchToolContext) -> bool:
     return context.enabled() if callable(context.enabled) else context.enabled
 
 
-def _owner(config: MemoryConfig) -> tuple[Path, Path, str]:
-    return (config.workspace_dir.resolve(), config.resolved_store_path().resolve(), config.agent_id)
+def _owner(config: MemoryConfig) -> tuple[Path, Path, str, frozenset[MemoryIndexRoot]]:
+    return (config.workspace_dir.resolve(), config.resolved_store_path().resolve(), config.agent_id,
+            frozenset(config.index_extra_paths))
 
 
 class _LazyMemorySearchBinding:
@@ -100,7 +101,7 @@ class MemorySearchTool:
     _active_project_keys: tuple[str, ...] | None
     _supplements: tuple[MemoryCorpusSupplement, ...]
     _runtime_identity: RuntimeIdentity
-    _owner: tuple[Path, Path, str]
+    _owner: tuple[Path, Path, str, frozenset[MemoryIndexRoot]]
     _dreaming_enabled: bool | Callable[[], bool]
     _recall_owner: MemorySearchRecallOwner
     _lazy_binding: _LazyMemorySearchBinding | None = field(default=None, compare=False, repr=False)
@@ -150,7 +151,7 @@ class MemorySearchTool:
             raise MemoryToolError(_DISABLED, tool="memory_search")
         manager_started = self._context.clock() if self._context.manager_ms is None else None
         store = self._store
-        if _owner(config) != self._owner:
+        if _owner(config) != self._owner or _owner(store.config) != self._owner:
             raise MemoryToolError(
                 "Memory search configuration belongs to a different workspace or index; "
                 "create a new tool with its matching store.", tool="memory_search",
@@ -196,6 +197,8 @@ def _configured_search_definition(
         if source_policy is None
         else "sessions" in source_policy.get("searchSources", ())
     )
+    if not extra_paths and (source_policy is None or "memory" in source_policy.get("searchSources", ())):
+        extra_paths = tuple(root.path for root in config.index_extra_paths)
     return memory_search_tool_definition(index_sessions=sessions, extra_paths=extra_paths)
 
 
@@ -219,7 +222,8 @@ def create_memory_search_tool(
     """Create the native-shaped tool, or omit it when current config is disabled.
 
     ``FeatureFlags.memory`` and ``context.enabled`` resolve host enable policy.
-    ``extra_paths`` affects source guidance; the host still owns indexing them.
+    ``extra_paths`` only affects tool guidance. Configure ``MemoryConfig.index_extra_paths``
+    on the store for indexing. A new root policy requires a matching store and tool.
     A live getter takes precedence over the supplied configuration snapshot.
     Native model-facing tools record surfaced recall signals by default. Hosts
     can explicitly disable that policy, including through a live callable.

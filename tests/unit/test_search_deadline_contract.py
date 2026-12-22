@@ -425,3 +425,31 @@ def test_memory_pause_does_not_erase_wiki_success_committed_before_late_join(tmp
         {"corpus": "wiki", "outcome": "ok"},
     ]
     assert result["debug"]["searchMs"] == 75_000
+
+
+def test_timeout_keeps_only_builtin_evidence_when_an_extra_note_disappears(tmp_path):
+    entered, release = threading.Event(), threading.Event()
+    note = tmp_path / "docs/note.md"
+    note.parent.mkdir()
+    note.write_text("Captured evidence.")
+
+    def perform(**options):
+        options["on_partial_results"]([row("docs/note.md"), row()])
+        note.unlink()
+        entered.set()
+        assert release.wait(2)
+        return []
+
+    config, backend, context, clock = setup(tmp_path, perform)
+    backend.config = config = replace(config, index_extra_paths=["docs"])
+    thread, output = background(lambda: call(config, backend, context, corpus="memory"))
+    try:
+        assert entered.wait(2)
+        clock.advance(30_000)
+        join(thread)
+        result = output["value"]
+        assert result["partial"] is True and result["timedOut"] is True
+        assert [hit["path"] for hit in result["results"]] == ["memory/captured.md"]
+        assert backend.keyword_queries == 0
+    finally:
+        release.set()

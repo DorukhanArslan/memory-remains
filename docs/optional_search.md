@@ -6,7 +6,7 @@ The Python SDK searches a local SQLite index. The host chooses which workspace a
 | --- | --- | --- |
 | Keyword search | Built in | SQLite FTS5 uses `unicode61`. Six [interior substring queries](../tests/integration/test_cjk_retrieval_source.py) need OpenClaw’s optional trigram tokenizer. The SDK has no trigram mode or tokenizer migration. |
 | Storage | Local SQLite | `MemoryConfig.store_path` selects a file. Use a local path. There is no PostgreSQL driver, connection string option, schema migration or server-side search. |
-| Extra Markdown roots | Discovery and authorized reads only | A host may supply `extra_paths` to discovery and to the read tool. It must grant each separately. The ordinary index, watcher and age scoring do not gain an external root or an evergreen exemption. |
+| Extra Markdown roots | Opt in | Set `MemoryConfig.index_extra_paths` for indexing, watching and age scoring. Discovery, tool descriptions and `memory_get` permissions remain independent. |
 | Images and audio | Filename discovery only | An explicit extra root and enabled modalities can list matching extensions. The SDK does not read these files through `memory_get`, send them to a provider or create searchable media entries. Partial modality selection for indexing is unavailable. |
 | Embedding provider | Host supplied | Pass an `embedding_provider` instance. The SDK does not discover credentials, install a local model, choose an offline account or switch to a secondary provider during an outage. |
 | OpenAI-compatible service | Synchronous text requests | The [adapter](feature_flags.md#openai-compatible-embedding-batches) sends the exact model name, text inputs and optional output dimensions. It supports request limits and batch splitting. It has no hosted asynchronous batch jobs or query/document `input_type` fields. Text prefixes change the text itself. |
@@ -25,9 +25,35 @@ Use `FeatureFlags(vector_search=False)` for an explicitly keyword-only workspace
 
 1. `MemoryWorkspace.discover_memory_files(extra_paths=...)` enumerates files. Its optional `multimodal` mapping filters extra-root names by enabled modalities and extension. Listing a name establishes neither content type nor a byte limit. A file larger than the mapping’s `maxFileBytes` may appear.
 2. `create_memory_get_tool(config, extra_paths=...)` grants Markdown reads from the host’s configured roots. Directory patterns restrict eligible descendants. An explicitly configured Markdown file is eligible on its own. Supplying an extra root as a tool argument cannot extend that grant. Create a new tool when the grant changes and retire the old handle. [Read boundaries](../tests/unit/test_get_paths.py)
-3. `create_memory_search_tool(config, store, extra_paths=...)` changes the description shown to the model. Ordinary reindexing still uses the built-in sources. Only advertise additional roots when your host actually provides a searchable index for them.
+3. `create_memory_search_tool(config, store, extra_paths=...)` changes the description shown to the model. An [end-to-end test](../tests/unit/test_optional_search_capabilities.py) verifies that discovery, an authorized read and a description alone leave the index unchanged.
+4. `MemoryConfig.index_extra_paths` grants indexing. Use it only for Markdown that the agent may search and that the configured embedding provider may receive. A hit can include a snippet and a relative citation even when reading the whole file requires a separate grant.
 
-For example, a host can grant a read of a sibling directory’s Markdown note. The read returns the text, while a keyword unique to that note produces no ordinary search hit. The [end-to-end test](../tests/unit/test_optional_search_capabilities.py) checks both results, the text sent for embedding and the persisted index after a forced refresh.
+### Index a sibling directory
+
+```python
+from pathlib import Path
+from memory_remains import FeatureFlags, Memory, MemoryConfig
+
+workspace = Path("/srv/agent")
+config = MemoryConfig(
+    workspace,
+    flags=FeatureFlags(vector_search=False),
+    index_extra_paths=[
+        {"path": "../notes", "pattern": "team/*.md", "evergreen": True},
+        "docs/handbook.md",
+    ],
+)
+with Memory.from_workspace(workspace, config=config, initialize=False, reindex=True) as memory:
+    results = memory.search("handover")["results"]
+```
+
+Each entry can be a string, a `Path`, a `memory_remains.config.MemoryIndexRoot` or a mapping with a required `path`. Relative paths start at the workspace. A directory includes Markdown descendants matching the optional root-relative glob. Multiple patterns form a union. An explicitly selected Markdown file is eligible on its own. Matching `evergreen` notes keep their score as they age. Changing that flag alone takes effect on reopen without a rebuild.
+
+The index skips symlinks, multiply linked extra files, repair directories and ignored development directories. Built-in memory, profile and private workspace paths keep their own access rules. `SubjectMemory.open` rebases roots under the shared configuration directory into each subject’s workspace. It rejects paths outside both directories. [Selection tests](../tests/unit/test_index_extra_discovery.py)
+
+When changing a root or pattern, retire the old store and tools. Open the new configuration with `reindex=True` and the matching provider for an existing vector index. Search pauses on a scope mismatch. A provider-free reader leaves that vector index intact. A successful full rebuild removes revoked rows from the published index. Revocation does not erase raw database files, backups or embedding caches. [Scope and search tests](../tests/integration/test_index_extra_paths.py)
+
+The managed keyword watcher tracks selected notes. While a query runs, the store checks external paths again before reusing early keyword hits. If the tool times out, only built-in memory snippets are eligible for a partial response. [Watcher tests](../tests/unit/test_index_extra_watch.py)
 
 ## Confirm a watched edit before shutdown
 

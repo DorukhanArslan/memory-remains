@@ -7,7 +7,7 @@ never decide source admission: the index's ordinary discovery remains authoritat
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from copy import deepcopy
 import ctypes
 import errno
@@ -21,12 +21,21 @@ import sys
 import threading
 import time
 
-from memory_remains.config import DEFAULT_MEMORY_WATCH_DEBOUNCE_MS
+from memory_remains.config import DEFAULT_MEMORY_WATCH_DEBOUNCE_MS, MemoryIndexRoot
+from memory_remains.workspace import (
+    MemorySourceScanError,
+    extra_index_parent,
+    list_extra_index_files,
+    matches_extra_index_path,
+)
 
 
 _IGNORED = frozenset({".git", "node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"})
 _MAX_PATHS = 1024
 _DELIVERY_HISTORY = 4096
+# Match native's low-frequency reconciliation for changes with no local
+# directory event, such as an extra file gaining a hard link in another tree.
+_EXTRA_RECONCILE_SECONDS = 5 * 60
 _IS_DIRECTORY = 0x40000000
 _OVERFLOW = 0x00004000
 _IGNORED_WATCH = 0x00008000
@@ -42,7 +51,13 @@ def _directory_identity(path: Path) -> tuple[int, int] | None:
     return (info.st_dev, info.st_ino) if stat.S_ISDIR(info.st_mode) else None
 
 
-def _inventory(root: Path) -> tuple[dict[str, tuple[int, ...]], dict[Path, tuple[int, int]]]:
+def _file_identity(info: os.stat_result) -> tuple[int, ...]:
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _inventory(
+    root: Path, extra_paths: Sequence[MemoryIndexRoot] = (),
+) -> tuple[dict[str, tuple[int, ...]], dict[Path, tuple[int, int]]]:
     """Observe eligible files and directory identity without following symlinks."""
     signature: dict[str, tuple[int, ...]] = {}
     directories: dict[Path, tuple[int, int]] = {}
@@ -51,6 +66,30 @@ def _inventory(root: Path) -> tuple[dict[str, tuple[int, ...]], dict[Path, tuple
         parent = parent.parent
     if identity is not None:
         directories[parent] = identity
+
+    if extra_paths:
+        # Keep a parent watch even when the configured path is absent or
+        # replaced. Only admitted file versions may dirty the extra scope.
+        for path in {Path(entry.path) for entry in extra_paths}:
+            parent = extra_index_parent(path)
+            if parent is None:
+                continue
+            # A moved ancestor invalidates the lexical path without notifying
+            # descendants. Observe only the prefix itself, never its siblings.
+            for prefix in (parent, *parent.parents):
+                if prefix in directories or (prefix != parent and prefix == prefix.parent):
+                    break
+                if (identity := _directory_identity(prefix)) is not None:
+                    directories[prefix] = identity
+
+        def observe_directory(path: Path, info: os.stat_result) -> None:
+            directories[path] = info.st_dev, info.st_ino
+
+        def observe_file(path: Path, info: os.stat_result) -> None:
+            signature["file:" + str(path)] = _file_identity(info)
+
+        list_extra_index_files(root, extra_paths, on_directory=observe_directory, on_file=observe_file)
+
     root_identity = _directory_identity(root)
     if root_identity is None:
         return signature, directories
@@ -63,8 +102,7 @@ def _inventory(root: Path) -> tuple[dict[str, tuple[int, ...]], dict[Path, tuple
         except (FileNotFoundError, NotADirectoryError):
             return
         if stat.S_ISREG(info.st_mode):
-            signature["file:" + relative] = (info.st_dev, info.st_ino, info.st_size,
-                                              info.st_mtime_ns, info.st_ctime_ns)
+            signature["file:" + relative] = _file_identity(info)
 
     for name in ("MEMORY.md", "USER.md"):
         file(root / name, name)
@@ -168,7 +206,10 @@ class _Inotify:
                     self.descriptors.pop(descriptor, None)
                     self.paths.pop(parent, None)
                 if not overflow:
-                    paths[parent / os.fsdecode(name) if name else parent] = bool(mask & _IS_DIRECTORY)
+                    path = parent / os.fsdecode(name) if name else parent
+                    # A directory can be replaced by a symlink in the same
+                    # drain. Keep the directory hint to retire old coverage.
+                    paths[path] = paths.get(path, False) or not name or bool(mask & _IS_DIRECTORY)
                     if len(paths) > _MAX_PATHS:
                         paths.clear()
                         overflow = True
@@ -192,11 +233,18 @@ class MemoryFileWatcher:
 
     def __init__(self, root: Path, *, on_dirty: Callable[[], None], on_change: Callable[[], None],
                  on_unavailable: Callable[[Exception], None] | None = None,
+                 index_extra_paths: Sequence[MemoryIndexRoot] = (),
                  debounce_ms: float = DEFAULT_MEMORY_WATCH_DEBOUNCE_MS,
                  poll_interval_ms: float = 100, settle_ms: float = 100) -> None:
         if debounce_ms < 0 or poll_interval_ms <= 0 or settle_ms <= 0:
             raise ValueError("Watcher debounce must be nonnegative and intervals must be positive")
         self.root = Path(root).absolute()
+        self._extra_paths = tuple(
+            entry for entry in index_extra_paths
+            if matches_extra_index_path(self.root, (entry,), Path(entry.path), directory=True)
+        )
+        self._extra_prefixes = {prefix for entry in self._extra_paths
+                                for prefix in (Path(entry.path), *Path(entry.path).parents)}
         self._on_dirty, self._on_change, self._on_unavailable = on_dirty, on_change, on_unavailable
         self._debounce, self._poll, self._settle = debounce_ms / 1000, poll_interval_ms / 1000, settle_ms / 1000
         self._lock = threading.RLock()
@@ -227,8 +275,8 @@ class MemoryFileWatcher:
             if self._thread is not None:
                 return
             try:
-                self._signature, directories = _inventory(self.root)
-            except OSError as error:
+                self._signature, directories = _inventory(self.root, self._extra_paths)
+            except (OSError, MemorySourceScanError) as error:
                 self._signature, directories = None, {}
                 self._startup_errors.append(error)
             try:
@@ -237,12 +285,12 @@ class MemoryFileWatcher:
                     while not self._stop.is_set() and backend.reconcile(directories):
                         # Files born between enumeration and attachment belong
                         # to the startup baseline, rather than a lost event.
-                        self._signature, directories = _inventory(self.root)
+                        self._signature, directories = _inventory(self.root, self._extra_paths)
                 except BaseException:
                     backend.close()
                     raise
                 self._backend = backend
-            except (OSError, AttributeError, NotImplementedError) as error:
+            except (OSError, MemorySourceScanError, AttributeError, NotImplementedError) as error:
                 if not isinstance(error, NotImplementedError):
                     self._startup_errors.append(error)
             try:
@@ -262,6 +310,12 @@ class MemoryFileWatcher:
                 raise
 
     def _candidate(self, path: Path, directory: bool) -> bool:
+        if self._extra_paths and (
+            path in self._extra_prefixes
+            or matches_extra_index_path(self.root, self._extra_paths, path)
+            or directory and matches_extra_index_path(self.root, self._extra_paths, path, directory=True)
+        ):
+            return True
         if path == self.root or path in {self.root / "MEMORY.md", self.root / "USER.md", self.root / "memory"}:
             return True
         try:
@@ -314,6 +368,8 @@ class MemoryFileWatcher:
             raise ValueError("A memory watch target must be canonical and owned")
         if not path.is_absolute():
             path = self.root / path
+        if self._extra_paths and matches_extra_index_path(self.root, self._extra_paths, path):
+            return path
         try:
             relative = path.relative_to(self.root)
         except ValueError as error:
@@ -341,8 +397,9 @@ class MemoryFileWatcher:
         targets = []
         for value in paths:
             path = self._owned_file(value)
-            relative = path.relative_to(self.root)
-            current = self.root
+            is_extra = matches_extra_index_path(self.root, self._extra_paths, path)
+            current = Path(path.anchor) if is_extra else self.root
+            relative = path.relative_to(current)
             for part in (None, *relative.parts[:-1]):
                 if part is not None:
                     current /= part
@@ -359,7 +416,9 @@ class MemoryFileWatcher:
             else:
                 if not stat.S_ISREG(info.st_mode):
                     raise ValueError("A memory watch target must be a regular file, never a symlink")
-                version = self._version((info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+                if is_extra and info.st_nlink != 1:
+                    raise ValueError("An extra memory watch target cannot be hard-linked")
+                version = self._version(_file_identity(info))
             targets.append({"path": str(path), "exists": version is not None, "version": version})
         return targets
 
@@ -452,6 +511,7 @@ class MemoryFileWatcher:
         deadline: float | None = None
         baseline: dict[str, tuple[int, ...]] | None = None
         next_poll = time.monotonic()
+        next_reconcile = next_poll + _EXTRA_RECONCILE_SECONDS
         initial = True
         try:
             for error in self._startup_errors:
@@ -487,6 +547,9 @@ class MemoryFileWatcher:
                     with self._lock:
                         self._overflows += 1
                 now = time.monotonic()
+                if self._extra_paths and now >= next_reconcile:
+                    scan = True
+                    next_reconcile = now + _EXTRA_RECONCILE_SECONDS
                 if deadline is not None and now >= deadline:
                     scan = True
                 if not scan:
@@ -494,7 +557,7 @@ class MemoryFileWatcher:
                 next_poll = now + self._poll
                 try:
                     while not self._stop.is_set():
-                        current, directories = _inventory(self.root)
+                        current, directories = _inventory(self.root, self._extra_paths)
                         coverage_changed = False
                         if self._backend is not None:
                             try:
@@ -519,7 +582,7 @@ class MemoryFileWatcher:
                     if self._stop.is_set():
                         break
                     now = time.monotonic()
-                except OSError as error:
+                except (OSError, MemorySourceScanError) as error:
                     self._unavailable(error)
                     if deadline is None:
                         with self._lock:
