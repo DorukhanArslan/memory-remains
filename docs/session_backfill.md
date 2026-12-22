@@ -137,6 +137,36 @@ To undo the verified import, call `rollback_session_backfill_batch(config=config
 
 General diary cleanup, independent evidence pruning, cross-agent imports and arbitrary archives remain outside this recovery operation.
 
+## Maintain historical diary blocks and grounded evidence
+
+For a workspace you administer, use `maintain_session_backfill` to preview a cleanup independently of any batch receipt. The scope is the **whole workspace**, including historical REM and session imports. To undo one batch, use its receipt instead. Resolve an interrupted batch first. The SDK refuses maintenance that would remove a receipted claim or change the verified bytes at a receipted diary offset.
+
+```python
+from memory_remains.consolidation import maintain_session_backfill
+
+request = dict(config=config, diary_mode="remove", prune_grounded=True)
+preview = maintain_session_backfill(**request)
+print(preview.diary_removed, preview.grounded_removed, preview.signals_removed)
+
+# After reviewing the scope and counts, pass the exact preview with the same request.
+maintain_session_backfill(**request, apply=preview)
+```
+
+Omit `diary_mode` to leave the diary alone. Choose one of the following operations for the managed section of the selected `DREAMS.md` or `dreams.md`.
+
+| Mode | Effect |
+| --- | --- |
+| `remove` | Strip recognized historical blocks. An absent diary stays absent. |
+| `replace` | Remove recognized historical blocks and write the supplied entries in order. |
+| `preserve` | Keep existing blocks and append only new date and body fingerprints. |
+| `dedupe` | Keep the first copy of a repeated historical fingerprint with the same lineage, or an exact duplicate of a dated narrative. |
+
+For `replace` and `preserve`, pass plain host-owned entries such as `entries=[{"isoDay": "2026-04-05", "sourcePath": "memory/2026-04-05.md", "bodyLines": ["Reviewed the garden plan."]}]`. The source path is optional. Reserve the entire marked block for generated text through the next separator or section end. Keep handwritten notes in separate blocks. Import session content through the authorized batch API so that origin and deletion checks still apply. A malformed section, invalid UTF-8 or a session line that no longer matches its promotion marker stops the edit.
+
+Grounded pruning is off by default. With `prune_grounded=True`, a candidate needs a positive grounded count, explicit zero daily and recall counts, and no contrary live evidence such as an interactive query hash. A successful prune also removes associated phase signals and orphaned ranking signals. With no qualifying claims both stores remain untouched. This operation leaves the origins ledger, receipts, transcript corpus and ingestion cursors intact. It does not make old transcripts eligible for replay. Hosts with custom indexes should refresh affected artifacts.
+
+Preview does not write. Applying rechecks the selected bytes under the workspace lock and serializes checked file publications. Each file is atomic. A storage failure may commit a prefix of the changes. Phase signals are published before recall so that a failed recall write leaves the claims available for retry. After a failure or concurrent edit, inspect a fresh preview before applying any remaining work.
+
 ## Supply live transcripts to a scheduled sweep
 
 For live ingestion, pass a trusted `corpus_entries(agent_id)` provider through `DreamingIngestion`. Enumerate the caller's authorized active sessions. Return only interactive sessions eligible for this workspace. The host remains responsible for private sessions, deleted files, sender identity and a stable export while the sweep runs.
