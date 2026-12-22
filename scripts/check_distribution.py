@@ -507,6 +507,22 @@ def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> None:
     subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
+def check_starters(python: Path, work: Path, env: dict[str, str]) -> None:
+    """Run the copyable examples in separate processes with only the core install."""
+    def run(script: str, *args: str) -> str:
+        return subprocess.check_output(
+            [str(python), "-I", str(ROOT / "examples" / script), *args],
+            cwd=work, env=env, text=True,
+        )
+
+    if run("local_memory.py", "remember", "Use metric units.").strip() != "added":
+        raise ValueError("The starter did not create a preference in a fresh workspace")
+    for output in (run("local_memory.py", "recall", "metric"), run("openai_chat.py")):
+        if "Use metric units." not in output or "USER.md#L3-L4" not in output:
+            raise ValueError("The starter did not retrieve the saved preference and citation")
+    print("installed local recall and offline chat preview passed", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, help="Keep the wheel and source archive after both pass.")
@@ -547,6 +563,9 @@ def main() -> None:
             _run([str(python), "-I", str(smoke), PACKAGE_NAME, DIST_NAME, version, str(ROOT)],
                  cwd=work, env=env)
             _run([str(python), "-I", str(example)], cwd=work, env=env)
+            starter = work / f"starter-{i}"
+            starter.mkdir()
+            check_starters(python, starter, env)
             _run([sys.executable, str(ROOT / "tests/typing/check_consumer.py"),
                   "--python-executable", str(python)], cwd=work, env=env)
             print(f"PASS {artifact.name}: contents, notice, metadata, core install, API types", flush=True)

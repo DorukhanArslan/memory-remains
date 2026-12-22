@@ -20,6 +20,34 @@ The curator updates the index after each of these writes. If the result has an `
 
 With `EXTENDED_WORKSPACE_LAYOUT` from `memory_remains.bootstrap.layout`, you can also call `memory.curator(layout=EXTENDED_WORKSPACE_LAYOUT).set_proactive_preferences(text)`. This replaces `PROACTIVE_PREFERENCES.md` without adding it to search.
 
+## Write three kinds of notes
+
+Start in an empty directory. This example writes a preference, a long-term fact and a daily note. The last two calls append entries each time you run them.
+
+```python
+from memory_remains import Memory
+
+root = "agent-memory"
+memory = Memory.from_workspace(root)
+notes = memory.curator()
+
+# USER.md — a standing instruction
+notes.upsert_user_directive("Keep replies short.")
+
+# MEMORY.md — a routine
+notes.add_memory_entry("Schedule", "I keep mornings free for focused work.")
+
+# memory/YYYY-MM-DD.md — today's event
+notes.append_daily_note("Finished the first draft.")
+
+memory.close()
+reopened = Memory.from_workspace(root)
+result = reopened.search("mornings")
+print(result["results"][0]["snippet"])
+```
+
+Search for `"draft"` or `"replies"` to find the other notes. Continue with [Read a citation](#read-a-citation).
+
 ## Refresh notes during an edit
 
 When a refresh reads a local file, it checks that the path still identifies the same file and that the read covered one version. If the file disappears during discovery, the refresh drops its old search rows. A replacement during the read or a different note detected during preparation raises `MemoryIndexSourceChangedError`. The last published index remains available. Wait for the editor to finish and run `memory.store.reindex(memory.workspace)` again.
@@ -48,7 +76,7 @@ The loader checks the workspace directory’s device and inode before listing fi
 
 ## Read a citation
 
-Continue the [quickstart](../README.md#quickstart). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
+Continue [the three-note example](#write-three-kinds-of-notes). A search hit gives you a snippet and an inclusive line range. Read the original Markdown before you quote it.
 
 ```python
 for hit in result["results"]:

@@ -1,12 +1,14 @@
 import asyncio
 import json
 import re
+import sys
 import textwrap
 from pathlib import Path
 
 import examples.basic_usage as basic_usage
 import examples.host_session_lifecycle as host_session_lifecycle
 import examples.live_streaming as live_streaming
+import examples.local_memory as local_memory
 import examples.quickstart as quickstart
 from memory_remains import TurnUsage
 from memory_remains.live import LiveIdentityStore
@@ -186,9 +188,33 @@ def test_quickstart_runs_the_memory_tools_and_the_flush(tmp_path: Path, monkeypa
 
 
 def test_readme_quickstart_saves_and_recalls_without_a_provider(tmp_path: Path, monkeypatch, capsys):
-    readme = (Path(quickstart.__file__).parents[1] / "README.md").read_text(encoding="utf-8")
-    section = readme.split("\n## Quickstart\n", 1)[1]
-    code = section.split("```python\n", 1)[1].split("\n```\n", 1)[0]
+    monkeypatch.chdir(tmp_path)
+    code = _python_block("README.md", "Quickstart")
+    for action in ("added", "unchanged"):
+        namespace = {}
+        exec(code, namespace)
+        assert namespace["write"].action == action
+        assert namespace["memory"].store.embeddings is None
+        assert capsys.readouterr().out == "- Use metric units.\n\nSource: USER.md#L3-L4\n"
+    assert (tmp_path / "agent-memory/USER.md").read_text().count("Use metric units.") == 1
+
+
+def test_local_memory_commands(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+
+    def run(action, text):
+        monkeypatch.setattr(sys, "argv", ["local_memory.py", action, text])
+        local_memory.main()
+        return capsys.readouterr().out.strip()
+
+    assert run("recall", "metric") == "No matches."
+    assert run("remember", "Use metric units.") == "added"
+    assert run("remember", "Use metric units.") == "unchanged"
+    assert run("recall", "metric") == "- Use metric units.\n\nSource: USER.md#L3-L4"
+
+
+def test_usage_saves_three_kinds_of_notes_and_reads_citations(tmp_path: Path, monkeypatch, capsys):
+    code = _python_block("docs/usage.md", "Write three kinds of notes")
     monkeypatch.chdir(tmp_path)
     namespace = {"__name__": "__main__"}
 
@@ -219,14 +245,12 @@ def test_readme_quickstart_saves_and_recalls_without_a_provider(tmp_path: Path, 
     assert event["citation"] == f"{event['path']}#L1-L2"
     assert capsys.readouterr().out.strip() == decision["snippet"]
 
-    exec(_python_block("docs/usage.md"), namespace)
+    exec(_python_block("docs/usage.md", "Read a citation"), namespace)
     output = capsys.readouterr().out
     assert "I keep mornings free for focused work." in output
     assert decision["citation"] in output
 
-    usage = (Path(quickstart.__file__).parents[1] / "docs/usage.md").read_text(encoding="utf-8")
-    preview_section = usage.split("\n## Preview a session deletion\n", 1)[1]
-    exec(preview_section.split("```python\n", 1)[1].split("\n```\n", 1)[0], namespace)
+    exec(_python_block("docs/usage.md", "Preview a session deletion"), namespace)
     assert namespace["preview"].dry_run
     assert not namespace["edits"]
     assert namespace["preview"].to_json(include_byte_ranges=True)["byteRanges"] == []
@@ -289,9 +313,11 @@ def test_configuration_hybrid_snippet_imports_what_it_uses(tmp_path: Path, monke
     assert (store.embeddings.api_key, store.embeddings.model) == ("test-key", "text-embedding-3-small")
 
 
-def _python_block(doc: str) -> str:
-    """The first ``python`` code block of a doc under the repo root."""
+def _python_block(doc: str, section: str | None = None) -> str:
+    """The first Python block in a document or a specific section."""
     text = (Path(quickstart.__file__).parents[1] / doc).read_text(encoding="utf-8")
+    if section:
+        text = text.split(f"\n## {section}\n", 1)[1].split("\n## ", 1)[0]
     return text.split("```python\n", 1)[1].split("\n```\n", 1)[0] + "\n"
 
 

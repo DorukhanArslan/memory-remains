@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: Run the entire 0.2.0 release gate and report open behaviors
+        description: Run the full SDK release comparison and report open behaviors
         type: boolean
         default: false
 

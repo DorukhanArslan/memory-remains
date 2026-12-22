@@ -45,7 +45,7 @@ from memory_remains.host import (
 from memory_remains.tools.common import MemoryToolError, MemoryToolInputError
 from memory_remains.workspace import UnsafeMemoryPathError
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "__version__",
