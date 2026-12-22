@@ -141,7 +141,23 @@ General diary cleanup, independent evidence pruning, cross-agent imports and arb
 
 For live ingestion, pass a trusted `corpus_entries(agent_id)` provider through `DreamingIngestion`. Enumerate the caller's authorized active sessions. Return only interactive sessions eligible for this workspace. The host remains responsible for private sessions, deleted files, sender identity and a stable export while the sweep runs.
 
-Live ingestion reads a materialized JSONL file, including when `transcript_source="sqlite"` selects a SQLite session's logical scope. A database path alone cannot supply the transcript. Publish a current file with a changed modification time or size when the source changes. [Historical backfill](#connect-the-host-catalog) has a separate provider for authenticated snapshots.
+For a live SQLite session, bind the host's existing `MemorySessionCatalog` to each authorized row. The session key can serve as the logical filename. No JSONL export is needed.
+
+```python
+from memory_remains.consolidation import SessionCorpusEntry
+
+
+def live_entry(catalog, key, session_id):
+    return SessionCorpusEntry(
+        agent_id=catalog.agent_id, session_id=session_id, session_key=key,
+        session_file=key, transcript_source="sqlite", catalog=catalog,
+        store_path=str(catalog.store_path),
+    )
+```
+
+The catalog checks current ownership, deletion markers and admission metadata before reading events. A complete checkpoint can skip projection when the catalog revision, activity time and byte count match. Partial scans validate the content prefix on the next sweep. The checkpoint stores an opaque revision and uses the activity time for undated messages. A missing active window drops its cursor. If the database is unavailable or changes during projection, retry the sweep with the same listing. Publication briefly reserves each contributing catalog's SQLite writer slot to order the corpus append against deletions and rotations.
+
+Without a bound catalog, live ingestion still reads a materialized JSONL file, including when `transcript_source="sqlite"` selects a SQLite session's logical scope. Publish a current file with a changed modification time or size when the source changes. The SDK never opens a database from `store_path` alone. [Historical backfill](#connect-the-host-catalog) has a separate provider for authenticated snapshots.
 
 Canonical `agents/<agent>/sessions/<session-id>.jsonl` files and ordinary SQLite sessions keep their existing checkpoints. Opaque exports and SQLite IDs ending in `.jsonl` can share a logical path with another session. Their checkpoints now distinguish the agent, source type, session ID and logical path. On upgrade, the first sweep rechecks those exports. Existing per-session message hashes suppress repeats within their retention window. No absolute export path is added to the checkpoint.
 
@@ -149,6 +165,6 @@ New corpus lines cite the owner and session ID from the authorized listing. The 
 
 A local key or an opaque export filename is allowed. If the entry names another agent, an explicit `agent:<id>:` prefix conflicts, or a canonical `agents/<id>/sessions` directory identifies another owner, the SDK skips the entry. A conflicting listing cannot prove that a previously known checkpoint is obsolete. The SDK treats differences in owner capitalization or surrounding whitespace as aliases only when the host maps both spellings to the same origins database. This includes the owner in a session key, the export and store directories, and their resolved destinations. The SDK uses a trimmed, lowercase citation owner only if the ledger confirms that mapping. Otherwise use the exact owner spelling. If no safe agent ID can represent the owner, the live importer skips it. Session IDs remain case-sensitive.
 
-Pass the workspace's `MemoryEntryOriginLedger` as `origins` to `ingest_session_transcript_signals`. Dreaming can also use a matching store's revision fence when no explicit ledger is supplied. Without a ledger, live ingestion returns no batches, leaves the corpus and checkpoints unchanged and can be retried after binding. This applies to file and SQLite transcript exports.
+Pass the workspace's `MemoryEntryOriginLedger` as `origins` to `ingest_session_transcript_signals`. Dreaming can also use a matching store's revision fence when no explicit ledger is supplied. Without a ledger, live ingestion returns no batches, leaves the corpus and checkpoints unchanged and can be retried after binding. This applies to JSONL exports and bound SQLite catalogs.
 
 Live ingestion rechecks deletion markers after the host callbacks and under the ledger's publication lock before appending to the session corpus. It omits affected messages by agent and session ID and keeps eligible neighbors, including distinct host exports that share a filename. These checks apply to new ingestion. They do not rewrite old imports. See [deletion and session-derived recall](private_sessions.md#deletion-and-session-derived-recall).

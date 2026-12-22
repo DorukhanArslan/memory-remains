@@ -346,6 +346,61 @@ class SessionTranscriptArchive:
 
 
 @dataclass(frozen=True)
+class _LiveTranscriptReader:
+    """An active window and its events in the same read transaction."""
+
+    db: sqlite3.Connection
+    window: sqlite3.Row
+    current: dict[str, Any]
+    session_key: str
+
+    def lineage(self) -> dict[str, dict[str, Any]]:
+        """Resolve only ancestors needed for the corpus cron classification."""
+        rows = {self.window["session_key"]: _window_entry(self.window), self.session_key: self.current}
+        pending = list(rows.values())
+        while pending:
+            entry = pending.pop()
+            for field in ("parentSessionKey", "spawnedBy"):
+                key = entry.get(field)
+                if not isinstance(key, str) or not (key := js_trim(key)) or key in rows:
+                    continue
+                row = self.db.execute(
+                    "SELECT entry_json FROM memory_session_nodes WHERE agent=? AND session_key=?",
+                    (self.window["agent"], key),
+                ).fetchone()
+                if row:
+                    rows[key] = json.loads(row[0])
+                    pending.append(rows[key])
+        return rows
+
+    def metadata(self) -> Iterator[dict[str, Any]]:
+        for entry in (self.current, _window_entry(self.window)):
+            yield {
+                "channel": _source_delivery_facts(entry)[0],
+                "chatType": entry.get("chatType"),
+                "hookExternalContentSource": entry.get("hookExternalContentSource"),
+            }
+
+    def size_bytes(self) -> int:
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(byte_size),0), COUNT(*) FROM memory_session_events WHERE agent=? AND session_id=?",
+            (self.window["agent"], self.window["session_id"]),
+        ).fetchone()
+        return row[0] + max(0, row[1] - 1)
+
+    def export(self) -> tuple[list[object], int]:
+        events = []
+        size = 0
+        for text, length in self.db.execute(
+            "SELECT event_json,byte_size FROM memory_session_events WHERE agent=? AND session_id=? ORDER BY seq",
+            (self.window["agent"], self.window["session_id"]),
+        ):
+            events.append(json.loads(text))
+            size += length
+        return events, size + max(0, len(events) - 1)
+
+
+@dataclass(frozen=True)
 class SessionTranscriptSnapshot:
     events: tuple[object, ...]
     session_key: str
@@ -1505,6 +1560,16 @@ class MemorySessionCatalog:
                 "SELECT archive_name,session_id FROM memory_session_archives WHERE agent=?", (self.agent_id,)
             ))
 
+    def _active_memory_aliases(self, db: sqlite3.Connection) -> Iterator[str]:
+        # A second active key can alias an older ordinary window.
+        for key, raw in db.execute(
+            "SELECT session_key,entry_json FROM memory_session_nodes "
+            "WHERE agent=? AND session_key LIKE '%:active-memory:%'", (self.agent_id,),
+        ):
+            identity = json.loads(raw).get("sessionId")
+            if isinstance(identity, str) and is_active_memory_recall_session(session_key=key):
+                yield js_trim(identity)
+
     def active_memory_recall_sources(self) -> ActiveMemoryRecallSources:
         """Read retained and active ownership together, without opening transcript events."""
         with closing(self._connect()) as db:
@@ -1515,14 +1580,7 @@ class MemorySessionCatalog:
                     "FROM memory_session_windows WHERE agent=?", (self.agent_id,),
                 ) if is_active_memory_recall_session(identity, key, plugin)
             }
-            # A second active key can alias an older ordinary window.
-            for key, raw in db.execute(
-                "SELECT session_key,entry_json FROM memory_session_nodes "
-                "WHERE agent=? AND session_key LIKE '%:active-memory:%'", (self.agent_id,),
-            ):
-                identity = json.loads(raw).get("sessionId")
-                if isinstance(identity, str) and is_active_memory_recall_session(session_key=key):
-                    live.add(js_trim(identity))
+            live.update(self._active_memory_aliases(db))
             archived = set()
             owners = set()
             for name, identity, key in db.execute(
@@ -1637,6 +1695,49 @@ class MemorySessionCatalog:
                                        "hookExternalContentSource": exact_hook},
                 })
             return result
+
+    @contextmanager
+    def _reserve_live_transcripts(self) -> Iterator[None]:
+        """Order catalog rotations and tombstones against the final corpus append."""
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            yield
+
+    @contextmanager
+    def _live_transcript(self, session_id: str, session_key: str) -> Iterator[_LiveTranscriptReader | None]:
+        """Require current ownership, unlike historical reads of retained windows."""
+        key = _canonical_session_key(self.agent_id, session_key)
+        if not key or self._memory_uri or _internal_key(key) or is_incognito_session_key(key):
+            yield None
+            return
+        # A missing database is an operational failure. Never recreate it during a sweep.
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            row = db.execute(
+                "SELECT w.*, n.entry_json AS current_json FROM memory_session_windows w "
+                "JOIN memory_session_nodes n ON n.agent=w.agent AND n.session_key=? "
+                "WHERE w.agent=? AND w.session_id=? AND NOT EXISTS ("
+                "SELECT 1 FROM memory_session_tombstones t WHERE t.agent=w.agent AND t.session_id=w.session_id)",
+                (key, self.agent_id, session_id),
+            ).fetchone()
+            if row is None:
+                yield None
+                return
+            current = json.loads(row["current_json"])
+            recorded = _window_entry(row)
+            if (current.get("sessionId") != session_id or current.get("incognito") or recorded.get("incognito")
+                    or any(name.startswith("agent:") and not name.startswith(f"agent:{self.agent_id}:")
+                           for name in (row["session_key"], key))
+                    or is_incognito_session_key(row["session_key"]) or _internal_key(row["session_key"])
+                    or is_active_memory_recall_session(session_id, key, current.get("pluginOwnerId"))
+                    or is_active_memory_recall_session(session_id, row["session_key"], recorded.get("pluginOwnerId"))):
+                yield None
+                return
+            if session_id in self._active_memory_aliases(db):
+                yield None
+                return
+            yield _LiveTranscriptReader(db, row, current, key)
 
     def read_transcript(
         self, session_id: str, *, agent_id: str | None = None, session_key: str | None = None,
