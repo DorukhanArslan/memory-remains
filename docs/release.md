@@ -24,7 +24,7 @@ Pass an empty directory to `uv run --frozen python scripts/check_distribution.py
 Before publishing a new version, verify that the PyPI trusted publisher matches the current GitHub repository, `publish.yml` and the `pypi` environment. If the repository name changes, update the publisher on PyPI. The published 0.2.0 wheel uses `memory_core`. Version 0.3.0 supports both `memory_remains` and `memory_core`.
 
 1. Run **Offline package checks** and **Current OpenClaw memory comparison** with `full=true` on the same `main` commit. Package checks use Python 3.11 and 3.12. The 3.12 job retains the tested wheel and source archive.
-2. Run both live tests on that commit. Record the commit, model IDs and results. Keep the package hashes and comparison report with the release.
+2. Run both [live tests](#check-a-live-conversation) on that commit. Record the commit, model IDs and results. Keep the package hashes and comparison report with the release.
 3. Check that the archives are `memory_remains-<version>-py3-none-any.whl` and `memory_remains-<version>.tar.gz`. Run **Publish tested distributions** on the verified commit. Set `package_run` and `comparison_run` to the two successful run IDs from step 1.
 4. Compare the PyPI SHA-256 hashes with the tested archives. Install the exact release of `memory-remains` from PyPI in a clean environment and run [the portable example](../examples/portable_memory.py). Tag the verified commit as `v<version>` and publish the release notes.
 
@@ -39,11 +39,17 @@ Open [the local console](http://127.0.0.1:3000). Enter `/remember Our project re
 
 ## Check a live conversation
 
-Set `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` and `OPENAI_EMBEDDING_MODEL` for the selected provider. For OpenRouter, use `https://openrouter.ai/api/v1`, `openai/gpt-4.1-mini` and `openai/text-embedding-3-small`.
+For OpenRouter, we recommend GPT-6 Luna for the LangGraph agent and text-embedding-3-small for embeddings. Set `OPENROUTER_API_KEY` in your shell. The command passes the key to both OpenAI-compatible clients for this run only. OpenRouter may charge for these calls.
 
 ```sh
-MEMORY_REMAINS_LIVE_OPENAI=1 uv run --frozen pytest -q \
-  tests/integration/test_langgraph_agent_live.py tests/integration/test_openai_embedding_live.py
+OPENAI_API_KEY="${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY}" \
+OPENAI_BASE_URL=https://openrouter.ai/api/v1 \
+OPENAI_MODEL=openai/gpt-6-luna \
+OPENAI_EMBEDDING_MODEL=openai/text-embedding-3-small \
+MEMORY_REMAINS_LIVE_OPENAI=1 \
+  uv run --frozen pytest -q -rA \
+    tests/integration/test_langgraph_agent_live.py \
+    tests/integration/test_openai_embedding_live.py
 ```
 
-One agent saves a fact. A fresh agent must find it with its source lines. The embedding test must return the indexed note. [Compatibility](openclaw-2026-12-4.md)
+For another OpenAI-compatible provider, substitute its key, base URL and model IDs. Check that both tests pass without skips. The fresh LangGraph agent must retrieve the saved fact from the source note. The embedding search must return `MEMORY.md` as the first result. [Compatibility](openclaw-2026-12-4.md#reproduce)

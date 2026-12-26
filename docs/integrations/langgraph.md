@@ -18,6 +18,8 @@ python examples/langgraph_agent.py --context-window 128000
 
 Use the actual context limit of your model. The example keeps the graph checkpoint in memory and saves notes on disk. Use a persistent checkpointer to retain graph state across process restarts.
 
+To verify that a fresh agent can retrieve a note saved by another agent, run the [OpenRouter live tests](../release.md#check-a-live-conversation).
+
 ## Use the graph in an application
 
 Copy `examples/langgraph_agent.py` beside your application module. Choose a separate workspace for each user and a thread ID for each conversation.
