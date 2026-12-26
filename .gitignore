@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 .venv/
+/agent-memory/
 .env
 .DS_Store
 .claude/worktrees/

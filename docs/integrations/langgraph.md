@@ -1,5 +1,9 @@
 # Connect LangGraph
 
+For a local graph with one recall node and no model, start with [the recall example](README.md#langgraph).
+
+## Run a complete agent
+
 From the checkout, install the adapter dependencies and the model provider.
 
 ```sh

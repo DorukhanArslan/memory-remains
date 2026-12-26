@@ -15,9 +15,13 @@ The distribution check builds the wheel and source archive. It installs each pac
 
 The **Current OpenClaw memory comparison** workflow also tests interrupted writes, workspace isolation, and secret masking against the pinned release. Download the test results from the workflow artifacts. For a release, run the comparison command with `--full` in place of `--smoke`. The JSON report lists every required suite and case. A missing suite, skipped case, failed assertion or open release behavior keeps the gate closed.
 
+## Try a candidate before publication
+
+Pass an empty directory to `uv run --frozen python scripts/check_distribution.py --out-dir /tmp/checked-distributions`. In a clean virtual environment, install the wheel from that directory. Follow the [starter guide](integrations/README.md) from a writable directory outside the source tree. Keep the wheel and source archive from a PR separate from the artifacts the publish workflow reads from `main`.
+
 ## Publish `memory-remains`
 
-Before publishing a new version, verify that the PyPI trusted publisher matches the current GitHub repository, `publish.yml` and the `pypi` environment. If the repository name changes, update the publisher on PyPI. The published 0.2.0 wheel uses `memory_core`. The checkout supports both `memory_remains` and `memory_core`.
+Before publishing a new version, verify that the PyPI trusted publisher matches the current GitHub repository, `publish.yml` and the `pypi` environment. If the repository name changes, update the publisher on PyPI. The published 0.2.0 wheel uses `memory_core`. Version 0.3.0 supports both `memory_remains` and `memory_core`.
 
 1. Run **Offline package checks** and **Current OpenClaw memory comparison** with `full=true` on the same `main` commit. Package checks use Python 3.11 and 3.12. The 3.12 job retains the tested wheel and source archive.
 2. Run both live tests on that commit. Record the commit, model IDs and results. Keep the package hashes and comparison report with the release.

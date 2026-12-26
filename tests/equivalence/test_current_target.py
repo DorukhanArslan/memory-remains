@@ -4,6 +4,7 @@ import sys
 import pytest
 
 from equivalence.targets.current import compare
+from memory_remains import __version__
 from memory_remains.index.identity import MEMORY_CHUNKING_VERSION
 from scripts import check_equivalence
 
@@ -42,6 +43,7 @@ def test_bounded_comparisons_retain_differences_and_do_not_score_full_parity(tmp
     result = json.loads(report.read_text())
     assert result["fullScopePassed"] is False
     if not smoke and not different:
+        assert result["scope"].startswith(f"SDK {__version__} ")
         monkeypatch.setattr(compare, "run_release_suites", lambda *_: {"passed": True, "open": []})
         assert compare.run(tmp_path, tmp_path, tmp_path, tmp_path, report, smoke=False) == 0
         assert json.loads(report.read_bytes())["fullScopePassed"] is True

@@ -13,6 +13,7 @@ import tempfile
 from equivalence.harness import ROOT, _command, _same_json, _validate_reference
 from equivalence.harness import check_sdk
 from equivalence.targets.current.coverage import run_release_suites
+from memory_remains import __version__
 
 HERE = Path(__file__).resolve().parent
 PIN = json.loads((ROOT / "equivalence/reference.json").read_bytes())
@@ -283,7 +284,7 @@ def run(checkout, node, package, archive, report, *, smoke):
     expected = output["providerToolResultsMasked"]["sdk"] and all(
         row["status"] in {"matched", "expectedDeviation"} for row in cases.values())
     if not smoke:
-        output["scope"] = "SDK 0.2.0 Markdown and SQLite host behaviors listed in releaseCoverage.groups"
+        output["scope"] = f"SDK {__version__} Markdown and SQLite host behaviors listed in releaseCoverage.groups"
         output["releaseCoverage"] = run_release_suites(checkout, node)
         if check_sdk() != sdk:
             raise ValueError("The SDK or comparison code changed during release tests")
