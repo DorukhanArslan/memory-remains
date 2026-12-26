@@ -13,6 +13,8 @@ Save and recall a preference in a few lines of Python. The [four starter example
 
 ### Scheduling and consolidation
 
+- Scheduled Dreaming sweeps can [read live SQLite transcripts](docs/session_backfill.md#supply-live-transcripts-to-a-scheduled-sweep) without a JSONL export. Bind the host’s `MemorySessionCatalog` to each authorized `SessionCorpusEntry` with `transcript_source="sqlite"`. The catalog checks ownership, deletion status and eligibility before reading events. [#243](https://github.com/DorukhanArslan/memory-remains/pull/243)
+- [`maintain_session_backfill()`](docs/session_backfill.md#maintain-historical-diary-blocks-and-grounded-evidence) previews changes across the workspace. Use `diary_mode="dedupe"` to remove duplicate historical diary blocks or `prune_grounded=True` to prune eligible claims with no live evidence. Pass the reviewed plan as `apply=preview`. The SDK rechecks it under the workspace lock and protects live evidence and artifacts covered by batch receipts. [#246](https://github.com/DorukhanArslan/memory-remains/pull/246)
 - Schedule session checks with `HostKit.heartbeat_scheduler()`. By default, checks wait for the agent to be idle. Set `active_hours` to limit when they run.
 - Keep pending checks across restarts and record each result in the session job history. Scheduled checks can deliver the same alert again. Return `NO_REPLY` to stay silent.
 - Set `dreaming=True` on `SubjectMemory.open()`, `Memory.from_workspace()` or `HostKit.open()` to run Light, REM and Deep in the background. A context manager or `close()` finishes queued work at shutdown.
@@ -40,6 +42,7 @@ Save and recall a preference in a few lines of Python. The [four starter example
 
 ### Indexing and search
 
+- Use [`MemoryConfig.index_extra_paths`](docs/optional_search.md#keep-discovery-reading-and-indexing-separate) to index and watch additional Markdown files or directories filtered by glob patterns. Only include text the agent may search and your embedding provider may receive. Full-file access through `memory_get` stays separate. Rebuild the index after changing roots or patterns. [#247](https://github.com/DorukhanArslan/memory-remains/pull/247)
 - Keyword search now follows OpenClaw's Unicode rules for word and filename matches. Searching for `iris` no longer gives `ıris.md` or `İris.md` an extra filename boost.
 - Search indexing checks for files removed or replaced during reads. Saving the same text during indexing now preserves the final file size and observation time. [Refresh notes during an edit](docs/usage.md#refresh-notes-during-an-edit)
 - Opening a retired OpenClaw SQLite index now stops before the SDK adds tables or rebuilds its chunks. The error identifies the migration version. Earlier seven-column Python SDK indexes remain supported.

@@ -84,6 +84,12 @@ for hit in memory.search("metric")["results"]:
 
 When you upgrade, the old import still works. Keep your existing `.memory-core` directory in place. New workspaces use `.memory-remains`. [Upgrade notes](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#use-memory)
 
+## Work with existing data in 0.3.0
+
+- **[Read live SQLite sessions](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/session_backfill.md#supply-live-transcripts-to-a-scheduled-sweep).** Bind your host’s `MemorySessionCatalog` to each authorized session. Scheduled Dreaming sweeps can read those transcripts directly without a JSONL export.
+- **[Clean up imported history](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/session_backfill.md#maintain-historical-diary-blocks-and-grounded-evidence).** Use `maintain_session_backfill()` to preview changes across the workspace. Review the counts before applying diary cleanup or pruning claims supported only by historical evidence.
+- **[Search Markdown outside the workspace](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/optional_search.md#index-a-sibling-directory).** Select files or directory patterns with `MemoryConfig.index_extra_paths`. Search can return cited snippets. Reading the full file with `memory_get` requires separate permission.
+
 ## Go further
 
 - [Choose where to write](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#choose-where-to-write) for preferences, long-term facts and daily notes. [Read a citation](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#read-a-citation) or [preview a deletion](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#preview-a-session-deletion).
