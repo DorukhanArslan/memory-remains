@@ -1,0 +1,62 @@
+name: Stage verified release files
+
+on:
+  workflow_call:
+    inputs:
+      package_run:
+        description: Successful offline package run on this main commit
+        type: string
+        required: true
+      comparison_run:
+        description: Successful full comparison on this main commit
+        type: string
+        required: true
+      dry_run:
+        type: boolean
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Choose main when running this workflow."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify both runs and stage the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN: ${{ inputs.package_run }}
+          COMPARISON_RUN: ${{ inputs.comparison_run }}
+        run: |
+          set -euo pipefail
+          for id in "$PACKAGE_RUN" "$COMPARISON_RUN"; do
+            [[ "$id" =~ ^[0-9]+$ ]]
+          done
+          verify_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" |
+              jq -e --arg sha "$GITHUB_SHA" --arg workflow ".github/workflows/$2.yml" '
+                .head_sha == $sha and .head_branch == "main" and .conclusion == "success" and .path == $workflow
+                and (.event == "push" or .event == "workflow_dispatch")'
+          }
+          verify_run "$PACKAGE_RUN" offline
+          verify_run "$COMPARISON_RUN" equivalence-december
+          gh run download "$PACKAGE_RUN" --repo "$GITHUB_REPOSITORY" --name checked-distributions --dir "$RUNNER_TEMP/assets"
+          gh run download "$COMPARISON_RUN" --repo "$GITHUB_REPOSITORY" --name current-memory-comparison --dir "$RUNNER_TEMP/report"
+          cp "$RUNNER_TEMP/report/comparison.json" "$RUNNER_TEMP/assets/comparison.json"
+          python3 -I scripts/release_assets.py prepare "$RUNNER_TEMP/assets"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.dry_run && 'release-assets-dry-run' || 'release-assets' }}
+          retention-days: ${{ inputs.dry_run && 1 || 0 }}
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
