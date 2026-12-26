@@ -25,8 +25,17 @@ Before publishing a new version, verify that the PyPI trusted publisher matches 
 
 1. Run **Offline package checks** and **Current OpenClaw memory comparison** with `full=true` on the same `main` commit. Package checks use Python 3.11 and 3.12. The 3.12 job retains the tested wheel and source archive.
 2. Run both [live tests](#check-a-live-conversation) on that commit. Record the commit, model IDs and results. Keep the package hashes and comparison report with the release.
-3. Check that the archives are `memory_remains-<version>-py3-none-any.whl` and `memory_remains-<version>.tar.gz`. Run **Publish tested distributions** on the verified commit. Set `package_run` and `comparison_run` to the two successful run IDs from step 1.
-4. Compare the PyPI SHA-256 hashes with the tested archives. Install the exact release of `memory-remains` from PyPI in a clean environment and run [the portable example](../examples/portable_memory.py). Tag the verified commit as `v<version>` and publish the release notes.
+3. Check that the archives are `memory_remains-<version>-py3-none-any.whl` and `memory_remains-<version>.tar.gz`. Run [**Publish tested distributions**](../.github/workflows/publish.yml) on the verified commit. Set `package_run` and `comparison_run` to the two successful run IDs from step 1.
+4. Compare the PyPI SHA-256 hashes with the tested archives. Install the exact release of `memory-remains` from PyPI in a clean environment and run [the portable example](../examples/portable_memory.py).
+5. Tag the verified commit as `v<version>`. From your maintainer account, publish a GitHub Release with the release notes for that tag. Check that **Attach verified release assets** succeeds.
+
+### GitHub Release assets
+
+The verification job in `publish.yml` stores the tested wheel, source archive, `SHA256SUMS` and `comparison.json` in an immutable `release-assets` Actions artifact. `SHA256SUMS` lists the wheel first and the source archive second, using bare filenames. Only the two distributions go to PyPI.
+
+When you publish the GitHub Release, [`release-assets.yml`](../.github/workflows/release-assets.yml) looks for exactly one successful `publish.yml` run on `main` at the tagged commit. It verifies the full comparison report and checks both hashes against PyPI before attaching all four files. This requires a release that allows uploads after publication.
+
+Releases published with `GITHUB_TOKEN` do not trigger this workflow. To retry or start it manually, set `TAG` to the published release’s tag and run `gh workflow run release-assets.yml --ref "$TAG"`. The tagged version must include this workflow and its `release-assets` artifact must still be available. The workflow skips identical files, stops on a conflicting file and never republishes to PyPI.
 
 ## Run the console
 
