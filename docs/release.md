@@ -19,6 +19,23 @@ The **Current OpenClaw memory comparison** workflow also tests interrupted write
 
 Pass an empty directory to `uv run --frozen python scripts/check_distribution.py --out-dir /tmp/checked-distributions`. In a clean virtual environment, install the wheel from that directory. Follow the [starter guide](integrations/README.md) from a writable directory outside the source tree. Keep the wheel and source archive from a PR separate from the artifacts the publish workflow reads from `main`.
 
+## Rehearse a release without publishing
+
+1. On `main`, run **Offline package checks**. For the same commit, run **Current OpenClaw memory comparison** with `full=true`. You can reuse passing runs for the current tip of `main` while their artifacts are available.
+2. Open **Actions → [Release dry run](https://github.com/DorukhanArslan/memory-remains/actions/workflows/release-dry-run.yml) → Run workflow** and choose `main`. Enter the two run IDs as `package_run` and `comparison_run`. Each ID is the number after `/actions/runs/` in the run URL.
+3. Check the run summary for the commit, PyPI status and four SHA-256 hashes. The `release-assets-dry-run` artifact is available for one day.
+
+You can also start the rehearsal from a checkout with GitHub CLI. Set `PACKAGE_RUN` and `COMPARISON_RUN` to the IDs above.
+
+```sh
+gh workflow run release-dry-run.yml --ref main \
+  -f package_run="$PACKAGE_RUN" -f comparison_run="$COMPARISON_RUN"
+```
+
+The rehearsal shares the [staging job](../.github/workflows/stage-release.yml) with publication. It downloads the bundle in fresh jobs, checks `SHA256SUMS` and runs `uv publish --dry-run` against a loopback address with Trusted Publishing disabled. If the version is already on PyPI, both archives must match. A version lookup returning HTTP 404 is reported as unpublished. Other lookup errors fail the run.
+
+GitHub Release uploads and retries are simulated in memory. The rehearsal has read-only repository permissions, never enters the `pypi` environment and creates no tag or Release. It cannot serve as proof of publication. A real release is still needed to exercise OIDC, the release event and GitHub write permissions.
+
 ## Publish `memory-remains`
 
 Before publishing a new version, verify that the PyPI trusted publisher matches the current GitHub repository, `publish.yml` and the `pypi` environment. If the repository name changes, update the publisher on PyPI. The published 0.2.0 wheel uses `memory_core`. Version 0.3.0 supports both `memory_remains` and `memory_core`.

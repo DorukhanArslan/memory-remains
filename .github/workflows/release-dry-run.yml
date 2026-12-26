@@ -1,0 +1,62 @@
+name: Release dry run
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_run:
+        description: Successful offline package run on this main commit
+        type: string
+        required: true
+      comparison_run:
+        description: Successful full comparison on this main commit
+        type: string
+        required: true
+
+# Only publish.yml can produce a successful publication for release-assets.yml.
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/stage-release.yml
+    with:
+      package_run: ${{ inputs.package_run }}
+      comparison_run: ${{ inputs.comparison_run }}
+      dry_run: true
+
+  preview:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: "0.9.18"
+      - name: Download and verify the staged archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-assets-dry-run --dir dist
+          cd dist
+          sha256sum --strict --check SHA256SUMS
+      - name: Check both archives with uv without publishing
+        working-directory: dist
+        run: |
+          env -i HOME="$HOME" PATH="$PATH" uv publish --dry-run --trusted-publishing never \
+            --publish-url http://127.0.0.1:9/ ./*.whl ./*.tar.gz
+
+  rehearse:
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Download the four files for the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-assets-dry-run --dir "$RUNNER_TEMP/assets"
+      - name: Check public PyPI metadata and simulate GitHub Release uploads locally
+        run: python3 -Es -m scripts.rehearse_release "$RUNNER_TEMP/assets"
