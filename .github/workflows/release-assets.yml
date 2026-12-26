@@ -1,0 +1,44 @@
+name: Attach verified release assets
+
+on:
+  release:
+    types: [published]
+  # Retry against the published tag without invoking the PyPI workflow.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-assets-${{ github.ref }}
+
+jobs:
+  attach:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Find the successful PyPI publication for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f branch=main -f event=workflow_dispatch -f status=success |
+            jq -er --arg sha "$GITHUB_SHA" '
+              if .total_count == 1 then .workflow_runs[0]
+              else error("Expected one successful publish.yml run for this commit") end
+              | select(.head_sha == $sha and .head_branch == "main" and .conclusion == "success"
+                  and .event == "workflow_dispatch" and .path == ".github/workflows/publish.yml")
+              | .id')
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name release-assets --dir "$RUNNER_TEMP/assets"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify the PyPI files and attach missing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: python3 -I scripts/release_assets.py attach "$RUNNER_TEMP/assets"
