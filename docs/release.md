@@ -27,14 +27,16 @@ Open **Actions → [Release dry run](https://github.com/DorukhanArslan/memory-re
 echo '{}' | gh workflow run release-dry-run.yml --ref main --json
 ```
 
-For each blank field the rehearsal selects the newest successful run with an available artifact for the exact `main` commit being rehearsed.
+For each blank field the rehearsal looks for the newest successful run with an available artifact for the exact `main` commit being rehearsed.
 
 - `package_run` uses **Offline package checks**.
 - `comparison_run` uses **Current OpenClaw memory comparison**. The report must confirm a passing full comparison for the same commit. A newer smoke run does not hide an older full result.
 
-If a required run is missing, the rehearsal stops. Run the missing workflow on `main` (choose `full=true` for the comparison) and retry. The rehearsal never starts those workflows or falls back to another commit.
+If a result is missing, the rehearsal waits for a matching check already in progress or starts the missing workflow on `main`. It always requests `full=true` for a new comparison. When both checks are missing, it starts both before waiting. Concurrent rehearsals of the same commit are serialized so they can reuse the results.
 
-To pin either run, enter the ID after `/actions/runs/` in its URL. The other field can stay blank. Staging checks both IDs and rejects invalid overrides. This command pins the comparison and selects the package run automatically.
+Only the dispatch job has `actions: write`. It checks that `main` still points to the requested commit before each dispatch and records the run ID returned by GitHub. The read-only wait job tracks the exact IDs for up to 100 minutes. A failed, cancelled, timed-out or mismatched run stops the rehearsal. Staging also verifies the artifacts and the full report before the preview. If `main` moves before a required dispatch, start a new rehearsal on the new commit.
+
+To pin either run, enter the ID after `/actions/runs/` in its URL. The other field can stay blank. An invalid override stops the rehearsal before it starts another check. This command pins the comparison and lets the rehearsal find or start the package run.
 
 ```sh
 gh workflow run release-dry-run.yml --ref main -f comparison_run="$COMPARISON_RUN"
@@ -44,7 +46,7 @@ The run summary links to the selected runs and shows the commit, PyPI status and
 
 The rehearsal shares the [staging job](../.github/workflows/stage-release.yml) with publication. It downloads the bundle in fresh jobs, checks `SHA256SUMS` and runs `uv publish --dry-run` against a loopback address with Trusted Publishing disabled. If the version is already on PyPI, both archives must match. A version lookup returning HTTP 404 is reported as unpublished. Other lookup errors fail the run.
 
-GitHub Release uploads and retries are simulated in memory. The rehearsal has read-only repository permissions, never enters the `pypi` environment and creates no tag or Release. It cannot serve as proof of publication. A real release is still needed to exercise OIDC, the release event and GitHub write permissions.
+GitHub Release uploads and retries are simulated in memory. The rehearsal has read-only access to repository contents, never enters the `pypi` environment and creates no tag or Release. It cannot serve as proof of publication. A real release is still needed to exercise OIDC, the release event and upload permissions.
 
 ## Publish `memory-remains`
 
