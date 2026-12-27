@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       package_run:
-        description: Successful offline package run on this main commit
+        description: Package run ID (leave blank for the latest passing run on this main commit)
         type: string
-        required: true
+        required: false
       comparison_run:
-        description: Successful full comparison on this main commit
+        description: Comparison run ID (leave blank for the latest passing full run on this main commit)
         type: string
-        required: true
+        required: false
 
 # Only publish.yml can produce a successful publication for release-assets.yml.
 permissions:
@@ -18,11 +18,35 @@ permissions:
   contents: read
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      package_run: ${{ steps.select.outputs.package_run }}
+      comparison_run: ${{ steps.select.outputs.comparison_run }}
+    steps:
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Choose main when running this workflow."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Select package and full comparison runs for this commit
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN: ${{ inputs.package_run }}
+          COMPARISON_RUN: ${{ inputs.comparison_run }}
+        run: python3 -Es -m scripts.resolve_release_runs
+
   verify:
+    needs: resolve
     uses: ./.github/workflows/stage-release.yml
     with:
-      package_run: ${{ inputs.package_run }}
-      comparison_run: ${{ inputs.comparison_run }}
+      package_run: ${{ needs.resolve.outputs.package_run }}
+      comparison_run: ${{ needs.resolve.outputs.comparison_run }}
       dry_run: true
 
   preview:

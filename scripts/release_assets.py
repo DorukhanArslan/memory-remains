@@ -29,6 +29,16 @@ def project_version() -> str:
     return match[1]
 
 
+def passing_comparison(report: object, commit: str) -> bool:
+    return (
+        isinstance(report, dict)
+        and report.get("mode") == "full"
+        and isinstance(report.get("sdk"), dict)
+        and report["sdk"].get("commit") == commit
+        and report.get("fullScopePassed") is True
+    )
+
+
 def check_files(directory: Path, version: str, commit: str, *, prepare: bool) -> dict[str, str]:
     stem = f"{DIST.replace('-', '_')}-{version}"
     archives = (f"{stem}-py3-none-any.whl", f"{stem}.tar.gz")
@@ -42,11 +52,7 @@ def check_files(directory: Path, version: str, commit: str, *, prepare: bool) ->
         raise ValueError(f"Expected only these release files: {sorted(expected)}")
 
     report = json.loads((directory / "comparison.json").read_bytes())
-    if (
-        report.get("mode") != "full"
-        or report.get("sdk", {}).get("commit") != commit
-        or report.get("fullScopePassed") is not True
-    ):
+    if not passing_comparison(report, commit):
         raise ValueError(f"Expected a passing full comparison for {commit}")
 
     digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}

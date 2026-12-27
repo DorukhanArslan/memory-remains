@@ -21,16 +21,26 @@ Pass an empty directory to `uv run --frozen python scripts/check_distribution.py
 
 ## Rehearse a release without publishing
 
-1. On `main`, run **Offline package checks**. For the same commit, run **Current OpenClaw memory comparison** with `full=true`. You can reuse passing runs for the current tip of `main` while their artifacts are available.
-2. Open **Actions → [Release dry run](https://github.com/DorukhanArslan/memory-remains/actions/workflows/release-dry-run.yml) → Run workflow** and choose `main`. Enter the two run IDs as `package_run` and `comparison_run`. Each ID is the number after `/actions/runs/` in the run URL.
-3. Check the run summary for the commit, PyPI status and four SHA-256 hashes. The `release-assets-dry-run` artifact is available for one day.
-
-You can also start the rehearsal from a checkout with GitHub CLI. Set `PACKAGE_RUN` and `COMPARISON_RUN` to the IDs above.
+Open **Actions → [Release dry run](https://github.com/DorukhanArslan/memory-remains/actions/workflows/release-dry-run.yml) → Run workflow**, choose `main` and leave both fields blank. With GitHub CLI, pass an empty input object.
 
 ```sh
-gh workflow run release-dry-run.yml --ref main \
-  -f package_run="$PACKAGE_RUN" -f comparison_run="$COMPARISON_RUN"
+echo '{}' | gh workflow run release-dry-run.yml --ref main --json
 ```
+
+For each blank field the rehearsal selects the newest successful run with an available artifact for the exact `main` commit being rehearsed.
+
+- `package_run` uses **Offline package checks**.
+- `comparison_run` uses **Current OpenClaw memory comparison**. The report must confirm a passing full comparison for the same commit. A newer smoke run does not hide an older full result.
+
+If a required run is missing, the rehearsal stops. Run the missing workflow on `main` (choose `full=true` for the comparison) and retry. The rehearsal never starts those workflows or falls back to another commit.
+
+To pin either run, enter the ID after `/actions/runs/` in its URL. The other field can stay blank. Staging checks both IDs and rejects invalid overrides. This command pins the comparison and selects the package run automatically.
+
+```sh
+gh workflow run release-dry-run.yml --ref main -f comparison_run="$COMPARISON_RUN"
+```
+
+The run summary links to the selected runs and shows the commit, PyPI status and four SHA-256 hashes. The `release-assets-dry-run` artifact is available for one day. Actual publication still requires both IDs.
 
 The rehearsal shares the [staging job](../.github/workflows/stage-release.yml) with publication. It downloads the bundle in fresh jobs, checks `SHA256SUMS` and runs `uv publish --dry-run` against a loopback address with Trusted Publishing disabled. If the version is already on PyPI, both archives must match. A version lookup returning HTTP 404 is reported as unpublished. Other lookup errors fail the run.
 
