@@ -114,8 +114,11 @@ jobs:
           COMPARISON_RUN: ${{ needs.resolve.outputs.comparison_run || needs.dispatch.outputs.comparison_run }}
         run: python3 -Es -m scripts.wait_release_runs
 
+  # When both checks exist, dispatch is skipped. GitHub's implicit success()
+  # includes that skipped ancestor, so gate each job on its direct dependency.
   verify:
     needs: wait
+    if: ${{ !cancelled() && needs.wait.result == 'success' }}
     uses: ./.github/workflows/stage-release.yml
     with:
       package_run: ${{ needs.wait.outputs.package_run }}
@@ -124,6 +127,7 @@ jobs:
 
   preview:
     needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -145,6 +149,7 @@ jobs:
 
   rehearse:
     needs: preview
+    if: ${{ !cancelled() && needs.preview.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
