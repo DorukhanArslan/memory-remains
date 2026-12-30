@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from memory_remains.live import SAFE_ID_RE
+from memory_remains.project_name import DIST_NAME, RUNTIME_SLUG
 
 # Only these SDK-owned files may cross the workspace boundary in either direction.
 # Search indexes, caller traces, lock files and arbitrary uploads stay local.
@@ -106,7 +107,7 @@ class PostgresStorage:
         """Create the two tables in the connection's current schema during setup."""
         with self._connection.transaction(), self._connection.cursor() as cursor:
             cursor.execute("""
-                CREATE TABLE IF NOT EXISTS memory_remains_subjects (
+                CREATE TABLE IF NOT EXISTS application_memory_subjects (
                     tenant_id text COLLATE "C" NOT NULL,
                     subject_id text COLLATE "C" NOT NULL,
                     revision bigint NOT NULL,
@@ -114,7 +115,7 @@ class PostgresStorage:
                 )
             """)
             cursor.execute("""
-                CREATE TABLE IF NOT EXISTS memory_remains_files (
+                CREATE TABLE IF NOT EXISTS application_memory_files (
                     tenant_id text COLLATE "C" NOT NULL,
                     subject_id text COLLATE "C" NOT NULL,
                     path text COLLATE "C" NOT NULL,
@@ -122,7 +123,7 @@ class PostgresStorage:
                     content bytea NOT NULL,
                     PRIMARY KEY (tenant_id, subject_id, path),
                     FOREIGN KEY (tenant_id, subject_id)
-                        REFERENCES memory_remains_subjects ON DELETE CASCADE
+                        REFERENCES application_memory_subjects ON DELETE CASCADE
                 )
             """)
 
@@ -133,10 +134,10 @@ class PostgresStorage:
         try:
             from psycopg.rows import tuple_row
         except ImportError as exc:
-            raise ImportError("Install memory-remains[postgres] for PostgreSQL storage") from exc
+            raise ImportError(f"Install {DIST_NAME}[postgres] for PostgreSQL storage") from exc
 
         scope = (self._tenant_id, subject_id)
-        with self._connection.transaction(), TemporaryDirectory(prefix="memory-remains-") as temp:
+        with self._connection.transaction(), TemporaryDirectory(prefix=f"{RUNTIME_SLUG}-") as temp:
             root = Path(temp).resolve()
             folder = root / "subjects" / subject_id
             folder.mkdir(parents=True)
@@ -146,8 +147,8 @@ class PostgresStorage:
                 cursor.execute(
                     """
                     SELECT revision, path, modified_ns, content
-                    FROM memory_remains_subjects
-                    LEFT JOIN memory_remains_files USING (tenant_id, subject_id)
+                    FROM application_memory_subjects
+                    LEFT JOIN application_memory_files USING (tenant_id, subject_id)
                     WHERE tenant_id = %s AND subject_id = %s
                 """,
                     scope,
@@ -182,7 +183,7 @@ class PostgresStorage:
             if revision == 0:
                 cursor.execute(
                     """
-                    INSERT INTO memory_remains_subjects (tenant_id, subject_id, revision)
+                    INSERT INTO application_memory_subjects (tenant_id, subject_id, revision)
                     VALUES (%s, %s, 1) ON CONFLICT DO NOTHING
                 """,
                     scope,
@@ -190,7 +191,7 @@ class PostgresStorage:
             else:
                 cursor.execute(
                     """
-                    UPDATE memory_remains_subjects SET revision = revision + 1
+                    UPDATE application_memory_subjects SET revision = revision + 1
                     WHERE tenant_id = %s AND subject_id = %s AND revision = %s
                 """,
                     (*scope, revision),
@@ -201,7 +202,7 @@ class PostgresStorage:
             if removed:
                 cursor.execute(
                     """
-                    DELETE FROM memory_remains_files
+                    DELETE FROM application_memory_files
                     WHERE tenant_id = %s AND subject_id = %s AND path = ANY(%s)
                 """,
                     (*scope, list(removed)),
@@ -212,7 +213,7 @@ class PostgresStorage:
             if changed:
                 cursor.executemany(
                     """
-                    INSERT INTO memory_remains_files (tenant_id, subject_id, path, modified_ns, content)
+                    INSERT INTO application_memory_files (tenant_id, subject_id, path, modified_ns, content)
                     VALUES (%s, %s, %s, %s, %s)
                     ON CONFLICT (tenant_id, subject_id, path) DO UPDATE
                     SET modified_ns = EXCLUDED.modified_ns, content = EXCLUDED.content

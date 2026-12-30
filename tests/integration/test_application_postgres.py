@@ -168,7 +168,7 @@ def test_tenants_subjects_deletion_and_unmodified_files(store, connections):
     conn = connections()
 
     def rows():
-        return dict(conn.execute("SELECT path, xmin::text FROM memory_remains_files"))
+        return dict(conn.execute("SELECT path, xmin::text FROM application_memory_files"))
 
     original = rows()
     with store.workspace("alex") as root:
@@ -224,7 +224,7 @@ def test_first_write_and_update_conflicts_do_not_overwrite(store, connections, e
 def test_rejects_unexpected_path_from_database(store, connections):
     with store.workspace("alex") as root:
         (root / "subjects/alex/USER.md").write_text("Private")
-    connections().execute("UPDATE memory_remains_files SET path = '../other/USER.md'")
+    connections().execute("UPDATE application_memory_files SET path = '../other/USER.md'")
     with pytest.raises(ValueError):
         with store.workspace("alex"):
             pytest.fail("Unsafe path restored")
@@ -234,9 +234,9 @@ def test_duplicate_diary_spellings_are_rejected_on_every_filesystem(store, conne
     with store.workspace("alex") as root:
         (root / "subjects/alex/DREAMS.md").write_text("First")
     connections().execute("""
-        INSERT INTO memory_remains_files
+        INSERT INTO application_memory_files
         SELECT tenant_id, subject_id, 'dreams.md', modified_ns, content
-        FROM memory_remains_files
+        FROM application_memory_files
     """)
     with pytest.raises(ValueError, match="case"):
         with store.workspace("alex"):

@@ -58,6 +58,8 @@ python examples/local_memory.py recall metric
 
 ## Add memory to your app
 
+**On this branch**, [application memory](docs/application_memory.md) can recall individual conversation records by ID, check access with your database, fit the results into a prompt and measure what was selected. It also supports reviewed preferences and [optional PostgreSQL persistence](docs/application_postgres.md). Install from source to use these APIs.
+
 Copy one file into your project. Each example runs locally with the dependencies below. See the [integration guide](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/integrations/README.md) for commands and expected results.
 
 | Your app | Copy | Where it fits |
