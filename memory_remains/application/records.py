@@ -92,7 +92,7 @@ class MemoryRecord:
         return MappingProxyType(json.loads(self._metadata_json))
 
 
-def _record(row: tuple) -> MemoryRecord:
+def _record(row: tuple[str, str, str, str] | tuple[str, str, str, str, float]) -> MemoryRecord:
     reference_id, text, session_id, metadata, *rank = row
     score = bm25_rank_to_score(rank[0]) if rank else 0.0
     return MemoryRecord(reference_id, text, session_id, json.loads(metadata), score)

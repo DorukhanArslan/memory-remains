@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from memory_remains.preemptive_compaction import estimate_string_token_pressure
 
@@ -101,7 +101,7 @@ def select_context(
     *,
     matches: Sequence[MemoryRecord],
     recent: Iterable[MemoryRecord],
-    notes: Iterable[Mapping],
+    notes: Iterable[Mapping[str, Any]],
     preferences: Iterable[tuple[str, str]],
     exclude_ids: Collection[str],
     resolver: Resolver | None,
