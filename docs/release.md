@@ -48,7 +48,7 @@ GitHub Release uploads and retries are simulated in memory. The rehearsal has re
 
 ## Publish `memory-remains`
 
-Before publishing a new version, verify that the PyPI trusted publisher matches the current GitHub repository, `publish.yml` and the `pypi` environment. If the repository name changes, update the publisher on PyPI. The published 0.2.0 wheel uses `memory_core`. Version 0.3.0 supports both `memory_remains` and `memory_core`.
+Before publishing a new version, verify that the PyPI trusted publisher matches the current GitHub repository, `publish.yml` and the `pypi` environment. If the repository name changes, update the publisher on PyPI. The published 0.2.0 wheel uses `memory_core`. Versions 0.3.0 and later support both `memory_remains` and `memory_core`.
 
 1. Run **Offline package checks** and **Current OpenClaw memory comparison** with `full=true` on the same `main` commit. Package checks use Python 3.11 and 3.12. The 3.12 job retains the tested wheel and source archive.
 2. Run both [live tests](#check-a-live-conversation) on that commit. Record the commit, model IDs and results. Keep the package hashes and comparison report with the release.

@@ -1,6 +1,6 @@
 # Application memory
 
-Use this API when your application owns conversation history and needs to decide which records reach the model. Install this checkout with `python -m pip install .`. No framework, hosted database or model is required for local recall.
+Use this API when your application owns conversation history and needs to decide which records reach the model. Install version 0.4.0 with `python -m pip install memory-remains==0.4.0`. No framework, hosted database or model is required for local recall.
 
 ## Remember one approved fact
 

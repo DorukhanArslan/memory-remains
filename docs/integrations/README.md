@@ -4,7 +4,7 @@ Start with one file. Each starter works independently and uses local keyword sea
 
 ## Install once
 
-Use Python 3.11 or later in your project's virtual environment. From a checkout run `python -m pip install .`. If you received a build, install its wheel instead. The examples below use the 0.3.0 API. The [0.2.0 example](../../README.md#using-020-from-pypi) works with the earlier PyPI package.
+Use Python 3.11 or later in your project's virtual environment. From a checkout run `python -m pip install .`. If you received a build, install its wheel instead. The examples below work with version 0.3.0 and later. The [0.2.0 example](../../README.md#using-020-from-pypi) works with the earlier PyPI package.
 
 The commands assume the example files are under `examples/`. To use one in your project, copy the linked Python file and adjust the path in the command. Run from the same working directory each time. In a service, use an absolute path on persistent storage. Keep this directory private and out of source control.
 

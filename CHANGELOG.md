@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - [Application memory](docs/application_memory.md) adds an opt-in Python API for storing approved records with external IDs, preparing authorized context within a token budget, measuring retrieval and selection, and reviewing extracted preferences. Existing core entry points, Markdown chunking, search ranking and Dreaming rules are unchanged.
 - The optional [PostgreSQL adapter](docs/application_postgres.md) restores and publishes subject files under a tenant-scoped revision check. Install the `postgres` extra for this integration.

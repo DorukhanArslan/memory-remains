@@ -26,7 +26,7 @@
 
 ## Quickstart
 
-Use Python 3.11 or later. For **0.3.0**, install from this checkout with `python -m pip install .` or use the built wheel. Once 0.3.0 is on PyPI, the pinned command is `python -m pip install memory-remains==0.3.0`. [Using 0.2.0 from PyPI?](#using-020-from-pypi)
+Use Python 3.11 or later. Install the SDK with `python -m pip install memory-remains==0.4.0`. [Using 0.2.0 from PyPI?](#using-020-from-pypi)
 
 Run this in an empty directory. The second block opens the same workspace, just as your app would on its next launch.
 
@@ -58,7 +58,7 @@ python examples/local_memory.py recall metric
 
 ## Add memory to your app
 
-**On this branch**, [application memory](docs/application_memory.md) can recall individual conversation records by ID, check access with your database, fit the results into a prompt and measure what was selected. It also supports reviewed preferences and [optional PostgreSQL persistence](docs/application_postgres.md). Install from source to use these APIs.
+With [application memory](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/application_memory.md), you can recall conversation records by ID, check access through your database, fit results into a prompt and measure what was selected. Version 0.4.0 also supports reviewed preferences and [optional PostgreSQL persistence](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/application_postgres.md).
 
 Copy one file into your project. Each example runs locally with the dependencies below. See the [integration guide](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/integrations/README.md) for commands and expected results.
 
@@ -86,7 +86,7 @@ for hit in memory.search("metric")["results"]:
 
 When you upgrade, the old import still works. Keep your existing `.memory-core` directory in place. New workspaces use `.memory-remains`. [Upgrade notes](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#use-memory)
 
-## Work with existing data in 0.3.0
+## Work with existing data
 
 - **[Read live SQLite sessions](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/session_backfill.md#supply-live-transcripts-to-a-scheduled-sweep).** Bind your host’s `MemorySessionCatalog` to each authorized session. Scheduled Dreaming sweeps can read those transcripts directly without a JSONL export.
 - **[Clean up imported history](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/session_backfill.md#maintain-historical-diary-blocks-and-grounded-evidence).** Use `maintain_session_backfill()` to preview changes across the workspace. Review the counts before applying diary cleanup or pruning claims supported only by historical evidence.
