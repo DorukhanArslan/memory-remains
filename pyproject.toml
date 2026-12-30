@@ -38,6 +38,7 @@ langgraph = [
   "langgraph>=1.2",
   "langchain-core>=1.6",
 ]
+postgres = ["psycopg[binary]>=3.2,<4"]
 
 [dependency-groups]
 dev = [

@@ -73,7 +73,7 @@ def validate_metadata(metadata: Message, *, name: str, version: str) -> None:
         raise ValueError("Incorrect distribution license expression")
     if set(metadata.get_all("License-File", [])) != set(NOTICES):
         raise ValueError("Incorrect distribution License-File metadata")
-    if set(metadata.get_all("Provides-Extra", [])) != {"demo", "langgraph"}:
+    if set(metadata.get_all("Provides-Extra", [])) != {"demo", "langgraph", "postgres"}:
         raise ValueError("Unexpected optional extras")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     def dependency(spec: str, extra: str | None = None) -> str:
@@ -150,11 +150,17 @@ assert importlib.import_module(legacy) is core
 for module in pkgutil.walk_packages(core.__path__, core.__name__ + "."):
     current = importlib.import_module(module.name)
     assert importlib.import_module(legacy + module.name[len(package_name):]) is current
-for optional in ("fastapi", "jinja2", "uvicorn", "langgraph", "langchain_core", "openai"):
+application = importlib.import_module(package_name + ".application")
+postgres = importlib.import_module(package_name + ".application.postgres")
+assert application.PostgresStorage is postgres.PostgresStorage
+for optional in ("fastapi", "jinja2", "uvicorn", "langgraph", "langchain_core", "openai", "psycopg"):
     assert importlib.util.find_spec(optional) is None, optional
 
 with tempfile.TemporaryDirectory() as scratch:
     root = Path(scratch)
+    with application.ApplicationMemory.open(workspace_dir=root / "app", subject_id="reader") as app:
+        app.remember("I prefer cedar tea.", reference_id="drink", session_id="one")
+        assert app.recall("cedar", session_id="two").selected_ids == ("drink",)
     flags = core.FeatureFlags(vector_search=False, temporal_decay=False)
     kit = core.HostKit.open(root, config=core.MemoryConfig(workspace_dir=root, flags=flags))
     kit.memory.workspace.append_daily_memory(
