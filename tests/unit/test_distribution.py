@@ -61,6 +61,7 @@ def test_metadata_rejects_missing_or_accidental_runtime_dependencies():
         metadata["License-File"] = notice
     metadata["Provides-Extra"] = "demo"
     metadata["Provides-Extra"] = "langgraph"
+    metadata["Provides-Extra"] = "postgres"
     metadata["Requires-Dist"] = "httpx>=0.27"
     metadata["Requires-Dist"] = "icu4py==1.2.0"
     metadata["Requires-Dist"] = "markdown-it-py>=3,<5"
@@ -74,11 +75,14 @@ def test_metadata_rejects_missing_or_accidental_runtime_dependencies():
     metadata["Requires-Dist"] = 'uvicorn>=0.30; extra == "demo"'
     metadata["Requires-Dist"] = 'langgraph>=1.2; extra == "langgraph"'
     metadata["Requires-Dist"] = 'langchain-core>=1.6; extra == "langgraph"'
+    metadata["Requires-Dist"] = 'psycopg[binary]>=3.2,<4; extra == "postgres"'
     validate_metadata(metadata, name="memory-remains", version="0.2.0")
     for requirement in (
         "fastapi>=0.115", 'pytest>=8.3; python_version >= "3.11"',
         'fastapi>=0.115; sys_platform == "win32"',
         'zstandard>=0.23; python_version < "3.15"',
+        "psycopg[binary]>=3.2,<4",
+        'psycopg>=3.2,<4; extra == "postgres"',
     ):
         bad = Message()
         for key, value in metadata.items():
