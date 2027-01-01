@@ -28,7 +28,7 @@ SUITES = {
     "heartbeat jobs and settlement": ("heartbeat_migration_source", "heartbeat_due_source", "heartbeat_policy_source",
                                       "automation_result_source", "ordinary_job_history_source", "restart_recipient_source"),
     "reminders and pre-reply project memory": ("standing_intents_source", "pre_reply_project_source",
-                                             "optional_trigger_source"),
+                                             "optional_trigger_source", "active_memory_source", "active_hook_source"),
     "trust and pattern masking": ("turn_trust_masking_source",),
 }
 # Decisions still needed even when every listed suite passes. Remove an entry only

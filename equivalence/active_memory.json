@@ -1,0 +1,52 @@
+{
+  "repository": "https://github.com/openclaw/openclaw.git",
+  "tag": "v2026.12.4",
+  "commit": "ba32dcf00fb71074f3e8bac94d14c1cb009430a0",
+  "sourceSha256": {
+    "extensions/active-memory/config.ts": "461941ef4d6c3721d8e55b95d1f4d922417a9bb35346acbd37a2b1e5b1730327",
+    "extensions/active-memory/escalation.ts": "42cf8ea12562c6680b2ea9de4a15661ba19ef174fbc91d7a427f09d7e97545fb",
+    "extensions/active-memory/index.ts": "3e79d7192695a78705b07613a38a68901fe6f9c904b3dfc8f78edb563bc08227",
+    "extensions/active-memory/prompt.ts": "bde225f096be057d69d042623f0c8bab118dcb88635e34a15940cadf253e4d68",
+    "extensions/active-memory/query.ts": "f930f42531b13aff13f3265d23afa2ee14e2ab6d3062971c6202ddc3802d3601",
+    "extensions/active-memory/recall.ts": "47b4106c940a9863dc62a95eafcec27715d9fa6fce8120b8768fc58e1ccd73d3",
+    "extensions/active-memory/recall-state.ts": "a47e2b31c8328f03cf3e60c96abaf4c04164c0d3f346da0f29d1f3736590e53b",
+    "extensions/active-memory/session-policy.ts": "28242048b0b703ebc4b5ee38d6eddd3c92ac99d359828bbd1747fd632d4b66f6",
+    "extensions/active-memory/transcript-result.ts": "275b0f55e09d7f11bc057ac51654d05a8a125c6e4438944b2fdda5dd293382b5",
+    "extensions/active-memory/trigger-recall.ts": "e2877463ca96ce612d0cff5a6d8f52e1ad483213e2b30d5e438af216668a7307",
+    "extensions/active-memory/types.ts": "be7c7b5b5991a29d44ee3e57a502a84c0f1ec52f40f1afea683621b74c8bf73a"
+  },
+  "observations": {
+    "decisions": {
+      "rows": 138,
+      "sha256": "a211b2c00ae1dd5c9f9b6d8dbde4ffae331dc00b2d48c2f38b5d68a5e07acecf"
+    },
+    "queries": {
+      "rows": 21,
+      "sha256": "947d96dadca63dc1d226aca066bfe1bd834925d5ea3d436aaedb41e5193744f4"
+    },
+    "sessions": {
+      "rows": 19,
+      "sha256": "8541f98a5017646bd95e4331eb2cf9728a427636a1e5651b0e0337dd94cfb74d"
+    },
+    "hits": {
+      "rows": 8,
+      "sha256": "1d57f8cf65507ba336232bdf210758c4b561e32e4c876d93b9366419ec2d3f4b"
+    },
+    "results": {
+      "rows": 12,
+      "sha256": "325613f21accc856b5d374c0e95182b010e3644b62339b23a90ed42d0bd4bbfb"
+    },
+    "keys": {
+      "rows": 3,
+      "sha256": "cd2474d7a0e9190eb3f37a65868553fc5b31f53771b0184fc9094f2183417edf"
+    },
+    "prefixes": {
+      "rows": 3,
+      "sha256": "f4c5e64819e97e34c22a2e4e5cd6cddf38acc31d9ee08f6b86d1444b4360ca79"
+    },
+    "registeredHook": {
+      "rows": 22,
+      "sha256": "22cdd258ffa55ab81abad5a45b100f5ade294cb07bf45c82972a3045d624fcde"
+    }
+  }
+}
