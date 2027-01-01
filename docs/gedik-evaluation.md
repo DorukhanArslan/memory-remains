@@ -124,15 +124,16 @@ The later preference API in `b896ce0` supports source IDs, targeted source purge
 
 The host was an Apple M2 Pro with 16 GiB RAM and macOS 26.5.1. It ran CPython 3.12.7, SQLite 3.45.3, PostgreSQL 16.2, pgvector 0.6.2, psycopg 3.3.11, pgserver 0.1.4, ONNX Runtime 1.32.0 on CPU, NumPy 2.5.5, tokenizers 0.22.2 and pytest 9.2.0. The application used its original 384-dimensional multilingual E5 small quantized weights at revision `761b726dd34fb83930e26aab4e9ac3899aa1fa78`, verified against both digests in `app/semantic.py`.
 
-The separate local evaluation kit is `/tmp/mrn-eval/gedik/gedik-replay.tar.gz`. It includes English measurement scripts and adapter patches. It contains no application repository, fixtures, credentials or model files. The SDK repository does not vendor the sibling app. Reproduction requires its Git snapshots, local model, installed web dependencies, locked Python dependencies cached for uv and Chrome. Extract the kit into a fresh short path and supply absolute checkout paths.
+The separate local evaluation directory contains `gedik-replay.tar.gz` and `measured.json`. The latter preserves the original aggregate results. The archive includes English measurement scripts and adapter patches. It contains no application repository, fixtures, credentials or model files. The SDK repository does not vendor the sibling app. Reproduction requires its Git snapshots, local model, installed web dependencies, locked Python dependencies cached for uv and Chrome. Set `EVALUATION_DIR` to that directory, `SDK_CHECKOUT` to the SDK repository and `GEDIK_CHECKOUT` to the Gedik experiment checkout. Use absolute paths for both checkouts. The default below assumes the evaluation directory sits beside the SDK repository.
 
 ```sh
+EVALUATION_DIR=${EVALUATION_DIR:-"$(dirname "$SDK_CHECKOUT")/memory-remains-evaluation"}
 lab=$(mktemp -d /tmp/gedik-run.XXXXXX)
-tar -xzf /tmp/mrn-eval/gedik/gedik-replay.tar.gz -C "$lab"
+tar -xzf "$EVALUATION_DIR/gedik-replay.tar.gz" -C "$lab"
 bash "$lab/replay.sh" "$SDK_CHECKOUT" "$GEDIK_CHECKOUT"
 ```
 
-The harness uses Git archives and sets up the same hosted web build for all arms. It runs the benchmark functions in an observer wrapper without editing the original benchmark or tests. The principal commands inside the kit are shown below. Each database run creates an independent cluster and removes it on exit.
+The harness uses Git archives and sets up the same hosted web build for all arms. It runs the benchmark functions in an observer wrapper without editing the original benchmark or tests. The principal commands inside the kit are shown below for a freshly extracted lab. Each database run creates an independent cluster and removes it on exit.
 
 ```sh
 export G="$GEDIK_CHECKOUT"
@@ -149,7 +150,7 @@ py=C/.venv/bin/python
 "$py" with_pg.py bash extra.sh
 ```
 
-`test.sh` runs `python -m pytest -q -rs --tb=short --junit-xml=...` with the hosted web build. `controls.sh` invokes the original search and controls probes as well as the two provider checks. `measure.sh` runs `bench.py` for each arm, then verifies all test identities and baseline selections in `compare.py`. The extra runs use `--wire`, `--plain` and `--plain --legacy`. The only differences between the five archived test suites are their application and SDK imports. The machine-local kit can be removed by temporary-directory cleanup.
+`test.sh` runs `python -m pytest -q -rs --tb=short --junit-xml=...` with the hosted web build. `controls.sh` invokes the original search and controls probes as well as the two provider checks. `measure.sh` runs `bench.py` for each arm, then verifies all test identities and baseline selections in `compare.py`. The extra runs use `--wire`, `--plain` and `--plain --legacy`. The only differences between the five archived test suites are their application and SDK imports. Keep the local kit and original aggregates outside the disposable lab.
 
 ### Later regression check
 
@@ -161,4 +162,28 @@ mkdir "$SDK"
 git -C "$SDK_CHECKOUT" archive 4192e5c memory_remains | tar -xf - -C "$SDK"
 C/.venv/bin/python with_pg.py bash -c './run E ../native_init.py && bash test.sh D E'
 C/.venv/bin/python with_pg.py bash controls.sh
+```
+
+## Schema 3 follow-up
+
+A fresh SDK archive at `18321f4811b30c6833bf73bf054cd532d1779ce4` included stricter lineage and private-session checks. Fresh Gedik archives reproduced the original D and E adapter bytes. PostgreSQL reported schema version 3 and pgvector 0.6.2. This run kept the original 22 scenarios, all thresholds and the test tree unchanged. The earlier measurements above remain a separate snapshot.
+
+Both adapters again selected the same ordered excerpts as A on all 22 questions, with 16 of 17 target records, 15 of 16 fully covered questions, 88.89% precision, two stale values and zero false positives on six negative questions. All first and repeat selections agreed. Both original test suites again returned 2,397 passes, the same two failures in tests that mock the removed function and one skip. All 24 planner ingress tests passed in both arms. The provider and private-summary probes returned the same values as the earlier build.
+
+| New observation | D, SQLite | E, PostgreSQL |
+| --- | ---: | ---: |
+| First read p50 / p95, ms | 66.82 / 155.16 | 93.20 / 314.26 |
+| Repeat read p50 / p95, ms | 59.48 / 107.30 | 91.28 / 168.63 |
+| Peak client RSS, MiB | 728.8 | 824.2 |
+| First reads, document inputs / batches / query calls | 53 / 20 / 20 | 53 / 20 / 20 |
+| Repeat reads, document inputs / batches / query calls | 0 / 0 / 20 | 0 / 0 / 20 |
+
+The PostgreSQL repeat median rose from 69.81 to 91.28 ms. These separate runs on a shared machine cannot isolate the cost of the schema change. The measured SQLite sidecars still occupied 2,048,000 bytes. PostgreSQL still held 228 vectors and 180,224 bytes of indexes on the records table, with a total relation size of 720,896 bytes. The separate socket relay observed 822,081 bytes sent and 87,553 received during seeding, 2,063,647 sent and 82,180 received on first reads, and 348,279 sent and 59,313 received on repeats. Relay selections matched the direct connection.
+
+An additional isolated upgrade probe created two original records and a derivative on schema 2 with `c4e4421`. Initializing schema 3 twice preserved all three records and their source links. After removing the intermediate derivative, the SDK rejected an attempt to reuse its ID with a different parent. Forgetting the original parent removed a preference linked through that evicted derivative. The unrelated source survived reopening. This probe covers an upgrade of the native record schema, a different operation from importing a legacy file snapshot.
+
+The local `measured-schema3.json` contains the follow-up aggregates. Use the companion launcher with the same environment variables as above. It creates a new lab, verifies the schema, runs both planner benchmarks, repeats E through the byte-counting relay, runs both original suites, checks the controls and exercises the separate upgrade. It leaves the earlier measurements intact.
+
+```sh
+bash "$EVALUATION_DIR/replay-schema3.sh" "$SDK_CHECKOUT" "$GEDIK_CHECKOUT"
 ```
