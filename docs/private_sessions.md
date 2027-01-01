@@ -35,6 +35,13 @@ tasks inherit the veto. When using a thread pool, use the bound handle and
 finish work before closing the session. Bare calls submitted to a new host
 thread or process need the host to propagate the flag explicitly.
 
+The same identity check applies to host writes, direct core searches and
+application requests. When several active aliases share one transcript ID,
+a private flag on any alias covers all of them, regardless of catalog order.
+A retained private ID stays blocked before its first message and after a key
+rotates. A new ordinary ID on the rotated key can operate independently.
+The check reads catalog identity metadata without loading transcripts.
+
 ### Lower-level calls and upgrade from 0.4.0
 
 - Direct `SubjectMemory.record_session_summary`,

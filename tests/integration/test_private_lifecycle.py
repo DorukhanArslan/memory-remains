@@ -330,3 +330,80 @@ def test_explicit_private_scope_skips_host_metadata_and_aliases_are_order_indepe
                 session_id="first", transcript=SECRET, summary_llm=forbidden
             ).wrote
     assert_no_secret(tmp_path)
+
+
+@pytest.mark.parametrize("authority", ["external", "catalog", "retained", "bound-retained"])
+@pytest.mark.parametrize(
+    "route", ["write", "host-search", "search", "id-search", "no-key", "summary"]
+)
+def test_alias_and_retained_privacy_are_shared_across_core_and_host(tmp_path, authority, route):
+    from memory_remains.tools.memory_search import MemorySearchToolContext
+
+    provider = CountingProvider()
+    entry = {"sessionId": "identity"}
+    private = {**entry, "incognito": True}
+    options = {}
+    if authority == "external":
+        options["session_visibility"] = SessionVisibilityContext(
+            load_catalog=lambda: {"first": entry, "second": private}
+        )
+    else:
+        catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite")
+        catalog.upsert_session("first", entry)
+        if authority == "catalog":
+            catalog.upsert_session("second", private)
+        else:
+            catalog.retain_transcript("second", private, provenance_known=True)
+        if authority == "bound-retained":
+            options["session_visibility"] = SessionVisibilityContext.from_catalog(catalog)
+        else:
+            options["session_catalog"] = catalog
+
+    state = SessionState(session_key="agent:main:first", session_id="identity", entry={})
+    with HostKit.open(
+        tmp_path / "workspace",
+        embedding_provider=provider,
+        dreaming=True,
+        on_event=forbidden,
+        **options,
+    ) as kit:
+        provider.calls.clear()
+        if route == "write":
+            result = kit.dispatch("append_daily_note", {"text": SECRET}, session=state)
+            assert result["status"] == "error"
+        elif route == "host-search":
+            assert not kit.dispatch("memory_search", {"query": SECRET}, session=state)["results"]
+        elif route == "summary":
+            subject = SubjectMemory(subject_id="reader", memory=kit.memory)
+            assert not subject.record_session_summary(
+                session_id="identity", transcript=SECRET, summary_llm=forbidden
+            ).wrote
+        else:
+            context = (
+                MemorySearchToolContext(requester_session_id="identity")
+                if route == "no-key"
+                else None
+            )
+            key = {"search": "first", "id-search": "identity", "no-key": None}[route]
+            assert not kit.memory.search(SECRET, agent_session_key=key, context=context)["results"]
+    assert not provider.calls
+    assert_no_secret(tmp_path)
+
+
+def test_retired_window_does_not_block_rotated_public_session(tmp_path):
+    catalog = MemorySessionCatalog(tmp_path / "catalog.sqlite")
+    catalog.upsert_session("first", {"sessionId": "new"})
+    catalog.retain_transcript(
+        "first", {"sessionId": "old", "incognito": True}, provenance_known=True
+    )
+    provider = CountingProvider()
+    with HostKit.open(
+        tmp_path / "workspace", embedding_provider=provider, session_catalog=catalog
+    ) as kit:
+        provider.calls.clear()
+        active = SessionState(session_key="agent:main:first", session_id="new", entry={})
+        retired = replace(active, session_id="old")
+        assert not kit.dispatch("memory_search", {"query": SECRET}, session=retired)["results"]
+        assert not provider.calls
+        kit.dispatch("memory_search", {"query": "ordinary"}, session=active)
+        assert provider.calls == ["ordinary"]

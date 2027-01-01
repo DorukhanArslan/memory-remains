@@ -116,33 +116,21 @@ def _is_private_session(
     visibility: SessionVisibilityContext | None, session_id: str | None = None,
 ) -> bool:
     """Check the trusted host's key and any available catalog privacy flags."""
-    agent_id = normalize_session_agent_id(agent_id)
-    key = _canonical_session_key(agent_id, session_key)
-    if is_incognito_session_key(key):
-        return True
-    if catalog is not None:
-        _, private = catalog._read_host_session(key, session_id)
-        if private:
-            return True
-    return _visibility_veto(agent_id, key, session_id, visibility, catalog)
+    return _visibility_veto(agent_id, session_key, session_id, visibility, catalog)
 
 
 def _visibility_veto(
     agent_id: str, key: str, session_id: str | None, visibility: SessionVisibilityContext | None,
     catalog: MemorySessionCatalog | None,
 ) -> bool:
-    if visibility is None:
+    from memory_remains.privacy import blocked_sessions, private_key
+
+    if private_key(key) or (session_id and private_key(session_id)):
+        return True
+    if catalog is None and visibility is None:
         return False
-    if visibility._privacy_source is not None:
-        original, source = visibility._privacy_source()
-        if isinstance(source, MemorySessionCatalog):
-            if source is not catalog and source._read_host_session(key, session_id)[1]:
-                return True
-            if visibility.load_catalog is original:
-                return False
-    # A custom visibility source may contain short keys or its own aliases.
-    return any(entry.get("incognito") and _canonical_session_key(agent_id, alias) == key
-               for alias, entry in visibility.load_catalog().items())
+    identities = {key, session_id} if session_id else {key}
+    return bool(blocked_sessions(agent_id, identities, catalog, visibility))
 
 
 def _json(value: object) -> str:
@@ -788,6 +776,24 @@ class MemorySessionCatalog:
             row = db.execute("SELECT entry_json FROM memory_session_nodes WHERE agent=? AND session_key=?",
                              (agent, session_key)).fetchone()
             return _project_session_participants(db, agent, session_key, json.loads(row[0])) if row is not None else None
+
+    def _privacy_rows(self) -> tuple[list[tuple[str, object, object]], set[str]]:
+        """Read only identity metadata, including retained windows without messages."""
+        with closing(self._connect()) as db:
+            db.execute("BEGIN")
+            active = [(key, sid, flag) for key, sid, flag in db.execute(
+                "SELECT session_key, json_extract(entry_json, '$.sessionId'), "
+                "json_extract(entry_json, '$.incognito') FROM memory_session_nodes WHERE agent=?",
+                (self.agent_id,),
+            )]
+            retired = {sid for sid, flag in db.execute(
+                "SELECT session_id, json_extract(entry_json, '$.incognito') "
+                "FROM memory_session_windows WHERE agent=?", (self.agent_id,),
+            ) if flag}
+            retired.update(row[0] for row in db.execute(
+                "SELECT session_id FROM memory_session_tombstones WHERE agent=?", (self.agent_id,),
+            ))
+        return active, retired
 
     def _read_host_session(
         self, key: str, session_id: str | None,

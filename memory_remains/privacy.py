@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
 from contextvars import ContextVar, Token
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from memory_remains.live import SubjectMemory
+    from memory_remains.session_catalog import MemorySessionCatalog
+    from memory_remains.session_visibility import SessionVisibilityContext
 
 _private: ContextVar[bool] = ContextVar("memory_private_session", default=False)
 
@@ -41,57 +42,80 @@ def _validate_session_id(session_id: str) -> None:
         raise ValueError("session_id must be a nonempty printable string")
 
 
-def private_sessions(subject: SubjectMemory, sessions: set[str]) -> set[str]:
-    """Check both host keys and the transcript IDs of known private or retired sessions."""
-    from memory_remains.session_catalog import _canonical_session_key, _is_private_session
+def blocked_sessions(
+    agent_id: str,
+    sessions: set[str],
+    catalog: MemorySessionCatalog | None,
+    visibility: SessionVisibilityContext | None,
+) -> set[str]:
+    """Resolve keys and IDs together across all trusted authorities."""
+    from memory_remains.bootstrap._js import js_trim
+    from memory_remains.session_catalog import MemorySessionCatalog, _canonical_session_key
     from memory_remains.session_visibility import (
         is_incognito_session_key,
         normalize_session_agent_id,
     )
 
-    for session_id in sessions:
-        _validate_session_id(session_id)
     if in_private_session():
         return sessions.copy()
-    memory = subject.memory
-    agent = normalize_session_agent_id(memory.config.agent_id)
-    catalog = memory.workspace.session_catalog
-    visibility = memory.session_visibility
-    blocked = {s for s in sessions if is_incognito_session_key(_canonical_session_key(agent, s))}
-    if blocked == sessions or (catalog is None and visibility is None):
-        return blocked
-    entries: list[tuple[str, Mapping[str, object]]] = []
-    if catalog is not None:
-        snapshot = catalog.snapshot()
-        blocked.update(snapshot.forgotten_session_ids)
-        blocked.update(row.session_id for row in snapshot.instances if row.entry.get("incognito"))
-        entries.extend(snapshot.entries.items())
-    if visibility is not None:
-        entries.extend(visibility.load_catalog().items())
-    # Catalog and external visibility readers may list the same identity under
-    # multiple aliases. Resolve the whole group independently of iteration order.
+    agent = normalize_session_agent_id(agent_id)
+    keys = {sid: _canonical_session_key(agent, sid) for sid in sessions}
+    private = {sid for sid, key in keys.items() if is_incognito_session_key(key)}
+    if private == sessions or (catalog is None and visibility is None):
+        return private
+
+    catalogs = [] if catalog is None else [catalog]
+    external = visibility.load_catalog if visibility else None
+    if visibility and visibility._privacy_source:
+        original, source = visibility._privacy_source()
+        if isinstance(source, MemorySessionCatalog):
+            if source is not catalog:
+                catalogs.append(source)
+            if original is external:
+                external = None
+
+    blocked: set[str] = set()
     aliases: dict[str, set[str]] = defaultdict(set)
-    for key, item in entries:
-        identity = item.get("sessionId")
+
+    def register(key: str, identity: object, incognito: object) -> None:
         canonical = _canonical_session_key(agent, key)
-        if isinstance(identity, str) and identity:
-            aliases[canonical].add(identity)
-            aliases[identity].add(canonical)
-        if item.get("incognito") or is_incognito_session_key(canonical):
+        if isinstance(identity, str) and (sid := js_trim(identity)):
+            aliases[canonical].add(sid)
+            aliases[sid].add(canonical)
+        if incognito or is_incognito_session_key(canonical):
             blocked.add(canonical)
+
+    for authority in catalogs:
+        entries, retired = authority._privacy_rows()
+        blocked.update(retired)
+        for key, identity, flag in entries:
+            register(key, identity, flag)
+    if external is not None:
+        for key, item in external().items():
+            register(key, item.get("sessionId"), item.get("incognito"))
+
+    # Resolve aliases independently of map order. A retained private ID does
+    # not transfer its veto to a different generation of a reused session key.
     pending = list(blocked)
     while pending:
         for alias in aliases.get(pending.pop(), ()):
             if alias not in blocked:
                 blocked.add(alias)
                 pending.append(alias)
-    return {
-        sid
-        for sid in sessions
-        if sid in blocked
-        or _canonical_session_key(agent, sid) in blocked
-        or _is_private_session(agent, sid, catalog, visibility)
-    }
+    return private | {sid for sid, key in keys.items() if js_trim(sid) in blocked or key in blocked}
+
+
+def private_sessions(subject: SubjectMemory, sessions: set[str]) -> set[str]:
+    """Check both host keys and the transcript IDs of known private or retired sessions."""
+    for session_id in sessions:
+        _validate_session_id(session_id)
+    memory = subject.memory
+    return blocked_sessions(
+        memory.config.agent_id,
+        sessions,
+        memory.workspace.session_catalog,
+        memory.session_visibility,
+    )
 
 
 def is_private(subject: SubjectMemory, session_id: str, *, incognito: bool = False) -> bool:

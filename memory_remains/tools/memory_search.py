@@ -954,11 +954,12 @@ def _allows_recall(
     """The optional recorder must stay silent when privacy cannot be established."""
     if context.incognito:
         return False
-    if not session_key:
+    if not session_key and not context.requester_session_id:
         return True
     try:
         return not _is_private_session(
-            agent_id, session_key, getattr(store, "session_catalog", None), context.session_visibility, context.requester_session_id,
+            agent_id, session_key or "", getattr(store, "session_catalog", None),
+            context.session_visibility, context.requester_session_id,
         )
     except Exception:
         return False
