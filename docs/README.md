@@ -9,6 +9,7 @@ Start with the [working example](../README.md#quickstart). Choose a guide for yo
 | Recall authorized conversation records, review preferences and evaluate context | [Application memory](application_memory.md) |
 | Restore subject workspaces on short-lived workers | [PostgreSQL persistence](application_postgres.md) |
 | Search records and notes directly in SQL, migrate or roll back | [Native PostgreSQL](native_postgres.md) |
+| Connect an approved chat archive and handle deletion | [Host API](application_memory.md#search-an-approved-archive) and [integration results](application-integration.md) |
 | Protect a turn or retire linked profile entries | [Private sessions](private_sessions.md) and [preferences](preference_lifecycle.md) |
 | Compare measured cost, retrieval quality and OpenClaw behavior | [Engineering report](application-evaluation.md), [Gedik results](gedik-evaluation.md) and [source comparison](application-openclaw.md) |
 | Run an agent turn or a streaming application | [Agent integration](host_kit.md) |

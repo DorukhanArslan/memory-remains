@@ -1,5 +1,7 @@
 # Gedik archive retrieval evaluation
 
+> **Earlier experiment (A–E).** See the [subsequent integration](application-integration.md) for the unified SQLite and PostgreSQL adapter, deletion tests and updated line counts.
+
 Both new integrations delivered exactly the same ordered excerpts as the custom application selector on all 22 synthetic questions. **Each retrieved 16 of 17 target records, reached 88.89% precision and kept all six negative questions free of archive text.** Both passed all 24 planner ingress tests. The original suites still have two failures each. Neither integration reached the target of saving 125 application lines.
 
 This measures the user-role messages prepared by the planner. It cannot establish answer accuracy, production performance or OpenClaw parity. All stores, model inputs and application data were local test fixtures. No production database, external model or paid API was used.
