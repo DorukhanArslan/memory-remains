@@ -26,6 +26,8 @@ from memory_remains.cancellation import CancellationSignal
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.origins import IndexRevisionFence, MemoryIndexRevisionConflictError
+from memory_remains.privacy import in_private_session
+from memory_remains.session_catalog import _is_private_session
 from memory_remains.index.sqlite_store import (
     MemoryIndexRequiresFullReindexError,
     MemoryIndexSourceChangedError,
@@ -1006,6 +1008,11 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         deadline_control: MemorySearchDeadlineControl | None = None,
     ) -> list[HybridResult]:
         """Prepare a cold index through its actual publisher, then search it."""
+        # This manager also retains query text in its operation journal.
+        if in_private_session() or (
+            session_key and _is_private_session(self.config.agent_id, session_key, self.session_catalog, None)
+        ):
+            return []
         options = {"max_results": max_results, "min_score": min_score, "sources": sources,
             "signal": signal, "active_project_keys": active_project_keys,
             "on_partial_results": on_partial_results, "session_key": session_key,

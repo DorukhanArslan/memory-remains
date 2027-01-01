@@ -277,3 +277,34 @@ def test_short_keys_skip_session_reset_and_flush_before_transcript_access(tmp_pa
         resolve_memory_flush_runtime_skip(entry={}, session_key=key).reason
         == "runtime_skip:incognito"
     )
+
+
+def test_queued_owner_rejects_direct_submission_inside_scope(tmp_path):
+    from memory_remains.tools.memory_search import MemorySearchRecallOwner, MemorySearchToolContext
+
+    with ApplicationMemory.open(workspace_dir=tmp_path, subject_id="reader") as app:
+        memory = app.subject.memory
+        memory.curator().append_daily_note("Known orchard marker.")
+        hits = memory.search("orchard")["results"]
+        assert hits
+        owner = MemorySearchRecallOwner(memory.config)
+        with app.session(session_id="private", private=True):
+            owner.submit(
+                context=MemorySearchToolContext(recall=owner),
+                store=memory.store,
+                config=memory.config,
+                query=SECRET,
+                results=hits,
+                now_ms=1,
+            )
+        owner.wait()
+        assert not (memory.workspace.root / "memory" / ".dreams").exists()
+    assert_no_secret(tmp_path)
+
+
+def test_direct_store_with_session_key_never_embeds_private_queries(tmp_path):
+    provider = CountingProvider()
+    with Memory.from_workspace(tmp_path, embedding_provider=provider) as memory:
+        provider.calls.clear()
+        assert not memory.store.search(SECRET, session_key=PRIVATE)
+        assert not provider.calls

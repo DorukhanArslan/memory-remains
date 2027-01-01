@@ -122,7 +122,8 @@ from memory_remains.index.temporal_decay import (
 )
 from memory_remains.index.vector import cosine_similarity, decode_memory_embedding, sqlite_vec_scorer
 from memory_remains.session_artifacts import parse_usage_counted_session_id_from_file_name
-from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
+from memory_remains.privacy import in_private_session
+from memory_remains.session_catalog import MemorySessionCatalog, _is_private_session, normalize_session_agent_id
 from memory_remains.session_corpus import MemoryRemainsSessionCorpus
 from memory_remains.session_visibility import ActiveMemoryRecallSources, is_active_memory_recall_session
 from memory_remains.workspace import (
@@ -1733,7 +1734,12 @@ class SQLiteMemoryStore:
         Session authority and managed-provider readiness belong to the host;
         their optional controls share the capable-backend call protocol.
         """
-        del session_key, on_debug, deadline_control
+        if in_private_session() or (
+            session_key and self.embeddings is not None
+            and _is_private_session(self.config.agent_id, session_key, self.session_catalog, None)
+        ):
+            return []
+        del on_debug, deadline_control
         normalized = js_trim(query)
         if not normalized:
             return []

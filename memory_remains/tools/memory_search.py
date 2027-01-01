@@ -502,6 +502,8 @@ class MemorySearchRecallOwner:
                agent_session_key: str | None = None) -> None:
         if self._config_owner(config) != self._owner or self._config_owner(store.config) != self._owner:
             raise ValueError("Search recall recording belongs to a different workspace or index")
+        if in_private_session() or not _allows_recall(store, config.agent_id, agent_session_key, context):
+            return
         # Capture the surfaced evidence before presentation mutates its shape.
         # Persistence runs independently of the reply and never changes it.
         binding = self.origins if self.origins is not None else getattr(store, "revision_fence", None)
@@ -632,7 +634,7 @@ def execute_memory_search_tool(
     # Resolve vetoes on the caller thread before scheduling any search. Only an
     # existing local keyword index can safely handle a legacy incognito read.
     if not _allows_recall(store, config.agent_id, agent_session_key, context):
-        if getattr(store, "embeddings", None) is not None or supplements:
+        if type(store) is not SQLiteMemoryStore or store.embeddings is not None or supplements:
             return {"results": []}
         context = replace(context, recall=None, refresh_store=None)
     enabled = context.enabled() if callable(context.enabled) else context.enabled
