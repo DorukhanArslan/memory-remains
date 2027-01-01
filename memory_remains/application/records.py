@@ -175,10 +175,14 @@ class RecordStore:
         # When the catalog changes, a public summary can depend on a newly
         # private conversation. Apply its visibility before invoking a resolver.
         parents = {}
+        unknown = set()
         memory = self._subject.memory
         if memory.workspace.session_catalog is not None or memory.session_visibility is not None:
+            current = {r.reference_id: r for r in records}
             for ref in {source for r in records for source in r.source_ids}:
-                parent = self._backend.get(ref)
+                parent = current.get(ref) or self._backend.get(ref)
+                if parent is None:
+                    unknown.add(ref)
                 if parent is not None:
                     parents[ref] = parent.session_id
                     sessions.add(parent.session_id)
@@ -187,6 +191,7 @@ class RecordStore:
             r
             for r in records
             if r.session_id not in blocked
+            and unknown.isdisjoint(r.source_ids)
             and not any(parents.get(ref) in blocked for ref in r.source_ids)
         ]
 
@@ -226,7 +231,7 @@ class RecordStore:
                     if self.forgotten([ref]):
                         raise ValueError("cannot cite a forgotten source")
                     raise ValueError("missing source record, supply it in this batch or first")
-                if not self._visible([parent]):
+                if ref not in batch and not self._visible([parent]):
                     raise ValueError("private source")
                 for other in parent.source_ids:
                     if other not in ancestors:
@@ -310,7 +315,7 @@ class RecordStore:
             ):
                 for ref in ids:
                     row = self._backend.get(ref)
-                    if row and not self._visible([row]):
+                    if row is None or not self._visible([row]):
                         hidden.add(ref)
         return hidden
 

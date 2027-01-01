@@ -36,6 +36,7 @@ def test_mixed_source_retirement_and_replay(storage):
             subject_id=subject,
             embedding_provider=FakeEmbeddingProvider(),
             search_mode="hybrid",
+            embedding_fallback="keyword",
         )
 
     with open_app("neighbor") as app:
@@ -63,7 +64,8 @@ def test_mixed_source_retirement_and_replay(storage):
         assert after.deleted == before.deleted
         assert not app.forget(reference_id="a", cascade=True).deleted
     with open_app() as app:
-        assert app.records.sync(rebuild=True).embedded == 1
+        capable = "storage" not in storage or storage["storage"].backend("reader").lease.vectors
+        assert app.records.sync(rebuild=True).embedded == int(capable)
         assert [r.reference_id for r in app.records.recent()] == ["b"]
         assert app.preferences.get("tone") is None
         assert app.preferences.get("color") == "yellow"
@@ -127,7 +129,11 @@ def test_revoking_parent_blocks_nested_derivatives_before_provider(storage):
             pytest.fail("derivative escaped its parent grant")
 
     with ApplicationMemory.open(
-        **storage, subject_id="reader", embedding_provider=Spy(), search_mode="hybrid"
+        **storage,
+        subject_id="reader",
+        embedding_provider=Spy(),
+        search_mode="hybrid",
+        embedding_fallback="keyword",
     ) as app:
         app.remember("Blue", reference_id="a", session_id="s")
         app.remember("Blue summary", reference_id="b", session_id="s", source_ids=["a"])
@@ -221,3 +227,52 @@ def test_evicted_root_with_live_children_cannot_gain_parents(storage):
         app.records.remove("b")
         with pytest.raises(ValueError, match="lineage"):
             app.remember("New", reference_id="b", session_id="s", source_ids=["a"])
+
+
+def test_catalog_cannot_be_bypassed_by_evicting_a_revoked_parent(tmp_path):
+    from memory_remains import Memory
+    from memory_remains.live import SubjectMemory
+    from memory_remains.session_visibility import SessionVisibilityContext
+
+    class Spy(FakeEmbeddingProvider):
+        def embed_documents(self, texts):
+            pytest.fail("revoked source escaped through an evicted parent")
+
+    aliases = {"first": {"sessionId": "old"}}
+    with Memory.from_workspace(
+        tmp_path, session_visibility=SessionVisibilityContext(load_catalog=lambda: aliases)
+    ) as memory:
+        app = ApplicationMemory(
+            SubjectMemory(subject_id="reader", memory=memory),
+            search_mode="hybrid",
+            embedding_provider=Spy(),
+        )
+        app.remember("Blue", reference_id="a", session_id="old")
+        app.remember("Blue summary", reference_id="b", session_id="other", source_ids=["a"])
+        app.preferences.set("color", "Blue", source_ids=["a"])
+        aliases["first"]["incognito"] = True
+        app.records.remove("a")
+        assert not app.recall("Blue", session_id="next").background
+
+
+def test_authorized_parent_chain_can_be_introduced_in_one_batch(tmp_path):
+    from memory_remains import Memory
+    from memory_remains.application import MemoryRecord
+    from memory_remains.live import SubjectMemory
+    from memory_remains.session_visibility import SessionVisibilityContext
+
+    with Memory.from_workspace(
+        tmp_path, session_visibility=SessionVisibilityContext(load_catalog=lambda: {})
+    ) as memory:
+        app = ApplicationMemory(SubjectMemory(subject_id="reader", memory=memory))
+        assert (
+            app.records.upsert_many(
+                [
+                    MemoryRecord("a", "Alpha", "s"),
+                    MemoryRecord("b", "Beta", "s", source_ids=["a"]),
+                    MemoryRecord("c", "Gamma", "s", source_ids=["b"]),
+                ]
+            )
+            == 3
+        )
+        assert app.records.get("c").source_ids == ("b", "a")
