@@ -1,11 +1,13 @@
 # Search support matrix
 
-The Python SDK searches a local SQLite index. The host chooses which workspace and session sources a caller may use. By default, opening a workspace without an embedding provider uses keyword search. Supplying a provider enables hybrid search. An explicit `FeatureFlags` object overrides that choice.
+This matrix describes the local core search engine. [Application records](application_memory.md) default to keyword search even with a provider. Set `search_mode="hybrid"` explicitly for those records. [Native PostgreSQL](native_postgres.md) has its own deployment and feature boundaries.
+
+The default SDK workspace searches a local SQLite index. The host chooses which workspace and session sources a caller may use. By default, opening a workspace without an embedding provider uses keyword search. Supplying a provider enables hybrid search. An explicit `FeatureFlags` object overrides that choice.
 
 | Capability | SDK support | What to configure or expect |
 | --- | --- | --- |
 | Keyword search | Built in | SQLite FTS5 uses `unicode61`. Six [interior substring queries](../tests/integration/test_cjk_retrieval_source.py) need OpenClaw’s optional trigram tokenizer. The SDK has no trigram mode or tokenizer migration. |
-| Storage | Local SQLite | `MemoryConfig.store_path` selects a local file. The optional [PostgreSQL adapter](application_postgres.md) persists subject files across workers. Search still runs locally. |
+| Storage | Local SQLite by default | `MemoryConfig.store_path` selects a local file. The optional [PostgreSQL adapter](application_postgres.md) persists subject files across workers. Search with that file adapter still runs locally. `NativePostgresStorage` runs SQL searches. |
 | Extra Markdown roots | Opt in | Set `MemoryConfig.index_extra_paths` for indexing, watching and age scoring. Discovery, tool descriptions and `memory_get` permissions remain independent. |
 | Images and audio | Filename discovery only | An explicit extra root and enabled modalities can list matching extensions. The SDK does not read these files through `memory_get`, send them to a provider or create searchable media entries. Partial modality selection for indexing is unavailable. |
 | Embedding provider | Host supplied | Pass an `embedding_provider` instance. The SDK does not discover credentials, install a local model, choose an offline account or switch to a secondary provider during an outage. |

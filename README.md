@@ -60,6 +60,8 @@ python examples/local_memory.py recall metric
 
 With [application memory](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/application_memory.md), you can recall conversation records by ID, check access through your database, fit results into a prompt and measure what was selected. Version 0.4.0 also supports reviewed preferences and [optional PostgreSQL persistence](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/application_postgres.md).
 
+This checkout adds [hybrid record search, private sessions and source-aware deletion](docs/application_memory.md) and [native PostgreSQL search](docs/native_postgres.md). To try these changes before release, install this checkout with `python -m pip install -e .` and run `python -m examples.sqlite_chatbot`. Read the [0.4.0 upgrade notes](docs/application_memory.md#upgrade-from-040) before sharing an existing workspace.
+
 Copy one file into your project. Each example runs locally with the dependencies below. See the [integration guide](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/integrations/README.md) for commands and expected results.
 
 | Your app | Copy | Where it fits |
