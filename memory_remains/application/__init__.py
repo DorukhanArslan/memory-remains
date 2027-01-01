@@ -14,6 +14,7 @@ from memory_remains.embeddings import EmbeddingProvider
 from memory_remains.live import SubjectMemory, _validate_safe_id
 from memory_remains.preemptive_compaction import estimate_string_token_pressure
 
+from .stats import TurnStats
 from .staging import stage_subject_update
 from .context import Decision, RecallContext, RecallQuality, Resolver, select_context
 from .postgres import PostgresConflictError, PostgresStorage
@@ -34,6 +35,7 @@ __all__ = [
     "ApplicationMemory",
     "ApplicationSession",
     "PreferenceSnapshot",
+    "TurnStats",
     "stage_subject_update",
     "Decision",
     "ForgetResult",
