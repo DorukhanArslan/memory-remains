@@ -1,6 +1,6 @@
 # How much of the application layer can Active Memory replace?
 
-**Keep the authorized archive for Gedik.** In the matched replay, adding the optional OpenClaw hook to the current selector produced the same ordered planner excerpts on 48 of 48 questions and requested 46 offline helpers. Using the default hook with core retrieval alone missed the archive targets on this unannotated workload. No application responsibility was shown to be safely replaceable by the plugin.
+**Keep the authorized archive for Gedik.** The [live follow-up](#live-final-answers) found that model-initiated searches can recover missing facts. In the original offline replay, adding the optional OpenClaw hook to the current selector produced the same ordered planner excerpts on 48 of 48 questions and requested 46 offline helpers. Using the default hook with core retrieval alone missed the archive targets on this unannotated workload. No application responsibility was shown to be safely replaceable by the plugin.
 
 A separate refactor removed **36 net runtime lines**. The application change now adds **798 net lines** relative to `11f348d`. This is a measured reduction of 4.3%. The study does not establish a minimum possible size.
 
@@ -52,6 +52,14 @@ The 79 Gedik checks visited 372 distinct added line numbers in function bodies. 
 - A [144-case callback trace](../equivalence/active_grant_trace.py) covered keyword and hybrid search, optional resolvers and varying withdrawal points during authorization, encoding and budgeting. The callback sequence, approved IDs and retained IDs had the same digest in both versions, `ddd24fe26764db51f4f0611a6398dbd7241fe07d1c2e9615ee4e5d20d990005f`.
 - The full SDK run on the reduced tree recorded 12,265 passes, 12 failures and 57 skips. Eleven failure IDs matched the [previous record](application-evaluation.md#sdk-regression-evidence). The additional stale-reader assertion in `test_managed_on_search_publication.py:473` failed once in ten separate processes on **each** version. The complete 24-test module passed separately on each. The timing-sensitive failure remains unresolved.
 - The Gedik comparison ran the original and reduced packages in separate processes. Ordered archive texts, per-case counts, routing and repeated-read results agreed across all four settings in both stores. The existing route missed three of 36 required facts, included older values on five questions and inserted nothing on 14 unrelated questions. These are prompt-input measurements. No live model was run.
+
+## Live final answers
+
+A separate Gedik experiment at `4768fc7` used the same DeepSeek model for planning, optional helper searches and answer review on 16 matched questions per language. The existing selector answered 18 of 24 answerable questions completely. Adding an on-demand search tool raised that to 22. The hybrid answered 23. The core provider with the helper always active answered all 24 but included unrelated details on four of eight absent-fact questions. In default escalation mode no Turkish question triggered the helper. The main model still searched on all 16 Turkish turns when given the tool. The original offline result measured only the automatic step.
+
+The experiment captured 160 final replies and another 80 with explicit English response guidance. Playing back those model decisions reproduced all 831 request digests, tool results and final replies on the original and simplified SDKs. No second set of live calls was needed to check the SDK change. The new English guidance eliminated 37 wrong-language responses on the 80 English inputs. Aggregate factual completeness was unchanged.
+
+The two core-provider settings still reproduced all 96 of their outcomes with `ApplicationMemory.recall_authorized` returning no matches. This path bypasses the 119-line function and its 14-line ancestry helper during final selection. It does not replace the public contract. Applying the same substitute to existing suites broke 15 of 21 SDK archive checks and 37 of 79 Gedik checks. The measured saving remains **36 net lines**. Gedik retains responsibility for customer scope and grounding. The plugin decides when to look up more context. Neither alone guarantees safe persistence or revocation.
 
 ## Reproduction
 
