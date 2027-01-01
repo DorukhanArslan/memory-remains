@@ -1,0 +1,272 @@
+{
+  "before": "11f348dd871ab02fff52fdbcb90772ef719a3534",
+  "sdk": "3741b44ff6d69c9d564212d4ffe279f5a4c6aba1",
+  "runtime_diff": {
+    "insertions": 895,
+    "deletions": 61,
+    "net": 834
+  },
+  "scope": "One behavior disabled at a time. Failures show a lost contract, not a minimum number of required source lines.",
+  "baseline": {
+    "passed": 54,
+    "failed": 0,
+    "skipped": 0,
+    "test_names_sha256": "f12d6d2fbd8e988e2dcbdf02169bfaac6b83e40981bc782bfe905fb991572cb2"
+  },
+  "probes": [
+    {
+      "kind": "ablation",
+      "name": "batch_retirement",
+      "module": "provenance",
+      "change": "Plan all deletions and clean projections but omit the multi-root storage commit.",
+      "passed": 50,
+      "failed_tests": [
+        "test_authorized_snapshot_preserves_vectors_and_retired_ancestors",
+        "test_batch_forget_overlapping_roots_and_missing_source[postgres]",
+        "test_batch_forget_overlapping_roots_and_missing_source[sqlite]",
+        "test_staged_retirement_uses_the_selected_backend_and_rolls_back_on_failure[postgres]"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "staged_retirement",
+      "module": "staging",
+      "change": "Replace files without retiring newly removed records.",
+      "passed": 51,
+      "failed_tests": [
+        "test_stage_preserves_surviving_vector_and_prior_retirements",
+        "test_staged_retirement_uses_the_selected_backend_and_rolls_back_on_failure[postgres]",
+        "test_staged_retirement_uses_the_selected_backend_and_rolls_back_on_failure[sqlite]"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "staged_rollback",
+      "module": "staging",
+      "change": "Omit restoration of the prior projection after a host error.",
+      "passed": 51,
+      "failed_tests": [
+        "test_host_failure_rolls_back_publication_and_local_retirement",
+        "test_profile_only_refreshes_open_core_index_and_restores_on_rollback",
+        "test_unsafe_staged_daily_file_preserves_live_files"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "staged_history",
+      "module": "staging",
+      "change": "Publish a fresh profile without purging links to pre-existing tombstones.",
+      "passed": 52,
+      "failed_tests": [
+        "test_profile_refresh_cannot_republish_retired_source_history",
+        "test_staged_retirement_uses_the_selected_backend_and_rolls_back_on_failure[postgres]"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "preference_access",
+      "module": "preferences",
+      "change": "Read settings without checking all linked grants.",
+      "passed": 52,
+      "failed_tests": [
+        "test_migrate_legacy_sources_with_authorization",
+        "test_patch_per_field_and_override"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "preference_legacy",
+      "module": "preferences",
+      "change": "Ignore legacy source markers when inferring ownership.",
+      "passed": 51,
+      "failed_tests": [
+        "test_legacy_manual_change_and_retry_keep_unrelated_sources",
+        "test_legacy_ownership_must_be_unambiguous",
+        "test_migrate_legacy_sources_with_authorization"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "field_update",
+      "module": "preferences",
+      "change": "Treat a field removal as a no-op.",
+      "passed": 53,
+      "failed_tests": [
+        "test_patch_per_field_and_override"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "manual_override",
+      "module": "preferences",
+      "change": "Keep stale source links after manual replacement.",
+      "passed": 53,
+      "failed_tests": [
+        "test_migrate_legacy_sources_with_authorization"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "event_counters",
+      "module": "stats",
+      "change": "Keep projection behavior but ignore recall, promotion and Dreaming events.",
+      "passed": 52,
+      "failed_tests": [
+        "test_stat_snapshot_after_automatic_dreaming",
+        "test_stats_collect_only_safe_completed_events"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "match_projection",
+      "module": "stats",
+      "change": "Pass through the live result's unapproved extra fields.",
+      "passed": 53,
+      "failed_tests": [
+        "test_projected_live_matches_do_not_enter_counters"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "private_request",
+      "module": "archive",
+      "change": "Skip the private-session veto before loading records.",
+      "passed": 53,
+      "failed_tests": [
+        "test_session_denies_before_reading_or_resolving"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "complete_ancestry",
+      "module": "archive",
+      "change": "Allow rows whose ancestors are absent from this authorized snapshot.",
+      "passed": 52,
+      "failed_tests": [
+        "test_missing_parent_in_current_snapshot_is_not_resolved_from_storage",
+        "test_private_denied_incomplete_and_retired_ancestors_never_reach_store_or_encoder"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "encoder_grant",
+      "module": "retrieval",
+      "change": "Rely on the initial grant instead of rechecking each encoder submission.",
+      "passed": 49,
+      "failed_tests": [
+        "test_grant_change_between_embedding_calls_stops_documents_and_query[1-resolver]",
+        "test_grant_change_between_embedding_calls_stops_documents_and_query[1-revision]",
+        "test_grant_change_between_embedding_calls_stops_documents_and_query[2-resolver]",
+        "test_grant_change_between_embedding_calls_stops_documents_and_query[2-revision]",
+        "test_retirement_during_first_batch_stops_later_submissions_without_resolver"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "ancestor_recheck",
+      "module": "archive",
+      "change": "Recheck selected rows without their ancestors.",
+      "passed": 53,
+      "failed_tests": [
+        "test_changed_ancestor_text_invalidates_derived_claim_even_if_id_stays"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "final_veto",
+      "module": "archive",
+      "change": "Release selected rows without the last revision, visibility and retirement check.",
+      "passed": 51,
+      "failed_tests": [
+        "test_forget_in_final_resolver_cannot_return_a_retired_record",
+        "test_revocation_before_write_and_after_search",
+        "test_revoked_archive_result_is_not_released_after_budgeting"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "encoder_identity",
+      "module": "archive",
+      "change": "Reuse cached vectors across encoder or preprocessing changes.",
+      "passed": 53,
+      "failed_tests": [
+        "test_batch_provider_lock_dimensions_and_cache_identity"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "keyword_floor",
+      "module": "retrieval",
+      "change": "Apply the semantic threshold even on the keyword fallback path.",
+      "passed": 51,
+      "failed_tests": [
+        "test_fallback_uses_separate_keyword_floor_without_relaxing_hybrid",
+        "test_keyword_floor_is_opt_in_for_record_search[hybrid]",
+        "test_keyword_floor_is_opt_in_for_record_search[keyword]"
+      ]
+    },
+    {
+      "kind": "ablation",
+      "name": "chronology",
+      "module": "archive",
+      "change": "Keep relevance order for presentation, even when the host asks for time order.",
+      "passed": 52,
+      "failed_tests": [
+        "test_authorized_snapshot_preserves_vectors_and_retired_ancestors",
+        "test_rank_then_return_chronologically_without_unapproved_history"
+      ]
+    }
+  ],
+  "gedik_reach": {
+    "gedik": "4701dfde99c5f7083e52f753a6b20bf58a7e6cce",
+    "passed": 79,
+    "scope": "Distinct function-body line events intersecting the 895 physical insertions. Excludes import and class execution. Unobserved lines include declarations, whitespace and paths outside this suite. This is not a removal estimate.",
+    "observed_function_lines": 372,
+    "modules": {
+      "__init__.py": {
+        "insertions": 34,
+        "observed_function_lines": 5
+      },
+      "archive.py": {
+        "insertions": 218,
+        "observed_function_lines": 83
+      },
+      "native_records.py": {
+        "insertions": 14,
+        "observed_function_lines": 8
+      },
+      "preferences.py": {
+        "insertions": 149,
+        "observed_function_lines": 67
+      },
+      "provenance.py": {
+        "insertions": 36,
+        "observed_function_lines": 20
+      },
+      "records.py": {
+        "insertions": 35,
+        "observed_function_lines": 11
+      },
+      "retrieval.py": {
+        "insertions": 65,
+        "observed_function_lines": 12
+      },
+      "session.py": {
+        "insertions": 6,
+        "observed_function_lines": 0
+      },
+      "sqlite_records.py": {
+        "insertions": 30,
+        "observed_function_lines": 15
+      },
+      "staging.py": {
+        "insertions": 223,
+        "observed_function_lines": 110
+      },
+      "stats.py": {
+        "insertions": 85,
+        "observed_function_lines": 41
+      }
+    }
+  }
+}

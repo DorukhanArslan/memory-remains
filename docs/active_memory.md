@@ -2,6 +2,8 @@
 
 Active Memory decides which memories to put in front of the model before it replies. The search provider still owns storage, permissions, indexing and deletion. This optional Python port follows the [OpenClaw v2026.12.4 plugin](https://github.com/openclaw/openclaw/tree/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/active-memory). The [source manifest](../equivalence/active_memory.json) tracks the release independently of the built-in memory core.
 
+[What changes for a chatbot with its own archive?](active-ablation.md) The later application comparison measures relevance, safety and the net code reduction separately.
+
 ## Try it offline
 
 Run `python -m examples.active_memory` from the repository. The [example](../examples/active_memory.py) uses a temporary workspace and an offline helper. No provider credentials are needed.
