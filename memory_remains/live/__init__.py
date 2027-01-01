@@ -398,6 +398,8 @@ def _capture_private_scope(function: Callable[_P, _R]) -> Callable[_P, _R]:
             kwargs["incognito"] = True
         return function(*args, **kwargs)
 
+    if inspect.iscoroutinefunction(function) and hasattr(inspect, "markcoroutinefunction"):
+        inspect.markcoroutinefunction(capture)
     return capture
 
 

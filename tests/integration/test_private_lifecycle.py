@@ -407,3 +407,10 @@ def test_retired_window_does_not_block_rotated_public_session(tmp_path):
         assert not provider.calls
         kit.dispatch("memory_search", {"query": "ordinary"}, session=active)
         assert provider.calls == ["ordinary"]
+
+
+def test_scope_capture_preserves_summary_coroutine_detection():
+    import inspect
+
+    if hasattr(inspect, "markcoroutinefunction"):
+        assert inspect.iscoroutinefunction(SubjectMemory.async_record_session_summary)

@@ -85,6 +85,14 @@ class MemoryRecord:
             raise ValueError("a record cannot cite itself")
         object.__setattr__(self, "source_ids", tuple(sources))
 
+    def __setstate__(self, state: list[Any]) -> None:
+        # The frozen 0.4.0 dataclass serialized its five slots in declaration order.
+        names = ("reference_id", "text", "session_id", "_metadata_json", "score", "source_ids")
+        if len(state) == 5:
+            state = [*state, ()]
+        for name, value in zip(names, state, strict=True):
+            object.__setattr__(self, name, value)
+
     @property
     def metadata(self) -> Mapping[str, Any]:
         """Return a read-only mapping with fresh copies of any nested lists and objects."""

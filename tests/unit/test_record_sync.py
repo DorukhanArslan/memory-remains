@@ -79,3 +79,47 @@ def test_replaying_a_search_hit_preserves_recency(tmp_path):
     store.insert_many([row("a", "Moon"), row("b", "Sun")])
     assert store.sync(store.search("Moon")).changed == 0
     assert store.recent()[0].reference_id == "b"
+
+
+def test_record_state_from_before_source_links():
+    import pickle
+
+    legacy = MemoryRecord.__new__(MemoryRecord)
+    legacy.__setstate__(["x", "Cloud x", "old", "{}", 0.0])
+    assert legacy == row("x")
+    derived = row("child", sources=("x",))
+    assert pickle.loads(pickle.dumps(derived)) == derived
+
+
+def test_legacy_writer_cannot_reuse_a_vector_or_revive_a_deleted_record(tmp_path):
+    from contextlib import closing
+    from memory_remains.embeddings import FakeEmbeddingProvider
+
+    store = RecordStore(
+        tmp_path, search_mode="semantic", embedding_provider=FakeEmbeddingProvider()
+    )
+    store.sync([row("a"), row("b", sources=("a",))])
+    store._backend.cascade("old", False)
+
+    def legacy_replace(db, ref):
+        with db:
+            previous = db.execute("SELECT seq FROM records WHERE reference_id=?", (ref,)).fetchone()
+            if previous:
+                db.execute("DELETE FROM records WHERE seq=?", previous)
+                db.execute("DELETE FROM record_text WHERE rowid=?", previous)
+            cursor = db.execute(
+                "INSERT INTO records(reference_id,session_id,metadata) VALUES(?,'old','{}')", (ref,)
+            )
+            db.execute(
+                "INSERT INTO record_text(rowid,text) VALUES(?,'Changed')", (cursor.lastrowid,)
+            )
+
+    with closing(sqlite3.connect(tmp_path / ".application/records.sqlite3")) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        legacy_replace(db, "a")
+        assert store.sync().embedded == 1
+        for ref in ("old", "b"):
+            with pytest.raises(sqlite3.IntegrityError):
+                legacy_replace(db, ref)
+        assert store.get("old") is None
+        assert store.get("b").source_ids == ("a",)

@@ -83,6 +83,18 @@ class SQLiteRecords:
                 db.execute("CREATE INDEX IF NOT EXISTS record_children ON record_sources(child)")
                 db.execute("""CREATE TABLE IF NOT EXISTS forgotten(
                         reference_id TEXT PRIMARY KEY, root TEXT NOT NULL, sources TEXT NOT NULL)""")
+                # A 0.4.0 writer deletes and reinserts the record without touching our
+                # vector table or setting sources. Keep these invariants in SQLite.
+                db.execute("""CREATE TRIGGER IF NOT EXISTS records_invalidate_vector
+                    AFTER DELETE ON records BEGIN
+                    DELETE FROM record_vectors WHERE reference_id=OLD.reference_id;
+                    END""")
+                db.execute("""CREATE TRIGGER IF NOT EXISTS records_guard_legacy_insert
+                    BEFORE INSERT ON records WHEN
+                        EXISTS (SELECT 1 FROM forgotten WHERE reference_id=NEW.reference_id)
+                        OR (NEW.sources='[]' AND
+                            EXISTS (SELECT 1 FROM record_sources WHERE child=NEW.reference_id))
+                    BEGIN SELECT RAISE(ABORT, 'forgotten reference or missing source links'); END""")
             yield db
 
     @staticmethod
@@ -151,7 +163,7 @@ class SQLiteRecords:
             return self._forget_set(db, ids) if db and self._modern(db) else set()
 
     @staticmethod
-    def _delete(db, ref, *, vector=True):
+    def _delete(db, ref):
         row = db.execute(
             "DELETE FROM records WHERE reference_id=? RETURNING seq", (ref,)
         ).fetchone()
@@ -159,8 +171,6 @@ class SQLiteRecords:
             return False
         db.execute("DELETE FROM record_text WHERE rowid=?", row)
         # Ordinary eviction keeps parent edges for already published derivatives.
-        if vector:
-            db.execute("DELETE FROM record_vectors WHERE reference_id=?", (ref,))
         return True
 
     def write(self, records, deletes, insert_only):
@@ -201,7 +211,16 @@ class SQLiteRecords:
                         raise ValueError("record already exists")
                     if _row(prior, record.score) == record:
                         continue
-                    self._delete(db, ref, vector=prior[1] != record.text)
+                    # Preserve vectors for changes to metadata or recency only.
+                    saved = None
+                    if prior[1] == record.text:
+                        saved = db.execute(
+                            "SELECT owner,embedding FROM record_vectors WHERE reference_id=?",
+                            (ref,),
+                        ).fetchone()
+                    self._delete(db, ref)
+                    if saved:
+                        db.execute("INSERT INTO record_vectors VALUES (?,?,?)", (ref, *saved))
                     compact = True
                 cursor = db.execute(
                     "INSERT INTO records(reference_id,session_id,metadata,sources) VALUES (?,?,?,?)",
