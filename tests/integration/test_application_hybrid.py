@@ -140,3 +140,17 @@ def test_focused_prefix_and_shared_attribute(tmp_path):
         assert app.recall("Truck color", session_id="b", include_notes=False).selected_ids == (
             "bike",
         )
+
+
+def test_two_independent_terms_can_support_a_weak_vector_in_a_tiny_index(tmp_path):
+    class Near(Provider):
+        def embed_query(self, text):
+            return [0.8, 0.6]
+
+    with ApplicationMemory.open(
+        workspace_dir=tmp_path, subject_id="one", search_mode="hybrid", embedding_provider=Near()
+    ) as app:
+        app.remember("boat launch", reference_id="dock", session_id="a")
+        options = dict(session_id="b", strict_min_score=True, min_score=0.6)
+        assert not app.recall("boat launch location", **options).selected_ids
+        assert app.recall("boat launch location", focused=True, **options).selected_ids == ("dock",)

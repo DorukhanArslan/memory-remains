@@ -195,8 +195,16 @@ def rank(store, query, limit, access, strict, minimum, focused, vector_floor, di
         for r in semantic
         if r.reference_id in eligible and r.score > 0 and math.isfinite(r.score)
     ]
+    # In tiny indexes every term may occur in most documents. BM25 approaches
+    # zero there, even when several independent terms match a short query.
+    term_count = max(len(_terms(query)), 1) if focused else 1
+
+    def confidence(row):
+        count = coverage.get(row.reference_id, 0)
+        return max(row.score, count / term_count) if count >= 2 else row.score
+
     keywords = [
-        HybridKeywordResult(r.reference_id, r.reference_id, 1, 1, "memory", r.text, r.score)
+        HybridKeywordResult(r.reference_id, r.reference_id, 1, 1, "memory", r.text, confidence(r))
         for r in lexical
         if r.reference_id in eligible
     ]
