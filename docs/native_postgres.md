@@ -15,7 +15,9 @@ From this checkout run `python -m pip install -e '.[postgres]'`. The extra provi
 1. Use a dedicated database or trusted schema. The deployment role needs schema creation or ownership, permission to create and alter its tables, sequences and indexes, and access to the extension schema. Avoid granting untrusted users creation rights anywhere on the search path.
 2. For semantic or hybrid search, ask the database administrator to install pgvector on the server and run `CREATE EXTENSION IF NOT EXISTS vector;` in the target database. Skip this step for keyword search. The SDK never installs extensions itself.
 3. Configure a trusted search path with the application schema first and the extension schema visible. Run `initialize()` during deployment and again on upgrades, including after adding pgvector to a keyword-only deployment. It serializes installation, applies the outstanding schema revisions in one transaction and rejects unknown future revisions.
-4. Give the request role schema `USAGE`, `SELECT` on `native_memory_schema`, `SELECT, INSERT, UPDATE, DELETE` on `native_memory_subjects`, `native_memory_records`, `native_memory_files` and `native_memory_forgotten`, and `USAGE` on `native_memory_records_seq_seq`. It also needs access to the vector type, operators and functions for vector search. Keep schema changes and snapshot migration with the deployment role.
+4. Give the request role schema `USAGE`, `SELECT` on `native_memory_schema`, `SELECT, INSERT, UPDATE, DELETE` on `native_memory_subjects`, `native_memory_records`, `native_memory_files`, `native_memory_evictions` and `native_memory_forgotten`, and `USAGE` on `native_memory_records_seq_seq`. It also needs access to the vector type, operators and functions for vector search. Keep schema changes and snapshot migration with the deployment role.
+
+Schema revision 3 retains IDs and source links when a host evicts an intermediate record. This lets a later cascade reach published notes and profile values without retaining evicted text or vectors.
 
 After configuring the connection search path, the deployment and request paths can use the same storage class.
 

@@ -45,6 +45,12 @@ def _records(folder: Path) -> tuple[list[MemoryRecord], list[str], dict[str, lis
                 "SELECT child,parent FROM record_sources WHERE child NOT IN (SELECT reference_id FROM records)"
             ):
                 evicted.setdefault(child, []).append(parent)
+            # A missing root may never have been a child. Its empty ancestry is
+            # still authoritative for every retained reference that cites it.
+            for (parent,) in db.execute(
+                "SELECT DISTINCT parent FROM record_sources WHERE parent NOT IN (SELECT reference_id FROM records)"
+            ):
+                evicted.setdefault(parent, [])
             forgotten = [row[0] for row in db.execute("SELECT reference_id FROM forgotten")]
     rows = raw.recent(expected + 1)[::-1]
     if len(rows) != expected or texts != expected:

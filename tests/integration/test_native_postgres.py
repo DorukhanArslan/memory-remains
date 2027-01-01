@@ -544,3 +544,16 @@ def test_missing_schema_provides_setup_guidance(connect):
     with pytest.raises(PostgresCapabilityError, match="initialize"):
         with storage.workspace("alex"):
             pytest.fail("missing schema accepted")
+
+
+def test_migration_cannot_reparent_an_evicted_root(store, connect):
+    original = PostgresStorage(connect(), tenant_id="north")
+    original.initialize()
+    with ApplicationMemory.open(storage=original, subject_id="reader") as app:
+        app.records.insert_many([fact("a"), fact("b"), fact("c", sources=["b"])])
+        app.records.remove("b")
+    store.migrate_snapshot("reader", dry_run=False)
+    with ApplicationMemory.open(storage=store, subject_id="reader") as app:
+        with pytest.raises(ValueError, match="lineage"):
+            app.records.upsert_many([fact("b", sources=["a"])])
+        assert app.forget(reference_id="b").deleted == ("c",)
