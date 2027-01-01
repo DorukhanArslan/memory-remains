@@ -154,3 +154,17 @@ def test_two_independent_terms_can_support_a_weak_vector_in_a_tiny_index(tmp_pat
         options = dict(session_id="b", strict_min_score=True, min_score=0.6)
         assert not app.recall("boat launch location", **options).selected_ids
         assert app.recall("boat launch location", focused=True, **options).selected_ids == ("dock",)
+
+
+def test_duplicate_authorized_text_only_embedded_once(tmp_path):
+    provider = Provider()
+    with ApplicationMemory.open(
+        workspace_dir=tmp_path,
+        subject_id="reader",
+        search_mode="semantic",
+        embedding_provider=provider,
+    ) as app:
+        app.records.sync([MemoryRecord(ref, "boat", "s") for ref in ("a", "b")])
+        assert provider.documents == ["boat"]
+        app.records.remove("a")
+        assert app.recall("yacht", session_id="s").selected_ids == ("b",)

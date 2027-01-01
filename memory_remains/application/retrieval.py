@@ -106,8 +106,9 @@ def index_pending(store, access, *, rebuild=False, query=None):
     if type(batch) is not int or batch < 1:
         raise ValueError("max_inputs_per_request must be a positive integer")
     vectors = []
-    for offset in range(0, len(rows), batch):
-        texts = [r.text for r in rows[offset : offset + batch]]
+    unique = list(dict.fromkeys(row.text for row in rows))
+    for offset in range(0, len(unique), batch):
+        texts = unique[offset : offset + batch]
         values, size = _call(provider.embed_documents, texts, len(texts), size)
         vectors.extend(values)
     query_vector = None
@@ -117,7 +118,8 @@ def index_pending(store, access, *, rebuild=False, query=None):
     if key != _provider_key(provider)[0]:
         raise ValueError("embedding provider changed while indexing")
     if vectors:
-        backend.save_vectors(key, list(zip(rows, vectors, strict=True)))
+        by_text = dict(zip(unique, vectors, strict=True))
+        backend.save_vectors(key, [(row, by_text[row.text]) for row in rows])
     return key, query_vector, len(vectors)
 
 
