@@ -15,8 +15,10 @@ from memory_remains.index.hybrid import (
     select_hybrid_search_results,
 )
 from memory_remains.index.identity import resolve_memory_index_provider_identities
+from memory_remains.privacy import in_private_session
+
 from .context import Decision
-from .records import MemoryRecord, _references, search_terms
+from .records import MemoryRecord, _references, _validate_limit, search_terms
 
 
 @dataclass(frozen=True)
@@ -209,6 +211,12 @@ def rank(
     *,
     keyword_min_score=None,
 ):
+    _validate_limit(limit)
+    if not isinstance(query, str) or "\x00" in query:
+        raise ValueError("query must be a string without NUL characters")
+    if not limit or in_private_session():
+        return []
+
     mode = store.mode
     validate_minimum_scores(minimum, vector_floor, keyword_min_score)
     backend = store._backend

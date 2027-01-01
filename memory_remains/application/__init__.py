@@ -31,7 +31,7 @@ from .records import MemoryRecord, RecordStore, SyncResult, SearchBackend
 from .session import ApplicationSession
 from .provenance import ForgetResult, forget, forget_many, publish_daily
 from .native import NativePostgresStorage, PostgresCapabilityError
-from .retrieval import Authorization, EmbeddingUnavailable
+from .retrieval import Authorization, EmbeddingUnavailable, rank
 
 __all__ = [
     "ApplicationMemory",
@@ -292,7 +292,8 @@ class ApplicationMemory:
         access = Authorization(resolver, allowed_ids, exclude_ids)
         diagnostics: list[Decision] = []
         matches = (
-            self.records._search(
+            rank(
+                self.records,
                 query,
                 candidate_limit,
                 access,

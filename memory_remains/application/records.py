@@ -355,10 +355,11 @@ class RecordStore:
         focused: bool = False,
         min_vector_score: float = 0.0,
     ) -> list[MemoryRecord]:
-        from .retrieval import Authorization
+        from .retrieval import Authorization, rank
 
         access = Authorization(resolver, allowed_ids)
-        rows = self._search(
+        rows = rank(
+            self,
             query,
             limit,
             access,
@@ -382,36 +383,3 @@ class RecordStore:
             for r in access.filter(rows)
             if (approved_text := access.values[r.reference_id]) is not None
         ]
-
-    def _search(
-        self,
-        query,
-        limit,
-        access,
-        strict,
-        minimum,
-        focused,
-        vector_floor,
-        diagnostics,
-        *,
-        keyword_min_score=None,
-    ):
-        from .retrieval import rank
-
-        _validate_limit(limit)
-        if not isinstance(query, str) or "\x00" in query:
-            raise ValueError("query must be a string without NUL characters")
-        if not limit or in_private_session():
-            return []
-        return rank(
-            self,
-            query,
-            limit,
-            access,
-            strict,
-            minimum,
-            focused,
-            vector_floor,
-            diagnostics,
-            keyword_min_score=keyword_min_score,
-        )

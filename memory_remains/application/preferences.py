@@ -260,7 +260,7 @@ def _clear_legacy(
 def _set_value(
     content: str,
     key: str,
-    value: str,
+    value: str | None,
     sources: tuple[str, ...] | None,
     day: str,
     mode: Literal["current", "history"],
@@ -269,6 +269,9 @@ def _set_value(
         (e for e in _entries(content) if e.revision.key == key and e.directive.status == "active"),
         None,
     )
+    if value is None:
+        active = [previous] if previous else []
+        return _retire(content, active, purge=mode == "current"), "removed"
     old = previous.directive.text if previous else None
     text = _directive(key, value)
     if previous and text == old:
@@ -500,17 +503,9 @@ class Preferences:
             if legacy_source_prefix:
                 content = _clear_legacy(content, prefix, legacy_source_prefix, approved, evidence)
             for name, value in approved.items():
-                key = prefix + name
-                if value is None:
-                    active = [
-                        e
-                        for e in _entries(content)
-                        if e.revision.key == key and e.directive.status == "active"
-                    ]
-                    content = _retire(content, active, purge=mode == "current")
-                    action = "removed"
-                else:
-                    content, action = _set_value(content, key, value, evidence.get(name), day, mode)
+                content, action = _set_value(
+                    content, prefix + name, value, evidence.get(name), day, mode
+                )
             return content, action if len(approved) == 1 else "set"
 
         return self._curator._edit(UPSERT_USER_DIRECTIVE, USER_FILENAME, edit, memory_flush=False)

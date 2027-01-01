@@ -167,18 +167,20 @@ def recall_authorized(
             return ()
 
     admitted = list(approved.values())
-    admitted_ids = list(approved)
+
+    def granted(batch: list[MemoryRecord]) -> bool:
+        if resolver is not None:
+            fresh = Authorization(resolver).filter(batch, embedding=True)
+            if len(fresh) != len(batch):
+                return False
+        # The resolver may revoke a source. Check privacy and retirement after it runs.
+        if not current() or len(store._visible(batch)) != len(batch):
+            return False
+        return not store.forgotten([row.reference_id for row in batch])
 
     def may_encode() -> bool:
-        if not current():
-            return False
-        if resolver is not None:
-            fresh = Authorization(resolver).filter(admitted, embedding=True)
-            if len(fresh) != len(admitted) or not current():
-                return False
-        # Even a local encoder can retire a source between batches. Check the
-        # entire grant, including ancestors of pending and already embedded rows.
-        return len(store._visible(admitted)) == len(admitted) and not store.forgotten(admitted_ids)
+        # Gate the resolver itself before each submission, including the query.
+        return (resolver is None or current()) and granted(admitted)
 
     if not current():
         return ()
@@ -200,17 +202,7 @@ def recall_authorized(
     if not selected:
         return ()
     contributors = {key for ref in selected for key in (ref, *approved[ref].source_ids)}
-    check = [approved[key] for key in contributors]
-    if resolver is not None:
-        fresh = Authorization(resolver).filter(check, embedding=True)
-        if len(fresh) != len(check):
-            return ()
-    # Run all host callbacks before the final privacy and retirement checks.
-    if (
-        not current()
-        or len(store._visible(check)) != len(check)
-        or store.forgotten(list(contributors))
-    ):
+    if not granted([approved[key] for key in contributors]):
         return ()
     if chronological:
         chosen = set(selected)
