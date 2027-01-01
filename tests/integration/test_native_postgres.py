@@ -6,7 +6,12 @@ from uuid import uuid4
 
 import pytest
 
-from memory_remains.application import MemoryRecord, PostgresConflictError
+from memory_remains.application import (
+    ApplicationMemory,
+    MemoryRecord,
+    PostgresConflictError,
+    PostgresStorage,
+)
 from memory_remains.application.native import NativePostgresStorage, PostgresCapabilityError
 
 
@@ -212,3 +217,305 @@ def test_vectors_are_scoped_atomic_and_invalidated_by_text(vectors, connect):
     assert connect().execute("SELECT count(embedding) FROM native_memory_records").fetchone() == (
         0,
     )
+
+
+def test_core_uses_sql_without_downloading_archived_notes_or_building_sqlite(store, connect):
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        app.preferences.set("theme", "Cerulean")
+        editor = app.subject.memory.curator()
+        result = editor.append_daily_note("My trip is called Morningstar.", date="2025-06-11")
+        assert not result.after_write_error
+        assert "Morningstar" in app.recall("Morningstar", session_id="second").background
+    db = connect()
+    assert (
+        db.execute("SELECT count(*) FROM native_memory_records WHERE corpus='memory'").fetchone()[0]
+        >= 2
+    )
+    with ApplicationMemory.open(
+        storage=NativePostgresStorage(db, tenant_id="north"), subject_id="alex"
+    ) as app:
+        memory = app.subject.memory
+        body = app.recall("Morningstar", session_id="second").background
+        assert "Cerulean" in body and "Morningstar" in body
+        assert not list(memory.workspace.root.rglob("*.md"))
+        assert not list(memory.workspace.root.rglob("*.sqlite*"))
+        assert not app.recall(
+            "Morningstar",
+            session_id="second",
+            resolver=lambda ids: {},
+            include_notes=True,
+            include_preferences=True,
+        ).background
+        assert "Morningstar" in memory.get("memory/2025-06-11.md")["text"]
+        memory.curator().append_daily_note("Details for the second day.", date="2025-06-11")
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        text = app.subject.memory.get("memory/2025-06-11.md")["text"]
+        assert "Morningstar" in text and "second day" in text
+        assert not list(app.subject.memory.workspace.root.rglob("*.sqlite*"))
+
+
+def test_rollback_covers_core_notes_records_and_preferences(store):
+    with pytest.raises(RuntimeError, match="cancel"):
+        with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+            app.records.insert_many([fact()])
+            app.preferences.set("theme", "Cerulean")
+            app.subject.memory.curator().append_daily_note("Glacier")
+            raise RuntimeError("cancel")
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        assert not app.recall("Glacier", session_id="second").background
+        assert app.preferences.get("theme") is None
+
+
+class Provider:
+    provider_id = "test"
+    model = "landscapes"
+    output_dimensions = 2
+
+    def __init__(self):
+        self.docs = []
+        self.queries = []
+
+    def embed_documents(self, texts):
+        self.docs.extend(texts)
+        return [[1.0, 0.0] if "Glacier" in text else [0.0, 1.0] for text in texts]
+
+    def embed_query(self, text):
+        self.queries.append(text)
+        return [1.0, 0.0]
+
+
+@pytest.mark.parametrize("mode", ["semantic", "hybrid"])
+def test_short_lived_workers_reuse_vectors_and_recheck_access(vectors, connect, mode):
+    provider = Provider()
+
+    def worker():
+        return ApplicationMemory.open(
+            storage=NativePostgresStorage(connect(), tenant_id="north"),
+            subject_id="alex",
+            embedding_provider=provider,
+            search_mode=mode,
+        )
+
+    options = dict(session_id="second", strict_min_score=True, min_score=0.6)
+    with worker() as app:
+        app.records.insert_many([fact(), fact("denied", "Glacier denied")])
+        assert not provider.docs
+        result = app.recall("ice sheet", resolver=lambda ids: {"msg": "Glacier"}, **options)
+        assert result.selected_ids == ("msg",)
+        assert provider.docs == ["Glacier"]
+    with worker() as app:
+        result = app.recall("ice sheet", allowed_ids={"msg"}, **options)
+        assert result.selected_ids == ("msg",)
+        assert not app.recall("ice sheet", resolver=lambda ids: {}, **options).background
+        assert provider.docs == ["Glacier"]
+        with app.session(session_id="closed", private=True) as private:
+            before = list(provider.queries)
+            assert not private.recall("ice sheet").background
+            assert provider.queries == before
+    with worker() as app:
+        assert app.records.sync([fact(text="Glacier edited")], allowed_ids={"msg"}).embedded == 1
+        assert app.records.sync([fact(text="Glacier edited")], allowed_ids={"msg"}).embedded == 0
+        assert app.records.sync(deletes=["denied"]).embedded == 0
+        assert provider.docs == ["Glacier", "Glacier edited"]
+        provider.model = "new"
+        assert app.records.sync().embedded == 1
+        assert app.records.sync(rebuild=True).embedded == 1
+
+
+def test_core_semantic_search_reuses_native_embeddings(vectors):
+    provider = Provider()
+
+    def worker():
+        return ApplicationMemory.open(
+            storage=vectors, subject_id="alex", embedding_provider=provider, search_mode="hybrid"
+        )
+
+    with worker() as app:
+        app.subject.memory.curator().append_daily_note("Glacier")
+        result = app.recall("ice sheet", session_id="second", include_notes=True)
+        assert "Glacier" in result.background
+        assert len(provider.docs) == 1
+    with worker() as app:
+        assert (
+            "Glacier" in app.recall("ice sheet", session_id="third", include_notes=True).background
+        )
+        assert len(provider.docs) == 1
+        assert not list(app.subject.memory.workspace.root.rglob("*.md"))
+
+
+def test_missing_vector_capability_is_explicit(connect):
+    storage = NativePostgresStorage(connect(vectors=False), tenant_id="north")
+    storage.initialize()
+    options = dict(
+        storage=storage, subject_id="alex", embedding_provider=Provider(), search_mode="hybrid"
+    )
+    with pytest.raises(PostgresCapabilityError, match="pgvector"):
+        with ApplicationMemory.open(**options):
+            pytest.fail("Missing extension was silently ignored")
+    with ApplicationMemory.open(**options, embedding_fallback="keyword") as app:
+        app.records.upsert_many([fact()])
+        assert app.recall("Glacier", session_id="second").selected_ids == ("msg",)
+        assert not list(app.subject.memory.workspace.root.rglob("*.sqlite*"))
+
+
+def _seed_legacy(db):
+    import sqlite3
+    from contextlib import closing
+
+    original = PostgresStorage(db, tenant_id="north")
+    original.initialize()
+    with original.workspace("alex") as root:
+        folder = root / "subjects" / "alex"
+        (folder / "memory").mkdir()
+        (folder / "memory" / "2025-01-02.md").write_text("First snowfall")
+        (folder / ".application").mkdir()
+        # Build the actual two-table 0.4.0 format, without modern sources or vectors.
+        with (
+            closing(sqlite3.connect(folder / ".application" / "records.sqlite3")) as records,
+            records,
+        ):
+            records.executescript("""
+                CREATE TABLE records(seq INTEGER PRIMARY KEY, reference_id TEXT NOT NULL UNIQUE,
+                        session_id TEXT NOT NULL, metadata TEXT NOT NULL);
+                CREATE VIRTUAL TABLE record_text USING fts5(text);
+                INSERT INTO records VALUES(1,'msg','first','{"nested":{"count":1}}');
+                INSERT INTO records VALUES(2,'ocean','second','{}');
+                INSERT INTO record_text(rowid,text) VALUES(1,'Glacier'),(2,'Sea');
+            """)
+    return original
+
+
+def test_snapshot_dry_run_import_verify_and_rollback(store, connect):
+    db = connect()
+    original = _seed_legacy(db)
+    preview = store.migrate_snapshot("alex")
+    assert (preview.records, preview.files, preview.chunks, preview.migration_id) == (2, 1, 1, None)
+    assert db.execute("SELECT count(*) FROM native_memory_subjects").fetchone() == (0,)
+    report = store.migrate_snapshot("alex", dry_run=False)
+    assert report.migration_id
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        assert app.records.recent() == [MemoryRecord("ocean", "Sea", "second"), fact()]
+        assert "snowfall" in app.recall("snowfall", session_id="third").background
+    assert db.execute("SELECT path FROM native_memory_files").fetchall() == [
+        ("memory/2025-01-02.md",)
+    ]
+    with pytest.raises(PostgresConflictError):
+        store.migrate_snapshot("alex", dry_run=False)
+    with pytest.raises(PostgresConflictError):
+        store.rollback_migration("alex", uuid4())
+    store.rollback_migration("alex", report.migration_id)
+    assert db.execute("SELECT count(*) FROM native_memory_records").fetchone() == (0,)
+    with ApplicationMemory.open(storage=original, subject_id="alex") as app:
+        assert app.records.get("msg") == fact()
+        assert app.records.get("ocean").text == "Sea"
+
+
+@pytest.mark.parametrize("modified", ["native", "snapshot"])
+def test_migration_rollback_refuses_to_discard_later_edits(store, connect, modified):
+    source = _seed_legacy(connect())
+    report = store.migrate_snapshot("alex", dry_run=False)
+    with ApplicationMemory.open(
+        storage=source if modified == "snapshot" else store, subject_id="alex"
+    ) as app:
+        app.records.upsert_many([fact(text="Edited")])
+    with pytest.raises(PostgresConflictError):
+        store.rollback_migration("alex", report.migration_id)
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        assert app.records.get("msg").text == ("Edited" if modified == "native" else "Glacier")
+
+
+def test_migration_rolls_back_partial_import_on_database_failure(store, connect):
+    import psycopg
+
+    db = connect()
+    _seed_legacy(db)
+    db.execute("ALTER TABLE native_memory_files ADD CHECK (length(content)=0)")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        store.migrate_snapshot("alex", dry_run=False)
+    for table in ("native_memory_subjects", "native_memory_records", "native_memory_files"):
+        assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+    assert store.migrate_snapshot("alex").records == 2
+
+
+def test_migration_keeps_lineage_and_prior_tombstones(store, connect):
+    import sqlite3
+    from contextlib import closing
+
+    original = PostgresStorage(connect(), tenant_id="north")
+    original.initialize()
+    with ApplicationMemory.open(storage=original, subject_id="reader") as app:
+        app.records.insert_many([fact(), fact("child", sources=["msg"])])
+        path = app.subject.memory.workspace.root / ".application" / "records.sqlite3"
+        with closing(sqlite3.connect(path)) as records, records:
+            records.execute("INSERT INTO forgotten VALUES ('retired','retired','[]')")
+    result = store.migrate_snapshot("reader", dry_run=False)
+    assert result.forgotten == 1
+    with ApplicationMemory.open(storage=store, subject_id="reader") as app:
+        assert app.records.get("child").source_ids == ("msg",)
+        with pytest.raises(ValueError, match="forgotten"):
+            app.records.insert_many([fact("retired")])
+
+
+def test_versioned_schema_upgrade_and_future_version_failure(connect):
+    from memory_remains.application.native import _SCHEMA
+
+    db = connect()
+    db.execute(
+        "CREATE TABLE native_memory_schema (singleton boolean PRIMARY KEY DEFAULT true,version integer)"
+    )
+    db.execute("INSERT INTO native_memory_schema VALUES (true,1)")
+    db.execute(_SCHEMA[0])
+    db.execute("INSERT INTO native_memory_subjects VALUES ('north','alex',gen_random_uuid())")
+    db.execute("""INSERT INTO native_memory_records
+                  (tenant_id,subject_id,corpus,reference_id,session_id,body,metadata,lexical)
+                  VALUES ('north','alex','records','old','first','Glacier','{}',to_tsvector('simple','Glacier'))""")
+    storage = NativePostgresStorage(db, tenant_id="north")
+    storage.initialize()
+    with storage.workspace("alex"):
+        result = storage.backend("alex").keyword("Glacier", 1, None)
+        assert result[0].reference_id == "old" and not result[0].source_ids
+    db.execute("UPDATE native_memory_schema SET version=1000000")
+    with pytest.raises(PostgresCapabilityError, match="Unsupported"):
+        storage.initialize()
+    with pytest.raises(PostgresCapabilityError, match="Mismatched"):
+        with storage.workspace("alex"):
+            pytest.fail("future schema accepted")
+
+
+def test_checked_out_connection_pool_workers(store, connect):
+    pool = pytest.importorskip("psycopg_pool")
+    from psycopg import sql
+
+    schema = connect().execute("SELECT current_schema()").fetchone()[0]
+    dsn = os.environ["MEMORY_REMAINS_TEST_POSTGRES_DSN"]
+    with pool.ConnectionPool(dsn, min_size=1, max_size=1) as connections:
+        for index in range(3):
+            with connections.connection() as db:
+                db.execute(
+                    sql.SQL("SET LOCAL search_path TO {},public").format(sql.Identifier(schema))
+                )
+                storage = NativePostgresStorage(db, tenant_id="north")
+                with ApplicationMemory.open(storage=storage, subject_id="alex") as app:
+                    if index == 0:
+                        app.records.insert_many([fact()])
+                    assert app.recall("Glacier", session_id="other").selected_ids == ("msg",)
+                assert not db.closed
+
+
+def test_native_profile_history_is_hidden_and_deletions_remove_index_rows(store, connect):
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        app.preferences.set("name", "Willow", source_ids=("old",))
+        app.preferences.set("name", "Cedar", source_ids=("new",))
+        assert not app.subject.memory.search("Willow")["results"]
+        assert app.subject.memory.search("Cedar")["results"][0]["path"] == "USER.md"
+    with ApplicationMemory.open(storage=store, subject_id="alex") as app:
+        assert app.preferences.sources("name") == ("new",)
+        assert app.preferences.purge_sources(["old"]) == ("name",)
+        assert app.preferences.remove("name", purge_history=True).changed
+    db = connect()
+    assert not db.execute(
+        "SELECT 1 FROM native_memory_records WHERE body LIKE '%Willow%' OR body LIKE '%Cedar%'"
+    ).fetchall()
+    assert not db.execute(
+        "SELECT 1 FROM native_memory_files WHERE convert_from(content,'UTF8') LIKE '%Cedar%'"
+    ).fetchall()

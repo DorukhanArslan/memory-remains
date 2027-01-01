@@ -12,10 +12,10 @@ from uuid import UUID, uuid4
 from memory_remains.project_name import DIST_NAME
 
 from .postgres import PostgresConflictError
-from .records import MemoryRecord, search_terms
+from .records import MemoryRecord, SearchCapabilityError, search_terms
 
 
-class PostgresCapabilityError(RuntimeError):
+class PostgresCapabilityError(SearchCapabilityError):
     """A requested PostgreSQL search capability is unavailable."""
 
 

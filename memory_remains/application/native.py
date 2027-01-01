@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from uuid import UUID
 
 from memory_remains.config import MemoryConfig
 from memory_remains.embeddings import EmbeddingProvider
@@ -14,6 +15,7 @@ from memory_remains.live import SubjectMemory
 from memory_remains.project_name import RUNTIME_SLUG
 
 from .native_core import NativeCore, NativeMemory, NativeWorkspace
+from .native_migration import SnapshotMigration, migrate, rollback
 from .native_records import NativeRecordBackend, PostgresCapabilityError, _cursor, _Lease
 from .postgres import _validate_id
 
@@ -176,6 +178,15 @@ class NativePostgresStorage:
         )
         store = NativeCore(workspace, config, embedding_provider, search_mode, embedding_fallback)
         memory = NativeMemory(config, workspace, store)
-        if dreaming:
-            memory = memory._with_dreaming(on_event=on_event)
-        return SubjectMemory(subject_id=subject_id, memory=memory)
+        return SubjectMemory(
+            subject_id=subject_id,
+            memory=memory._with_dreaming(on_event=on_event) if dreaming else memory,
+        )
+
+    def migrate_snapshot(self, subject_id: str, *, dry_run: bool = True) -> SnapshotMigration:
+        """Inspect a legacy subject, or import and verify it in one transaction."""
+        return migrate(self, subject_id, dry_run)
+
+    def rollback_migration(self, subject_id: str, migration_id: UUID) -> None:
+        """Remove only an unchanged import while its original snapshot is still available."""
+        rollback(self, subject_id, migration_id)

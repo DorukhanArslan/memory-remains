@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from memory_remains.client import Memory, _IndexedMemoryCurator
 from memory_remains.config import MemoryConfig
-from memory_remains.curation import _hidden_profile_lines
+from memory_remains.curation import (
+    _hidden_profile_lines,
+    MAX_WORKSPACE_BOOTSTRAP_FILE_BYTES,
+    CurationError,
+)
 from memory_remains.embeddings import EmbeddingProvider
 from memory_remains.index.chunking import attach_memory_headings, chunk_markdown
 from memory_remains.index.preparation import strip_memory_annotation_carriers
@@ -213,6 +218,21 @@ class _NativeCurator(_IndexedMemoryCurator):
     workspace: NativeWorkspace
 
     def _read_target(self, name: str) -> str | None:
+        # The profile is read by ordinary recall. Keep it in PostgreSQL until an edit.
+        ws = self.workspace
+        if name == "USER.md" and not ws._full and name not in ws._loaded:
+            with ws.backend.cursor() as cursor:
+                cursor.execute(
+                    """SELECT content FROM native_memory_files
+                       WHERE tenant_id=%s AND subject_id=%s AND path=%s""",
+                    (*ws.lease.scope, name),
+                )
+                row = cursor.fetchone()
+                if not row:
+                    return None
+                if len(row[0]) > MAX_WORKSPACE_BOOTSTRAP_FILE_BYTES:
+                    raise CurationError("Profile exceeds the workspace byte limit")
+                return row[0].decode("utf-8")
         self.workspace.restore(name)
         return super()._read_target(name)
 
@@ -228,9 +248,12 @@ class _NativeCurator(_IndexedMemoryCurator):
         return super().append_daily_note(text, date=day, memory_flush=memory_flush)
 
 
+@dataclass(frozen=True)
 class NativeMemory(Memory):
     workspace: NativeWorkspace
-    store: NativeCore
+    # Memory is annotated for the original concrete SQLite implementation.
+    # The tool dispatcher also accepts independent managers by structural typing.
+    store: Any
 
     def get(self, path: str, **options: Any) -> dict:
         self.workspace.restore(path)
