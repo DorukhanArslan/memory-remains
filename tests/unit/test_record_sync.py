@@ -57,3 +57,18 @@ def test_parallel_bulk_updates_do_not_drop_unrelated_records(tmp_path):
     with ThreadPoolExecutor(4) as pool:
         assert list(pool.map(write, range(10))) == [row(str(i)) for i in range(10)]
     assert len(RecordStore(tmp_path).search("Cloud")) == 11
+
+
+def test_rebuild_repairs_fts_from_existing_content(tmp_path):
+    store = RecordStore(tmp_path)
+    store.upsert_many([row("a")])
+    db = sqlite3.connect(tmp_path / ".application/records.sqlite3")
+    with db:
+        # Simulate a restored content table with stale FTS postings.
+        db.execute("UPDATE record_text_content SET c0='Sky a'")
+    db.close()
+    assert store.get("a").text == "Sky a"
+    assert not store.search("Sky")
+    store.sync(rebuild=True)
+    assert store.search("Sky")[0].reference_id == "a"
+    assert not store.search("Cloud")

@@ -204,6 +204,11 @@ class SQLiteRecords:
                 db.execute("INSERT INTO record_text(record_text) VALUES('optimize')")
             return changed, deleted
 
+    def rebuild(self) -> None:
+        with self._open(write=True) as db:
+            if db is not None:
+                db.execute("INSERT INTO record_text(record_text) VALUES ('rebuild')")
+
     def pending(self, key, allowed):
         where, args = self._filter(allowed)
         with self._open() as db:
