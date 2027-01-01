@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Mapping
 from contextvars import ContextVar, Token
 from typing import TYPE_CHECKING
@@ -35,22 +36,25 @@ def private_key(key: str | None) -> bool:
     )
 
 
+def _validate_session_id(session_id: str) -> None:
+    if not isinstance(session_id, str) or not session_id.strip() or not session_id.isprintable():
+        raise ValueError("session_id must be a nonempty printable string")
+
+
 def private_sessions(subject: SubjectMemory, sessions: set[str]) -> set[str]:
     """Check both host keys and the transcript IDs of known private or retired sessions."""
     from memory_remains.session_catalog import _canonical_session_key, _is_private_session
-    from memory_remains.session_visibility import is_incognito_session_key
+    from memory_remains.session_visibility import (
+        is_incognito_session_key,
+        normalize_session_agent_id,
+    )
 
     for session_id in sessions:
-        if (
-            not isinstance(session_id, str)
-            or not session_id.strip()
-            or not session_id.isprintable()
-        ):
-            raise ValueError("session_id must be a nonempty printable string")
+        _validate_session_id(session_id)
     if in_private_session():
         return sessions.copy()
     memory = subject.memory
-    agent = memory.config.agent_id
+    agent = normalize_session_agent_id(memory.config.agent_id)
     catalog = memory.workspace.session_catalog
     visibility = memory.session_visibility
     blocked = {s for s in sessions if is_incognito_session_key(_canonical_session_key(agent, s))}
@@ -64,13 +68,23 @@ def private_sessions(subject: SubjectMemory, sessions: set[str]) -> set[str]:
         entries.extend(snapshot.entries.items())
     if visibility is not None:
         entries.extend(visibility.load_catalog().items())
+    # Catalog and external visibility readers may list the same identity under
+    # multiple aliases. Resolve the whole group independently of iteration order.
+    aliases: dict[str, set[str]] = defaultdict(set)
     for key, item in entries:
         identity = item.get("sessionId")
         canonical = _canonical_session_key(agent, key)
-        if item.get("incognito") or is_incognito_session_key(canonical) or identity in blocked:
-            if isinstance(identity, str):
-                blocked.add(identity)
+        if isinstance(identity, str) and identity:
+            aliases[canonical].add(identity)
+            aliases[identity].add(canonical)
+        if item.get("incognito") or is_incognito_session_key(canonical):
             blocked.add(canonical)
+    pending = list(blocked)
+    while pending:
+        for alias in aliases.get(pending.pop(), ()):
+            if alias not in blocked:
+                blocked.add(alias)
+                pending.append(alias)
     return {
         sid
         for sid in sessions
@@ -83,6 +97,9 @@ def private_sessions(subject: SubjectMemory, sessions: set[str]) -> set[str]:
 def is_private(subject: SubjectMemory, session_id: str, *, incognito: bool = False) -> bool:
     if type(incognito) is not bool:
         raise TypeError("incognito must be a boolean")
+    if incognito:
+        _validate_session_id(session_id)
+        return True
     if not isinstance(session_id, str):
         raise ValueError("session_id must be a string")
-    return incognito or bool(private_sessions(subject, {session_id}))
+    return bool(private_sessions(subject, {session_id}))

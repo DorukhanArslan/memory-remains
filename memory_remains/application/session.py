@@ -30,7 +30,7 @@ class ApplicationSession:
     def __enter__(self) -> ApplicationSession:
         if self._token is not None:
             raise RuntimeError("application session is already active")
-        self._private = is_private(self._app.subject, self._session_id) or self._private
+        self._private = is_private(self._app.subject, self._session_id, incognito=self._private)
         self._token = enter_session(self._private)
         return self
 

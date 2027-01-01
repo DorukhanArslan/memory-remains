@@ -308,3 +308,25 @@ def test_direct_store_with_session_key_never_embeds_private_queries(tmp_path):
         provider.calls.clear()
         assert not memory.store.search(SECRET, session_key=PRIVATE)
         assert not provider.calls
+
+
+def test_explicit_private_scope_skips_host_metadata_and_aliases_are_order_independent(tmp_path):
+    settings = SessionVisibilityContext(load_catalog=forbidden)
+    with Memory.from_workspace(tmp_path, session_visibility=settings) as memory:
+        subject = SubjectMemory(subject_id="reader", memory=memory)
+        app = ApplicationMemory(subject)
+        with app.session(session_id="ordinary", private=True) as session:
+            assert not session.record_session_summary(
+                transcript=SECRET, summary_llm=forbidden
+            ).wrote
+        for aliases in (
+            {"first": {"sessionId": "id"}, "second": {"sessionId": "id", "incognito": True}},
+            {"second": {"sessionId": "id", "incognito": True}, "first": {"sessionId": "id"}},
+        ):
+            subject.memory = replace(
+                memory, session_visibility=SessionVisibilityContext(load_catalog=lambda: aliases)
+            )
+            assert not subject.record_session_summary(
+                session_id="first", transcript=SECRET, summary_llm=forbidden
+            ).wrote
+    assert_no_secret(tmp_path)
