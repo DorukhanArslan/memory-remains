@@ -18,6 +18,7 @@ Start with the [working example](../README.md#quickstart). Choose a guide for yo
 | Move a workspace between hosts | [Check visibility and rehearse the move](workspace_migration.md) |
 | Connect a LangGraph application | [LangGraph](integrations/langgraph.md) |
 | Configure search, scoring, and write tools | [Configuration](feature_flags.md) |
+| Add automatic recall before a reply or compare the pinned plugin | [Active Memory](active_memory.md) |
 | Check search modes, external notes and provider limits | [Search support matrix](optional_search.md) |
 | Run maintenance and verify an installation | [Development](release.md) |
 | Check the measured OpenClaw behavior | [Compatibility](openclaw-2026-12-4.md) |

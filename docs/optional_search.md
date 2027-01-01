@@ -13,7 +13,7 @@ The default SDK workspace searches a local SQLite index. The host chooses which 
 | Embedding provider | Host supplied | Pass an `embedding_provider` instance. The SDK does not discover credentials, install a local model, choose an offline account or switch to a secondary provider during an outage. |
 | OpenAI-compatible service | Synchronous text requests | The [adapter](feature_flags.md#openai-compatible-embedding-batches) sends the exact model name, text inputs and optional output dimensions. It supports request limits and batch splitting. It has no hosted asynchronous batch jobs or query/document `input_type` fields. Text prefixes change the text itself. |
 | File watcher | Opt in | Use a keyword-only `ManagedSQLiteMemoryStore` with `memory_publication="on-search"` and the memory source enabled. Its default `"on-write"` policy starts no watcher. [Lifecycle checks](../tests/unit/test_managed_memory_watcher.py) |
-| Active Memory trigger plugin | Unavailable | Ordinary turn preparation does not run the separate OpenClaw trigger selector. Project context, standing reminders and host-supplied model tools have their own policies. [Trigger comparison](../tests/integration/test_optional_trigger_source.py) |
+| [Active Memory](active_memory.md) | Opt in | Enroll an agent and pass the plugin to the host runner. Trusted triggers use the local SQLite index. Deeper recall uses a host-supplied helper. [Registered hook comparison](../tests/integration/test_active_hook_source.py) |
 
 ## Reject unsupported settings before opening a workspace
 

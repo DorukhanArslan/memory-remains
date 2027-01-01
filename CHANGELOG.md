@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- [Active Memory](docs/active_memory.md) adds optional trigger matching and bounded helper recall before prompt construction. The default host behavior and application archive APIs are unchanged.
+
 ## 0.4.0
 
 - [Application memory](docs/application_memory.md) adds an opt-in Python API for storing approved records with external IDs, preparing authorized context within a token budget, measuring retrieval and selection, and reviewing extracted preferences. Existing core entry points, Markdown chunking, search ranking and Dreaming rules are unchanged.
