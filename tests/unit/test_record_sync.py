@@ -72,3 +72,10 @@ def test_rebuild_repairs_fts_from_existing_content(tmp_path):
     store.sync(rebuild=True)
     assert store.search("Sky")[0].reference_id == "a"
     assert not store.search("Cloud")
+
+
+def test_replaying_a_search_hit_preserves_recency(tmp_path):
+    store = RecordStore(tmp_path)
+    store.insert_many([row("a", "Moon"), row("b", "Sun")])
+    assert store.sync(store.search("Moon")).changed == 0
+    assert store.recent()[0].reference_id == "b"

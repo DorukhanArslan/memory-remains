@@ -10,12 +10,18 @@ from memory_remains.consolidation.forget import (
     forget_memory_entries,
     hash_memory_content,
     has_session_context,
+    scrub_memory_content,
 )
 from memory_remains.consolidation.origins import MemoryEntryOriginLedger
 from memory_remains.consolidation.recall import resolve_recall_origins
 from memory_remains.consolidation.store import memory_workspace_lock
 from memory_remains.privacy import in_private_session
-from memory_remains.workspace import workspace_index_lock
+from memory_remains.workspace import (
+    workspace_index_lock,
+    validate_daily_memory_path,
+    check_writable_memory_file,
+    list_memory_files,
+)
 
 from .native_core import NativeWorkspace
 from .records import _validate_string
@@ -52,9 +58,28 @@ def publish_daily(app, reference_id, resolver, date):
     with workspace_index_lock(root), memory_workspace_lock(root):
         if row != app.records.get(reference_id):
             raise ValueError("record changed before publication")
-        result = memory.curator().append_daily_note(
-            f"- Session ID: {_selector(reference_id)}; {row.text}", date=date
+        curator = memory.curator()
+        day = curator.today() if date is None else date
+        relative = f"memory/{day}.md"
+        validate_daily_memory_path(relative)
+        if isinstance(memory.workspace, NativeWorkspace):
+            memory.workspace.restore(relative)
+        check_writable_memory_file(root, relative)
+        path = root / relative
+        before = path.read_text(encoding="utf-8") if path.exists() else ""
+        marker = _selector(reference_id)
+        line = f"- Session ID: {marker}; {row.text}"
+        prefix = before + ("\n" if before and not before.endswith("\n") else "")
+        probe = scrub_memory_content(
+            content=prefix + line + "\n",
+            entry_keys=set(),
+            session_ids={marker},
+            corpus_snippets=set(),
+            agent_id=memory.config.agent_id,
         )
+        if line in probe.content or probe.removed_entries < 1:
+            raise ValueError("Markdown context prevents a safe future cascade")
+        result = curator.append_daily_note(line, date=day)
         if result.after_write_error:
             raise RuntimeError(result.after_write_error)
         return result
@@ -68,7 +93,7 @@ def _clean_core(memory, ids, dry_run):
     # origins ledger for promoted claims. A file-only host has no independent ledger.
     with TemporaryDirectory() as temp:
         origins = resolve_recall_origins(memory.config, memory.store)
-        return forget_memory_entries(
+        report = forget_memory_entries(
             config=memory.config,
             agent_id=memory.config.agent_id,
             origins=origins or MemoryEntryOriginLedger(lambda _: f"{temp}/origins.sqlite"),
@@ -76,6 +101,15 @@ def _clean_core(memory, ids, dry_run):
             store=None if native else memory.store,
             dry_run=dry_run,
         )
+        if not dry_run:
+            markers = {_selector(ref).encode() for ref in ids}
+            for path in list_memory_files(memory.workspace.root):
+                body = path.read_bytes()
+                if any(marker in body for marker in markers):
+                    raise RuntimeError(
+                        "A protected Markdown block still contains tracked references"
+                    )
+        return report
 
 
 def forget(app, reference_id, cascade, dry_run):

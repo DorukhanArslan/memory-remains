@@ -188,3 +188,28 @@ def test_scoped_direct_keyword_search_checks_ancestors(tmp_path):
         app.remember("boat", session_id="a", reference_id="a")
         app.remember("boat summary", session_id="b", reference_id="b", source_ids=["a"])
         assert not app.records.search("boat", allowed_ids=["b"])
+
+
+def test_undeclared_dimension_change_invalidates_persisted_vectors(tmp_path):
+    class Dynamic:
+        provider_id = "test"
+        model = "dynamic"
+        width = 2
+
+        def embed_documents(self, texts):
+            return [[1.0] * self.width for _ in texts]
+
+        def embed_query(self, query):
+            return [1.0] * self.width
+
+    provider = Dynamic()
+    for size in (2, 3):
+        provider.width = size
+        with ApplicationMemory.open(
+            workspace_dir=tmp_path,
+            subject_id="one",
+            embedding_provider=provider,
+            search_mode="semantic",
+        ) as app:
+            app.remember("orchid", reference_id="a", session_id="s")
+            assert app.recall("flower", session_id="t").selected_ids == ("a",)

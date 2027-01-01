@@ -158,7 +158,7 @@ class SQLiteRecords:
         if not row:
             return False
         db.execute("DELETE FROM record_text WHERE rowid=?", row)
-        db.execute("DELETE FROM record_sources WHERE child=?", (ref,))
+        # Ordinary eviction keeps parent edges for already published derivatives.
         if vector:
             db.execute("DELETE FROM record_vectors WHERE reference_id=?", (ref,))
         return True
@@ -180,10 +180,26 @@ class SQLiteRecords:
             for record in records:
                 ref = record.reference_id
                 prior = db.execute(query, (ref,)).fetchone()
+                previous = {
+                    r[0]
+                    for r in db.execute("SELECT parent FROM record_sources WHERE child=?", (ref,))
+                }
+                anchored = (
+                    previous
+                    or prior
+                    or (
+                        record.source_ids
+                        and db.execute(
+                            "SELECT 1 FROM record_sources WHERE parent=? LIMIT 1", (ref,)
+                        ).fetchone()
+                    )
+                )
+                if anchored and previous != set(record.source_ids):
+                    raise ValueError("record lineage is immutable, use a new reference")
                 if prior:
                     if insert_only:
                         raise ValueError("record already exists")
-                    if _row(prior) == record:
+                    if _row(prior, record.score) == record:
                         continue
                     self._delete(db, ref, vector=prior[1] != record.text)
                     compact = True
@@ -196,7 +212,7 @@ class SQLiteRecords:
                     (cursor.lastrowid, record.text),
                 )
                 db.executemany(
-                    "INSERT INTO record_sources VALUES (?,?)",
+                    "INSERT OR IGNORE INTO record_sources VALUES (?,?)",
                     [(source, ref) for source in record.source_ids],
                 )
                 changed += 1
@@ -209,7 +225,7 @@ class SQLiteRecords:
             if db is not None:
                 db.execute("INSERT INTO record_text(record_text) VALUES ('rebuild')")
 
-    def pending(self, key, allowed):
+    def pending(self, key, allowed, width=None):
         where, args = self._filter(allowed)
         with self._open() as db:
             if db is None:
@@ -217,8 +233,8 @@ class SQLiteRecords:
             condition = ""
             if self._modern(db):
                 condition = """ AND NOT EXISTS (SELECT 1 FROM record_vectors v
-                    WHERE v.reference_id=r.reference_id AND owner=?)"""
-                args = (*args, key)
+                    WHERE v.reference_id=r.reference_id AND owner=? AND (? IS NULL OR length(embedding)=?))"""
+                args = (*args, key, width, width * 8 if width else None)
             return [
                 _row(r)
                 for r in db.execute(
@@ -270,7 +286,8 @@ class SQLiteRecords:
                 """WITH RECURSIVE affected(id) AS (
                     VALUES (?) UNION
                     SELECT child FROM record_sources JOIN affected ON parent=id)
-                SELECT id, sources FROM affected LEFT JOIN records ON reference_id=id ORDER BY id""",
+                SELECT id, coalesce(sources, (SELECT json_group_array(parent) FROM record_sources WHERE child=id))
+                FROM affected LEFT JOIN records ON reference_id=id ORDER BY id""",
                 (reference_id,),
             )
             links = {ref: tuple(json.loads(sources or "[]")) for ref, sources in rows}
@@ -280,6 +297,9 @@ class SQLiteRecords:
                     [(ref, reference_id, json.dumps(sources)) for ref, sources in links.items()],
                 )
                 removed = sum(self._delete(db, ref) for ref in links)
+                db.executemany(
+                    "DELETE FROM record_sources WHERE child=?", [(ref,) for ref in links]
+                )
                 if removed:
                     db.execute("INSERT INTO record_text(record_text) VALUES('optimize')")
             return links

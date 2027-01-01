@@ -10,7 +10,7 @@ from uuid import UUID
 from .native_core import _INDEXABLE, _chunks
 from .native_records import _cursor
 from .postgres import PostgresConflictError, PostgresStorage, _snapshot, _validate_id
-from .records import MemoryRecord, RecordStore
+from .records import MemoryRecord
 from .sqlite_records import SQLiteRecords, _DATABASE
 
 if TYPE_CHECKING:
@@ -29,22 +29,27 @@ class SnapshotMigration:
     migration_id: UUID | None = None
 
 
-def _records(folder: Path) -> tuple[list[MemoryRecord], list[str]]:
+def _records(folder: Path) -> tuple[list[MemoryRecord], list[str], dict[str, list[str]]]:
     raw = SQLiteRecords(folder)
     with raw._open() as db:
         if db is None:
-            return [], []
+            return [], [], {}
         if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
             raise ValueError("The snapshot database failed its integrity check")
         expected = db.execute("SELECT count(*) FROM records").fetchone()[0]
         texts = db.execute("SELECT count(*) FROM record_text").fetchone()[0]
         forgotten = []
+        evicted: dict[str, list[str]] = {}
         if raw._modern(db):
+            for child, parent in db.execute(
+                "SELECT child,parent FROM record_sources WHERE child NOT IN (SELECT reference_id FROM records)"
+            ):
+                evicted.setdefault(child, []).append(parent)
             forgotten = [row[0] for row in db.execute("SELECT reference_id FROM forgotten")]
     rows = raw.recent(expected + 1)[::-1]
     if len(rows) != expected or texts != expected:
         raise ValueError("The snapshot contains orphaned record text or identifiers")
-    return rows, forgotten
+    return rows, forgotten, evicted
 
 
 def _lock_source(cursor: Any, scope: tuple[str, str]) -> int:
@@ -72,14 +77,14 @@ def migrate(storage: NativePostgresStorage, subject_id: str, dry_run: bool) -> S
             folder = source / "subjects" / subject_id
             files = _snapshot(folder)
             files.pop(_DATABASE, None)
-            rows, forgotten = _records(folder)
+            rows, forgotten, evicted = _records(folder)
         chunks = [
             row
             for path, (_, data) in files.items()
             if _INDEXABLE.fullmatch(path)
             for row in _chunks(path, data)
         ]
-        with storage.workspace(subject_id) as root:
+        with storage.workspace(subject_id):
             records = storage.backend(subject_id)
             lease = records.lease
             if lease.revision is not None:
@@ -94,7 +99,18 @@ def migrate(storage: NativePostgresStorage, subject_id: str, dry_run: bool) -> S
                        SELECT %s,%s,'records',unnest(%s::text[])""",
                     (*scope, forgotten),
                 )
-            RecordStore(root / "subjects" / subject_id, backend=records).insert_many(rows)
+            records.write(rows, [], True)
+            if evicted:
+                cursor.executemany(
+                    "INSERT INTO native_memory_evictions VALUES(%s,%s,'records',%s,%s)",
+                    [(*scope, child, parents) for child, parents in evicted.items()],
+                )
+                cursor.execute(
+                    "SELECT reference_id,sources FROM native_memory_evictions WHERE tenant_id=%s AND subject_id=%s AND corpus='records'",
+                    scope,
+                )
+                if dict(cursor.fetchall()) != evicted:
+                    raise ValueError("Evicted record lineage verification failed")
             workspace = storage._active
             assert workspace is not None
             workspace.backend.write(chunks, [], True)

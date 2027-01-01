@@ -146,6 +146,39 @@ class NativeRecordBackend:
                 )
                 if cursor.fetchone():
                     raise ValueError("Duplicate reference_id")
+            if self.scope[2] == "records":
+                # Enforce stable provenance under the subject writer lock. Retain no
+                # content when evicting an intermediate row before cascade cleanup.
+                if deletes:
+                    cursor.execute(
+                        f"""INSERT INTO native_memory_evictions
+                            SELECT tenant_id,subject_id,corpus,reference_id,sources
+                            FROM native_memory_records WHERE {_SCOPE}
+                            AND reference_id=ANY(%s)
+                            ON CONFLICT DO NOTHING""",
+                        (*self.scope, deletes),
+                    )
+                if ids:
+                    derived = [r.reference_id for r in records if r.source_ids]
+                    cursor.execute(
+                        f"""SELECT reference_id,sources FROM native_memory_records
+                            WHERE {_SCOPE} AND reference_id=ANY(%s)
+                            AND (cardinality(sources)>0 OR reference_id=ANY(%s))
+                            UNION ALL SELECT reference_id,sources FROM native_memory_evictions
+                            WHERE {_SCOPE} AND reference_id=ANY(%s)""",
+                        (*self.scope, ids, derived, *self.scope, ids),
+                    )
+                    prior = dict(cursor.fetchall())
+                    if any(
+                        r.reference_id in prior and set(prior[r.reference_id]) != set(r.source_ids)
+                        for r in records
+                    ):
+                        raise ValueError("record lineage is immutable, use a new reference")
+                    if prior:
+                        cursor.execute(
+                            f"DELETE FROM native_memory_evictions WHERE {_SCOPE} AND reference_id=ANY(%s)",
+                            (*self.scope, list(prior)),
+                        )
             deleted = self._delete(cursor, deletes)
             if not records:
                 return 0, deleted
@@ -212,14 +245,15 @@ class NativeRecordBackend:
             if not dry_run:
                 self.lease.claim(cursor)
             cursor.execute(
-                f"""WITH RECURSIVE affected(id) AS (
+                f"""WITH RECURSIVE graph AS NOT MATERIALIZED (
+                      SELECT reference_id,sources FROM native_memory_records WHERE {_SCOPE}
+                      UNION ALL SELECT reference_id,sources FROM native_memory_evictions WHERE {_SCOPE}
+                    ), affected(id) AS (
                       SELECT %s::text COLLATE "C" UNION
-                      SELECT reference_id FROM native_memory_records
-                      JOIN affected ON sources @> ARRAY[affected.id] WHERE {_SCOPE}
+                      SELECT reference_id FROM graph JOIN affected ON sources @> ARRAY[affected.id]
                     )
-                    SELECT id, sources FROM affected LEFT JOIN native_memory_records
-                    ON {_SCOPE} AND reference_id=id ORDER BY id""",
-                (reference_id, *self.scope, *self.scope),
+                    SELECT id, sources FROM affected LEFT JOIN graph ON reference_id=id ORDER BY id""",
+                (*self.scope, *self.scope, reference_id),
             )
             links = {ref: tuple(sources or ()) for ref, sources in cursor}
             if not dry_run:
@@ -229,6 +263,10 @@ class NativeRecordBackend:
                     (*self.scope, list(links)),
                 )
                 self._delete(cursor, list(links))
+                cursor.execute(
+                    f"DELETE FROM native_memory_evictions WHERE {_SCOPE} AND reference_id=ANY(%s)",
+                    (*self.scope, list(links)),
+                )
             return links
 
     def rebuild(self) -> None:
@@ -281,7 +319,9 @@ class NativeRecordBackend:
                 "schema on search_path and rerun initialize(), or select keyword search."
             )
 
-    def pending(self, key: str, allowed: set[str] | None) -> list[MemoryRecord]:
+    def pending(
+        self, key: str, allowed: set[str] | None, width: int | None = None
+    ) -> list[MemoryRecord]:
         self.require_vectors()
         permitted = None if allowed is None else list(allowed)
         with self.cursor() as cursor:
@@ -289,8 +329,8 @@ class NativeRecordBackend:
                 _SELECT
                 + _ALLOWED
                 + _EMBEDDABLE
-                + " AND (provider IS DISTINCT FROM %s OR embedding IS NULL) ORDER BY seq",
-                (*self.scope, permitted, permitted, key),
+                + " AND (provider IS DISTINCT FROM %s OR embedding IS NULL OR (%s::int IS NOT NULL AND vector_dims(embedding)<>%s)) ORDER BY seq",
+                (*self.scope, permitted, permitted, key, width, width),
             )
             return [_row(row) for row in cursor]
 

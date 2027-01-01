@@ -59,6 +59,16 @@ _SCHEMA = (
         FOREIGN KEY (tenant_id,subject_id) REFERENCES native_memory_subjects ON DELETE CASCADE
     );
     """,
+    """
+    CREATE TABLE native_memory_evictions (
+        tenant_id text COLLATE "C" NOT NULL, subject_id text COLLATE "C" NOT NULL,
+        corpus text NOT NULL, reference_id text COLLATE "C" NOT NULL,
+        sources text[] COLLATE "C" NOT NULL,
+        PRIMARY KEY (tenant_id,subject_id,corpus,reference_id),
+        FOREIGN KEY (tenant_id,subject_id) REFERENCES native_memory_subjects ON DELETE CASCADE
+    );
+    CREATE INDEX native_memory_evicted_sources ON native_memory_evictions USING gin (sources);
+    """,
 )
 
 

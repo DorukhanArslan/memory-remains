@@ -100,7 +100,12 @@ def index_pending(store, access, *, rebuild=False, query=None):
     provider = store.provider
     key, size = _provider_key(provider)
     backend = store._backend
-    pending = store._visible(backend.pending("" if rebuild else key, access.allowed))
+    query_vector = None
+    if size is None and query is not None:
+        # Width is part of eligibility even when an adapter omits output_dimensions.
+        values, size = _call(provider.embed_query, query, 1, None)
+        query_vector = values[0]
+    pending = store._visible(backend.pending("" if rebuild else key, access.allowed, size))
     rows = access.filter(pending, embedding=True)
     batch = getattr(provider, "max_inputs_per_request", None) or 128
     if type(batch) is not int or batch < 1:
@@ -111,8 +116,7 @@ def index_pending(store, access, *, rebuild=False, query=None):
         texts = unique[offset : offset + batch]
         values, size = _call(provider.embed_documents, texts, len(texts), size)
         vectors.extend(values)
-    query_vector = None
-    if query is not None:
+    if query_vector is None and query is not None:
         values, _ = _call(provider.embed_query, query, 1, size)
         query_vector = values[0]
     if key != _provider_key(provider)[0]:

@@ -155,3 +155,69 @@ def test_conflicting_parent_operations_are_rejected_before_publication(storage):
                 ]
             )
         assert not app.records.recent()
+
+
+def test_unresolved_or_changed_ancestry_fails_closed(storage):
+    with ApplicationMemory.open(**storage, subject_id="user") as app:
+        app.remember("Blue", reference_id="a", session_id="s")
+        with pytest.raises(ValueError, match="missing"):
+            app.remember("Copy", reference_id="c", session_id="s", source_ids=["b"])
+        app.remember("Summary", reference_id="b", session_id="s", source_ids=["a"])
+        with pytest.raises(ValueError, match="lineage"):
+            app.remember("Summary", reference_id="b", session_id="s")
+        assert not app.recall("Summary", session_id="s", allowed_ids=["b", "c"]).background
+
+
+def test_eviction_cannot_detach_daily_or_preference_derivatives(storage):
+    with ApplicationMemory.open(**storage, subject_id="user") as app:
+        app.remember("Blue", reference_id="a", session_id="s")
+        app.remember("Sapphire summary", reference_id="b", session_id="s", source_ids=["a"])
+        app.publish_daily("b", resolver=lambda ids: {"a": "Blue", "b": "Sapphire summary"})
+        app.preferences.set("color", "sapphire", source_ids=["b"])
+        assert app.records.remove("b")
+        assert app.records.get("b") is None
+    with ApplicationMemory.open(**storage, subject_id="user") as app:
+        app.forget(reference_id="a")
+        assert not app.recall("sapphire", session_id="s").background
+        assert app.preferences.get("color") is None
+
+
+def test_unsafe_markdown_context_cannot_hide_a_published_copy(storage):
+    with ApplicationMemory.open(**storage, subject_id="user") as app:
+        app.subject.memory.curator().append_daily_note("Example\n\n```python")
+        app.remember("Topaz", reference_id="a", session_id="s")
+        with pytest.raises(ValueError, match="Markdown"):
+            app.publish_daily("a", resolver=lambda ids: {"a": "Topaz"})
+        app.forget(reference_id="a")
+        assert not app.recall("Topaz", session_id="other").background
+
+
+def test_linked_preference_follows_private_source(tmp_path):
+    from memory_remains import Memory
+    from memory_remains.live import SubjectMemory
+    from memory_remains.session_visibility import SessionVisibilityContext
+    from memory_remains.curation import CurationError
+
+    aliases = {"first": {"sessionId": "old"}}
+    with Memory.from_workspace(
+        tmp_path, session_visibility=SessionVisibilityContext(load_catalog=lambda: aliases)
+    ) as memory:
+        app = ApplicationMemory(SubjectMemory(subject_id="reader", memory=memory))
+        app.remember("Violet", reference_id="a", session_id="old")
+        app.preferences.set("color", "Violet", source_ids=["a"])
+        assert app.preferences.get("color") == "Violet"
+        aliases["first"]["incognito"] = True
+        assert app.preferences.get("color") is None
+        with pytest.raises(CurationError):
+            app.preferences.set("tone", "formal", source_ids=["a"])
+        assert not app.recall("Violet", session_id="other").background
+
+
+def test_evicted_root_with_live_children_cannot_gain_parents(storage):
+    with ApplicationMemory.open(**storage, subject_id="user") as app:
+        for ref in ("a", "b"):
+            app.remember("Source", reference_id=ref, session_id="s")
+        app.remember("Summary", reference_id="c", session_id="s", source_ids=["b"])
+        app.records.remove("b")
+        with pytest.raises(ValueError, match="lineage"):
+            app.remember("New", reference_id="b", session_id="s", source_ids=["a"])

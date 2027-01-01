@@ -94,7 +94,9 @@ class ApplicationMemory:
     @property
     def preferences(self) -> Preferences:
         return Preferences(
-            self.subject, forgotten=self.records.forgotten, user_directive_mode=self._directive_mode
+            self.subject,
+            forgotten=self.records._blocked_sources,
+            user_directive_mode=self._directive_mode,
         )
 
     def session(self, *, session_id: str, private: bool = False) -> ApplicationSession:
@@ -273,6 +275,10 @@ class ApplicationMemory:
             else []
         )
         recent = self.records.recent(limit=recent_limit) if recent_limit else []
+        if strict_min_score and recent:
+            # A strict request cannot fill unscored slots from recency.
+            passed = {r.reference_id for r in matches}
+            recent = [r for r in recent if r.reference_id in passed]
         if diagnostics and recent:
             rejected = {
                 d.reference_id
@@ -284,8 +290,8 @@ class ApplicationMemory:
         scope = allowed_ids is not None or resolver is not None
         if scope and not independent_sources:
             include_preferences = include_notes = False
-        if allowed_ids is not None:
-            recent = [r for r in recent if r.reference_id in access.allowed]
+        if access.allowed is not None:
+            recent = [r for r in recent if access.permits(r.reference_id)]
         derived = [r for r in (*matches, *recent) if r.source_ids]
         if derived:
             approved = {r.reference_id for r in access.filter(derived)}

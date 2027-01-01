@@ -124,7 +124,9 @@ class SearchBackend(Protocol):
     def forgotten(self, ids: list[str]) -> set[str]: ...
     def cascade(self, reference_id: str, dry_run: bool) -> dict[str, tuple[str, ...]]: ...
     def rebuild(self) -> None: ...
-    def pending(self, key: str, allowed: set[str] | None) -> list[MemoryRecord]: ...
+    def pending(
+        self, key: str, allowed: set[str] | None, width: int | None = None
+    ) -> list[MemoryRecord]: ...
     def save_vectors(self, key: str, rows: list[tuple[MemoryRecord, list[float]]]) -> None: ...
     def vector(
         self, vector: list[float], key: str, limit: int, allowed: set[str] | None
@@ -199,6 +201,11 @@ class RecordStore:
     ) -> MemoryRecord:
         record = MemoryRecord(reference_id, text, session_id, metadata, source_ids=source_ids)
         self.upsert_many([record])
+        if record.source_ids:
+            stored = self.get(reference_id)
+            if stored is None:
+                raise RuntimeError("derived record was removed during publication")
+            return stored
         return record
 
     def _lineage(self, items):
@@ -215,13 +222,16 @@ class RecordStore:
                 if ref == row.reference_id:
                     raise ValueError("cycle in record sources")
                 parent = batch.get(ref) or self._backend.get(ref)
-                if parent is not None:
-                    if not self._visible([parent]):
-                        raise ValueError("private source")
-                    for other in parent.source_ids:
-                        if other not in ancestors:
-                            ancestors[other] = None
-                            pending.append(other)
+                if parent is None:
+                    if self.forgotten([ref]):
+                        raise ValueError("cannot cite a forgotten source")
+                    raise ValueError("missing source record, supply it in this batch or first")
+                if not self._visible([parent]):
+                    raise ValueError("private source")
+                for other in parent.source_ids:
+                    if other not in ancestors:
+                        ancestors[other] = None
+                        pending.append(other)
             result.append(
                 MemoryRecord(
                     row.reference_id,
@@ -290,6 +300,20 @@ class RecordStore:
             return result
         return SyncResult(result.changed, result.deleted, count)
 
+    def _blocked_sources(self, ids: list[str]) -> set[str]:
+        hidden = self.forgotten(ids)
+        if self._subject is not None:
+            memory = self._subject.memory
+            if (
+                memory.workspace.session_catalog is not None
+                or memory.session_visibility is not None
+            ):
+                for ref in ids:
+                    row = self._backend.get(ref)
+                    if row and not self._visible([row]):
+                        hidden.add(ref)
+        return hidden
+
     def forgotten(self, ids: list[str]) -> set[str]:
         return self._backend.forgotten(_references(ids)) if ids else set()
 
@@ -328,12 +352,13 @@ class RecordStore:
         return [
             MemoryRecord(
                 r.reference_id,
-                access.values[r.reference_id],
+                approved_text,
                 r.session_id,
                 score=r.score,
                 source_ids=r.source_ids,
             )
             for r in access.filter(rows)
+            if (approved_text := access.values[r.reference_id]) is not None
         ]
 
     def _search(self, query, limit, access, strict, minimum, focused, vector_floor, diagnostics):
