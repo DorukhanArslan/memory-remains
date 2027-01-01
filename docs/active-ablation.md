@@ -20,6 +20,18 @@ A separate refactor removed **36 net runtime lines**. The application change now
 
 The totals count physical lines, including comments and blanks. Of the 70 deleted lines, 56 intersect the earlier additions and 14 predate them, using zero-context Git hunks per file. The 34 replacements include checks transferred to the ranking function. The reduction is a net change in the same code area. The [separate Active Memory port](active-memory-comparison.md) is excluded from this denominator. The refactor added no OpenClaw-specific call or dependency.
 
+### Where the remaining 798 lines live
+
+These are net file changes relative to `11f348d`, grouped by primary purpose. A file can serve multiple purposes. These counts do not assign an independent removal cost to each behavior.
+
+| Responsibility | Files under `memory_remains/application/` | Net lines | Why it matters |
+| --- | --- | ---: | --- |
+| Retirement and safe updates | `staging.py`, `provenance.py`, `native_records.py`, `sqlite_records.py` | 269 | A revoked source must stay blocked. A failed update must preserve unrelated records. |
+| Archive selection and encoding | `archive.py`, `retrieval.py`, `records.py` | 272 | Both the encoder and the planner need authorized text. The helper still needs a search provider. |
+| Preference edits | `preferences.py` | 133 | A correction or withdrawal must affect the right field and its history. |
+| Turn counters | `stats.py` | 85 | The host reads activity totals without keeping raw event bodies. |
+| Application and session entry points | `__init__.py`, `session.py` | 39 | Existing SDK callers need stable methods and session privacy checks. |
+
 ## Tests that remove behavior
 
 [The experiment](../equivalence/active_ablation.py) restores the original SDK source in a temporary directory for every change. The 54 checks passed on the intact SDK. Each of the 18 changes caused one or more failures against the same test identities. See [per-change results](active-ablation.json) and the [additional negative cases](../tests/integration/test_archive_ablation_contract.py).
