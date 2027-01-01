@@ -3,30 +3,20 @@
 from __future__ import annotations
 
 import json
-import sqlite3
-from collections.abc import Iterator, Mapping
-from contextlib import closing, contextmanager
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Protocol
 
-from memory_remains.index.fts import (
-    bm25_rank_to_score,
-    build_fallback_fts_query,
-    keyword_query_terms,
-)
+from memory_remains.index.fts import keyword_query_terms
 from memory_remains.index.keywords import is_query_stop_word_token
+from memory_remains.privacy import in_private_session
 from memory_remains.session_catalog import _is_private_session
-from memory_remains.workspace import check_writable_memory_file
 
-_DATABASE = ".application/records.sqlite3"
-# Keep the ordered records table on the outside of the join. Otherwise SQLite
-# can scan and sort the entire virtual table to read the six most recent rows.
-_SELECT = """
-    SELECT r.reference_id, t.text, r.session_id, r.metadata
-    FROM records r CROSS JOIN record_text t ON t.rowid = r.seq
-"""
+
+def search_terms(query: str) -> list[str]:
+    return [t for t in keyword_query_terms(query) if not is_query_stop_word_token(t.lower())][:64]
 
 
 def _validate_string(value: str, name: str) -> None:
@@ -69,6 +59,7 @@ class MemoryRecord:
     session_id: str
     _metadata_json: str = field(repr=False)
     score: float
+    source_ids: tuple[str, ...]
 
     def __init__(
         self,
@@ -77,6 +68,8 @@ class MemoryRecord:
         session_id: str,
         metadata: Mapping[str, Any] | None = None,
         score: float = 0.0,
+        *,
+        source_ids: Collection[str] = (),
     ) -> None:
         object.__setattr__(self, "reference_id", reference_id)
         object.__setattr__(self, "text", text)
@@ -85,6 +78,10 @@ class MemoryRecord:
             self, "_metadata_json", _encode_metadata({} if metadata is None else metadata)
         )
         object.__setattr__(self, "score", score)
+        sources = _references(source_ids)
+        if reference_id in sources:
+            raise ValueError("a record cannot cite itself")
+        object.__setattr__(self, "source_ids", tuple(sources))
 
     @property
     def metadata(self) -> Mapping[str, Any]:
@@ -92,62 +89,53 @@ class MemoryRecord:
         return MappingProxyType(json.loads(self._metadata_json))
 
 
-def _record(row: tuple[str, str, str, str] | tuple[str, str, str, str, float]) -> MemoryRecord:
-    reference_id, text, session_id, metadata, *rank = row
-    score = bm25_rank_to_score(rank[0]) if rank else 0.0
-    return MemoryRecord(reference_id, text, session_id, json.loads(metadata), score)
+def _references(refs: Collection[str]) -> list[str]:
+    if isinstance(refs, str) or not isinstance(refs, Collection):
+        raise ValueError("expected a collection of reference IDs")
+    for ref in refs:
+        _validate_string(ref, "reference_id")
+    return list(dict.fromkeys(refs))
+
+
+@dataclass(frozen=True)
+class SyncResult:
+    changed: int
+    deleted: int
+    embedded: int = 0
+
+
+class SearchBackend(Protocol):
+    """Bound to one tenant and subject. Return raw candidates in descending relevance."""
+
+    def get(self, reference_id: str) -> MemoryRecord | None: ...
+    def recent(self, limit: int) -> list[MemoryRecord]: ...
+    def keyword(
+        self, query: str, limit: int, allowed: set[str] | None, prefix: bool = False
+    ) -> list[MemoryRecord]: ...
+    def write(
+        self, records: list[MemoryRecord], deletes: list[str], insert_only: bool
+    ) -> tuple[int, int]: ...
+    def forgotten(self, ids: list[str]) -> set[str]: ...
 
 
 class RecordStore:
-    """Store one searchable text per external reference within a trusted subject root.
+    """Bulk operations accept approved records. A retry preserves unchanged recency."""
 
-    Writes commit the reference and its FTS entry together. IDs and metadata never
-    enter the full-text index. Opening a store does not initialize the core workspace.
-    """
+    def __init__(self, subject_root: Path, *, backend: SearchBackend | None = None, subject=None):
+        from .sqlite_records import SQLiteRecords
 
-    def __init__(self, subject_root: Path) -> None:
-        self._root = Path(subject_root).absolute()
+        self._backend = backend if backend is not None else SQLiteRecords(subject_root)
+        self._subject = subject
 
-    @contextmanager
-    def _open(
-        self, *, write: bool = False, create: bool = False
-    ) -> Iterator[sqlite3.Connection | None]:
-        path = self._root / _DATABASE
-        if self._root.is_symlink():
-            raise ValueError("subject root must not be a symlink")
-        check_writable_memory_file(self._root, _DATABASE)
-        for suffix in ("-journal", "-wal", "-shm"):
-            try:
-                check_writable_memory_file(self._root, _DATABASE + suffix)
-            except FileNotFoundError:
-                # A concurrent commit can remove the journal between stat calls.
-                continue
-        if create:
-            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        elif not path.exists():
-            yield None
-            return
+    def _visible(self, records):
+        if in_private_session():
+            return []
+        if self._subject is None or not records:
+            return records
+        from .preferences import private_sessions
 
-        mode = "rwc" if create else "rw" if write else "ro"
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode={mode}", uri=True)) as db, db:
-            db.execute("PRAGMA trusted_schema=OFF")
-            if write:
-                db.execute("PRAGMA secure_delete=ON")
-                db.execute("BEGIN IMMEDIATE")
-            if create:
-                db.execute(
-                    """CREATE TABLE IF NOT EXISTS records(
-                        seq INTEGER PRIMARY KEY, reference_id TEXT NOT NULL UNIQUE,
-                        session_id TEXT NOT NULL, metadata TEXT NOT NULL
-                    )"""
-                )
-                db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS record_text USING fts5(text)")
-            elif db.execute("PRAGMA schema_version").fetchone()[0] == 0:
-                # The first writer may have created the file but not committed
-                # the schema and initial record yet.
-                yield None
-                return
-            yield db
+        blocked = private_sessions(self._subject, {r.session_id for r in records})
+        return [r for r in records if r.session_id not in blocked]
 
     def remember(
         self,
@@ -156,90 +144,68 @@ class RecordStore:
         reference_id: str,
         session_id: str,
         metadata: Mapping[str, Any] | None = None,
+        source_ids: Collection[str] = (),
     ) -> MemoryRecord:
-        """Replace an existing reference. Exact retries preserve its original recency."""
-        _validate_string(reference_id, "reference_id")
-        _validate_string(session_id, "session_id")
-        _validate_string(text, "text")
-        if _is_private_session("main", session_id, None, None):
-            raise ValueError("cannot store records from an incognito session")
-        record = MemoryRecord(reference_id, text, session_id, metadata)
-        with self._open(write=True, create=True) as db:
-            assert db is not None
-            previous = db.execute(_SELECT + " WHERE r.reference_id = ?", (reference_id,)).fetchone()
-            if previous is not None:
-                if _record(previous) == record:
-                    return record
-                self._delete(db, reference_id)
-            cursor = db.execute(
-                "INSERT INTO records(reference_id, session_id, metadata) VALUES (?, ?, ?)",
-                (reference_id, session_id, record._metadata_json),
-            )
-            db.execute(
-                "INSERT INTO record_text(rowid, text) VALUES (?, ?)", (cursor.lastrowid, text)
-            )
+        record = MemoryRecord(reference_id, text, session_id, metadata, source_ids=source_ids)
+        self.upsert_many([record])
         return record
+
+    def _write(self, records, deletes=(), *, insert_only=False):
+        if in_private_session():
+            raise ValueError("cannot modify records in a private session")
+        items = list(records)
+        removed = _references(deletes)
+        seen = set(removed)
+        for r in items:
+            if not isinstance(r, MemoryRecord):
+                raise ValueError("expected MemoryRecord objects")
+            _validate_string(r.reference_id, "reference_id")
+            _validate_string(r.session_id, "session_id")
+            _validate_string(r.text, "text")
+            if r.reference_id in seen:
+                raise ValueError("conflicting operations for one record")
+            seen.add(r.reference_id)
+            if _is_private_session("main", r.session_id, None, None):
+                raise ValueError("cannot store records from an incognito session")
+        if len(self._visible(items)) != len(items):
+            raise ValueError("cannot store records from a private session")
+        if not items and not removed:
+            return SyncResult(0, 0)
+        return SyncResult(*self._backend.write(items, removed, insert_only))
+
+    def insert_many(self, records: Iterable[MemoryRecord]) -> int:
+        return self._write(records, insert_only=True).changed
+
+    def upsert_many(self, records: Iterable[MemoryRecord]) -> int:
+        return self._write(records).changed
+
+    def remove_many(self, ids: Collection[str]) -> int:
+        return self._write([], ids).deleted
+
+    def sync(
+        self, records: Iterable[MemoryRecord] = (), *, deletes: Collection[str] = ()
+    ) -> SyncResult:
+        return self._write(records, deletes)
+
+    def forgotten(self, ids: list[str]) -> set[str]:
+        return self._backend.forgotten(_references(ids)) if ids else set()
 
     def get(self, reference_id: str) -> MemoryRecord | None:
         _validate_string(reference_id, "reference_id")
-        with self._open() as db:
-            if db is None:
-                return None
-            row = db.execute(_SELECT + " WHERE r.reference_id = ?", (reference_id,)).fetchone()
-            return _record(row) if row else None
-
-    @staticmethod
-    def _delete(db: sqlite3.Connection, reference_id: str) -> bool:
-        row = db.execute(
-            "SELECT seq FROM records WHERE reference_id = ?", (reference_id,)
-        ).fetchone()
-        if row is None:
-            return False
-        db.execute("DELETE FROM records WHERE seq = ?", row)
-        db.execute("DELETE FROM record_text WHERE rowid = ?", row)
-        # Merge deleted terms before the host snapshots this database. The
-        # FTS5 secure-delete option would change the on-disk index format.
-        db.execute("INSERT INTO record_text(record_text) VALUES('optimize')")
-        return True
+        row = None if in_private_session() else self._backend.get(reference_id)
+        return row if row and self._visible([row]) else None
 
     def remove(self, reference_id: str) -> bool:
-        _validate_string(reference_id, "reference_id")
-        with self._open(write=True) as db:
-            return db is not None and self._delete(db, reference_id)
+        return bool(self.remove_many([reference_id]))
 
     def recent(self, *, limit: int = 6) -> list[MemoryRecord]:
-        """Return the most recently changed records across this subject's sessions."""
         _validate_limit(limit)
-        with self._open() as db:
-            if db is None:
-                return []
-            return [
-                _record(row)
-                for row in db.execute(_SELECT + " ORDER BY r.seq DESC LIMIT ?", (limit,))
-            ]
+        return [] if in_private_session() else self._visible(self._backend.recent(limit))
 
     def search(self, query: str, *, limit: int = 20) -> list[MemoryRecord]:
-        """Rank matching records by BM25, resolving ties in favor of newer records."""
         _validate_limit(limit)
         if not isinstance(query, str) or "\x00" in query:
             raise ValueError("query must be a string without NUL characters")
-        # Keep short identifiers and numbers without letting conversational
-        # filler words fill the match budget when nothing relevant is stored.
-        terms = [
-            term
-            for term in keyword_query_terms(query)
-            if not is_query_stop_word_token(term.lower())
-        ]
-        match = build_fallback_fts_query(" ".join(terms[:64]))
-        if not match or not limit:
+        if not limit or in_private_session():
             return []
-        with self._open() as db:
-            if db is None:
-                return []
-            rows = db.execute(
-                """SELECT r.reference_id, t.text, r.session_id, r.metadata, t.rank
-                   FROM record_text t JOIN records r ON t.rowid = r.seq
-                   WHERE record_text MATCH ? ORDER BY t.rank, r.seq DESC LIMIT ?""",
-                (match, limit),
-            )
-            return [_record(row) for row in rows]
+        return self._visible(self._backend.keyword(query, limit, None))
