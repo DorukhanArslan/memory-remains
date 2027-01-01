@@ -1,0 +1,156 @@
+{
+  "version": 160002,
+  "pgvector": "0.6.2",
+  "records": 10000,
+  "dimensions": 16,
+  "index_bytes": {
+    "native_memory_lexical": 2891776,
+    "native_memory_paths": 8192,
+    "native_memory_recent": 1007616,
+    "native_memory_records_pkey": 753664,
+    "native_memory_sources": 614400
+  },
+  "plans": {
+    "selective": {
+      "returned": 1,
+      "execution_ms": 0.024,
+      "shared_hits": 4,
+      "shared_reads": 0,
+      "nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 1
+        },
+        {
+          "Node Type": "Sort",
+          "Actual Rows": 1
+        },
+        {
+          "Node Type": "Bitmap Heap Scan",
+          "Actual Rows": 1,
+          "Rows Removed by Filter": 0
+        },
+        {
+          "Node Type": "Bitmap Index Scan",
+          "Index Name": "native_memory_lexical",
+          "Actual Rows": 1
+        }
+      ]
+    },
+    "broad": {
+      "returned": 20,
+      "execution_ms": 9.194,
+      "shared_hits": 577,
+      "shared_reads": 0,
+      "nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 20
+        },
+        {
+          "Node Type": "Sort",
+          "Actual Rows": 20
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Actual Rows": 10000,
+          "Rows Removed by Filter": 0
+        }
+      ]
+    },
+    "recent": {
+      "returned": 20,
+      "execution_ms": 0.022,
+      "shared_hits": 3,
+      "shared_reads": 0,
+      "nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 20
+        },
+        {
+          "Node Type": "Index Scan",
+          "Index Name": "native_memory_recent",
+          "Actual Rows": 20
+        }
+      ]
+    },
+    "cosine": {
+      "returned": 20,
+      "execution_ms": 4.355,
+      "shared_hits": 577,
+      "shared_reads": 0,
+      "nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 20
+        },
+        {
+          "Node Type": "Sort",
+          "Actual Rows": 20
+        },
+        {
+          "Node Type": "Seq Scan",
+          "Actual Rows": 10000,
+          "Rows Removed by Filter": 0
+        }
+      ]
+    },
+    "restricted_cosine": {
+      "returned": 2,
+      "execution_ms": 0.017,
+      "shared_hits": 5,
+      "shared_reads": 0,
+      "nodes": [
+        {
+          "Node Type": "Limit",
+          "Actual Rows": 2
+        },
+        {
+          "Node Type": "Sort",
+          "Actual Rows": 2
+        },
+        {
+          "Node Type": "Index Scan",
+          "Index Name": "native_memory_records_pkey",
+          "Actual Rows": 2,
+          "Rows Removed by Filter": 0
+        }
+      ]
+    }
+  },
+  "calibration": {
+    "archive": {
+      "ts_rank": 0.06079271,
+      "native": 0.9574754330064035,
+      "sqlite": 9.99999000001e-07,
+      "ba32dcf": 0.9574754330064035,
+      "a4ebea8": 0.9574754330064035,
+      "6ef1e04": 0.9574754330064035
+    },
+    "item5000": {
+      "ts_rank": 0.06079271,
+      "native": 0.9574754330064035,
+      "sqlite": 0.8980094011657082,
+      "ba32dcf": 0.9574754330064035,
+      "a4ebea8": 0.9574754330064035,
+      "6ef1e04": 0.9574754330064035
+    },
+    "archive item5000": {
+      "ts_rank": 0.06079271,
+      "native": 0.9574754330064035,
+      "sqlite": 0.8980094115677894,
+      "ba32dcf": 0.9574754330064035,
+      "a4ebea8": 0.9574754330064035,
+      "6ef1e04": 0.9574754330064035
+    },
+    "item5000 absent unknown": {
+      "ts_rank": 0.020264236,
+      "native": 0.8824258729966021,
+      "sqlite": 0.8980094011657082,
+      "ba32dcf": 0.8824258729966021,
+      "a4ebea8": 0.8824258729966021,
+      "6ef1e04": 0.8824258729966021
+    }
+  }
+}
