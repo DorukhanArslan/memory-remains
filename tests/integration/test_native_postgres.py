@@ -557,3 +557,49 @@ def test_migration_cannot_reparent_an_evicted_root(store, connect):
         with pytest.raises(ValueError, match="lineage"):
             app.records.upsert_many([fact("b", sources=["a"])])
         assert app.forget(reference_id="b").deleted == ("c",)
+
+
+def test_authorized_snapshot_preserves_vectors_and_retired_ancestors(vectors):
+    from memory_remains.application import BatchEmbeddingProvider
+
+    encoded = []
+
+    def encode(texts):
+        encoded.extend(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+    provider = BatchEmbeddingProvider(encode, "local", 2)
+    rows = [
+        fact("revision", "Pine revised", sources=["note"]),
+        fact("note", "Pine note", sources=["tree"]),
+        fact("tree", "Pine tree"),
+        fact("keep", "Pine cones"),
+    ]
+
+    def archive():
+        return ApplicationMemory.open(
+            storage=vectors,
+            subject_id="reader",
+            search_mode="hybrid",
+            embedding_provider=provider,
+        )
+
+    options = dict(records=rows, session_id="current", min_score=0.6, keyword_min_score=0)
+    with archive() as app:
+        selected = app.recall_authorized("pine", **options)
+        assert [row.reference_id for row in selected] == ["keep", "tree", "note", "revision"]
+        assert set(selected[-1].source_ids) == {"tree", "note"}
+        assert encoded == [r.text for r in reversed(rows)] + ["pine"]
+        encoded.clear()
+    with archive() as app:
+        app.forget_many(reference_ids=["tree", "never-indexed"])
+    with archive() as app:
+        assert app.recall_authorized("pine", **options) == (rows[-1],)
+        assert encoded == ["pine"]
+        assert app.records.recent() == [rows[-1]]
+        assert app.records.forgotten(["tree", "note", "revision", "never-indexed"]) == {
+            "tree",
+            "note",
+            "revision",
+            "never-indexed",
+        }

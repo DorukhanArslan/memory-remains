@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 import math
 import unicodedata
 
@@ -16,6 +17,21 @@ from memory_remains.index.hybrid import (
 from memory_remains.index.identity import resolve_memory_index_provider_identities
 from .context import Decision
 from .records import MemoryRecord, _references, search_terms
+
+
+@dataclass(frozen=True)
+class SnapshotResolver:
+    """Keep cached text resolution separate from a live per-request encoder grant."""
+
+    records: Mapping[str, MemoryRecord]
+    may_encode: Callable[[], bool]
+
+    def __call__(self, refs: tuple[str, ...]) -> dict[str, str]:
+        return {ref: self.records[ref].text for ref in refs if ref in self.records}
+
+
+class _GrantRevoked(Exception):
+    """Stop a multi-batch submission without falling back to keyword search."""
 
 
 class Authorization:
@@ -66,6 +82,14 @@ class EmbeddingUnavailable(RuntimeError):
     """A missing provider or a failed provider request, never an authorization failure."""
 
 
+class EncoderPermissionError(PermissionError):
+    """The batch callback explicitly refused this request."""
+
+
+class InvalidEmbeddingResponse(ValueError):
+    """A malformed result must never switch the search policy."""
+
+
 def _provider_key(provider):
     if provider is None:
         raise EmbeddingUnavailable("semantic and hybrid searches require an embedding provider")
@@ -84,10 +108,18 @@ def _provider_key(provider):
     )[0]["providerKey"], size
 
 
-def _call(callback, data, count, size):
+def _call(callback, data, count, size, access):
+    # Check outside the provider exception handler. A denial must never be
+    # interpreted as a provider outage or reuse the cached resolver verdict.
+    if isinstance(access.resolver, SnapshotResolver) and not access.resolver.may_encode():
+        raise _GrantRevoked
     try:
         result = callback(data)
+    except (InvalidEmbeddingResponse, EncoderPermissionError):
+        raise
     except Exception as exc:
+        if isinstance(access.resolver, SnapshotResolver) and isinstance(exc, PermissionError):
+            raise
         raise EmbeddingUnavailable(str(exc)) from exc
     vectors = [result] if isinstance(data, str) else result
     width = validate_memory_embedding_batch(vectors, count, size)
@@ -103,7 +135,7 @@ def index_pending(store, access, *, rebuild=False, query=None):
     query_vector = None
     if size is None and query is not None:
         # Width is part of eligibility even when an adapter omits output_dimensions.
-        values, size = _call(provider.embed_query, query, 1, None)
+        values, size = _call(provider.embed_query, query, 1, None, access)
         query_vector = values[0]
     pending = store._visible(backend.pending("" if rebuild else key, access.allowed, size))
     rows = access.filter(pending, embedding=True)
@@ -114,10 +146,10 @@ def index_pending(store, access, *, rebuild=False, query=None):
     unique = list(dict.fromkeys(row.text for row in rows))
     for offset in range(0, len(unique), batch):
         texts = unique[offset : offset + batch]
-        values, size = _call(provider.embed_documents, texts, len(texts), size)
+        values, size = _call(provider.embed_documents, texts, len(texts), size, access)
         vectors.extend(values)
     if query_vector is None and query is not None:
-        values, _ = _call(provider.embed_query, query, 1, size)
+        values, _ = _call(provider.embed_query, query, 1, size, access)
         query_vector = values[0]
     if key != _provider_key(provider)[0]:
         raise ValueError("embedding provider changed while indexing")
@@ -154,13 +186,31 @@ def _focus(query, rows):
     return {i: len(v) for i, v in overlap.items()}, rejected
 
 
-def rank(store, query, limit, access, strict, minimum, focused, vector_floor, diagnostics):
-    mode = store.mode
-    if not all(
-        isinstance(x, (int, float)) and math.isfinite(x) and 0 <= x <= 1
-        for x in (minimum, vector_floor)
-    ):
+def validate_minimum_scores(minimum, vector_floor, keyword_min_score):
+    floors = (
+        (minimum, vector_floor)
+        if keyword_min_score is None
+        else (minimum, vector_floor, keyword_min_score)
+    )
+    if not all(isinstance(x, (int, float)) and math.isfinite(x) and 0 <= x <= 1 for x in floors):
         raise ValueError("minimum scores must be between zero and one")
+
+
+def rank(
+    store,
+    query,
+    limit,
+    access,
+    strict,
+    minimum,
+    focused,
+    vector_floor,
+    diagnostics,
+    *,
+    keyword_min_score=None,
+):
+    mode = store.mode
+    validate_minimum_scores(minimum, vector_floor, keyword_min_score)
     backend = store._backend
     semantic = []
     if mode != "keyword":
@@ -169,10 +219,14 @@ def rank(store, query, limit, access, strict, minimum, focused, vector_floor, di
         try:
             key, vec, _ = index_pending(store, access, query=query)
             semantic = store._visible(backend.vector(vec, key, limit, access.allowed))
+        except _GrantRevoked:
+            return []
         except (EmbeddingUnavailable, SearchCapabilityError):
             if store.fallback != "keyword":
                 raise
             mode = "keyword"
+    if mode == "keyword" and keyword_min_score is not None:
+        minimum = keyword_min_score
     lexical = (
         []
         if mode == "semantic"

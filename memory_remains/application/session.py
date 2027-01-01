@@ -59,6 +59,12 @@ class ApplicationSession:
             return RecallContext(query, "", 0, ())
         return self._app.recall(query, session_id=self._session_id, **options)
 
+    def recall_authorized(self, query: str, **options: Any) -> tuple[MemoryRecord, ...]:
+        """Select from a host-approved snapshot unless this session is private."""
+        if self.private:
+            return ()
+        return self._app.recall_authorized(query, session_id=self._session_id, **options)
+
     def remember(self, text: str, **options: Any) -> MemoryRecord:
         if self.private:
             raise ValueError("cannot remember a private turn")

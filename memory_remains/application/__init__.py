@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from dataclasses import replace
 from typing import Any, Protocol, Literal
 from uuid import uuid4
@@ -14,6 +15,7 @@ from memory_remains.embeddings import EmbeddingProvider
 from memory_remains.live import SubjectMemory, _validate_safe_id
 from memory_remains.preemptive_compaction import estimate_string_token_pressure
 
+from .archive import BatchEmbeddingProvider, recall_authorized
 from .stats import TurnStats
 from .staging import stage_subject_update
 from .context import Decision, RecallContext, RecallQuality, Resolver, select_context
@@ -34,6 +36,7 @@ from .retrieval import Authorization, EmbeddingUnavailable
 __all__ = [
     "ApplicationMemory",
     "ApplicationSession",
+    "BatchEmbeddingProvider",
     "PreferenceSnapshot",
     "TurnStats",
     "stage_subject_update",
@@ -116,6 +119,16 @@ class ApplicationMemory:
 
     @classmethod
     @contextmanager
+    def temporary(cls, **options: Any) -> Iterator[ApplicationMemory]:
+        """Rank a single authorized snapshot in a disposable local workspace."""
+        with (
+            TemporaryDirectory() as root,
+            cls.open(workspace_dir=root, subject_id="temporary", **options) as app,
+        ):
+            yield app
+
+    @classmethod
+    @contextmanager
     def open(
         cls,
         *,
@@ -194,6 +207,8 @@ class ApplicationMemory:
         """Retire multiple external sources and their tracked descendants in one pass."""
         return forget_many(self, reference_ids, dry_run)
 
+    recall_authorized = recall_authorized
+
     def publish_daily(self, reference_id: str, *, resolver: Resolver, date: str | None = None):
         """Opt in to independent core recall and Dreaming for a reviewed record."""
         return publish_daily(self, reference_id, resolver, date)
@@ -253,6 +268,7 @@ class ApplicationMemory:
         strict_min_score: bool = False,
         min_score: float = 0.0,
         min_vector_score: float = 0.0,
+        keyword_min_score: float | None = None,
         focused: bool = False,
         independent_sources: bool = False,
         include_notes: bool | None = None,
@@ -285,6 +301,7 @@ class ApplicationMemory:
                 focused,
                 min_vector_score,
                 diagnostics,
+                keyword_min_score=keyword_min_score,
             )
             if match_limit
             else []
