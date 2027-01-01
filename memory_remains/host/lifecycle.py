@@ -19,8 +19,11 @@ import os
 import socket
 from pathlib import Path
 import threading
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from memory_remains.active_memory import ActiveMemory
 
 from memory_remains.bootstrap._js import js_trim
 from memory_remains.compaction_replay import CompactionTracker, build_openai_responses_reasoning_replay_metadata
@@ -1113,7 +1116,8 @@ class HostSessionRunner:
                        request_id: str | None = None, sender_is_owner: bool | None = True,
                        context_window_tokens: int | None = None,
                        prompt_context: RuntimePromptInput | None = None,
-                       intent_audience: IntentAudience | None = None) -> HostTurnOutcome:
+                       intent_audience: IntentAudience | None = None,
+                       active_memory: ActiveMemory | None = None) -> HostTurnOutcome:
         """Run the real host callback and hold admission until its accepted work settles.
 
         Caller cancellation remains cancellation, but is delivered only after
@@ -1121,6 +1125,8 @@ class HostSessionRunner:
         for committed effects after cancellation. A replayed request id never
         silently starts another provider turn.
         """
+        if active_memory is not None and active_memory.kit is not self.kit:
+            raise ValueError("Active Memory must belong to the same HostKit as the runner")
         if not callable(execute) or execute_flush is not None and not callable(execute_flush):
             raise TypeError("Host execution callbacks must be callable")
         if request_id is not None and (not isinstance(request_id, str) or not request_id):
@@ -1140,7 +1146,7 @@ class HostSessionRunner:
             self._intent_turn_id = None
             capture = _RunCapture(self.session, [], [], [])
             producer = asyncio.create_task(self._produce(user_message, execute, execute_flush, turn_id,
-                sender_is_owner, context_window_tokens, capture, prompt_context, intent_audience))
+                sender_is_owner, context_window_tokens, capture, prompt_context, intent_audience, active_memory))
             while True:
                 try:
                     outcome = await asyncio.shield(producer)
@@ -1384,7 +1390,8 @@ class HostSessionRunner:
     async def _produce(self, user_message, execute, execute_flush, turn_id, sender_is_owner,
                        context_window_tokens, capture: _RunCapture,
                        prompt_context: RuntimePromptInput | None = None,
-                       intent_audience: IntentAudience | None = None) -> HostTurnOutcome:
+                       intent_audience: IntentAudience | None = None,
+                       active_memory: ActiveMemory | None = None) -> HostTurnOutcome:
         state = self.session
         failures: list[HostTurnFailure] = []
         appends = capture.appends
@@ -1636,9 +1643,34 @@ class HostSessionRunner:
             if suppress and not skip:
                 model_messages = [*model_messages, deepcopy(user)]
                 projection_messages = [*projection_messages, deepcopy(user)]
-            if intent_audience is not None and not skip and not suppress:
+            if (intent_audience is not None or active_memory is not None) and not skip and not suppress:
                 content = user.get("content")
-                prefix = self.kit.matching_reminders(state, _collect_raw_session_text(content), intent_audience)
+                text = _collect_raw_session_text(content)
+                prefix = self.kit.matching_reminders(state, text, intent_audience) if intent_audience else None
+                if (active_memory is not None and sender_is_owner is True and text and not runtime_only
+                        and not (isinstance(user_message, Mapping) and user_message.get("provenance"))):
+                    offered = prompt_context.offered_tool_names if prompt_context else None
+                    permitted = [spec["name"] for spec in context.tools if offered is None or spec["name"] in offered]
+                    root = self.kit.memory.workspace.root
+                    observer = trust.write_observer(store=self.artifact_provenance, mutation_root=root,
+                        workspace_dir=root, session_id=state.session_id, session_key=state.session_key, now=self._clock)
+                    lookup = asyncio.create_task(active_memory.prepare_turn(text, session=state, history=projection_messages[:-1],
+                        allowed_tools=permitted, write_provenance=observer,
+                        is_current=lambda: not self._cancel_requested.is_set() and
+                            (self.catalog.get_session_entry(state.session_key) or {}).get("sessionId") == state.session_id))
+                    cancelled = asyncio.create_task(self._cancel_requested.wait())
+                    try:
+                        await asyncio.wait((lookup, cancelled), return_when=asyncio.FIRST_COMPLETED)
+                        if self._cancel_requested.is_set():
+                            raise asyncio.CancelledError("Turn cancelled during Active Memory lookup")
+                        recall = lookup.result()
+                    finally:
+                        for task in (lookup, cancelled):
+                            task.cancel()
+                        await asyncio.gather(lookup, cancelled, return_exceptions=True)
+                    if self._cancel_requested.is_set():
+                        raise asyncio.CancelledError("Turn cancelled before model execution")
+                    prefix = "\n\n".join(part for part in (prefix, recall.prepend_context) if part)
                 if prefix:
                     context = replace(context, prepend_context=prefix)
                     if isinstance(content, str):
