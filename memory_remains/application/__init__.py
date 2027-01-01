@@ -14,18 +14,27 @@ from memory_remains.embeddings import EmbeddingProvider
 from memory_remains.live import SubjectMemory, _validate_safe_id
 from memory_remains.preemptive_compaction import estimate_string_token_pressure
 
+from .staging import stage_subject_update
 from .context import Decision, RecallContext, RecallQuality, Resolver, select_context
 from .postgres import PostgresConflictError, PostgresStorage
-from .preferences import Preferences, is_private, model_extractor, private_sessions
+from .preferences import (
+    PreferenceSnapshot,
+    Preferences,
+    is_private,
+    model_extractor,
+    private_sessions,
+)
 from .records import MemoryRecord, RecordStore, SyncResult, SearchBackend
 from .session import ApplicationSession
-from .provenance import ForgetResult, forget, publish_daily
+from .provenance import ForgetResult, forget, forget_many, publish_daily
 from .native import NativePostgresStorage, PostgresCapabilityError
 from .retrieval import Authorization, EmbeddingUnavailable
 
 __all__ = [
     "ApplicationMemory",
     "ApplicationSession",
+    "PreferenceSnapshot",
+    "stage_subject_update",
     "Decision",
     "ForgetResult",
     "EmbeddingUnavailable",
@@ -178,6 +187,10 @@ class ApplicationMemory:
     ) -> ForgetResult:
         """Retire a source and its tracked descendants. Preview with dry_run=True."""
         return forget(self, reference_id, cascade, dry_run)
+
+    def forget_many(self, *, reference_ids: Collection[str], dry_run: bool = False) -> ForgetResult:
+        """Retire multiple external sources and their tracked descendants in one pass."""
+        return forget_many(self, reference_ids, dry_run)
 
     def publish_daily(self, reference_id: str, *, resolver: Resolver, date: str | None = None):
         """Opt in to independent core recall and Dreaming for a reviewed record."""

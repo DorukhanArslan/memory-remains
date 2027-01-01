@@ -276,3 +276,77 @@ def test_authorized_parent_chain_can_be_introduced_in_one_batch(tmp_path):
             == 3
         )
         assert app.records.get("c").source_ids == ("b", "a")
+
+
+def test_batch_forget_overlapping_roots_and_missing_source(storage):
+    with ApplicationMemory.open(**storage, subject_id="reader") as app:
+        for ref in ("a", "b", "other"):
+            app.remember(ref, reference_id=ref, session_id="s")
+        app.remember("Joined", reference_id="ab", source_ids=["a", "b"], session_id="s")
+        app.remember("Mixed", reference_id="all", source_ids=["ab", "other"], session_id="s")
+        app.preferences.set("tone", "formal", source_ids=["ab"])
+        app.preferences.set("name", "Lex", source_ids=["missing"])
+        app.preferences.set("color", "blue", source_ids=["other"])
+        app.publish_daily("a", resolver=lambda ids: {"a": "a"})
+        app.publish_daily("b", resolver=lambda ids: {"b": "b"})
+        roots = ["a", "b", "missing", "b"]
+        before = app.forget_many(reference_ids=roots, dry_run=True)
+        assert before.deleted == ("a", "ab", "all", "b")
+        assert before.mixed == ("all",)
+        assert before.preserved == ("other",)
+        assert before.host_cleanup == ("a", "b", "missing")
+        assert set(before.preferences) == {"name", "tone"}
+        assert not app.records.forgotten(roots)
+        assert app.records.get("ab")
+        assert app.preferences.get("name") == "Lex"
+        assert app.forget_many(reference_ids=roots).deleted == before.deleted
+        assert app.records.forgotten(roots + ["ab", "all"]) == set(roots + ["ab", "all"])
+        assert app.records.get("other")
+        assert dict(app.preferences.items()) == {"color": "blue"}
+        assert not app.forget_many(reference_ids=roots).deleted
+    with ApplicationMemory.open(**storage, subject_id="reader") as app:
+        for ref in ("missing", "ab", "all", "a", "b"):
+            with pytest.raises(ValueError, match="forgotten"):
+                app.remember("Replay", reference_id=ref, session_id="old")
+
+
+def test_batch_validation_is_all_or_nothing(tmp_path):
+    with ApplicationMemory.open(workspace_dir=tmp_path, subject_id="reader") as app:
+        app.remember("Blue", reference_id="a", session_id="s")
+        for roots in (["a", ""], "a", ["a", None]):
+            with pytest.raises(ValueError):
+                app.forget_many(reference_ids=roots)
+        with app.session(session_id="private", private=True), pytest.raises(ValueError):
+            app.forget_many(reference_ids=["a"])
+        assert not app.forget_many(reference_ids=[]).deleted
+        assert app.records.get("a")
+
+
+def test_staged_retirement_uses_the_selected_backend_and_rolls_back_on_failure(storage, tmp_path):
+    from memory_remains.application import stage_subject_update
+
+    options = dict(workspace_dir=tmp_path, subject_id="reader")
+    with ApplicationMemory.open(**storage, subject_id="reader") as app:
+        app.remember("Secret", reference_id="one", session_id="old")
+        app.remember("Linked", reference_id="summary", session_id="old", source_ids=["one"])
+    db = tmp_path / "subjects/reader/.application/records.sqlite3"
+    update = dict(
+        **options, profile_only=False, retire=["one", "missing"], storage=storage.get("storage")
+    )
+    with pytest.raises(RuntimeError, match="host failed"):
+        with stage_subject_update(**update) as stage:
+            stage.publish()
+            raise RuntimeError("host failed")
+    with ApplicationMemory.open(**storage, subject_id="reader") as app:
+        assert app.records.get("one")
+        assert app.records.get("summary")
+        assert not app.records.forgotten(["one", "summary", "missing"])
+    with stage_subject_update(**update) as stage:
+        ApplicationMemory(stage.subject).preferences.set("alias", "private", source_ids=["summary"])
+        stage.publish()
+    with ApplicationMemory.open(**storage, subject_id="reader") as app:
+        assert app.records.forgotten(["one", "summary", "missing"]) == {"one", "summary", "missing"}
+    with ApplicationMemory.open(**options) as projection:
+        assert not projection.preferences.get("alias")
+    if "storage" in storage:
+        assert not db.exists()

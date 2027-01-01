@@ -24,7 +24,7 @@ from memory_remains.workspace import (
 )
 
 from .native_core import NativeWorkspace
-from .records import _validate_string
+from .records import SearchCapabilityError, _references, _validate_string
 from .retrieval import Authorization
 
 
@@ -116,20 +116,38 @@ def forget(app, reference_id, cascade, dry_run):
     _validate_string(reference_id, "reference_id")
     if in_private_session() or type(dry_run) is not bool or type(cascade) is not bool:
         raise ValueError("forget requires an administrative context and boolean options")
-    memory = app.subject.memory
+    if cascade:
+        return forget_many(app, [reference_id], dry_run)
     records = app.records
+    present = records.get(reference_id) is not None if dry_run else records.remove(reference_id)
+    return ForgetResult(
+        dry_run, (reference_id,) if present else (), (), (), (), (reference_id,), None
+    )
+
+
+def forget_many(app, reference_ids, dry_run):
+    """Plan all descendants together and scrub each tracked workspace only once."""
+    if in_private_session() or type(dry_run) is not bool:
+        raise ValueError("forget requires an administrative context and boolean options")
+    roots = _references(reference_ids)
+    if not roots:
+        return ForgetResult(dry_run, (), (), (), (), (), None)
+    memory = app.subject.memory
     root = memory.workspace.root
-    if not cascade:
-        present = records.get(reference_id) is not None if dry_run else records.remove(reference_id)
-        return ForgetResult(
-            dry_run, (reference_id,) if present else (), (), (), (), (reference_id,), None
-        )
     with workspace_index_lock(root), memory_workspace_lock(root):
-        backend = records._backend
-        links = backend.cascade(reference_id, True)
-        removed = tuple(
-            sorted(ref for ref in links if ref != reference_id or backend.get(ref) is not None)
-        )
+        backend = app.records._backend
+        batch = getattr(backend, "cascade_many", None)
+        if len(roots) == 1:
+            # Preserve the original SearchBackend protocol and report on evicted descendants.
+            links = backend.cascade(roots[0], True)
+            removed = tuple(
+                sorted(ref for ref in links if ref != roots[0] or backend.get(ref) is not None)
+            )
+        elif batch is not None:
+            links, present = batch(roots, True)
+            removed = tuple(sorted(present))
+        else:
+            raise SearchCapabilityError("Backend does not support batch retirement")
         kept = tuple(sorted({p for parents in links.values() for p in parents if p not in links}))
         mixed = tuple(
             sorted(ref for ref, parents in links.items() if any(p not in links for p in parents))
@@ -140,5 +158,9 @@ def forget(app, reference_id, cascade, dry_run):
             # Keep lineage until file cleanup and index publication both succeed. A failure
             # can be retried from the same root even after some files have been cleaned.
             memory.store.reindex(memory.workspace)
-            backend.cascade(reference_id, False)
-        return ForgetResult(dry_run, removed, mixed, kept, preferences, (reference_id,), core)
+            if len(roots) == 1:
+                backend.cascade(roots[0], False)
+            else:
+                assert batch is not None  # Required during planning above.
+                batch(roots, False)
+        return ForgetResult(dry_run, removed, mixed, kept, preferences, tuple(roots), core)

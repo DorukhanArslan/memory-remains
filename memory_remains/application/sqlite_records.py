@@ -298,27 +298,44 @@ class SQLiteRecords:
             return [_row(r, r[5]) for r in rows]
 
     def cascade(self, reference_id: str, dry_run: bool) -> dict[str, tuple[str, ...]]:
+        return self.cascade_many([reference_id], dry_run)[0]
+
+    def cascade_many(
+        self, roots: list[str], dry_run: bool
+    ) -> tuple[dict[str, tuple[str, ...]], set[str]]:
+        with self.retirement(roots, dry_run) as plan:
+            return plan
+
+    @contextmanager
+    def retirement(
+        self, roots: list[str], dry_run: bool = False
+    ) -> Iterator[tuple[dict[str, tuple[str, ...]], set[str]]]:
+        """Keep retirement in the writer transaction until the host accepts publication."""
         with self._open(write=not dry_run, create=not dry_run) as db:
             if db is None or not self._modern(db):
-                return {reference_id: ()}
+                yield dict.fromkeys(roots, ()), set()
+                return
             rows = db.execute(
-                """WITH RECURSIVE affected(id) AS (
-                    VALUES (?) UNION
-                    SELECT child FROM record_sources JOIN affected ON parent=id)
-                SELECT id, coalesce(sources, (SELECT json_group_array(parent) FROM record_sources WHERE child=id))
-                FROM affected LEFT JOIN records ON reference_id=id ORDER BY id""",
-                (reference_id,),
-            )
-            links = {ref: tuple(json.loads(sources or "[]")) for ref, sources in rows}
+                """WITH RECURSIVE affected(id,root) AS (
+                    SELECT value, value FROM json_each(?) UNION
+                    SELECT child,root FROM record_sources JOIN affected ON parent=id)
+                SELECT id, min(root), reference_id IS NOT NULL,
+                    coalesce(sources, (SELECT json_group_array(parent) FROM record_sources WHERE child=id))
+                FROM affected LEFT JOIN records ON reference_id=id GROUP BY id ORDER BY id""",
+                (json.dumps(roots),),
+            ).fetchall()
+            links = {ref: tuple(json.loads(sources)) for ref, _, _, sources in rows}
+            present = {ref for ref, _, exists, _ in rows if exists}
             if not dry_run:
                 db.executemany(
                     "INSERT OR IGNORE INTO forgotten VALUES (?,?,?)",
-                    [(ref, reference_id, json.dumps(sources)) for ref, sources in links.items()],
+                    [(ref, root, sources) for ref, root, _, sources in rows],
                 )
-                removed = sum(self._delete(db, ref) for ref in links)
+                for ref in present:
+                    self._delete(db, ref)
                 db.executemany(
                     "DELETE FROM record_sources WHERE child=?", [(ref,) for ref in links]
                 )
-                if removed:
+                if present:
                     db.execute("INSERT INTO record_text(record_text) VALUES('optimize')")
-            return links
+            yield links, present

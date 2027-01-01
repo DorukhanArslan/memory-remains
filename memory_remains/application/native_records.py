@@ -236,21 +236,28 @@ class NativeRecordBackend:
         return cursor.rowcount
 
     def cascade(self, reference_id: str, dry_run: bool) -> dict[str, tuple[str, ...]]:
+        return self.cascade_many([reference_id], dry_run)[0]
+
+    def cascade_many(
+        self, roots: list[str], dry_run: bool
+    ) -> tuple[dict[str, tuple[str, ...]], set[str]]:
         with self.transaction(), self.cursor() as cursor:
             if not dry_run:
                 self.lease.claim(cursor)
             cursor.execute(
                 f"""WITH RECURSIVE graph AS NOT MATERIALIZED (
-                      SELECT reference_id,sources FROM native_memory_records WHERE {_SCOPE}
-                      UNION ALL SELECT reference_id,sources FROM native_memory_evictions WHERE {_SCOPE}
+                      SELECT reference_id,sources,true AS live FROM native_memory_records WHERE {_SCOPE}
+                      UNION ALL SELECT reference_id,sources,false FROM native_memory_evictions WHERE {_SCOPE}
                     ), affected(id) AS (
-                      SELECT %s::text COLLATE "C" UNION
+                      SELECT unnest(%s::text[]) COLLATE "C" UNION
                       SELECT reference_id FROM graph JOIN affected ON sources @> ARRAY[affected.id]
                     )
-                    SELECT id, sources FROM affected LEFT JOIN graph ON reference_id=id ORDER BY id""",
-                (*self.scope, *self.scope, reference_id),
+                    SELECT id,sources,live FROM affected LEFT JOIN graph ON reference_id=id ORDER BY id""",
+                (*self.scope, *self.scope, roots),
             )
-            links = {ref: tuple(sources or ()) for ref, sources in cursor}
+            rows = cursor.fetchall()
+            links = {ref: tuple(sources or ()) for ref, sources, _ in rows}
+            present = {ref for ref, _, live in rows if live}
             if not dry_run:
                 cursor.execute(
                     """INSERT INTO native_memory_forgotten
@@ -262,7 +269,7 @@ class NativeRecordBackend:
                     f"DELETE FROM native_memory_evictions WHERE {_SCOPE} AND reference_id=ANY(%s)",
                     (*self.scope, list(links)),
                 )
-            return links
+            return links, present
 
     def rebuild(self) -> None:
         """Reapply the same Unicode fold in bounded batches and refresh only this corpus."""

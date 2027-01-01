@@ -8,6 +8,7 @@ import json
 import re
 from collections.abc import Callable, Collection, ItemsView, Mapping
 from dataclasses import dataclass, replace
+from types import MappingProxyType
 from typing import Literal
 
 from memory_remains.bootstrap.layout import USER_FILENAME
@@ -117,6 +118,39 @@ class PreferenceRevision:
 
 
 @dataclass(frozen=True, slots=True)
+class PreferenceSnapshot:
+    """An authorized view of active settings and the sources of linked fields."""
+
+    values: Mapping[str, str]
+    sources: Mapping[str, tuple[str, ...]]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
+        object.__setattr__(self, "sources", MappingProxyType(dict(self.sources)))
+
+    def override(self, changes: Mapping[str, str | None]) -> PreferenceSnapshot:
+        """Apply manual changes in memory, detaching only changed values. None clears a field."""
+        values = dict(self.values)
+        for key, value in changes.items():
+            if value is None:
+                values.pop(_key(key), None)
+            else:
+                values[_key(key)] = _value(value)
+        return PreferenceSnapshot(
+            values, {k: refs for k, refs in self.sources.items() if values.get(k) == self.values[k]}
+        )
+
+
+def _prefixes(prefix: str, legacy: str | None) -> None:
+    if prefix != "":
+        _key(prefix)
+    if legacy is not None:
+        _key(legacy)
+        if legacy.startswith(prefix) or prefix.startswith(legacy):
+            raise ValueError("Setting and legacy source prefixes must be disjoint")
+
+
+@dataclass(frozen=True, slots=True)
 class _Entry:
     revision: PreferenceRevision
     directive: UserDirective
@@ -193,6 +227,34 @@ def _retire(content: str, selected: list[_Entry], *, purge: bool) -> str:
         if any(lines[n].body.strip() and after[n] != before[i] for n, i in enumerate(kept)):
             raise CurationError("Preference removal would change project scope in USER.md")
     return bom + _join_lines(lines)
+
+
+def _clear_legacy(
+    content: str,
+    prefix: str,
+    legacy: str,
+    changes: Mapping[str, str | None],
+    evidence: Mapping[str, tuple[str, ...]],
+) -> str:
+    """Remove only explicitly replaced legacy fields. A retry must retain its evidence."""
+    entries = _entries(content)
+    active = {e.revision.key: e.revision.value for e in entries if e.directive.status == "active"}
+    replaced = {
+        name
+        for name, value in changes.items()
+        if name in evidence or value is None or value != active.get(prefix + name)
+    }
+    touched = {
+        e.revision.key.removeprefix(legacy) for e in entries if e.revision.key.startswith(legacy)
+    } & replaced
+    markers = {legacy + name for name in touched}
+    fields = {prefix + name for name in touched}
+    stale = [
+        e
+        for e in entries
+        if e.revision.key in markers or (e.revision.key in fields and not e.revision.source_ids)
+    ]
+    return _retire(content, stale, purge=True)
 
 
 def _set_value(
@@ -298,6 +360,47 @@ class Preferences:
                 rows = [row for row in rows if blocked.isdisjoint(row.source_ids)]
         return rows
 
+    def snapshot(
+        self,
+        *,
+        allowed_ids: Collection[str] | None = None,
+        prefix: str = "",
+        legacy_source_prefix: str | None = None,
+    ) -> PreferenceSnapshot:
+        """Read one revision of the file. Require every source of each linked value.
+
+        The host can name a separate legacy prefix whose single-ID fields describe
+        the matching settings. Only managed directives qualify. No edits are made.
+        """
+        if self._blocked():
+            return PreferenceSnapshot({}, {})
+        _prefixes(prefix, legacy_source_prefix)
+        allowed = None if allowed_ids is None else set(_references(allowed_ids))
+        entries = _entries(self._curator._read_target(USER_FILENAME) or "")
+        active = {e.revision.key: e.revision for e in entries if e.directive.status == "active"}
+        values = {}
+        sources = {}
+        for key, row in active.items():
+            if not key.startswith(prefix):
+                continue
+            name = _key(key.removeprefix(prefix))
+            refs = row.source_ids
+            if legacy_source_prefix and (old := active.get(legacy_source_prefix + name)):
+                if old.source_ids or (refs and refs != (old.value,)):
+                    raise CurationError("Ambiguous preference sources in USER.md")
+                refs = (old.value,)
+            if allowed is not None and not allowed.issuperset(refs):
+                continue
+            values[name] = row.value
+            if refs:
+                sources[name] = refs
+        if sources and self._forgotten:
+            blocked = self._forgotten(list({ref for refs in sources.values() for ref in refs}))
+            for key in list(sources):
+                if not blocked.isdisjoint(sources[key]):
+                    del values[key], sources[key]
+        return PreferenceSnapshot(values, sources)
+
     def get(self, key: str) -> str | None:
         """Return the current setting, if present."""
         return dict(self.items()).get(_key(key))
@@ -355,24 +458,59 @@ class Preferences:
         if self._blocked():
             return CurationResult(UPSERT_USER_DIRECTIVE, USER_FILENAME, "skipped", False)
         approved = _validate(proposals)
-        sources = None if source_ids is None else tuple(_references(source_ids))
+        refs = None if source_ids is None else tuple(_references(source_ids))
+        return self.patch(approved, sources=None if refs is None else dict.fromkeys(approved, refs))
+
+    def patch(
+        self,
+        changes: Mapping[str, str | None],
+        *,
+        sources: Mapping[str, Collection[str]] | None = None,
+        prefix: str = "",
+        legacy_source_prefix: str | None = None,
+    ) -> CurationResult:
+        """Apply approved per-field changes in one locked edit. None retires a key.
+
+        Unchanged values retain evidence unless explicit sources replace it. Changed
+        values with no sources become manual. Opting into legacy migration removes
+        touched legacy markers and their unlinked revisions instead of guessing
+        which historical evidence belongs to each value.
+        """
+        if self._blocked():
+            return CurationResult(UPSERT_USER_DIRECTIVE, USER_FILENAME, "skipped", False)
+        _prefixes(prefix, legacy_source_prefix)
+        if not isinstance(changes, Mapping) or (
+            sources is not None and not isinstance(sources, Mapping)
+        ):
+            raise ValueError("Expected mappings of changes and sources")
+        approved = {_key(k): None if v is None else _value(v) for k, v in changes.items()}
+        evidence = {_key(k): tuple(_references(ids)) for k, ids in (sources or {}).items()}
+        if any(approved.get(key) is None for key in evidence):
+            raise ValueError("Sources require a matching non-removed preference")
         if not approved:
             return CurationResult(UPSERT_USER_DIRECTIVE, USER_FILENAME, "unchanged", False)
 
         def edit(content: str) -> tuple[str, str]:
-            if sources and self._forgotten and self._forgotten(list(sources)):
+            refs = list({ref for ids in evidence.values() for ref in ids})
+            if refs and self._forgotten and self._forgotten(refs):
                 raise CurationError("A preference cannot cite a forgotten record")
             day = self._curator.today()
+            mode = self._curator.policy.user_directive_mode
             action = "unchanged"
-            for key, value in approved.items():
-                content, action = _set_value(
-                    content,
-                    key,
-                    value,
-                    sources,
-                    day,
-                    self._curator.policy.user_directive_mode,
-                )
+            if legacy_source_prefix:
+                content = _clear_legacy(content, prefix, legacy_source_prefix, approved, evidence)
+            for name, value in approved.items():
+                key = prefix + name
+                if value is None:
+                    active = [
+                        e
+                        for e in _entries(content)
+                        if e.revision.key == key and e.directive.status == "active"
+                    ]
+                    content = _retire(content, active, purge=mode == "current")
+                    action = "removed"
+                else:
+                    content, action = _set_value(content, key, value, evidence.get(name), day, mode)
             return content, action if len(approved) == 1 else "set"
 
         return self._curator._edit(UPSERT_USER_DIRECTIVE, USER_FILENAME, edit, memory_flush=False)
