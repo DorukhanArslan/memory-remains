@@ -12,7 +12,7 @@ from uuid import UUID
 from memory_remains.config import MemoryConfig
 from memory_remains.embeddings import EmbeddingProvider
 from memory_remains.live import SubjectMemory
-from memory_remains.project_name import RUNTIME_SLUG
+from memory_remains.project_name import RUNTIME_SLUG, DIST_NAME
 
 from .native_core import NativeCore, NativeMemory, NativeWorkspace
 from .native_migration import SnapshotMigration, migrate, rollback
@@ -129,11 +129,20 @@ class NativePostgresStorage:
         _validate_id(subject_id, "subject_id")
         if self._active is not None:
             raise RuntimeError("Use a separate connection for each active workspace")
+        try:
+            from psycopg.errors import UndefinedTable
+        except ImportError as exc:
+            raise ImportError(f"Install {DIST_NAME}[postgres] for PostgreSQL storage") from exc
         with self._connection.transaction(), TemporaryDirectory(prefix=f"{RUNTIME_SLUG}-") as temp:
             root = Path(temp).resolve()
             folder = root / "subjects" / subject_id
             folder.mkdir(parents=True)
-            lease = self._lease(subject_id)
+            try:
+                lease = self._lease(subject_id)
+            except UndefinedTable as exc:
+                raise PostgresCapabilityError(
+                    "Native memory schema is missing. Check search_path and run initialize()."
+                ) from exc
             workspace = NativeWorkspace(folder, lease)
             self._active = workspace
             try:

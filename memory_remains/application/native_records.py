@@ -84,6 +84,9 @@ _COLUMNS = "reference_id, body, session_id, metadata, sources"
 _SCOPE = "tenant_id=%s AND subject_id=%s AND corpus=%s"
 _SELECT = f"SELECT {_COLUMNS} FROM native_memory_records WHERE {_SCOPE}"
 _ALLOWED = " AND (%s::text[] IS NULL OR reference_id = ANY(%s::text[]))"
+# Preferences are injected separately. A note search does not authorize sending
+# the private profile to the document embedding provider.
+_EMBEDDABLE = " AND (corpus != 'memory' OR session_id != 'USER.md')"
 
 
 class NativeRecordBackend:
@@ -228,6 +231,28 @@ class NativeRecordBackend:
                 self._delete(cursor, list(links))
             return links
 
+    def rebuild(self) -> None:
+        """Reapply the same Unicode fold in bounded batches and refresh only this corpus."""
+        with self.transaction(), self.cursor() as cursor:
+            self.lease.claim(cursor)
+            last = 0
+            while True:
+                cursor.execute(
+                    f"""SELECT seq, reference_id, body FROM native_memory_records
+                        WHERE {_SCOPE} AND seq>%s ORDER BY seq LIMIT 256""",
+                    (*self.scope, last),
+                )
+                rows = cursor.fetchall()
+                if not rows:
+                    return
+                last = rows[-1][0]
+                cursor.execute(
+                    f"""UPDATE native_memory_records SET lexical=to_tsvector('simple', x.folded)
+                        FROM unnest(%s::text[], %s::text[]) x(ref,folded)
+                        WHERE {_SCOPE} AND reference_id=x.ref""",
+                    ([row[1] for row in rows], [_fold(row[2]) for row in rows], *self.scope),
+                )
+
     def keyword(
         self, query: str, limit: int, allowed: set[str] | None, prefix: bool = False
     ) -> list[MemoryRecord]:
@@ -261,7 +286,10 @@ class NativeRecordBackend:
         permitted = None if allowed is None else list(allowed)
         with self.cursor() as cursor:
             cursor.execute(
-                _SELECT + _ALLOWED + " AND provider IS DISTINCT FROM %s ORDER BY seq",
+                _SELECT
+                + _ALLOWED
+                + _EMBEDDABLE
+                + " AND (provider IS DISTINCT FROM %s OR embedding IS NULL) ORDER BY seq",
                 (*self.scope, permitted, permitted, key),
             )
             return [_row(row) for row in cursor]
@@ -296,7 +324,7 @@ class NativeRecordBackend:
             # Exact cosine preserves filtered top-k even for small authorization scopes.
             cursor.execute(
                 f"""SELECT {_COLUMNS}, coalesce(nullif(1 - (embedding <=> %s::vector),'NaN'::float8),0) AS similarity
-                    FROM native_memory_records WHERE {_SCOPE} {_ALLOWED} AND provider=%s
+                    FROM native_memory_records WHERE {_SCOPE} {_ALLOWED} {_EMBEDDABLE} AND provider=%s
                     AND vector_dims(embedding)=%s
                     ORDER BY similarity DESC, seq DESC LIMIT %s""",
                 (

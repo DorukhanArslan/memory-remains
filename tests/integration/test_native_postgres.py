@@ -331,6 +331,7 @@ def test_core_semantic_search_reuses_native_embeddings(vectors):
         )
 
     with worker() as app:
+        app.preferences.set("private", "Never embed my profile.")
         app.subject.memory.curator().append_daily_note("Glacier")
         result = app.recall("ice sheet", session_id="second", include_notes=True)
         assert "Glacier" in result.background
@@ -519,3 +520,27 @@ def test_native_profile_history_is_hidden_and_deletions_remove_index_rows(store,
     assert not db.execute(
         "SELECT 1 FROM native_memory_files WHERE convert_from(content,'UTF8') LIKE '%Cedar%'"
     ).fetchall()
+
+
+def test_lexical_rebuild_is_batched_and_scoped(store, connect):
+    rows = [fact(str(i), f"Glacier record {i}") for i in range(270)]
+    for subject in ("alex", "pat"):
+        with store.workspace(subject):
+            store.backend(subject).write(rows, [], False)
+    db = connect()
+    db.execute("UPDATE native_memory_records SET lexical = ''::tsvector")
+    with store.workspace("alex"):
+        backend = store.backend("alex")
+        assert not backend.keyword("glacier", 300, None)
+        backend.rebuild()
+        assert len(backend.keyword("glacier", 300, None)) == 270
+        assert backend.recent(1) == rows[-1:]
+    with store.workspace("pat"):
+        assert not store.backend("pat").keyword("glacier", 300, None)
+
+
+def test_missing_schema_provides_setup_guidance(connect):
+    storage = NativePostgresStorage(connect(vectors=False), tenant_id="north")
+    with pytest.raises(PostgresCapabilityError, match="initialize"):
+        with storage.workspace("alex"):
+            pytest.fail("missing schema accepted")
