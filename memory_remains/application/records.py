@@ -168,8 +168,24 @@ class RecordStore:
             return records
         from .preferences import private_sessions
 
-        blocked = private_sessions(self._subject, {r.session_id for r in records})
-        return [r for r in records if r.session_id not in blocked]
+        sessions = {r.session_id for r in records}
+        # When the catalog changes, a public summary can depend on a newly
+        # private conversation. Apply its visibility before invoking a resolver.
+        parents = {}
+        memory = self._subject.memory
+        if memory.workspace.session_catalog is not None or memory.session_visibility is not None:
+            for ref in {source for r in records for source in r.source_ids}:
+                parent = self._backend.get(ref)
+                if parent is not None:
+                    parents[ref] = parent.session_id
+                    sessions.add(parent.session_id)
+        blocked = private_sessions(self._subject, sessions)
+        return [
+            r
+            for r in records
+            if r.session_id not in blocked
+            and not any(parents.get(ref) in blocked for ref in r.source_ids)
+        ]
 
     def remember(
         self,
@@ -183,6 +199,38 @@ class RecordStore:
         record = MemoryRecord(reference_id, text, session_id, metadata, source_ids=source_ids)
         self.upsert_many([record])
         return record
+
+    def _lineage(self, items):
+        """Retain every ancestor even if a host later evicts an intermediate record."""
+        if not any(r.source_ids for r in items):
+            return items
+        batch = {r.reference_id: r for r in items}
+        result = []
+        for row in items:
+            ancestors = dict.fromkeys(row.source_ids)
+            pending = list(ancestors)
+            while pending:
+                ref = pending.pop()
+                if ref == row.reference_id:
+                    raise ValueError("cycle in record sources")
+                parent = batch.get(ref) or self._backend.get(ref)
+                if parent is not None:
+                    if not self._visible([parent]):
+                        raise ValueError("private source")
+                    for other in parent.source_ids:
+                        if other not in ancestors:
+                            ancestors[other] = None
+                            pending.append(other)
+            result.append(
+                MemoryRecord(
+                    row.reference_id,
+                    row.text,
+                    row.session_id,
+                    row.metadata,
+                    source_ids=tuple(ancestors),
+                )
+            )
+        return result
 
     def _write(self, records, deletes=(), *, insert_only=False):
         if in_private_session():
@@ -205,7 +253,7 @@ class RecordStore:
             raise ValueError("cannot store records from a private session")
         if not items and not removed:
             return SyncResult(0, 0)
-        return SyncResult(*self._backend.write(items, removed, insert_only))
+        return SyncResult(*self._backend.write(self._lineage(items), removed, insert_only))
 
     def insert_many(self, records: Iterable[MemoryRecord]) -> int:
         return self._write(records, insert_only=True).changed
@@ -273,7 +321,7 @@ class RecordStore:
             query, limit, access, strict_min_score, min_score, focused, min_vector_score, []
         )
         if resolver is None:
-            return rows
+            return access.filter(rows)
         return [
             MemoryRecord(
                 r.reference_id,

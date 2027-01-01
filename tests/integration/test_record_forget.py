@@ -55,7 +55,7 @@ def test_mixed_source_retirement_and_replay(storage):
         before = app.forget(reference_id="a", cascade=True, dry_run=True)
         assert set(before.deleted) == {"a", "summary", "second"}
         assert before.preserved == ("b",)
-        assert before.mixed == ("summary",)
+        assert before.mixed == ("second", "summary")
         assert app.records.get("a")
         assert app.preferences.get("tone") == "violet"
         after = app.forget(reference_id="a", cascade=True)
@@ -119,3 +119,39 @@ def test_failed_workspace_cleanup_is_retryable(tmp_path, monkeypatch):
         app.forget(reference_id="b")
         assert not app.records.get("b")
         assert app.preferences.get("color") is None
+
+
+def test_revoking_parent_blocks_nested_derivatives_before_provider(storage):
+    class Spy(FakeEmbeddingProvider):
+        def embed_documents(self, texts):
+            pytest.fail("derivative escaped its parent grant")
+
+    with ApplicationMemory.open(
+        **storage, subject_id="reader", embedding_provider=Spy(), search_mode="hybrid"
+    ) as app:
+        app.remember("Blue", reference_id="a", session_id="s")
+        app.remember("Blue summary", reference_id="b", session_id="s", source_ids=["a"])
+        app.remember("Blue summary copy", reference_id="c", session_id="s", source_ids=["b"])
+
+        def resolver(ids):
+            return {"b": "Blue summary", "c": "Blue summary copy"}
+
+        assert not app.recall("Blue", session_id="s", resolver=resolver, recent_limit=3).background
+        with pytest.raises(PermissionError):
+            app.publish_daily("c", resolver=resolver)
+        app.records.remove("b")
+        assert "c" in app.forget(reference_id="a").deleted
+
+
+def test_conflicting_parent_operations_are_rejected_before_publication(storage):
+    from memory_remains.application import MemoryRecord
+
+    with ApplicationMemory.open(**storage, subject_id="reader") as app:
+        with pytest.raises(ValueError, match="cycle"):
+            app.records.upsert_many(
+                [
+                    MemoryRecord("a", "Blue", "s", source_ids=["b"]),
+                    MemoryRecord("b", "Green", "s", source_ids=["a"]),
+                ]
+            )
+        assert not app.records.recent()

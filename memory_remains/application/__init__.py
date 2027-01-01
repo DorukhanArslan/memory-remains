@@ -273,6 +273,13 @@ class ApplicationMemory:
             else []
         )
         recent = self.records.recent(limit=recent_limit) if recent_limit else []
+        if diagnostics and recent:
+            rejected = {
+                d.reference_id
+                for d in diagnostics
+                if d.reason in ("weak_overlap", "below_threshold")
+            }
+            recent = [r for r in recent if r.reference_id not in rejected]
         blocked = private_sessions(self.subject, {r.session_id for r in (*matches, *recent)})
         scope = allowed_ids is not None or resolver is not None
         if scope and not independent_sources:

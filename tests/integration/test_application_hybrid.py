@@ -168,3 +168,23 @@ def test_duplicate_authorized_text_only_embedded_once(tmp_path):
         assert provider.documents == ["boat"]
         app.records.remove("a")
         assert app.recall("yacht", session_id="s").selected_ids == ("b",)
+
+
+def test_strict_and_source_rejection_are_not_refilled_as_recent(tmp_path):
+    with ApplicationMemory.open(
+        workspace_dir=tmp_path,
+        subject_id="user",
+        embedding_provider=Provider(),
+        search_mode="hybrid",
+    ) as app:
+        app.remember("boat", session_id="a", reference_id="a")
+        assert not app.recall(
+            "yacht", session_id="b", recent_limit=1, min_score=1, strict_min_score=True
+        ).selected_ids
+
+
+def test_scoped_direct_keyword_search_checks_ancestors(tmp_path):
+    with ApplicationMemory.open(workspace_dir=tmp_path, subject_id="user") as app:
+        app.remember("boat", session_id="a", reference_id="a")
+        app.remember("boat summary", session_id="b", reference_id="b", source_ids=["a"])
+        assert not app.records.search("boat", allowed_ids=["b"])
