@@ -39,6 +39,7 @@ from memory_remains.consolidation import (
     undecorate_search_results,
 )
 from memory_remains.consolidation.recall import resolve_recall_origins
+from memory_remains.privacy import in_private_session
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
 
 if TYPE_CHECKING:
@@ -83,6 +84,8 @@ class SubjectConsolidation:
         only ``memory/*.md`` hits count. Returns the number of entries touched. ``on_event`` receives
         the ``memory.recall.*`` host events (:func:`record_short_term_recalls`).
         """
+        if in_private_session():
+            return 0
         self._require_enabled()
         memory = self.subject.memory
         return record_short_term_recalls(

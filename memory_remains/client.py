@@ -17,9 +17,10 @@ from memory_remains.curation import CurationPolicy, CurationResult, MemoryCurato
 from memory_remains.embeddings.base import EmbeddingProvider
 from memory_remains.index.sqlite_store import SQLiteMemoryStore, validate_store_config
 from memory_remains.project_name import workspace_state_dir
+from memory_remains.privacy import in_private_session, private_key
 from memory_remains.session_catalog import MemorySessionCatalog, normalize_session_agent_id
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
-from memory_remains.session_visibility import SessionVisibilityContext, is_incognito_session_key
+from memory_remains.session_visibility import SessionVisibilityContext
 from memory_remains.tools.memory_get import memory_get
 from memory_remains.tools.memory_search import MemorySearchToolContext, memory_search
 from memory_remains.workspace import MemoryWorkspace, workspace_index_lock
@@ -65,6 +66,8 @@ class _IndexedMemoryCurator(MemoryCurator):
         self, operation: str, name: str, edit: Callable[[str], tuple[str, str]],
         *, memory_flush: bool, require_existing: bool = False,
     ) -> CurationResult:
+        if in_private_session():
+            return CurationResult(operation, name, "skipped", False)
         guard = (workspace_index_lock(self.root)
                  if self.after_write is self._index_after_write else nullcontext())
         with guard:
@@ -74,6 +77,8 @@ class _IndexedMemoryCurator(MemoryCurator):
     def append_daily_note(
         self, text: str, *, date: str | None = None, memory_flush: bool = False,
     ) -> CurationResult:
+        if in_private_session():
+            return CurationResult("append_daily_note", "memory/YYYY-MM-DD.md", "skipped", False)
         guard = (workspace_index_lock(self.root)
                  if self.after_write is self._index_after_write else nullcontext())
         with guard:
@@ -174,6 +179,8 @@ class Memory:
         agent_session_key: str | None = None,
         context: MemorySearchToolContext | None = None,
     ) -> dict:
+        if in_private_session():
+            return {"results": []}
         host_options: dict[str, Any] = {}
         if active_project_keys is not None:
             host_options["active_project_keys"] = active_project_keys
@@ -188,7 +195,7 @@ class Memory:
         events: list[dict[str, Any]] = []
         if (self._dreaming is not None and self._dreaming.enabled
                 and (context is None or context.recall is None)
-                and not is_incognito_session_key(agent_session_key or "")):
+                and not private_key(agent_session_key)):
             # Record only the raw hits admitted by the search visibility and ranking rules.
             owner = self._dreaming.recall_owner(events)
             context_options["recall"] = owner

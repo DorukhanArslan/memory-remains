@@ -17,57 +17,14 @@ from memory_remains.curation import (
     upsert_user_directive_text,
 )
 from memory_remains.live import SubjectMemory
-from memory_remains.session_catalog import _canonical_session_key, _is_private_session
-from memory_remains.session_visibility import is_incognito_session_key
+from memory_remains.privacy import (
+    in_private_session,
+    is_private as is_private,
+    private_sessions as private_sessions,
+)
 
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
 _DIRECTIVE = re.compile(rf'Preference\[({_KEY.pattern})\] = (".*")')
-
-
-def private_sessions(subject: SubjectMemory, sessions: set[str]) -> set[str]:
-    """Check both host keys and the transcript IDs of known private or retired sessions."""
-    for session_id in sessions:
-        if (
-            not isinstance(session_id, str)
-            or not session_id.strip()
-            or not session_id.isprintable()
-        ):
-            raise ValueError("session_id must be a nonempty printable string")
-    memory = subject.memory
-    agent = memory.config.agent_id
-    catalog = memory.workspace.session_catalog
-    visibility = memory.session_visibility
-    blocked = {s for s in sessions if is_incognito_session_key(_canonical_session_key(agent, s))}
-    if blocked == sessions or (catalog is None and visibility is None):
-        return blocked
-    entries: list[tuple[str, Mapping[str, object]]] = []
-    if catalog is not None:
-        snapshot = catalog.snapshot()
-        blocked.update(snapshot.forgotten_session_ids)
-        blocked.update(row.session_id for row in snapshot.instances if row.entry.get("incognito"))
-        entries.extend(snapshot.entries.items())
-    if visibility is not None:
-        entries.extend(visibility.load_catalog().items())
-    for key, item in entries:
-        identity = item.get("sessionId")
-        canonical = _canonical_session_key(agent, key)
-        if item.get("incognito") or is_incognito_session_key(canonical) or identity in blocked:
-            if isinstance(identity, str):
-                blocked.add(identity)
-            blocked.add(canonical)
-    return {
-        sid
-        for sid in sessions
-        if sid in blocked
-        or _canonical_session_key(agent, sid) in blocked
-        or _is_private_session(agent, sid, catalog, visibility)
-    }
-
-
-def is_private(subject: SubjectMemory, session_id: str) -> bool:
-    if not isinstance(session_id, str):
-        raise ValueError("session_id must be a string")
-    return bool(private_sessions(subject, {session_id}))
 
 
 def _key(key: str) -> str:
@@ -119,6 +76,8 @@ def model_extractor(
         return values
 
     def extract(transcript: str) -> dict[str, str]:
+        if in_private_session():
+            return {}
         if not isinstance(transcript, str):
             raise ValueError("transcript must be a string")
         payload = json.dumps({"transcript": transcript}, ensure_ascii=False)
@@ -170,9 +129,20 @@ class Preferences:
     def __init__(self, subject: SubjectMemory):
         self._subject = subject
         self._curator = subject.memory.curator()
+        self._session_id: str | None = None
+        self._private = in_private_session()
+
+    def _blocked(self) -> bool:
+        return (
+            self._private
+            or in_private_session()
+            or (self._session_id is not None and is_private(self._subject, self._session_id))
+        )
 
     def _read(self) -> dict[str, str]:
         # Read the full file under the curator's file safety rules, without tool truncation.
+        if self._blocked():
+            return {}
         return _active(self._curator._read_target(USER_FILENAME) or "")
 
     def get(self, key: str) -> str | None:
@@ -192,10 +162,14 @@ class Preferences:
         transcript: str,
         *,
         extractor: Callable[[str], Mapping[str, str]],
-        session_id: str,
+        session_id: str | None = None,
+        incognito: bool = False,
     ) -> dict[str, str]:
         """Propose settings without writing. Private sessions skip the extractor entirely."""
-        if is_private(self._subject, session_id):
+        session_id = self._session_id if session_id is None else session_id
+        if session_id is None:
+            raise ValueError("session_id must be a string")
+        if self._blocked() or is_private(self._subject, session_id, incognito=incognito):
             return {}
         if not isinstance(transcript, str):
             raise ValueError("transcript must be a string")
@@ -207,6 +181,8 @@ class Preferences:
         A post-commit refresh failure is reported in the result's after_write_error.
         Superseded values remain in the raw profile for history.
         """
+        if self._blocked():
+            return CurationResult(UPSERT_USER_DIRECTIVE, USER_FILENAME, "skipped", False)
         approved = _validate(proposals)
         if not approved:
             return CurationResult(UPSERT_USER_DIRECTIVE, USER_FILENAME, "unchanged", False)

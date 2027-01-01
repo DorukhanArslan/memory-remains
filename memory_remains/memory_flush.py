@@ -43,6 +43,7 @@ from memory_remains.current_time import (
     year_of_era,
 )
 from memory_remains.memory_paths import UnsafeMemoryPathError, is_daily_memory_path, validate_daily_memory_path
+from memory_remains.privacy import private_key
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, OPENCLAW_COMPAT_RUNTIME_IDENTITY, RuntimeIdentity
 from memory_remains.workspace import check_writable_memory_file, has_multiple_memory_file_links, workspace_file_lock
 
@@ -152,9 +153,6 @@ class MemoryFlushRuntimeAccounting:
 
 _TRANSCRIPT_OUTPUT_READ_BUFFER_TOKENS = 8192
 _TRANSCRIPT_USAGE_TAIL_MAX_EVENTS = 512
-_INCOGNITO_SESSION_KEY = re.compile(
-    r"^agent:[^:]+:(?:dashboard|subagent|internal-session-effects):incognito-[^:]+$"
-)
 
 
 # --- prompts (flush-plan.ts) ---------------------------------------------------------------
@@ -440,10 +438,7 @@ def resolve_memory_flush_runtime_skip(
     is_cli: bool = False,
 ) -> MemoryFlushTriggerDecision | None:
     """Admission exclusions before plan construction or transcript access."""
-    if (entry is not None and entry.get("incognito") is True) or (
-        isinstance(session_key, str)
-        and _INCOGNITO_SESSION_KEY.fullmatch(js_trim(session_key).lower())
-    ):
+    if (entry is not None and entry.get("incognito") is True) or private_key(session_key):
         return MemoryFlushTriggerDecision(False, "runtime_skip:incognito")
     if not memory_flush_writable:
         return MemoryFlushTriggerDecision(False, "runtime_skip:not_writable")

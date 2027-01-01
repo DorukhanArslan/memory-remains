@@ -17,9 +17,11 @@ from .context import Decision, RecallContext, RecallQuality, Resolver, select_co
 from .postgres import PostgresConflictError, PostgresStorage
 from .preferences import Preferences, is_private, model_extractor, private_sessions
 from .records import MemoryRecord, RecordStore
+from .session import ApplicationSession
 
 __all__ = [
     "ApplicationMemory",
+    "ApplicationSession",
     "Decision",
     "MemoryRecord",
     "PostgresConflictError",
@@ -58,6 +60,10 @@ class ApplicationMemory:
     @property
     def preferences(self) -> Preferences:
         return Preferences(self.subject)
+
+    def session(self, *, session_id: str, private: bool = False) -> ApplicationSession:
+        """Bind a session key and a trusted privacy decision for a block of operations."""
+        return ApplicationSession(self, session_id=session_id, private=private)
 
     @classmethod
     @contextmanager
