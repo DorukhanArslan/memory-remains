@@ -12,7 +12,16 @@ from memory_remains.preemptive_compaction import estimate_string_token_pressure
 from .records import MemoryRecord
 
 Source = Literal["match", "recent", "note", "preference"]
-Reason = Literal["selected", "excluded", "unresolved", "budget", "duplicate", "limit"]
+Reason = Literal[
+    "selected",
+    "excluded",
+    "unresolved",
+    "budget",
+    "duplicate",
+    "limit",
+    "below_threshold",
+    "weak_overlap",
+]
 Resolver = Callable[[tuple[str, ...]], Mapping[str, str]]
 
 
@@ -66,7 +75,11 @@ class RecallContext:
     def evaluate(self, expected_ids: Collection[str]) -> RecallQuality:
         """Compare with host labels. This says nothing about model delivery or answer quality."""
         expected = _ids(expected_ids)
-        hits = {d.reference_id for d in self.decisions if d.source == "match"}
+        hits = {
+            d.reference_id
+            for d in self.decisions
+            if d.source == "match" and d.reason not in ("below_threshold", "weak_overlap")
+        }
         included = set(self.selected_ids)
         correct = len(expected & included)
         return RecallQuality(

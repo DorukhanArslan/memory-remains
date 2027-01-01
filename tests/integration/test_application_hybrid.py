@@ -1,0 +1,142 @@
+"""Exercise record retrieval with a small deterministic embedding provider."""
+
+import pytest
+
+from memory_remains.application import ApplicationMemory, MemoryRecord
+
+
+class Provider:
+    provider_id = "local"
+    model = "demo"
+    output_dimensions = 2
+    max_inputs_per_request = 2
+
+    def __init__(self):
+        self.documents = []
+        self.queries = []
+
+    def embed_documents(self, texts):
+        assert len(texts) <= 2
+        self.documents.extend(texts)
+        return [[1.0, 0.0] if "boat" in t else [0.0, 1.0] for t in texts]
+
+    def embed_query(self, query):
+        self.queries.append(query)
+        return [1.0, 0.0]
+
+
+@pytest.mark.parametrize("mode", ["semantic", "hybrid"])
+def test_lazy_authorized_embedding_and_revocation(tmp_path, mode):
+    provider = Provider()
+    with ApplicationMemory.open(
+        workspace_dir=tmp_path, subject_id="one", embedding_provider=provider, search_mode=mode
+    ) as app:
+        app.remember("boat", reference_id="r1", session_id="one")
+        app.remember("boat denied", reference_id="r2", session_id="one")
+        app.remember("boat excluded", reference_id="r3", session_id="one")
+        assert not provider.documents
+        options = dict(
+            session_id="two",
+            exclude_ids=["r3"],
+            resolver=lambda refs: {"r1": "boat", "r3": "boat excluded"},
+            strict_min_score=True,
+            min_score=0.6,
+        )
+        assert app.recall("yacht", **options).selected_ids == ("r1",)
+        assert app.recall("yacht", **options).selected_ids == ("r1",)
+        assert provider.documents == ["boat"]
+        assert provider.queries == ["yacht", "yacht"]
+        assert not app.recall("yacht", session_id="two", resolver=lambda refs: {}).background
+        assert provider.documents == ["boat"]
+        assert not app.recall("yacht", **dict(options, min_score=1.0, allowed_ids=[])).background
+        assert not list((app.subject.memory.workspace.root / "memory").glob("*.md"))
+
+
+def test_scope_and_strict_diagnostics(tmp_path):
+    with ApplicationMemory.open(
+        workspace_dir=tmp_path,
+        subject_id="one",
+        embedding_provider=Provider(),
+        search_mode="hybrid",
+    ) as app:
+        app.remember("boat", reference_id="row", session_id="one")
+        result = app.recall(
+            "yacht", session_id="two", min_score=1.0, strict_min_score=True, include_notes=False
+        )
+        assert not result.background
+        assert result.decisions[0].reason == "below_threshold"
+        assert result.decisions[0].score == pytest.approx(0.7)
+        assert not app.recall("yacht", session_id="two", allowed_ids={"foreign"}).selected_ids
+
+
+def test_embedding_failure_policy_and_recovery(tmp_path):
+    class Broken(Provider):
+        def embed_documents(self, texts):
+            raise RuntimeError("offline")
+
+    for fallback in ("error", "keyword"):
+        with ApplicationMemory.open(
+            workspace_dir=tmp_path,
+            subject_id="one",
+            embedding_provider=Broken(),
+            search_mode="hybrid",
+            embedding_fallback=fallback,
+        ) as app:
+            app.remember("boat", reference_id="r", session_id="one")
+            if fallback == "error":
+                with pytest.raises(RuntimeError, match="offline"):
+                    app.recall("boat", session_id="two", include_notes=False)
+            else:
+                assert app.recall("boat", session_id="two", include_notes=False).selected_ids == (
+                    "r",
+                )
+                with pytest.raises(RuntimeError, match="permission"):
+                    app.recall(
+                        "boat",
+                        session_id="two",
+                        resolver=lambda ids: (_ for _ in ()).throw(RuntimeError("permission")),
+                    )
+
+
+def test_persistent_incremental_sync_and_owner_invalidation(tmp_path):
+    provider = Provider()
+    items = [MemoryRecord(str(i), f"boat {i}", "chat") for i in range(5)]
+
+    def open_app():
+        return ApplicationMemory.open(
+            workspace_dir=tmp_path,
+            subject_id="reader",
+            embedding_provider=provider,
+            search_mode="semantic",
+        )
+
+    with open_app() as app:
+        assert app.records.sync(items).embedded == 5
+        assert app.records.sync(items).embedded == 0
+        assert app.records.sync([MemoryRecord("1", "boat changed", "chat")]).embedded == 1
+        assert app.records.sync(deletes=["2"]).embedded == 0
+    with open_app() as app:
+        assert app.records.sync().embedded == 0
+        assert len(provider.documents) == 6
+        assert app.records.sync(rebuild=True).embedded == 4
+        provider.model = "revision"
+        assert app.records.sync().embedded == 4
+        provider.provider_id = "alternative"
+        assert app.records.sync().embedded == 4
+        provider.output_dimensions = 3
+        with pytest.raises(ValueError):
+            app.records.sync()
+
+
+def test_focused_prefix_and_shared_attribute(tmp_path):
+    with ApplicationMemory.open(workspace_dir=tmp_path, subject_id="reader") as app:
+        app.remember("Bicycle color is green", reference_id="bike", session_id="a")
+        assert not app.recall(
+            "Truck color", session_id="b", focused=True, include_notes=False
+        ).selected_ids
+        assert app.recall(
+            "Bicycles", session_id="b", focused=True, include_notes=False
+        ).selected_ids == ("bike",)
+        assert app.recall("Truck color", session_id="b", include_notes=False).selected_ids == (
+            "bike",
+        )

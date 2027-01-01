@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+from memory_remains.embeddings import EmbeddingProvider
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -104,6 +106,10 @@ class SyncResult:
     embedded: int = 0
 
 
+class SearchCapabilityError(RuntimeError):
+    """A selected backend lacks a required search feature."""
+
+
 class SearchBackend(Protocol):
     """Bound to one tenant and subject. Return raw candidates in descending relevance."""
 
@@ -116,12 +122,39 @@ class SearchBackend(Protocol):
         self, records: list[MemoryRecord], deletes: list[str], insert_only: bool
     ) -> tuple[int, int]: ...
     def forgotten(self, ids: list[str]) -> set[str]: ...
+    def pending(self, key: str, allowed: set[str] | None) -> list[MemoryRecord]: ...
+    def save_vectors(self, key: str, rows: list[tuple[MemoryRecord, list[float]]]) -> None: ...
+    def vector(
+        self, vector: list[float], key: str, limit: int, allowed: set[str] | None
+    ) -> list[MemoryRecord]: ...
 
 
 class RecordStore:
     """Bulk operations accept approved records. A retry preserves unchanged recency."""
 
-    def __init__(self, subject_root: Path, *, backend: SearchBackend | None = None, subject=None):
+    def __init__(
+        self,
+        subject_root: Path,
+        *,
+        backend: SearchBackend | None = None,
+        subject=None,
+        embedding_provider: EmbeddingProvider | None = None,
+        search_mode: str = "keyword",
+        vector_weight: float = 0.7,
+        text_weight: float = 0.3,
+        embedding_fallback: str = "error",
+    ):
+        if search_mode not in ("keyword", "hybrid", "semantic"):
+            raise ValueError("search_mode must be keyword, hybrid or semantic")
+        if embedding_fallback not in ("error", "keyword"):
+            raise ValueError("embedding_fallback must be error or keyword")
+        total = vector_weight + text_weight
+        if not math.isfinite(total) or min(vector_weight, text_weight) < 0 or total <= 0:
+            raise ValueError("weights must be finite and nonnegative with a positive sum")
+        self.provider = embedding_provider
+        self.mode = search_mode
+        self.weights = vector_weight / total, text_weight / total
+        self.fallback = embedding_fallback
         from .sqlite_records import SQLiteRecords
 
         self._backend = backend if backend is not None else SQLiteRecords(subject_root)
@@ -183,9 +216,27 @@ class RecordStore:
         return self._write([], ids).deleted
 
     def sync(
-        self, records: Iterable[MemoryRecord] = (), *, deletes: Collection[str] = ()
+        self,
+        records: Iterable[MemoryRecord] = (),
+        *,
+        deletes: Collection[str] = (),
+        allowed_ids: Collection[str] | None = None,
+        resolver=None,
+        rebuild: bool = False,
     ) -> SyncResult:
-        return self._write(records, deletes)
+        from .retrieval import Authorization, EmbeddingUnavailable, index_pending
+
+        access = Authorization(resolver, allowed_ids)
+        result = self._write(records, deletes)
+        if self.mode == "keyword":
+            return result
+        try:
+            _, _, count = index_pending(self, access, rebuild=rebuild)
+        except (SearchCapabilityError, EmbeddingUnavailable):
+            if self.fallback == "error":
+                raise
+            return result
+        return SyncResult(result.changed, result.deleted, count)
 
     def forgotten(self, ids: list[str]) -> set[str]:
         return self._backend.forgotten(_references(ids)) if ids else set()
@@ -202,10 +253,43 @@ class RecordStore:
         _validate_limit(limit)
         return [] if in_private_session() else self._visible(self._backend.recent(limit))
 
-    def search(self, query: str, *, limit: int = 20) -> list[MemoryRecord]:
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 20,
+        allowed_ids: Collection[str] | None = None,
+        resolver=None,
+        strict_min_score: bool = False,
+        min_score: float = 0.0,
+        focused: bool = False,
+        min_vector_score: float = 0.0,
+    ) -> list[MemoryRecord]:
+        from .retrieval import Authorization
+
+        access = Authorization(resolver, allowed_ids)
+        rows = self._search(
+            query, limit, access, strict_min_score, min_score, focused, min_vector_score, []
+        )
+        if resolver is None:
+            return rows
+        return [
+            MemoryRecord(
+                r.reference_id,
+                access.values[r.reference_id],
+                r.session_id,
+                score=r.score,
+                source_ids=r.source_ids,
+            )
+            for r in access.filter(rows)
+        ]
+
+    def _search(self, query, limit, access, strict, minimum, focused, vector_floor, diagnostics):
+        from .retrieval import rank
+
         _validate_limit(limit)
         if not isinstance(query, str) or "\x00" in query:
             raise ValueError("query must be a string without NUL characters")
         if not limit or in_private_session():
             return []
-        return self._visible(self._backend.keyword(query, limit, None))
+        return rank(self, query, limit, access, strict, minimum, focused, vector_floor, diagnostics)

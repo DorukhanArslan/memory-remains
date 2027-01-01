@@ -203,3 +203,56 @@ class SQLiteRecords:
             if compact:
                 db.execute("INSERT INTO record_text(record_text) VALUES('optimize')")
             return changed, deleted
+
+    def pending(self, key, allowed):
+        where, args = self._filter(allowed)
+        with self._open() as db:
+            if db is None:
+                return []
+            condition = ""
+            if self._modern(db):
+                condition = """ AND NOT EXISTS (SELECT 1 FROM record_vectors v
+                    WHERE v.reference_id=r.reference_id AND owner=?)"""
+                args = (*args, key)
+            return [
+                _row(r)
+                for r in db.execute(
+                    self._fields(db) + _FROM + " WHERE 1" + where + condition + " ORDER BY r.seq",
+                    args,
+                )
+            ]
+
+    def save_vectors(self, key, rows):
+        from memory_remains.index.embedding_cache import encode_memory_embedding
+
+        with self._open(write=True, create=True) as db:
+            assert db is not None
+            db.executemany(
+                """INSERT OR REPLACE INTO record_vectors
+                SELECT reference_id,?,? FROM records r JOIN record_text t ON r.seq=t.rowid
+                WHERE r.reference_id=? AND t.text=?""",
+                [(key, encode_memory_embedding(v), r.reference_id, r.text) for r, v in rows],
+            )
+
+    def vector(self, vector, key, limit, allowed):
+        from memory_remains.index.vector import cosine_similarity
+        from memory_remains.index.embedding_cache import decode_memory_embedding
+
+        where, args = self._filter(allowed)
+        with self._open() as db:
+            if db is None or not self._modern(db):
+                return []
+            db.create_function(
+                "similarity", 1, lambda raw: cosine_similarity(vector, decode_memory_embedding(raw))
+            )
+            rows = db.execute(
+                self._fields(db)
+                + ", similarity(v.embedding) AS score "
+                + _FROM
+                + """ JOIN record_vectors v ON r.reference_id=v.reference_id
+                WHERE v.owner=? AND length(v.embedding)=? """
+                + where
+                + " ORDER BY score DESC,r.seq DESC LIMIT ?",
+                (key, len(vector) * 8, *args, limit),
+            )
+            return [_row(r, r[5]) for r in rows]
