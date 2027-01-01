@@ -187,3 +187,11 @@ The local `measured-schema3.json` contains the follow-up aggregates. Use the com
 ```sh
 bash "$EVALUATION_DIR/replay-schema3.sh" "$SDK_CHECKOUT" "$GEDIK_CHECKOUT"
 ```
+
+## Final compatibility run
+
+On `8e7148facb0a03b22f68644fee55de7383195428`, both sets of 2,400 test identities and outcomes matched the schema 3 follow-up, as did all 22 ordered selections, controls and provider checks. Each arm still reported two failed mocks, 2,397 passes and one skip. The exact 0.4.0 writer successfully changed a plain record. The next sync embedded it once and the following sync embedded nothing. Attempts to restore forgotten data and remove source links failed. The separate PostgreSQL schema upgrade passed again. These runs overlapped with other tests, so the performance comparison uses the earlier recorded trials. The local kit includes `verification-8e7148f.md` and the following reproduction command.
+
+```sh
+bash "$EVALUATION_DIR/verify-8e7148f.sh" "$SDK_CHECKOUT" "$GEDIK_CHECKOUT"
+```

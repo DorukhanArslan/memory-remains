@@ -1,0 +1,426 @@
+{
+  "source": "8e7148facb0a03b22f68644fee55de7383195428",
+  "date": "2027-01-01",
+  "platform": "macOS 26.5.1, M2 Pro, 16 GiB, CPython 3.12.7, SQLite 3.45.3, PostgreSQL 16.2, pgvector 0.6.2",
+  "script": "scripts/benchmark_application.py",
+  "provider": "FakeEmbeddingProvider(16)",
+  "per_operation_fields": [
+    "document inputs",
+    "document batches",
+    "query calls",
+    "client to server bytes (PostgreSQL only)",
+    "server to client bytes (PostgreSQL only)"
+  ],
+  "bytes": "SQLite sidecar or total native records relation size after rebuild",
+  "maxrss": "client process peak bytes on macOS",
+  "runs": [
+    {
+      "backend": "sqlite",
+      "records": 100,
+      "index": {
+        "ms": 6.811,
+        "per_operation": [100.0, 1.0, 0.0]
+      },
+      "retry": {
+        "ms": 2.179,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "first": {
+        "ms": 14.425,
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 3.669,
+          "p99": 4.493,
+          "p50": 2.8025,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "edit": {
+        "ms": 3.661,
+        "per_operation": [1.0, 1.0, 0.0]
+      },
+      "delete": {
+        "ms": 1.577,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "bulk": {
+        "ms": 3.905,
+        "per_operation": [10.0, 1.0, 0.0]
+      },
+      "rebuild": {
+        "ms": 4.818,
+        "per_operation": [99.0, 1.0, 0.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 8.077,
+          "p50": 6.125,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "bytes": 94208,
+      "maxrss": 63520768
+    },
+    {
+      "backend": "postgres",
+      "records": 100,
+      "index": {
+        "ms": 17.578,
+        "per_operation": [100.0, 1.0, 0.0, 58882.0, 7733.0]
+      },
+      "retry": {
+        "ms": 2.547,
+        "per_operation": [0.0, 0.0, 0.0, 22004.0, 542.0]
+      },
+      "first": {
+        "ms": 2.571,
+        "per_operation": [0.0, 0.0, 1.0, 2166.0, 4103.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 1.823,
+          "p99": 2.493,
+          "p50": 1.528,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0, 864.51, 4088.83]
+      },
+      "edit": {
+        "ms": 1.939,
+        "per_operation": [1.0, 1.0, 0.0, 4592.0, 810.0]
+      },
+      "delete": {
+        "ms": 1.275,
+        "per_operation": [0.0, 0.0, 0.0, 1381.0, 422.0]
+      },
+      "bulk": {
+        "ms": 2.528,
+        "per_operation": [10.0, 1.0, 0.0, 8771.0, 1409.0]
+      },
+      "rebuild": {
+        "ms": 7.684,
+        "per_operation": [99.0, 1.0, 0.0, 41079.0, 13139.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 4.644,
+          "p50": 3.455,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0, 1015.6, 4308.55]
+      },
+      "bytes": 294912,
+      "maxrss": 64946176
+    },
+    {
+      "backend": "sqlite",
+      "records": 1000,
+      "index": {
+        "ms": 39.82,
+        "per_operation": [1000.0, 8.0, 0.0]
+      },
+      "retry": {
+        "ms": 13.362,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "first": {
+        "ms": 8.348,
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 9.344,
+          "p99": 11.022,
+          "p50": 7.983499999999999,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "edit": {
+        "ms": 3.325,
+        "per_operation": [1.0, 1.0, 0.0]
+      },
+      "delete": {
+        "ms": 2.183,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "bulk": {
+        "ms": 9.233,
+        "per_operation": [100.0, 1.0, 0.0]
+      },
+      "rebuild": {
+        "ms": 19.746,
+        "per_operation": [999.0, 8.0, 0.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 11.46,
+          "p50": 10.489,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "bytes": 430080,
+      "maxrss": 65765376
+    },
+    {
+      "backend": "postgres",
+      "records": 1000,
+      "index": {
+        "ms": 62.727,
+        "per_operation": [1000.0, 8.0, 0.0, 558120.0, 72536.0]
+      },
+      "retry": {
+        "ms": 12.36,
+        "per_operation": [0.0, 0.0, 0.0, 195704.0, 542.0]
+      },
+      "first": {
+        "ms": 3.956,
+        "per_operation": [0.0, 0.0, 1.0, 2163.0, 4187.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 4.623,
+          "p99": 4.703,
+          "p50": 4.283,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0, 861.51, 4172.83]
+      },
+      "edit": {
+        "ms": 3.311,
+        "per_operation": [1.0, 1.0, 0.0, 4592.0, 810.0]
+      },
+      "delete": {
+        "ms": 1.955,
+        "per_operation": [0.0, 0.0, 0.0, 1381.0, 422.0]
+      },
+      "bulk": {
+        "ms": 8.865,
+        "per_operation": [100.0, 1.0, 0.0, 57861.0, 7716.0]
+      },
+      "rebuild": {
+        "ms": 55.81,
+        "per_operation": [999.0, 8.0, 0.0, 404573.0, 130788.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 8.9,
+          "p50": 7.4415,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0, 1012.6, 4373.55]
+      },
+      "bytes": 2048000,
+      "maxrss": 70156288
+    },
+    {
+      "backend": "sqlite",
+      "records": 10000,
+      "index": {
+        "ms": 353.158,
+        "per_operation": [10000.0, 79.0, 0.0]
+      },
+      "retry": {
+        "ms": 121.776,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "first": {
+        "ms": 54.568,
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 55.196,
+          "p99": 66.783,
+          "p50": 53.471000000000004,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "edit": {
+        "ms": 9.708,
+        "per_operation": [1.0, 1.0, 0.0]
+      },
+      "delete": {
+        "ms": 8.178,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "bulk": {
+        "ms": 69.277,
+        "per_operation": [1000.0, 8.0, 0.0]
+      },
+      "rebuild": {
+        "ms": 171.185,
+        "per_operation": [9999.0, 79.0, 0.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 58.344,
+          "p50": 57.207499999999996,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "bytes": 3608576,
+      "maxrss": 95731712
+    },
+    {
+      "backend": "postgres",
+      "records": 10000,
+      "index": {
+        "ms": 706.215,
+        "per_operation": [10000.0, 79.0, 0.0, 5634448.0, 738539.0]
+      },
+      "retry": {
+        "ms": 121.787,
+        "per_operation": [0.0, 0.0, 0.0, 1995704.0, 542.0]
+      },
+      "first": {
+        "ms": 20.654,
+        "per_operation": [0.0, 0.0, 1.0, 2149.0, 4267.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 37.041,
+          "p99": 37.246,
+          "p50": 36.083,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0, 847.51, 4252.83]
+      },
+      "edit": {
+        "ms": 20.329,
+        "per_operation": [1.0, 1.0, 0.0, 4592.0, 810.0]
+      },
+      "delete": {
+        "ms": 12.099,
+        "per_operation": [0.0, 0.0, 0.0, 1381.0, 422.0]
+      },
+      "bulk": {
+        "ms": 81.141,
+        "per_operation": [1000.0, 8.0, 0.0, 557387.0, 72523.0]
+      },
+      "rebuild": {
+        "ms": 947.186,
+        "per_operation": [9999.0, 79.0, 0.0, 4066316.0, 1352826.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 56.54,
+          "p50": 52.105999999999995,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0, 998.6, 4450.55]
+      },
+      "bytes": 19685376,
+      "maxrss": 106332160
+    },
+    {
+      "backend": "sqlite",
+      "records": 25000,
+      "index": {
+        "ms": 888.341,
+        "per_operation": [25000.0, 196.0, 0.0]
+      },
+      "retry": {
+        "ms": 286.423,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "first": {
+        "ms": 125.906,
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 141.171,
+          "p99": 144.39,
+          "p50": 129.0075,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "edit": {
+        "ms": 21.315,
+        "per_operation": [1.0, 1.0, 0.0]
+      },
+      "delete": {
+        "ms": 18.195,
+        "per_operation": [0.0, 0.0, 0.0]
+      },
+      "bulk": {
+        "ms": 171.132,
+        "per_operation": [2500.0, 20.0, 0.0]
+      },
+      "rebuild": {
+        "ms": 463.439,
+        "per_operation": [24999.0, 196.0, 0.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 140.201,
+          "p50": 136.31799999999998,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0]
+      },
+      "bytes": 8998912,
+      "maxrss": 120111104
+    },
+    {
+      "backend": "postgres",
+      "records": 25000,
+      "index": {
+        "ms": 2627.506,
+        "per_operation": [25000.0, 196.0, 0.0, 14231445.0, 1878539.0]
+      },
+      "retry": {
+        "ms": 360.244,
+        "per_operation": [0.0, 0.0, 0.0, 5100704.0, 542.0]
+      },
+      "first": {
+        "ms": 47.982,
+        "per_operation": [0.0, 0.0, 1.0, 2167.0, 4336.0]
+      },
+      "repeat": {
+        "ms": {
+          "p95": 112.82,
+          "p99": 152.799,
+          "p50": 89.2445,
+          "n": 100
+        },
+        "per_operation": [0.0, 0.0, 1.0, 865.51, 4321.83]
+      },
+      "edit": {
+        "ms": 58.475,
+        "per_operation": [1.0, 1.0, 0.0, 4592.0, 810.0]
+      },
+      "delete": {
+        "ms": 33.166,
+        "per_operation": [0.0, 0.0, 0.0, 1381.0, 422.0]
+      },
+      "bulk": {
+        "ms": 215.275,
+        "per_operation": [2500.0, 20.0, 0.0, 1404054.0, 183523.0]
+      },
+      "rebuild": {
+        "ms": 3507.767,
+        "per_operation": [24999.0, 196.0, 0.0, 10229106.0, 3462566.0]
+      },
+      "reopen": {
+        "ms": {
+          "p95": 206.478,
+          "p50": 131.321,
+          "n": 20
+        },
+        "per_operation": [0.0, 0.0, 1.0, 1016.6, 4514.55]
+      },
+      "bytes": 46284800,
+      "maxrss": 155385856
+    }
+  ]
+}
