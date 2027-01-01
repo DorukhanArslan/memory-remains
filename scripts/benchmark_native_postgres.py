@@ -12,6 +12,7 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 
+from memory_remains.project_name import ENV_PREFIX
 from memory_remains.application import MemoryRecord, NativePostgresStorage, RecordStore
 from memory_remains.embeddings import FakeEmbeddingProvider
 
@@ -149,7 +150,7 @@ def main():
     parser.add_argument("--upstream", type=Path, action="append", default=[])
     args = parser.parse_args()
     upstream = {path.name: calibration(path) for path in args.upstream}
-    dsn = os.environ["MEMORY_REMAINS_TEST_POSTGRES_DSN"]
+    dsn = os.environ[ENV_PREFIX + "TEST_POSTGRES_DSN"]
     with psycopg.connect(dsn, autocommit=True, cursor_factory=Capture) as db:
         schema = sql.Identifier("mr_plans_" + uuid4().hex)
         db.execute(sql.SQL("CREATE SCHEMA {}").format(schema))

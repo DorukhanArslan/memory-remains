@@ -35,6 +35,16 @@ _DIRECTORIES = {
 _Snapshot = dict[str, tuple[int, bytes]]
 
 
+def _driver() -> tuple[Any, type[Exception]]:
+    """Load the optional psycopg API only when a PostgreSQL operation is requested."""
+    try:
+        from psycopg.rows import tuple_row
+        from psycopg.errors import UndefinedTable
+    except ImportError as exc:
+        raise ImportError(f"Install {DIST_NAME}[postgres] for PostgreSQL storage") from exc
+    return tuple_row, UndefinedTable
+
+
 class PostgresConflictError(RuntimeError):
     """A concurrent writer published a newer revision of this subject."""
 
@@ -131,10 +141,7 @@ class PostgresStorage:
     def workspace(self, subject_id: str) -> Iterator[Path]:
         """Restore one subject and publish changed files after a successful close."""
         _validate_id(subject_id, "subject_id")
-        try:
-            from psycopg.rows import tuple_row
-        except ImportError as exc:
-            raise ImportError(f"Install {DIST_NAME}[postgres] for PostgreSQL storage") from exc
+        tuple_row, _ = _driver()
 
         scope = (self._tenant_id, subject_id)
         with self._connection.transaction(), TemporaryDirectory(prefix=f"{RUNTIME_SLUG}-") as temp:

@@ -9,6 +9,7 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 
+from memory_remains.project_name import ENV_PREFIX
 from memory_remains.application import ApplicationMemory, NativePostgresStorage
 
 
@@ -48,7 +49,7 @@ def handle_request(
 
 
 def main() -> None:
-    dsn = os.environ["MEMORY_REMAINS_TEST_POSTGRES_DSN"]
+    dsn = os.environ[ENV_PREFIX + "TEST_POSTGRES_DSN"]
     schema = "chat_demo_" + uuid4().hex
     name = sql.Identifier(schema)
     with psycopg.connect(dsn, autocommit=True) as admin:

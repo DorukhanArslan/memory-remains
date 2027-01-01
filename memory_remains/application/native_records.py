@@ -9,9 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
 
-from memory_remains.project_name import DIST_NAME
-
-from .postgres import PostgresConflictError
+from .postgres import PostgresConflictError, _driver
 from .records import MemoryRecord, SearchCapabilityError, search_terms
 
 
@@ -20,10 +18,7 @@ class PostgresCapabilityError(SearchCapabilityError):
 
 
 def _cursor(connection: Any) -> Any:
-    try:
-        from psycopg.rows import tuple_row
-    except ImportError as exc:
-        raise ImportError(f"Install {DIST_NAME}[postgres] for PostgreSQL storage") from exc
+    tuple_row, _ = _driver()
     return connection.cursor(row_factory=tuple_row)
 
 
