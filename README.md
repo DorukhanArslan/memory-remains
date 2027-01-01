@@ -20,7 +20,13 @@
   <a href="https://github.com/DorukhanArslan/memory-remains/blob/main/LICENSE"><img alt="Original SDK code, MIT license" src="https://img.shields.io/badge/SDK%20code-MIT-17834C?style=flat-square"></a>
 </p>
 
-**Give a Python app memory that survives a restart.** Save a preference in Markdown, find it with local SQLite search and see the exact lines behind the answer. Keyword search works without an API key, a model or a separate service.
+**Give a Python app memory that survives a restart.** Save a preference in Markdown or find an approved message from a previous chat. Local keyword search works without a model, an API key or a separate service.
+
+| What does your app own? | Start here | What the SDK does |
+| --- | --- | --- |
+| An agent's notes | [`Memory`](#quickstart) | Indexes Markdown and returns cited passages. |
+| A database of user conversations | [`ApplicationMemory`](#recall-a-previous-chat) | Searches approved records for one user, fits whole matches into a budget and tracks their sources. |
+| The model and its tool loop | [HostKit](docs/host_kit.md) | Connects memory tools, session history and maintenance to that loop. |
 
 [Python](#quickstart) · [OpenAI-compatible chat](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/openai_chat.py) · [LangGraph](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/langgraph_recall.py) · [FastAPI](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/fastapi_memory.py) · [Guides](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/README.md)
 
@@ -56,11 +62,31 @@ python examples/local_memory.py remember "Use metric units."
 python examples/local_memory.py recall metric
 ```
 
+## Recall a previous chat
+
+**Development checkout.** Version 0.4.0 supports record lookup and reviewed preferences. The shorter `recall_authorized` call below requires this checkout. Install it from the repository root with `python -m pip install -e .`. Existing 0.4.0 users can keep using `remember` and `recall`. Read the [upgrade notes](docs/application_memory.md#upgrade-from-040) before sharing a workspace.
+
+Suppose a user asks about a project from another chat. Your server has already checked their identity and permission to reuse one message. Give the SDK that message with its stable ID and original chat ID.
+
+```python
+from memory_remains.application import ApplicationMemory, MemoryRecord
+
+approved = [MemoryRecord("chat-1/7", "My garden project is called Snowdrop.", "chat-1")]
+
+with ApplicationMemory.open(workspace_dir="tenant-a", subject_id="user-42") as app:
+    with app.session(session_id="chat-2", private=False) as chat:
+        matches = chat.recall_authorized("What is my garden project called?", records=approved)
+        for record in matches:
+            print(record.text)
+```
+
+This prints `My garden project is called Snowdrop.` The SDK indexes approved text locally. Pass only rows the user can access now, newest first. A private session returns no matches. To revoke a source permanently, call `app.forget_many(reference_ids=["chat-1/7"])` outside the chat and update your own transcript policy. Omitting a row only excludes it from that request.
+
+- [Run the SQLite chatbot](examples/sqlite_chatbot.py) with `python -m examples.sqlite_chatbot` or try [the PostgreSQL chatbot](examples/native_postgres_chatbot.py) with the [database setup guide](docs/native_postgres.md).
+- [Connect an embedding model](docs/application_memory.md) for hybrid search. The default is keyword search.
+- [Handle access changes and deletion](docs/application_memory.md#search-an-approved-archive) and [see measured results](docs/application-integration.md) from a multi-user chatbot.
+
 ## Add memory to your app
-
-With [application memory](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/application_memory.md), you can recall conversation records by ID, check access through your database, fit results into a prompt and measure what was selected. Version 0.4.0 also supports reviewed preferences and [optional PostgreSQL persistence](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/application_postgres.md).
-
-This checkout adds [hybrid record search, private sessions and source-aware deletion](docs/application_memory.md) and [native PostgreSQL search](docs/native_postgres.md). To try these changes before release, install this checkout with `python -m pip install -e .` and run `python -m examples.sqlite_chatbot`. Read the [0.4.0 upgrade notes](docs/application_memory.md#upgrade-from-040) before sharing an existing workspace.
 
 Copy one file into your project. Each example runs locally with the dependencies below. See the [integration guide](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/integrations/README.md) for commands and expected results.
 
@@ -106,6 +132,8 @@ When you upgrade, the old import still works. Keep your existing `.memory-core` 
 This is an unofficial Python port of [OpenClaw’s memory system](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/docs/concepts/memory.md#how-it-works). You can keep your own model and tool loop, edit your notes directly and rebuild the index from Markdown.
 
 See [OpenClaw v2026.12.4 compatibility](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/openclaw-2026-12-4.md) for the reference version, deliberate differences and the [0.2.0 latency measurements](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/openclaw-2026-12-4.md#local-search-latency).
+
+OpenClaw supplies the agent runtime around its memory plugin. In Python your application supplies identity, permissions and model calls. The archive and profile helpers are SDK additions. See [where the two designs differ](docs/application-integration.md#how-openclaw-connects-memory-to-chat).
 
 Thanks to Peter Steinberger and the [OpenClaw contributors](https://github.com/openclaw/openclaw/graphs/contributors) for the original implementation.
 
