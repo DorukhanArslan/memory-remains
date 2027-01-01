@@ -157,7 +157,8 @@ _DirectiveMode = Literal["history", "current"]
 _LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])(?:\s+|$)")
 _LINE_PREFIX_RE = re.compile(r"^(\s*)((?:[-*+]|\d+[.)])\s+)?")
 _DIRECTIVE_MARKER_RE = re.compile(
-    r"^<!--\s*observed:\s*(\d{4}-\d{2}-\d{2})\s*\|\s*status:\s*(active|superseded)\s*-->$"
+    r"^<!--\s*observed:\s*(\d{4}-\d{2}-\d{2})\s*\|\s*status:\s*(active|superseded)"
+    r"(?:\s*\|\s*preference-sources:\s*([A-Za-z0-9+/=]+))?\s*-->$"
 )
 _DIRECTIVE_STATUS_RE = re.compile(r"(status:\s*)active")
 _TRAILING_COMMENT_RE = re.compile(r"\s*<!--(?:(?!-->).)*-->\s*$")
