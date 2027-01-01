@@ -6,7 +6,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 from dataclasses import replace
-from typing import Any, Protocol
+from typing import Any, Protocol, Literal
 from uuid import uuid4
 
 from memory_remains.client import DEFAULT_MEMORY_MD_TEMPLATE
@@ -19,6 +19,7 @@ from .postgres import PostgresConflictError, PostgresStorage
 from .preferences import Preferences, is_private, model_extractor, private_sessions
 from .records import MemoryRecord, RecordStore, SyncResult, SearchBackend
 from .session import ApplicationSession
+from .provenance import ForgetResult, forget, publish_daily
 from .native import NativePostgresStorage, PostgresCapabilityError
 from .retrieval import Authorization, EmbeddingUnavailable
 
@@ -26,6 +27,7 @@ __all__ = [
     "ApplicationMemory",
     "ApplicationSession",
     "Decision",
+    "ForgetResult",
     "EmbeddingUnavailable",
     "MemoryRecord",
     "PostgresConflictError",
@@ -62,8 +64,10 @@ class ApplicationMemory:
         vector_weight: float = 0.7,
         text_weight: float = 0.3,
         embedding_fallback: str = "error",
+        user_directive_mode: Literal["history", "current"] = "history",
     ):
         self._subject: SubjectMemory | None = subject
+        self._directive_mode = user_directive_mode
         self._records = RecordStore(
             subject.memory.workspace.root,
             subject=subject,
@@ -89,7 +93,9 @@ class ApplicationMemory:
 
     @property
     def preferences(self) -> Preferences:
-        return Preferences(self.subject)
+        return Preferences(
+            self.subject, forgotten=self.records.forgotten, user_directive_mode=self._directive_mode
+        )
 
     def session(self, *, session_id: str, private: bool = False) -> ApplicationSession:
         """Bind a session key and a trusted privacy decision for a block of operations."""
@@ -108,6 +114,7 @@ class ApplicationMemory:
         vector_weight: float = 0.7,
         text_weight: float = 0.3,
         embedding_fallback: str = "error",
+        user_directive_mode: Literal["history", "current"] = "history",
         dreaming: bool = False,
         on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> Iterator[ApplicationMemory]:
@@ -152,6 +159,7 @@ class ApplicationMemory:
                 handle = cls(
                     subject,
                     storage=native,
+                    user_directive_mode=user_directive_mode,
                     embedding_provider=embedding_provider,
                     search_mode=search_mode,
                     vector_weight=vector_weight,
@@ -163,6 +171,16 @@ class ApplicationMemory:
                 finally:
                     handle._subject = None
 
+    def forget(
+        self, *, reference_id: str, cascade: bool = True, dry_run: bool = False
+    ) -> ForgetResult:
+        """Retire a source and its tracked descendants. Preview with dry_run=True."""
+        return forget(self, reference_id, cascade, dry_run)
+
+    def publish_daily(self, reference_id: str, *, resolver: Resolver, date: str | None = None):
+        """Opt in to independent core recall and Dreaming for a reviewed record."""
+        return publish_daily(self, reference_id, resolver, date)
+
     def remember(
         self,
         text: str,
@@ -170,6 +188,7 @@ class ApplicationMemory:
         session_id: str,
         reference_id: str | None = None,
         metadata: Mapping[str, Any] | None = None,
+        source_ids: Collection[str] = (),
     ) -> MemoryRecord:
         """Index an approved fact. Supply a stable ID for retries and edits."""
         if is_private(self.subject, session_id):
@@ -179,6 +198,7 @@ class ApplicationMemory:
             reference_id=uuid4().hex if reference_id is None else reference_id,
             session_id=session_id,
             metadata=metadata,
+            source_ids=source_ids,
         )
 
     def remember_turn(

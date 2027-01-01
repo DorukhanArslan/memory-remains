@@ -1,0 +1,110 @@
+"""Bridge externally owned identifiers to the core's session-scoped Forget selectors."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from tempfile import TemporaryDirectory
+
+from memory_remains.consolidation.forget import (
+    MemoryForgetReport,
+    forget_memory_entries,
+    hash_memory_content,
+    has_session_context,
+)
+from memory_remains.consolidation.origins import MemoryEntryOriginLedger
+from memory_remains.consolidation.recall import resolve_recall_origins
+from memory_remains.consolidation.store import memory_workspace_lock
+from memory_remains.privacy import in_private_session
+from memory_remains.workspace import workspace_index_lock
+
+from .native_core import NativeWorkspace
+from .records import _validate_string
+from .retrieval import Authorization
+
+
+@dataclass(frozen=True)
+class ForgetResult:
+    """IDs only. Preserved lists the unaffected contributors to retired mixed derivatives."""
+
+    dry_run: bool
+    deleted: tuple[str, ...]
+    mixed: tuple[str, ...]
+    preserved: tuple[str, ...]
+    preferences: tuple[str, ...]
+    host_cleanup: tuple[str, ...]
+    core: MemoryForgetReport | None
+
+
+def _selector(ref):
+    # Host identifiers may contain quotes, path separators and Markdown.
+    return "application-" + hash_memory_content(ref)
+
+
+def publish_daily(app, reference_id, resolver, date):
+    """Make one authorized record an independently readable core note."""
+    row = app.records.get(reference_id)
+    if row is None or resolver is None or not Authorization(resolver).filter([row], embedding=True):
+        raise PermissionError("current authorization of the record and its sources is required")
+    memory = app.subject.memory
+    if not row.text.isprintable() or has_session_context(row.text, 0) or "<!--" in row.text:
+        raise ValueError("daily publication requires a plain single line without session markers")
+    root = memory.workspace.root
+    with workspace_index_lock(root), memory_workspace_lock(root):
+        if row != app.records.get(reference_id):
+            raise ValueError("record changed before publication")
+        result = memory.curator().append_daily_note(
+            f"- Session ID: {_selector(reference_id)}; {row.text}", date=date
+        )
+        if result.after_write_error:
+            raise RuntimeError(result.after_write_error)
+        return result
+
+
+def _clean_core(memory, ids, dry_run):
+    native = isinstance(memory.workspace, NativeWorkspace)
+    if native:
+        memory.workspace.restore()
+    # The durable deletion fence lives with the external records. Use the configured
+    # origins ledger for promoted claims. A file-only host has no independent ledger.
+    with TemporaryDirectory() as temp:
+        origins = resolve_recall_origins(memory.config, memory.store)
+        return forget_memory_entries(
+            config=memory.config,
+            agent_id=memory.config.agent_id,
+            origins=origins or MemoryEntryOriginLedger(lambda _: f"{temp}/origins.sqlite"),
+            session_ids=[_selector(ref) for ref in ids],
+            store=None if native else memory.store,
+            dry_run=dry_run,
+        )
+
+
+def forget(app, reference_id, cascade, dry_run):
+    _validate_string(reference_id, "reference_id")
+    if in_private_session() or type(dry_run) is not bool or type(cascade) is not bool:
+        raise ValueError("forget requires an administrative context and boolean options")
+    memory = app.subject.memory
+    records = app.records
+    root = memory.workspace.root
+    if not cascade:
+        present = records.get(reference_id) is not None if dry_run else records.remove(reference_id)
+        return ForgetResult(
+            dry_run, (reference_id,) if present else (), (), (), (), (reference_id,), None
+        )
+    with workspace_index_lock(root), memory_workspace_lock(root):
+        backend = records._backend
+        links = backend.cascade(reference_id, True)
+        removed = tuple(
+            sorted(ref for ref in links if ref != reference_id or backend.get(ref) is not None)
+        )
+        kept = tuple(sorted({p for parents in links.values() for p in parents if p not in links}))
+        mixed = tuple(
+            sorted(ref for ref, parents in links.items() if any(p not in links for p in parents))
+        )
+        preferences = app.preferences.purge_sources(tuple(links), dry_run=dry_run)
+        core = _clean_core(memory, links, dry_run)
+        if not dry_run:
+            # Keep lineage until file cleanup and index publication both succeed. A failure
+            # can be retried from the same root even after some files have been cleaned.
+            memory.store.reindex(memory.workspace)
+            backend.cascade(reference_id, False)
+        return ForgetResult(dry_run, removed, mixed, kept, preferences, (reference_id,), core)

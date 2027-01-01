@@ -1,0 +1,121 @@
+"""Trace explicit derivatives to external references without adopting unrelated files."""
+
+import os
+from uuid import uuid4
+
+import pytest
+
+from memory_remains.application import ApplicationMemory, NativePostgresStorage
+from memory_remains.embeddings import FakeEmbeddingProvider
+
+
+@pytest.fixture(params=("sqlite", "postgres"))
+def storage(request, tmp_path):
+    if request.param == "sqlite":
+        yield {"workspace_dir": tmp_path}
+        return
+    dsn = os.environ.get("MEMORY_REMAINS_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("Set MEMORY_REMAINS_TEST_POSTGRES_DSN to run on a disposable database")
+    import psycopg
+
+    with psycopg.connect(dsn) as conn:
+        schema = "cascade_" + uuid4().hex
+        conn.execute(f"CREATE SCHEMA {schema}")
+        conn.execute(f"SET search_path={schema}, public")
+        storage = NativePostgresStorage(conn, tenant_id="demo")
+        storage.initialize()
+        yield {"storage": storage}
+        conn.rollback()
+
+
+def test_mixed_source_retirement_and_replay(storage):
+    def open_app(subject="reader"):
+        return ApplicationMemory.open(
+            **storage,
+            subject_id=subject,
+            embedding_provider=FakeEmbeddingProvider(),
+            search_mode="hybrid",
+        )
+
+    with open_app("neighbor") as app:
+        app.remember("Private violet", reference_id="a", session_id="chat")
+    with open_app() as app:
+        app.remember("Violet", reference_id="a", session_id="chat")
+        app.remember("Yellow", reference_id="b", session_id="chat")
+        app.remember(
+            "Violet and yellow", reference_id="summary", session_id="chat", source_ids=("a", "b")
+        )
+        app.remember(
+            "Violet summary", reference_id="second", session_id="chat", source_ids=("summary",)
+        )
+        app.preferences.set("tone", "violet", source_ids=["second"])
+        app.preferences.set("color", "yellow", source_ids=["b"])
+        app.records.sync()
+        before = app.forget(reference_id="a", cascade=True, dry_run=True)
+        assert set(before.deleted) == {"a", "summary", "second"}
+        assert before.preserved == ("b",)
+        assert before.mixed == ("summary",)
+        assert app.records.get("a")
+        assert app.preferences.get("tone") == "violet"
+        after = app.forget(reference_id="a", cascade=True)
+        assert after.preferences == ("tone",)
+        assert after.deleted == before.deleted
+        assert not app.forget(reference_id="a", cascade=True).deleted
+    with open_app() as app:
+        assert app.records.sync(rebuild=True).embedded == 1
+        assert [r.reference_id for r in app.records.recent()] == ["b"]
+        assert app.preferences.get("tone") is None
+        assert app.preferences.get("color") == "yellow"
+        assert "violet" not in app.recall("Violet", session_id="new").background.lower()
+        with pytest.raises(ValueError, match="forgotten"):
+            app.remember("Violet", reference_id="a", session_id="chat")
+        with pytest.raises(ValueError, match="forgotten"):
+            app.remember("Copy", reference_id="copy", session_id="chat", source_ids=["a"])
+    with open_app("neighbor") as neighbor:
+        assert neighbor.records.get("a")
+
+
+def test_daily_publication_and_dreaming_after_forget(storage):
+    def open_app():
+        return ApplicationMemory.open(**storage, subject_id="user", dreaming=True)
+
+    with open_app() as app:
+        app.remember("The boat is cobalttopaz.", reference_id="boat", session_id="chat")
+        with pytest.raises(PermissionError):
+            app.publish_daily("boat", resolver=lambda ids: {})
+        app.publish_daily("boat", resolver=lambda ids: {"boat": "The boat is cobalttopaz."})
+        app.subject.memory.curator().append_daily_note("Unrelated diamond.")
+        assert not app.recall(
+            "cobalttopaz", session_id="other", resolver=lambda ids: {}, include_notes=True
+        ).background
+    with open_app() as app:
+        assert app.subject.memory.search("cobalttopaz")["results"]
+        assert app.forget(reference_id="boat", dry_run=True).core.artifacts
+        app.forget(reference_id="boat")
+        app.subject.memory.store.reindex(app.subject.memory.workspace)
+    with open_app() as app:
+        assert not app.recall("cobalttopaz", session_id="other").background
+        assert app.subject.memory.search("diamond")["results"]
+        for path in app.subject.memory.workspace.root.rglob("*"):
+            if path.suffix in {".md", ".json"}:
+                assert "cobalttopaz" not in path.read_text(), path
+
+
+def test_failed_workspace_cleanup_is_retryable(tmp_path, monkeypatch):
+    with ApplicationMemory.open(workspace_dir=tmp_path, subject_id="reader") as app:
+        app.remember("Blue", reference_id="b", session_id="s")
+        app.preferences.set("color", "blue", source_ids=["b"])
+        original = app.subject.memory.store.reindex
+        with monkeypatch.context() as patch:
+
+            def fail(*args, **kwargs):
+                raise RuntimeError("retry")
+
+            patch.setattr(app.subject.memory.store, "reindex", fail)
+            with pytest.raises(RuntimeError):
+                app.forget(reference_id="b")
+        assert app.subject.memory.store.reindex == original
+        app.forget(reference_id="b")
+        assert not app.records.get("b")
+        assert app.preferences.get("color") is None

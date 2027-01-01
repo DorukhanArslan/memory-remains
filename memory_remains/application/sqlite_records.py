@@ -256,3 +256,25 @@ class SQLiteRecords:
                 (key, len(vector) * 8, *args, limit),
             )
             return [_row(r, r[5]) for r in rows]
+
+    def cascade(self, reference_id: str, dry_run: bool) -> dict[str, tuple[str, ...]]:
+        with self._open(write=not dry_run, create=not dry_run) as db:
+            if db is None or not self._modern(db):
+                return {reference_id: ()}
+            rows = db.execute(
+                """WITH RECURSIVE affected(id) AS (
+                    VALUES (?) UNION
+                    SELECT child FROM record_sources JOIN affected ON parent=id)
+                SELECT id, sources FROM affected LEFT JOIN records ON reference_id=id ORDER BY id""",
+                (reference_id,),
+            )
+            links = {ref: tuple(json.loads(sources or "[]")) for ref, sources in rows}
+            if not dry_run:
+                db.executemany(
+                    "INSERT OR IGNORE INTO forgotten VALUES (?,?,?)",
+                    [(ref, reference_id, json.dumps(sources)) for ref, sources in links.items()],
+                )
+                removed = sum(self._delete(db, ref) for ref in links)
+                if removed:
+                    db.execute("INSERT INTO record_text(record_text) VALUES('optimize')")
+            return links
