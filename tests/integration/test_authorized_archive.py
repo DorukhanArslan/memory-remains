@@ -402,3 +402,45 @@ def test_raw_provider_denial_in_authorized_recall_is_not_a_keyword_fallback(tmp_
             app.recall_authorized("project", session_id="q", records=rows)
         # A legacy unscoped caller keeps its existing fallback policy.
         assert app.recall("project", session_id="q").selected_ids == ("a",)
+
+
+def test_authorized_malformed_provider_response_cannot_trigger_keyword_fallback():
+    from memory_remains.embeddings.openai_compatible import InvalidEmbeddingResponseError
+
+    class InvalidProvider:
+        provider_id = model = "invalid"
+        output_dimensions = 2
+
+        def embed_documents(self, texts):
+            raise InvalidEmbeddingResponseError("invalid batch")
+
+    with ApplicationMemory.temporary(
+        search_mode="hybrid", embedding_provider=InvalidProvider(), embedding_fallback="keyword"
+    ) as app:
+        with pytest.raises(InvalidEmbeddingResponseError):
+            app.recall_authorized(
+                "project", session_id="q", records=[MemoryRecord("a", "project", "past")]
+            )
+        assert app.recall("project", session_id="q").selected_ids == ("a",)
+
+
+def test_batch_adapter_uses_the_core_error_for_malformed_vectors():
+    from memory_remains.embeddings.openai_compatible import InvalidEmbeddingResponseError
+
+    provider = BatchEmbeddingProvider(lambda _: [[float("nan")]], "local", 1)
+    with pytest.raises(InvalidEmbeddingResponseError):
+        provider.embed_query("project")
+
+
+def test_batch_conversion_denial_stops_even_unscoped_keyword_fallback():
+    class Denied:
+        def tolist(self):
+            raise PermissionError("blocked")
+
+    provider = BatchEmbeddingProvider(lambda _: Denied(), "local", 1)
+    with ApplicationMemory.temporary(
+        search_mode="hybrid", embedding_provider=provider, embedding_fallback="keyword"
+    ) as app:
+        app.remember("project", reference_id="a", session_id="past")
+        with pytest.raises(PermissionError, match="blocked"):
+            app.recall("project", session_id="q")
