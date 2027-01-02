@@ -1,6 +1,6 @@
 # How much of the application layer can Active Memory replace?
 
-**Keep the authorized archive for Gedik.** The [live follow-up](#live-final-answers) found that model-initiated searches can recover missing facts. In the original offline replay, adding the optional OpenClaw hook to the current selector produced the same ordered planner excerpts on 48 of 48 questions and requested 46 offline helpers. Using the default hook with core retrieval alone missed the archive targets on this unannotated workload. No application responsibility was shown to be safely replaceable by the plugin.
+**Historical application experiment.** The [SDK reference flow](active_memory.md) follows OpenClaw. This study used a separate application-owned archive and predates the built-in private session connection. The [live follow-up](#live-final-answers) found that model-initiated searches can recover missing facts. In the original offline replay, adding the optional OpenClaw hook to the current selector produced the same ordered planner excerpts on 48 of 48 questions and requested 46 offline helpers. Using the default hook with core retrieval alone missed the archive targets on this unannotated workload. No application responsibility was shown to be safely replaceable by the plugin.
 
 A separate refactor removed **36 net runtime lines**. The application change now adds **798 net lines** relative to `11f348d`. This is a measured reduction of 4.3%. The study does not establish a minimum possible size.
 

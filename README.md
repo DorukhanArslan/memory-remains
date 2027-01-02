@@ -24,11 +24,22 @@
 
 | What does your app own? | Start here | What the SDK does |
 | --- | --- | --- |
+| A chatbot following OpenClaw | [HostSessionRunner with Active Memory](docs/active_memory.md) | Checks trusted notes, asks a helper when needed and gives the main model its allowed tools. |
 | An agent's notes | [`Memory`](#quickstart) | Indexes Markdown and returns cited passages. |
 | A database of user conversations | [`ApplicationMemory`](#recall-a-previous-chat) | Searches approved records for one user, fits whole matches into a budget and tracks their sources. |
 | The model and its tool loop | [HostKit](docs/host_kit.md) | Connects memory tools, session history and maintenance to that loop. |
 
 [Python](#quickstart) · [OpenAI-compatible chat](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/openai_chat.py) · [LangGraph](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/langgraph_recall.py) · [FastAPI](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/fastapi_memory.py) · [Guides](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/README.md)
+
+## Follow the OpenClaw chat flow
+
+In this development checkout, run `python -m examples.active_memory` to see [three turns without credentials](examples/active_memory.py). [OpenClaw v2026.12.4](docs/active_memory.md#track-changes) is the reference. The plugin is optional.
+
+1. Before the main model runs, Active Memory checks trusted notes for a strong match.
+2. With the default settings, a request for past context can invoke the helper if the notes were insufficient.
+3. The main model receives this turn's context. It can still use `memory_search` and read relevant file lines with `memory_get`. A search miss ends that search. It does not start the helper.
+
+The host supplies the two model callbacks and an isolated workspace for the authenticated owner. Use the same [runner call](docs/active_memory.md#try-it-offline) for ordinary and managed sessions. [Private conversation recall](docs/active_memory.md#private-conversations) requires explicit permission. [Check the implementation against OpenClaw](docs/active_memory.md#track-changes) with one command.
 
 ## Quickstart
 
@@ -124,7 +135,6 @@ When you upgrade, the old import still works. Keep your existing `.memory-core` 
 
 - [Choose where to write](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#choose-where-to-write) for preferences, long-term facts and daily notes. [Read a citation](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#read-a-citation) or [preview a deletion](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#preview-a-session-deletion).
 - [Combine keyword search and embeddings](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/feature_flags.md#hybrid-search) or [consolidate daily notes](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/usage.md#consolidate-notes).
-- [Enable Active Memory](docs/active_memory.md) for automatic recall before a reply. It checks trusted notes first and can ask a separate helper to search. Try the [offline example](examples/active_memory.py). Existing chats keep their current behavior until you opt in. [Compare the hook with an authorized archive](docs/active-ablation.md) for an application that already owns its chat history.
 - [Persist conversation history](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/host_kit.md#persist-a-conversation) with `HostSessionRunner`. If your app owns the transcript, use the [HostKit template](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/quickstart.py). See also [streaming](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/live_streaming.py) and [scheduled checks](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/heartbeat_scheduler.py).
 - [Verify edits, deletion and user isolation](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/portable_memory.py) across four processes. [Run the test suite](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/release.md) or [review the changes](https://github.com/DorukhanArslan/memory-remains/blob/main/CHANGELOG.md).
 

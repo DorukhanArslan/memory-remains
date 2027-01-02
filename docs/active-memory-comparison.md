@@ -1,8 +1,29 @@
 # Active Memory verification record
 
+## Follow the OpenClaw flow
+
+For the current development checkout, use [one runner and one before-prompt hook](active_memory.md#try-it-offline). The release reference is [v2026.12.4](https://github.com/openclaw/openclaw/tree/ba32dcf00fb71074f3e8bac94d14c1cb009430a0). Its [registered plugin](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/active-memory/index.ts#L223-L619) handles recall before the main model sees the request. The [core tool contract](https://github.com/openclaw/openclaw/blob/ba32dcf00fb71074f3e8bac94d14c1cb009430a0/extensions/memory-core/src/memory-tool-contract.ts#L133-L169) tells the main model when to search. A failed main search never triggers a second helper phase.
+
+| Step | Release behavior | SDK check |
+| --- | --- | --- |
+| Prepare the prompt | The enrolled agent checks triggers and decides whether to call a helper. | [22 hook cases](../tests/integration/test_active_hook_source.py) check ordering, queries, permissions and context. |
+| Search private history | The host setting enables a provider capability scoped to the current private conversation and agent. | [9 more hook cases](../tests/integration/test_active_conversations.py) compare the scope and allowed tools. Local tests actually read the session index. |
+| Ask the main model | The model can search, then read relevant memory-file lines if needed. | [48 prompt cases, 8 definitions and 10 argument cases](../tests/integration/test_memory_tool_contract_source.py) compare the original TypeScript outputs. [Real dispatch tests](../tests/integration/test_host_tool_authority.py) cover hits, misses and withheld tools. |
+| Deliver the result | Host permissions and plugin lifetime constrain delivery. | Python also checks the live source, any shared aliases and catalog changes before releasing context. [Managed sessions](../tests/integration/test_managed_active_memory.py) use the same plugin and perform a single search on first use. A timed-out helper cannot start its pending read after initialization. |
+
+**What changed since the first port.** The managed runner was missing the optional hook. Private conversation recall required a custom provider even though the SDK already had the session search. A tool hidden by an explicit turn selection could still execute. The changes connect those existing pieces and enforce the selection at dispatch. Neither model is started by the SDK. The host supplies both adapters.
+
+**Size.** From `f15d96e` through `fbb9436`, nine runtime files gained 230 lines and lost 67, a net increase of 163 including comments and blank lines. The application package has no changes in this comparison. The [earlier reduction](active-ablation.md) remains 36 of 834 net lines. Its remaining 798 lines include the separate application-owned archive and retirement guarantees. A private OpenClaw session catalog cannot authorize arbitrary shared database records.
+
+**How to repeat.** Run the [single verification command](active_memory.md#track-changes) on a clean pinned checkout. The comparisons execute the original TypeScript functions and registered hook with a controlled manager and helper. Python uses a real local index with deterministic callbacks. The evidence covers the listed cases. It cannot establish end-user answer quality, provider latency or equivalence to the entire OpenClaw product.
+
+**Later upstream.** The separate [January 2 snapshot](https://github.com/openclaw/openclaw/tree/c6d62aae527f699134bac91a8ed71c1af74c69ec/extensions/active-memory) changed 18 of 20 tracked files and added `api.ts`. The [hook](https://github.com/openclaw/openclaw/blob/c6d62aae527f699134bac91a8ed71c1af74c69ec/extensions/active-memory/index.ts#L217-L605) still runs before the prompt. Changes include passing the sender ID, logging a trigger timeout and revising the citation configuration in the core tool contract. These are later source changes. Only the pinned release was executed in this comparison.
+
+## Original port measurements
+
 The reference is OpenClaw `v2026.12.4` at `ba32dcf00fb71074f3e8bac94d14c1cb009430a0`. The SDK change starts at `80b4816`. Commit `12ce0e6` adds the hook and its local checks. Commit `3366a07` adds the source comparison. The [usage guide](active_memory.md) describes the public API, scope and deliberate differences. The [manifest](../equivalence/active_memory.json) records source digests and fingerprints of the eight output groups.
 
-## What changed
+### What changed in the original port
 
 | Area | Before | After |
 | --- | --- | --- |
@@ -26,7 +47,7 @@ Line counts include comments and whitespace. The 834 earlier net lines in the ap
 
 Only 32 net lines changed in the existing runner. All other runtime additions live in the optional package. The 1,984 net verification lines include 1,881 under tests and 103 under equivalence.
 
-## Results
+### Original results
 
 | Check | Result | Scope |
 | --- | --- | --- |
@@ -42,7 +63,7 @@ The comparison with the TypeScript plugin injects an offline helper response. Th
 
 Independent review reproduced stale index results, cache reuse across providers or session resets, short session aliases bypassing destination checks, clearing state during a read and cancellation before the main model. All 13 review cases passed after the changes. The SDK suite includes checks for those boundaries, image-only messages, internal events and replacement of cached files. Additional checks confirmed the packaged example, Ruff, mypy and project naming.
 
-## Reproduce
+### Reproduce the original comparison
 
 Use Python 3.12.7, Node 24.22.1 and the local [release comparison setup](active_memory.md#track-changes). For the full run use the [four-process SDK procedure](application-evaluation.md#reproduction) with case-sensitive temporary storage and a disposable PostgreSQL instance with pgvector. Run the three pinned source checks separately. From the SDK checkout in Bash run the following.
 
