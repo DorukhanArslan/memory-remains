@@ -141,23 +141,22 @@ def recall_authorized(
         return ()
     # Expand ancestry only within a complete, pre-authorized batch. The backend
     # rechecks retirement and immutable lineage atomically on the write.
-    approved = {r.reference_id: r for r in store._lineage(rows)}
+    admitted = store._lineage(rows)
     try:
-        store.upsert_many(reversed(approved.values()))
+        store.upsert_many(reversed(admitted))
     except ValueError:
         # The retirement may have committed between admission and the atomic write.
-        if store.forgotten(list(approved)):
+        if store.forgotten([r.reference_id for r in admitted]):
             return ()
         raise
 
     if resolver is not None:
         # A pre-write grant is insufficient to release text to an encoder.
-        fresh = Authorization(resolver).filter(approved.values(), embedding=True)
-        approved = {r.reference_id: r for r in _complete(fresh)}
-        if not approved:
+        admitted = _complete(Authorization(resolver).filter(admitted, embedding=True))
+        if not admitted:
             return ()
 
-    admitted = list(approved.values())
+    approved = {r.reference_id: r for r in admitted}
 
     def granted(batch: list[MemoryRecord]) -> bool:
         if resolver is not None:
