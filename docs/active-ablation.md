@@ -2,7 +2,7 @@
 
 **Historical application experiment.** The [SDK reference flow](active_memory.md) follows OpenClaw. This study used a separate application-owned archive and predates the built-in private session connection. The [live follow-up](#live-final-answers) found that model-initiated searches can recover missing facts. In the original offline replay, adding the optional OpenClaw hook to the current selector produced the same ordered planner excerpts on 48 of 48 questions and requested 46 offline helpers. Using the default hook with core retrieval alone missed the archive targets on this unannotated workload. No application responsibility was shown to be safely replaceable by the plugin.
 
-A separate refactor removed **36 net runtime lines**. The application change now adds **798 net lines** relative to `11f348d`. This is a measured reduction of 4.3%. The study does not establish a minimum possible size.
+The first refactor removed **36 net runtime lines**, leaving **798 net lines** relative to `11f348d` at that checkpoint. The [function-by-function audit](application-function-audit.md) removed **18 more**, leaving **780 net lines** at `f20ecb2`. Together the reductions saved 54 of the original 834 net lines (6.5%). Neither study establishes a minimum possible size.
 
 ## Accounting
 
@@ -20,7 +20,7 @@ A separate refactor removed **36 net runtime lines**. The application change now
 
 The totals count physical lines, including comments and blanks. Of the 70 deleted lines, 56 intersect the earlier additions and 14 predate them, using zero-context Git hunks per file. The 34 replacements include checks transferred to the ranking function. The reduction is a net change in the same code area. The [separate Active Memory port](active-memory-comparison.md) is excluded from this denominator. The refactor added no OpenClaw-specific call or dependency.
 
-### Where the remaining 798 lines live
+### Where the 798 lines were at the first checkpoint
 
 These are net file changes relative to `11f348d`, grouped by primary purpose. A file can serve multiple purposes. These counts do not assign an independent removal cost to each behavior.
 
