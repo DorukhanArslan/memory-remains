@@ -119,8 +119,7 @@ def _publish(
     fresh = subject.memory.workspace.root
     preferences = Preferences(subject)
     # The fresh profile cannot consult the live deletion markers on its own.
-    refs = {ref for group in preferences.snapshot().sources.values() for ref in group}
-    refs.update(ref for revision in preferences.history() for ref in revision.source_ids)
+    refs = {ref for revision in preferences._revisions() for ref in revision.source_ids}
     with ExitStack() as undo:
         with _retirement(current, storage, retire, refs) as denied:
             if denied:

@@ -184,3 +184,25 @@ def test_profile_only_refreshes_open_core_index_and_restores_on_rollback(tmp_pat
         assert not memory.search("Snowdrop")["results"]
         assert memory.search("Sunrise")["results"]
         assert memory.search("Treehouse")["results"]
+
+
+def test_publication_checks_current_and_historical_sources_in_one_read(tmp_path, monkeypatch):
+    from memory_remains.application import preferences
+
+    with stage_subject_update(
+        workspace_dir=tmp_path, subject_id="reader", profile_only=True
+    ) as update:
+        staged = ApplicationMemory(update.subject)
+        staged.preferences.set("tone", "warm", source_ids=["earlier"])
+        staged.preferences.set("tone", "formal", source_ids=["later"])
+        reads = []
+        parse = preferences._entries
+
+        def track(content):
+            rows = parse(content)
+            reads.append({ref for row in rows for ref in row.revision.source_ids})
+            return rows
+
+        monkeypatch.setattr(preferences, "_entries", track)
+        update.publish()
+        assert reads == [{"earlier", "later"}]

@@ -239,16 +239,13 @@ def _clear_legacy(
     """Remove only explicitly replaced legacy fields. A retry must retain its evidence."""
     entries = _entries(content)
     active = {e.revision.key: e.revision.value for e in entries if e.directive.status == "active"}
-    replaced = {
-        name
+    replacements = {
+        legacy + name: prefix + name
         for name, value in changes.items()
         if name in evidence or value is None or value != active.get(prefix + name)
     }
-    touched = {
-        e.revision.key.removeprefix(legacy) for e in entries if e.revision.key.startswith(legacy)
-    } & replaced
-    markers = {legacy + name for name in touched}
-    fields = {prefix + name for name in touched}
+    markers = replacements.keys() & {e.revision.key for e in entries}
+    fields = {replacements[key] for key in markers}
     stale = [
         e
         for e in entries
@@ -349,13 +346,13 @@ class Preferences:
             or (self._session_id is not None and is_private(self._subject, self._session_id))
         )
 
-    def _revisions(self, status: str) -> list[PreferenceRevision]:
+    def _revisions(self, status: str | None = None) -> list[PreferenceRevision]:
         if self._blocked():
             return []
         rows = [
             e.revision
             for e in _entries(self._curator._read_target(USER_FILENAME) or "")
-            if e.directive.status == status
+            if status is None or e.directive.status == status
         ]
         if self._forgotten:
             refs = list({source for row in rows for source in row.source_ids})
