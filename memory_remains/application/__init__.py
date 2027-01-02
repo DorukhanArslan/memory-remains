@@ -14,20 +14,15 @@ from memory_remains.client import DEFAULT_MEMORY_MD_TEMPLATE
 from memory_remains.embeddings import EmbeddingProvider
 from memory_remains.live import SubjectMemory, _validate_safe_id
 from memory_remains.preemptive_compaction import estimate_string_token_pressure
+from memory_remains.privacy import is_private, private_sessions
 
 from .archive import BatchEmbeddingProvider, recall_authorized
 from .stats import TurnStats
 from .staging import stage_subject_update
 from .context import Decision, RecallContext, RecallQuality, Resolver, select_context
 from .postgres import PostgresConflictError, PostgresStorage
-from .preferences import (
-    PreferenceSnapshot,
-    Preferences,
-    is_private,
-    model_extractor,
-    private_sessions,
-)
-from .records import MemoryRecord, RecordStore, SyncResult, SearchBackend
+from .preferences import PreferenceSnapshot, Preferences, model_extractor
+from .records import MemoryRecord, RecordStore, SyncResult, SearchBackend, _validate_limit
 from .session import ApplicationSession
 from .provenance import ForgetResult, forget, forget_many, publish_daily
 from .native import NativePostgresStorage, PostgresCapabilityError
@@ -284,8 +279,7 @@ class ApplicationMemory:
         if not isinstance(query, str) or not query.strip() or "\x00" in query:
             raise ValueError("query must be nonempty text without NUL characters")
         for limit in (token_budget, match_limit, recent_limit, candidate_limit):
-            if type(limit) is not int or not 0 <= limit < 2**63:
-                raise ValueError("limits must be nonnegative integers")
+            _validate_limit(limit)
         if is_private(self.subject, session_id):
             return RecallContext(query, "", 0, ())
 

@@ -13,7 +13,7 @@ from typing import Any, Protocol
 
 from memory_remains.index.fts import keyword_query_terms
 from memory_remains.index.keywords import is_query_stop_word_token
-from memory_remains.privacy import in_private_session
+from memory_remains.privacy import in_private_session, private_sessions
 from memory_remains.session_catalog import _is_private_session
 
 
@@ -107,6 +107,15 @@ def _references(refs: Collection[str]) -> list[str]:
     return list(dict.fromkeys(refs))
 
 
+def _record_ids(rows: list[MemoryRecord]) -> list[str]:
+    if not all(isinstance(row, MemoryRecord) for row in rows):
+        raise ValueError("expected MemoryRecord objects")
+    ids = _references([row.reference_id for row in rows])
+    if len(ids) != len(rows):
+        raise ValueError("duplicate reference ID in batch")
+    return ids
+
+
 @dataclass(frozen=True)
 class SyncResult:
     changed: int
@@ -177,8 +186,6 @@ class RecordStore:
             return []
         if self._subject is None or not records:
             return records
-        from .preferences import private_sessions
-
         sessions = {r.session_id for r in records}
         # When the catalog changes, a public summary can depend on a newly
         # private conversation. Apply its visibility before invoking a resolver.
@@ -261,16 +268,11 @@ class RecordStore:
             raise ValueError("cannot modify records in a private session")
         items = list(records)
         removed = _references(deletes)
-        seen = set(removed)
+        if not set(removed).isdisjoint(_record_ids(items)):
+            raise ValueError("conflicting operations for one record")
         for r in items:
-            if not isinstance(r, MemoryRecord):
-                raise ValueError("expected MemoryRecord objects")
-            _validate_string(r.reference_id, "reference_id")
             _validate_string(r.session_id, "session_id")
             _validate_string(r.text, "text")
-            if r.reference_id in seen:
-                raise ValueError("conflicting operations for one record")
-            seen.add(r.reference_id)
             if _is_private_session("main", r.session_id, None, None):
                 raise ValueError("cannot store records from an incognito session")
         if len(self._visible(items)) != len(items):

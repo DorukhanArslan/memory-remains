@@ -12,7 +12,7 @@ from memory_remains.preemptive_compaction import estimate_string_token_pressure
 from memory_remains.privacy import is_private
 
 from .context import Resolver
-from .records import MemoryRecord, _validate_limit, _validate_string
+from .records import MemoryRecord, _record_ids, _validate_limit, _validate_string
 from .retrieval import (
     Authorization,
     EncoderPermissionError,
@@ -132,17 +132,8 @@ def recall_authorized(
     rows = list(records)
     if not rows:
         return ()
-    ids = set()
-    for row in rows:
-        if not isinstance(row, MemoryRecord):
-            raise ValueError("expected MemoryRecord objects")
-        _validate_string(row.reference_id, "reference_id")
-        if row.reference_id in ids:
-            raise ValueError("duplicate reference ID in snapshot")
-        ids.add(row.reference_id)
-
     store = self.records
-    retired = store.forgotten(list(ids))
+    retired = store.forgotten(_record_ids(rows))
     rows = _complete([r for r in store._visible(rows) if r.reference_id not in retired])
     if resolver is not None:
         rows = _complete(Authorization(resolver).filter(rows, embedding=True))

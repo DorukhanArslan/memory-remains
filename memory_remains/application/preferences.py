@@ -29,7 +29,7 @@ from memory_remains.curation import (
 from memory_remains.live import SubjectMemory
 from memory_remains.privacy import (
     in_private_session,
-    is_private as is_private,
+    is_private,
     private_sessions as private_sessions,
 )
 
