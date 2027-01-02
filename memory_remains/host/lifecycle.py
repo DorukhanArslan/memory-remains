@@ -308,6 +308,14 @@ class HostTurn:
         self._counter = 0
         if flush is None:
             specs = context.tools if context is not None else runner.kit.tools(dated_daily_notes=dated_daily_notes)
+            extras = runner.extra_tools
+            if model_prompt is not None and (offered := model_prompt.options.offered_tool_names) is not None:
+                # Freeze the same explicit selection for model guidance, execution and write ownership.
+                specs = tuple(spec for spec in specs if spec["name"] in offered)
+                extras = tuple(tool for tool in extras if tool.definition is not None and tool.name in offered)
+                if context is not None:
+                    self.context = replace(context, tools=specs, system_prompt=model_prompt.system_prompt,
+                                           memory_recall=tuple(model_prompt.memory_guidance["lines"]))
             self._publication_tools = frozenset(spec["name"] for spec in specs
                 if spec["name"] in CURATION_OPERATIONS)
             observer = trust.write_observer(store=runner.artifact_provenance,
@@ -316,7 +324,7 @@ class HostTurn:
             tools = [TurnTool(spec["name"], lambda _id, args, name=spec["name"]:
                 runner.kit.dispatch(name, args, session=session, write_provenance=observer,
                                     dated_daily_notes=dated_daily_notes, intent_audience=intent_audience)) for spec in specs]
-            tools.extend(runner.extra_tools)
+            tools.extend(extras)
             self.tools = tuple(deepcopy(specs))
         else:
             self._publication_tools = frozenset()
