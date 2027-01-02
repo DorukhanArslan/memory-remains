@@ -165,3 +165,15 @@ def test_drift_command_reports_new_modules_missing_files_and_core_changes(
         plugin: "unchanged",
         core: "unchanged",
     }
+
+
+def test_verify_requires_the_exact_release_even_if_sources_match(monkeypatch, tmp_path):
+    from equivalence import active_memory
+
+    monkeypatch.setattr("sys.argv", ["active_memory", str(tmp_path), "--verify"])
+    monkeypatch.setattr(
+        active_memory,
+        "compare_sources",
+        lambda *_: {"candidate": "later", "reference": "pin", "files": {"query.ts": "unchanged"}},
+    )
+    assert active_memory.main() == 1

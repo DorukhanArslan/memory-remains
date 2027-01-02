@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+import sys
 from pathlib import Path
 import subprocess
 
@@ -50,10 +52,50 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=Path)
     parser.add_argument("revision", nargs="?", default="HEAD")
+    parser.add_argument(
+        "--verify", action="store_true", help="Run paired tests against the pinned checkout"
+    )
+    parser.add_argument(
+        "--report-dir", type=Path, help="Save source status and paired test results"
+    )
     args = parser.parse_args()
+    if args.verify and args.revision != "HEAD":
+        parser.error("--verify executes the checked out release and requires HEAD")
     report = compare_sources(args.checkout, args.revision)
-    print(json.dumps(report, indent=2))
-    return int(any(value != "unchanged" for value in report["files"].values()))
+    output = json.dumps(report, indent=2)
+    print(output, flush=True)
+    options = []
+    if args.report_dir:
+        args.report_dir.mkdir(parents=True, exist_ok=True)
+        (args.report_dir / "active-sources.json").write_text(output + "\n")
+        options.append(f"--junitxml={args.report_dir.resolve() / 'active-memory.xml'}")
+    if any(value != "unchanged" for value in report["files"].values()):
+        return 1
+    if not args.verify:
+        return 0
+    if report["candidate"] != report["reference"]:
+        print("The checkout must match the pinned commit for paired tests.", file=sys.stderr)
+        return 1
+    root = Path(__file__).resolve().parents[1]
+    tests = sorted((root / "tests/unit").glob("test_active_*.py"))
+    tests += sorted((root / "tests/integration").glob("test_active_*.py"))
+    tests += [
+        root / "tests/integration" / f"test_{name}.py"
+        for name in (
+            "memory_tool_contract_source",
+            "optional_trigger_source",
+            "host_tool_authority",
+            "managed_active_memory",
+            "memory_get_source",
+            "session_visibility_source",
+            "hybrid_ranking_source",
+        )
+    ]
+    return subprocess.call(
+        [sys.executable, "-m", "pytest", "-q", *options, *tests],
+        cwd=root,
+        env=dict(os.environ, OPENCLAW_ORACLE_REPO=str(args.checkout.resolve())),
+    )
 
 
 if __name__ == "__main__":
