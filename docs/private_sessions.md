@@ -2,6 +2,67 @@
 
 Choose a private identity before the first turn. Give each person a separate workspace and catalog. Workspace notes are shared by conversations that can access that workspace.
 
+## Application sessions
+
+Choose privacy in the authenticated host, before handing any turn to memory. A model
+must never choose the privacy flag, subject or session ID.
+
+```python
+with app.session(session_id="chat-3", private=True) as session:
+    context = session.recall("What do you remember?")
+    assert context.background == ""
+    assert session.preferences.extract("Call me Alex", extractor=extract) == {}
+    result = session.record_session_summary(transcript=transcript, summary_llm=summarize)
+    assert not result.wrote
+```
+
+The bound methods supply the session ID. A private recall preserves the current
+question for the caller. It omits stored context, token counting, resolution,
+embedding and Dreaming. Explicit `remember` raises `ValueError`, as it did for
+incognito keys in 0.4.0. `remember_turn` skips selection and returns `None`.
+Preference reads are empty and edits are skipped. Neither summary variant runs
+redactors, a trace sink or the model. Both return the existing `silent` skip
+reason with empty path and text fields. The host still owns the decision to
+send a question to its own chat model.
+
+An OpenClaw incognito key (including a short key such as
+`dashboard:incognito-example`), a known private catalog entry or a trusted
+private flag vetoes admission. Passing `private=False` cannot override that
+veto. The session context protects calls on the enclosing application in the
+same execution context. A nested ordinary session cannot downgrade it.
+Independent asynchronous tasks keep separate context. Newly created asyncio
+tasks inherit the veto. When using a thread pool, use the bound handle and
+finish work before closing the session. Bare calls submitted to a new host
+thread or process need the host to propagate the flag explicitly.
+
+The same identity check applies to host writes, direct core searches and
+application requests. When several active aliases share one transcript ID,
+a private flag on any alias covers all of them, regardless of catalog order.
+A retained private ID stays blocked before its first message and after a key
+rotates. A new ordinary ID on the rotated key can operate independently.
+The check reads catalog identity metadata without loading transcripts.
+
+### Lower-level calls and upgrade from 0.4.0
+
+- Direct `SubjectMemory.record_session_summary`,
+  `async_record_session_summary`, `prepare_live_turn` and `stream_live_turn`
+  accept `incognito=True`. Preference extraction also accepts that flag.
+  Private live streams stop before delivering events to a model or trace sink.
+  Summary admission is checked again after a model response so a revocation
+  during an await can stop publication.
+- For compatibility, legacy direct core searches, `HostKit` and live preparation
+  with an incognito key can still read local keyword results without recording
+  recall evidence. Searches with an embedding provider or supplements return
+  no results. Use the application session when all recall must be disabled.
+- The SDK checks privacy before queue submission. This does not erase work
+  submitted by ordinary sessions or data written by older SDK versions.
+  Review existing daily summaries when upgrading.
+- Sessionless administration, raw workspace files, host-owned databases,
+  backups, provider retention and host logging stay under the caller's
+  control. A scope is a control for SDK calls, not a sandbox for arbitrary
+  file access or a permanent registration of the session ID. Reapply host
+  policy on every request.
+
 ## Add personal instructions
 
 A host that intentionally shares a workspace can bind a private turn to a [verified personal USER.md](personal_profiles.md). Keep identity resolution, session authorization and the catalog in the trusted host.
@@ -51,9 +112,9 @@ When search finds archived transcripts, the SDK resolves their identities before
 
 With `SessionVisibilityContext.from_catalog()`, the SDK also checks each archive against the catalog snapshot used for visibility. A change to its session key, transcript ID or path during lookup withholds that archive from the current results. A scoped grant authorizes only its expected transcript ID. Live and archived generations can share a session key. When supplying independent readers, ensure the archive inventory and session metadata refer to the same catalog state.
 
-With [HostKit](host_kit.md), pass the session on every call. Authorized search hits remain available. A private search contributes no recall counts, query hashes, recorded or skipped recall events, or Dreaming jobs. This covers legacy tracking with `dreaming_enabled=True` and automatic Dreaming with `dreaming=True`. If the catalog privacy check fails, the search skips recall recording. An application calling the search tool directly must supply its trusted `agent_session_key`. For a retained conversation, include its ID in `MemorySearchToolContext.requester_session_id` as well.
+With [HostKit](host_kit.md), pass the session on every call. Authorized local keyword search hits remain available when there is no embedding provider. A private search contributes no recall counts, query hashes, recorded or skipped recall events, or Dreaming jobs. This covers legacy tracking with `dreaming_enabled=True` and automatic Dreaming with `dreaming=True`. If the catalog privacy check fails, the search skips recall recording. An application calling the search tool directly must supply its trusted `agent_session_key`. For a retained conversation, include its ID in `MemorySearchToolContext.requester_session_id` as well.
 
-Private sessions skip automatic and forced flushes. Resetting one preserves its private flag and skips the session note. Explicitly permitted tools such as `append_daily_note` still write shared files. Withhold write tools during private turns or open a kit with `FeatureFlags(curated_memory_writes=False)` in its memory configuration. Review provider, callback and application logging separately.
+Private sessions skip automatic and forced flushes. Resetting one preserves its private flag and skips the session note. Session-bound dispatch refuses curated write tools such as `append_daily_note`. Direct administrative use of a workspace outside the private context has no session information. Review provider, callback and application logging separately.
 
 An independent visibility reader can veto recording even when the workspace catalog permits it. The search checks privacy again when its queued recall worker starts. Serialize external permission changes with your own requests when you need a transaction across separate systems. An earlier authorized write remains committed when a later operation is denied.
 

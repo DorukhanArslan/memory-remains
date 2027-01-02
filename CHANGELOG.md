@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- [Active Memory](docs/active_memory.md) follows the OpenClaw v2026.12.4 plugin. Enable it on the session runner for trusted note triggers and optional helper recall before prompt construction. The main model can search and read permitted sources independently.
+- [Application memory](docs/application_memory.md) supports session-scoped access, authorized archive snapshots, batch updates and incremental embedding of records. Keyword search remains the default. Semantic and hybrid modes accept a host-supplied provider, including a local batch encoder.
+- [Native PostgreSQL storage](docs/native_postgres.md) keeps a tenant-scoped search index in SQL. It supports full-text retrieval and optional pgvector search. The existing file snapshot adapter remains available.
+- [Preference revisions](docs/preference_lifecycle.md) can cite approved source records. Review and patch individual settings, preview cascading deletion with `forget_many(..., dry_run=True)` and retire linked claims. The host remains responsible for its transcript and untracked copies.
+- Staged subject updates support rollback on a failed host update. Per-turn counters expose recall and promotion counts without retaining event text.
+
+### Privacy and reliability
+
+- [Private sessions](docs/private_sessions.md) block memory work before summary generation, indexing and deferred callbacks. Authorized archive retrieval rechecks access before embedding and before returning selected records.
+- An encoder refusal or malformed response stops authorized retrieval even when keyword fallback is enabled. Search providers that wrap the batch adapter preserve its refusal signals.
+- A non-cascading deletion preview reports the same IDs as removal even if the source session became private. Private sessions cannot run either operation.
+- The test suite now exercises real partial writes, permission failures, fixed path vectors and SQLite expression limits across platforms.
+
+### Upgrading from 0.4.0
+
+Back up the full subject workspace and stop old writers. The first modern write extends the local record schema. Earlier preferences and records do not gain source links automatically. Review historical summaries and independent note or preference access before enabling the new paths. Use the [upgrade checklist](docs/application_memory.md#upgrade-from-040) and [PostgreSQL migration guide](docs/native_postgres.md#migrate-a-040-snapshot) for rollout and rollback.
+
 ## 0.4.0
 
 - [Application memory](docs/application_memory.md) adds an opt-in Python API for storing approved records with external IDs, preparing authorized context within a token budget, measuring retrieval and selection, and reviewing extracted preferences. Existing core entry points, Markdown chunking, search ranking and Dreaming rules are unchanged.

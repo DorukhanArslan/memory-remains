@@ -40,6 +40,10 @@ jobs:
           jq -n --arg version "$version" '{private:true,dependencies:{openclaw:$version}}' > "$scratch/runtime/package.json"
           npm ci --prefix "$scratch/runtime" --ignore-scripts --no-audit --no-fund
           npm pack "openclaw@$version" --pack-destination "$scratch" --ignore-scripts --silent
+      - name: Check Active Memory and main model tools against the same pin
+        run: |
+          uv run --frozen python -m equivalence.active_memory "$RUNNER_TEMP/openclaw-current/upstream" \
+            --verify --report-dir "$RUNNER_TEMP/current-results"
       - name: Compare managed dreaming, budgets and source trust
         if: ${{ !inputs.full }}
         env:

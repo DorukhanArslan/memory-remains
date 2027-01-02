@@ -83,6 +83,7 @@ from memory_remains.memory_paths import UnsafeMemoryPathError
 from memory_remains.prompt_section import build_prompt_section
 from memory_remains.runtime_context_prompt import build_runtime_context_system_context
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, OPENCLAW_COMPAT_RUNTIME_IDENTITY, RuntimeIdentity
+from memory_remains.privacy import in_private_session
 from memory_remains.session_catalog import MemorySessionCatalog, _is_private_session
 from memory_remains.session_memory import SessionMemoryResult, SlugGenerator, save_session_memory
 from memory_remains.project_name import workspace_state_dir
@@ -444,7 +445,7 @@ class HostKit:
         return tools
 
     def _private_session(self, session: SessionState) -> bool:
-        return bool(session.entry.get("incognito")) or _is_private_session(
+        return in_private_session() or bool(session.entry.get("incognito")) or _is_private_session(
             self._memory.config.agent_id, session.session_key, self._memory.workspace.session_catalog,
             self._session_visibility, session.session_id,
         )
@@ -508,7 +509,7 @@ class HostKit:
                 return execute_intent(self._intents, args, audience, session.session_id, self._clock())
             if name == MEMORY_SEARCH_TOOL_NAME:
                 return self._memory_search(
-                    prepare_memory_search_arguments(args), session,
+                    args, session,
                     write_provenance=write_provenance,
                 )
             if name == MEMORY_GET_TOOL_NAME:
@@ -517,6 +518,8 @@ class HostKit:
                         self._memory.config, args, prepare_memory_read=write_provenance.prepare_memory_read,
                     )
                 return execute_memory_get_tool(self._memory.config, args)
+            if self._private_session(session):
+                return tool_error(name, "Incognito sessions cannot write persistent memory")
             return self._curator.dispatch(name, args, write_provenance=write_provenance,
                                           dated_daily_notes=dated_daily_notes)
         except MemoryToolError as error:
@@ -550,6 +553,7 @@ class HostKit:
     def _memory_search(
         self, args: dict[str, Any], session: SessionState, *,
         write_provenance: MemoryWriteProvenanceObserver | None = None,
+        conversation_recall: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         memory = self._memory
         recording, on_event = self._dreaming_enabled, self._on_event
@@ -567,7 +571,9 @@ class HostKit:
                 clock=self._clock,
                 session_visibility=self._session_visibility,
                 requester_session_id=session.session_id,
+                incognito=bool(session.entry.get("incognito")),
                 source_policy=self._source_policy,
+                conversation_recall=conversation_recall,
                 on_untrusted_recall=write_provenance.on_untrusted_recall if write_provenance else None,
                 file_is_untrusted=write_provenance.file_is_untrusted if write_provenance else None,
             ),
@@ -582,7 +588,7 @@ class HostKit:
             raise MemoryToolError(_READ_DISABLED, tool=MEMORY_SEARCH_TOOL_NAME)
         # The registered tool owns acquisition, owner validation and its complete
         # JSON carrier. The kit's established API returns those actual details.
-        result = tool.execute(MEMORY_SEARCH_TOOL_NAME, args)["details"]
+        result = tool.execute(MEMORY_SEARCH_TOOL_NAME, prepare_memory_search_arguments(args))["details"]
         # Keep HostKit's established settled-state dispatch boundary. The
         # standalone model-facing factory leaves persistence off its reply path.
         tool.wait_for_recalls()

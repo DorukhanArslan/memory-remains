@@ -822,9 +822,7 @@ class MemoryWorkspace:
                 agent_id=self.agent_id, is_forgotten=self._host_session_filter,
                 catalog=self.session_catalog, origin_tombstones=self.origin_tombstones,
                 archive_origins_path=self.archive_origins_path)
-            for item in corpus.discover_files():
-                if paths is not None and item.rel_path not in paths:
-                    continue
+            for item in corpus.discover_files(paths=paths):
                 entry = corpus.read_index_entry(item)
                 if entry is None:
                     continue

@@ -1158,13 +1158,13 @@ def save_session_memory(
     ``OSError`` from the filesystem). Generator failures still fall back to the
     timestamp slug.
     """
-    from memory_remains.session_visibility import is_incognito_session_key
+    from memory_remains.privacy import private_key
 
     if not isinstance(session_key, str):
         raise TypeError("session_key must be a string")
     if type(incognito) is not bool:
         raise TypeError("incognito must be a boolean")
-    if incognito or is_incognito_session_key(session_key):
+    if incognito or private_key(session_key):
         return None
     if sum(item is not None for item in (events, session_file, messages)) > 1:
         raise ValueError("pass at most one of events, session_file and messages")

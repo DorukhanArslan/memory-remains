@@ -48,6 +48,7 @@ from memory_remains.index.identity import lexical_format_upgrade
 from memory_remains.index.hybrid import HYBRID_METADATA_MISSING
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 from memory_remains.runtime_identity import MEMORY_REMAINS_RUNTIME_IDENTITY, RuntimeIdentity
+from memory_remains.privacy import in_private_session
 from memory_remains.session_catalog import _is_private_session
 from memory_remains.session_visibility import (
     SessionAgentSelectionRequiredError,
@@ -501,6 +502,8 @@ class MemorySearchRecallOwner:
                agent_session_key: str | None = None) -> None:
         if self._config_owner(config) != self._owner or self._config_owner(store.config) != self._owner:
             raise ValueError("Search recall recording belongs to a different workspace or index")
+        if in_private_session() or not _allows_recall(store, config.agent_id, agent_session_key, context):
+            return
         # Capture the surfaced evidence before presentation mutates its shape.
         # Persistence runs independently of the reply and never changes it.
         binding = self.origins if self.origins is not None else getattr(store, "revision_fence", None)
@@ -580,6 +583,7 @@ class MemorySearchToolContext:
     # Only the owner of this turn may receive a successful file trust signal.
     on_untrusted_recall: Callable[[], None] | None = None
     file_is_untrusted: Callable[[str], bool] | None = None
+    incognito: bool = False
 
 
 def read_memory_search_params(params: object) -> MemorySearchParams:
@@ -625,6 +629,14 @@ def execute_memory_search_tool(
     stores for the same workspace, index and agent share it.
     """
     context = context or MemorySearchToolContext()
+    if in_private_session():
+        return {"results": []}
+    # Resolve vetoes on the caller thread before scheduling any search. Only an
+    # existing local keyword index can safely handle a legacy incognito read.
+    if not _allows_recall(store, config.agent_id, agent_session_key, context):
+        if type(store) is not SQLiteMemoryStore or store.embeddings is not None or supplements:
+            return {"results": []}
+        context = replace(context, recall=None, refresh_store=None)
     enabled = context.enabled() if callable(context.enabled) else context.enabled
     if not enabled:
         raise MemoryToolError(
@@ -940,11 +952,14 @@ def _allows_recall(
     store: SQLiteMemoryStore, agent_id: str, session_key: str | None, context: MemorySearchToolContext,
 ) -> bool:
     """The optional recorder must stay silent when privacy cannot be established."""
-    if not session_key:
+    if context.incognito:
+        return False
+    if not session_key and not context.requester_session_id:
         return True
     try:
         return not _is_private_session(
-            agent_id, session_key, store.session_catalog, context.session_visibility, context.requester_session_id,
+            agent_id, session_key or "", getattr(store, "session_catalog", None),
+            context.session_visibility, context.requester_session_id,
         )
     except Exception:
         return False

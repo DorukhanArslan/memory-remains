@@ -19,6 +19,7 @@ import threading
 import time
 from typing import Any, Literal
 
+from memory_remains.active_memory import ActiveMemory
 from memory_remains.client import Memory
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
@@ -564,6 +565,7 @@ class ManagedHostSessionRunner(HostSessionRunner):
                        request_id: str | None = None, sender_is_owner: bool | None = True,
                        context_window_tokens: int | None = None,
                        prompt_context: RuntimePromptInput | None = None,
+                       active_memory: ActiveMemory | None = None,
                        deliver: Callable[[ManagedHostTurnOutcome], Awaitable[None]] | None = None) -> ManagedHostTurnOutcome:
         token = self._admit_owner()
         reservation = None
@@ -582,7 +584,7 @@ class ManagedHostSessionRunner(HostSessionRunner):
                 await reservation.join_predecessors()
                 return await super().run_turn(user_message, execute=execute, execute_flush=execute_flush,
                     request_id=request_id, sender_is_owner=sender_is_owner, context_window_tokens=context_window_tokens,
-                    prompt_context=prompt_context)
+                    prompt_context=prompt_context, active_memory=active_memory)
         finally:
             if self._cancel_requested.is_set():
                 for specification in stages:

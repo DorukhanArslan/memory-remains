@@ -1,0 +1,200 @@
+"""Select from an approved host snapshot using the existing record search pipeline."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager, nullcontext
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from memory_remains.index.embedding_cache import validate_memory_embedding_batch
+from memory_remains.preemptive_compaction import estimate_string_token_pressure
+from memory_remains.privacy import is_private
+
+from .context import Resolver
+from .records import MemoryRecord, _record_ids, _validate_limit, _validate_string
+from .retrieval import (
+    Authorization,
+    EncoderPermissionError,
+    InvalidEmbeddingResponse,
+    SnapshotResolver,
+    validate_minimum_scores,
+)
+
+if TYPE_CHECKING:
+    from . import ApplicationMemory
+
+
+@dataclass
+class BatchEmbeddingProvider:
+    """Adapt one symmetric batch encoder without loading a model or downloading weights.
+
+    The callback accepts a list of strings and returns a list of vectors or a matrix
+    with a .tolist() method. Set revision and preprocessing whenever weights, prefixes
+    or normalization can change independently of the model name.
+    """
+
+    encode: Callable[[list[str]], Any] = field(repr=False)
+    model: str
+    output_dimensions: int
+    max_inputs_per_request: int = 128
+    lock: AbstractContextManager[Any] | None = field(default=None, repr=False)
+    revision: str = ""
+    preprocessing: str = ""
+    provider_id: str = "batch"
+
+    def __post_init__(self) -> None:
+        _validate_string(self.provider_id, "provider_id")
+        _validate_string(self.model, "model")
+        if not callable(self.encode):
+            raise TypeError("encode must be callable")
+        for number in (self.output_dimensions, self.max_inputs_per_request):
+            if type(number) is not int or number < 1:
+                raise ValueError("output dimensions and batch size must be positive integers")
+
+    def cache_key_data(self) -> dict[str, str]:
+        return {"revision": self.revision, "preprocessing": self.preprocessing}
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        try:
+            with self.lock if self.lock is not None else nullcontext():
+                result = self.encode(texts)
+                if hasattr(result, "tolist"):
+                    result = result.tolist()
+        except PermissionError as exc:
+            raise EncoderPermissionError(str(exc)) from exc
+        try:
+            validate_memory_embedding_batch(result, len(texts), self.output_dimensions)
+        except ValueError as exc:
+            raise InvalidEmbeddingResponse(str(exc)) from exc
+        return result
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
+
+
+def _complete(rows: list[MemoryRecord]) -> list[MemoryRecord]:
+    """Reject missing sources and all descendants, even when an old index has the ID."""
+    present = {r.reference_id for r in rows}
+    children: dict[str, list[str]] = {}
+    for row in rows:
+        for parent in row.source_ids:
+            children.setdefault(parent, []).append(row.reference_id)
+    missing = list(children.keys() - present)
+    while missing:
+        for child in children.pop(missing.pop(), ()):
+            if child in present:
+                present.remove(child)
+                missing.append(child)
+    return [r for r in rows if r.reference_id in present]
+
+
+def recall_authorized(
+    self: ApplicationMemory,
+    query: str,
+    *,
+    session_id: str,
+    records: Iterable[MemoryRecord],
+    resolver: Resolver | None = None,
+    is_current: Callable[[], bool] | None = None,
+    token_budget: int = 1500,
+    match_limit: int = 4,
+    candidate_limit: int = 20,
+    min_score: float = 0.0,
+    keyword_min_score: float | None = None,
+    focused: bool = False,
+    chronological: bool = True,
+    count_tokens: Callable[[str], int] = estimate_string_token_pressure,
+) -> tuple[MemoryRecord, ...]:
+    """Index a newest-first approved snapshot and return whole records, oldest first.
+
+    Supply all approved ancestors in the snapshot. Missing IDs are excluded for
+    this request only. Permanently revoke IDs with forget or forget_many. A fresh
+    resolver may veto a row by omitting it or returning different text. Grants
+    are rechecked before each document batch and query embedding. The host
+    should guard its revision through selection and dispatch when authority can
+    change concurrently. A failed revision check discards the selection.
+    """
+
+    def current() -> bool:
+        return not is_private(self.subject, session_id) and (
+            is_current is None or is_current() is True
+        )
+
+    if not current():
+        return ()
+    _validate_string(query, "query")
+    validate_minimum_scores(min_score, 0.0, keyword_min_score)
+    for limit in (token_budget, match_limit, candidate_limit):
+        _validate_limit(limit)
+        if not limit:
+            return ()
+    rows = list(records)
+    if not rows:
+        return ()
+    store = self.records
+    retired = store.forgotten(_record_ids(rows))
+    rows = _complete([r for r in store._visible(rows) if r.reference_id not in retired])
+    if resolver is not None:
+        rows = _complete(Authorization(resolver).filter(rows, embedding=True))
+    if not rows or not current():
+        return ()
+    # Expand ancestry only within a complete, pre-authorized batch. The backend
+    # rechecks retirement and immutable lineage atomically on the write.
+    admitted = store._lineage(rows)
+    try:
+        store.upsert_many(reversed(admitted))
+    except ValueError:
+        # The retirement may have committed between admission and the atomic write.
+        if store.forgotten([r.reference_id for r in admitted]):
+            return ()
+        raise
+
+    if resolver is not None:
+        # A pre-write grant is insufficient to release text to an encoder.
+        admitted = _complete(Authorization(resolver).filter(admitted, embedding=True))
+        if not admitted:
+            return ()
+
+    approved = {r.reference_id: r for r in admitted}
+
+    def granted(batch: list[MemoryRecord]) -> bool:
+        if resolver is not None:
+            fresh = Authorization(resolver).filter(batch, embedding=True)
+            if len(fresh) != len(batch):
+                return False
+        # The resolver may revoke a source. Check privacy and retirement after it runs.
+        if not current() or len(store._visible(batch)) != len(batch):
+            return False
+        return not store.forgotten([row.reference_id for row in batch])
+
+    def may_encode() -> bool:
+        # Gate the resolver itself before each submission, including the query.
+        return (resolver is None or current()) and granted(admitted)
+
+    if not current():
+        return ()
+    result = self.recall(
+        query,
+        session_id=session_id,
+        allowed_ids=set(approved),
+        resolver=SnapshotResolver(approved, may_encode),
+        token_budget=token_budget,
+        match_limit=match_limit,
+        candidate_limit=candidate_limit,
+        min_score=min_score,
+        keyword_min_score=keyword_min_score,
+        strict_min_score=True,
+        focused=focused,
+        count_tokens=count_tokens,
+    )
+    selected = result.selected_ids
+    if not selected:
+        return ()
+    contributors = {key for ref in selected for key in (ref, *approved[ref].source_ids)}
+    if not granted([approved[key] for key in contributors]):
+        return ()
+    if chronological:
+        chosen = set(selected)
+        return tuple(approved[ref] for ref in reversed(approved) if ref in chosen)
+    return tuple(approved[ref] for ref in selected)

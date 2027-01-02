@@ -26,6 +26,8 @@ from memory_remains.cancellation import CancellationSignal
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore
 from memory_remains.consolidation.origins import IndexRevisionFence, MemoryIndexRevisionConflictError
+from memory_remains.privacy import in_private_session
+from memory_remains.session_catalog import _is_private_session
 from memory_remains.index.sqlite_store import (
     MemoryIndexRequiresFullReindexError,
     MemoryIndexSourceChangedError,
@@ -991,6 +993,25 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
             finally:
                 self._local.search_status_frames = frames
 
+    def _prepare_search_index(self, operation: dict[str, Any]) -> None:
+        with workspace_index_lock(self._workspace.root):
+            state = self._read_state(provider_key_known=True)
+            with self._condition:
+                self._provider_initialized = True
+            identity = state["identity"]
+            if self._last_sync_error is None and (self._automatic_repair_allowed(identity)
+                    or not state["hasContent"] and identity["status"] == "valid"):
+                self._repair_search(state, operation)
+
+    def _prepare_first_read(self) -> None:
+        """Let a reader pin the initial generation without issuing a second search."""
+        with self._operation("prepare-read") as operation:
+            self._assert_workspace(self._workspace)
+            if self._memory_publication == "on-search":
+                with self._managed_search_generation(operation, None):
+                    return
+            self._prepare_search_index(operation)
+
     def search(
         self,
         query: str,
@@ -1006,6 +1027,11 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
         deadline_control: MemorySearchDeadlineControl | None = None,
     ) -> list[HybridResult]:
         """Prepare a cold index through its actual publisher, then search it."""
+        # This manager also retains query text in its operation journal.
+        if in_private_session() or (
+            session_key and _is_private_session(self.config.agent_id, session_key, self.session_catalog, None)
+        ):
+            return []
         options = {"max_results": max_results, "min_score": min_score, "sources": sources,
             "signal": signal, "active_project_keys": active_project_keys,
             "on_partial_results": on_partial_results, "session_key": session_key,
@@ -1022,14 +1048,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
                     if signal is not None:
                         signal.throw_if_aborted()
                     return _ManagedSearchResults(super().search(query, **options), frame["status"])
-            with workspace_index_lock(self._workspace.root):
-                state = self._read_state(provider_key_known=True)
-                with self._condition:
-                    self._provider_initialized = True
-                identity = state["identity"]
-                if self._last_sync_error is None and (self._automatic_repair_allowed(identity)
-                        or not state["hasContent"] and identity["status"] == "valid"):
-                    self._repair_search(state, operation)
+            self._prepare_search_index(operation)
             if signal is not None:
                 signal.throw_if_aborted()
             return super().search(query, **options)

@@ -482,6 +482,7 @@ def select_hybrid_search_results(
     max_results: int,
     min_score: float,
     vector_candidates: list | None = None,
+    strict_min_score: bool = False,
 ) -> list[HybridResult]:
     """Select the score window, then use spare slots for eligible lexical matches."""
 
@@ -495,7 +496,7 @@ def select_hybrid_search_results(
 
     strict = [entry for entry in merged if eligibility(entry) >= min_score]
     selected = strict[:max_results]
-    if not keyword or len(selected) == max_results:
+    if strict_min_score or not keyword or len(selected) == max_results:
         return public_rows(selected)
     keyword_keys = {_range_key(entry) for entry in keyword}
     if not strict:

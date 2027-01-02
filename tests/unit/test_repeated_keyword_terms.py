@@ -30,6 +30,18 @@ def store(tmp_path):
     return store
 
 
+def _limit_expression_depth(store, monkeypatch, depth):
+    # SQLite builds have different defaults. Exercise the real parser at a known limit.
+    connect = store.connect
+
+    def limited():
+        db = connect()
+        db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, depth)
+        return db
+
+    monkeypatch.setattr(store, "connect", limited)
+
+
 def _tool(store, query):
     return execute_memory_search_tool(
         store.config, store, {"query": query, "corpus": "memory", "minScore": 0},
@@ -52,7 +64,10 @@ def test_repeated_ascii_terms_do_not_inflate_mixed_path_scores(store, query, cou
     ("distinct", set()),
     ("\u03a3 cedar", {MIXED}),
 ])
-def test_real_expression_depth_failure_preserves_body_and_next_search(store, term, expected, caplog):
+def test_real_expression_depth_failure_preserves_body_and_next_search(
+    store, term, expected, caplog, monkeypatch,
+):
+    _limit_expression_depth(store, monkeypatch, 1000)
     query = " ".join(f"\u03a3{i}" if term == "distinct" else term for i in range(1001))
     reply = _tool(store, query)
     control = _tool(store, "cedar")
@@ -66,14 +81,7 @@ def test_real_expression_depth_failure_preserves_body_and_next_search(store, ter
 
 
 def test_configured_depth_error_stays_visible_on_the_direct_path_interface(store, monkeypatch):
-    connect = store.connect
-
-    def limited():
-        db = connect()
-        db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 48)
-        return db
-
-    monkeypatch.setattr(store, "connect", limited)
+    _limit_expression_depth(store, monkeypatch, 48)
     query = " ".join(["\u03a3"] * 60)
     with pytest.raises(sqlite3.OperationalError, match=r"Expression tree is too large \(maximum depth 48\)"):
         store.search_path_candidates(query, limit=3)
@@ -125,6 +133,7 @@ def test_cancellation_wins_over_expression_depth_recovery(store, monkeypatch):
 
 
 def test_an_empty_body_and_failed_path_do_not_trigger_widening(store, monkeypatch):
+    _limit_expression_depth(store, monkeypatch, 1000)
     calls = []
     body = store._query_body_hits
 

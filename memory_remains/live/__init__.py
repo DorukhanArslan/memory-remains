@@ -7,7 +7,8 @@ import inspect
 import json
 from pathlib import Path
 import re
-from typing import Any, Literal, Protocol
+from functools import wraps
+from typing import Any, Literal, ParamSpec, Protocol, TypeVar
 
 from memory_remains.bootstrap import (
     DEFAULT_BOOTSTRAP_MAX_CHARS,
@@ -32,7 +33,7 @@ from memory_remains.flags import FeatureFlags
 from memory_remains.live.consolidation import SubjectConsolidation, SubjectPromotionDisabledError
 from memory_remains.memory_flush import SILENT_REPLY_TOKEN, build_memory_flush_plan
 from memory_remains.runtime_context_prompt import build_runtime_context_system_context
-from memory_remains.session_visibility import is_incognito_session_key
+from memory_remains.privacy import in_private_session, is_private, private_key
 from memory_remains.runtime_identity import (
     OPENCLAW_COMPAT_RUNTIME_IDENTITY,
     MEMORY_REMAINS_RUNTIME_IDENTITY,
@@ -385,6 +386,26 @@ class JsonlTraceSink:
             handle.write(f"{serialized}\n")
 
 
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _capture_private_scope(function: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Freeze a scope veto before creating a coroutine or async iterator."""
+    @wraps(function)
+    def capture(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        if in_private_session():
+            kwargs["incognito"] = True
+        return function(*args, **kwargs)
+
+    if inspect.iscoroutinefunction(function) and hasattr(inspect, "markcoroutinefunction"):
+        inspect.markcoroutinefunction(capture)
+    return capture
+
+
+_PRIVATE_SUMMARY = SessionSummaryResult(False, "", "", "", skip_reason="silent")
+
+
 class SubjectMemory:
     def __init__(self, *, subject_id: str, memory: Memory):
         self.subject_id = subject_id
@@ -458,17 +479,24 @@ class SubjectMemory:
         max_results: int = 5,
         min_score: float = 0.0,
         corpus: str = "all",
+        incognito: bool = False,
     ) -> PreparedLiveTurn:
         _validate_context_subject(self.subject_id, context.subject_id)
-        private = is_incognito_session_key(context.session_id)
-        memory_search = self.memory.search(
-            context.user_utterance,
-            max_results=max_results,
-            min_score=min_score,
-            corpus=corpus,
-            agent_session_key=context.session_id if private else None,
-        )
-        memory_results = memory_search.get("results", [])
+        private = is_private(self, context.session_id, incognito=incognito)
+        memory_results = []
+        # Preserve legacy local lexical reads for incognito keys. Trusted flags,
+        # private application scopes and provider-backed searches get no hits.
+        if not private or (
+            not incognito and not in_private_session() and private_key(context.session_id)
+        ):
+            memory_search = self.memory.search(
+                context.user_utterance,
+                max_results=max_results,
+                min_score=min_score,
+                corpus=corpus,
+                agent_session_key=context.session_id if private else None,
+            )
+            memory_results = memory_search.get("results", [])
         memory_context = _format_memory_context(memory_results)
         runtime_context = _build_runtime_context(context)
         identity_mode = OPENCLAW_COMPAT_RUNTIME_IDENTITY if openclaw_compatible else MEMORY_REMAINS_RUNTIME_IDENTITY
@@ -496,6 +524,7 @@ class SubjectMemory:
             },
         )
 
+    @_capture_private_scope
     async def stream_live_turn(
         self,
         context: LiveTurnContext,
@@ -508,6 +537,7 @@ class SubjectMemory:
         min_score: float | None = None,
         corpus: str | None = None,
         trace_sink: TraceSink | None = None,
+        incognito: bool = False,
     ) -> AsyncIterable[LiveTurnEvent]:
         """Stream one live turn as :class:`LiveTurnEvent` objects.
 
@@ -523,6 +553,8 @@ class SubjectMemory:
         thread key); a host that names trace files after it builds the sink
         with :meth:`JsonlTraceSink.for_session`, which checks it.
         """
+        if is_private(self, context.session_id, incognito=incognito):
+            return
         resolved_config = _resolve_live_sdk_config(
             config=config,
             openclaw_compatible=openclaw_compatible,
@@ -564,6 +596,8 @@ class SubjectMemory:
                     "runtime_context": prepared.runtime_context,
                 },
             )
+            if is_private(self, context.session_id):
+                return
             async for chunk in _aiter_stream(llm(prepared.messages)):
                 if _is_provider_event_chunk(chunk):
                     yield _record_trace_event(
@@ -622,12 +656,15 @@ class SubjectMemory:
         timezone: str = "UTC",
         trace_sink: TraceSink | None = None,
         time_format: str = DEFAULT_TIME_FORMAT,
+        incognito: bool = False,
     ) -> SessionSummaryResult:
         """Extract memory; ``redactor`` handles input, ``output_redactor`` handles results.
 
         The output policy runs on accepted values and ``raw_text`` before storage.
         Without it, the existing model-output behavior is preserved.
         """
+        if is_private(self, session_id, incognito=incognito):
+            return _PRIVATE_SUMMARY
         plan, messages = self._prepare_session_summary_messages(
             session_id=session_id,
             transcript=transcript,
@@ -638,19 +675,24 @@ class SubjectMemory:
             time_format=time_format,
         )
         try:
+            if is_private(self, session_id):
+                return _PRIVATE_SUMMARY
             raw_text = summary_llm(messages)
             if inspect.isawaitable(raw_text):
                 raise TypeError("record_session_summary received an awaitable; use async_record_session_summary")
             return self._finalize_session_summary(
+                session_id=session_id,
                 raw_text=raw_text,
                 relative_path=plan.relative_path,
                 trace_sink=trace_sink,
                 output_redactor=output_redactor,
             )
         except Exception as exc:
-            self._trace_session_summary_failed(session_id, exc, trace_sink)
+            if not is_private(self, session_id):
+                self._trace_session_summary_failed(session_id, exc, trace_sink)
             raise
 
+    @_capture_private_scope
     async def async_record_session_summary(
         self,
         *,
@@ -663,8 +705,11 @@ class SubjectMemory:
         timezone: str = "UTC",
         trace_sink: TraceSink | None = None,
         time_format: str = DEFAULT_TIME_FORMAT,
+        incognito: bool = False,
     ) -> SessionSummaryResult:
         """Async variant with the same input and output policy boundaries."""
+        if is_private(self, session_id, incognito=incognito):
+            return _PRIVATE_SUMMARY
         plan, messages = self._prepare_session_summary_messages(
             session_id=session_id,
             transcript=transcript,
@@ -675,17 +720,21 @@ class SubjectMemory:
             time_format=time_format,
         )
         try:
+            if is_private(self, session_id):
+                return _PRIVATE_SUMMARY
             raw_text = summary_llm(messages)
             if inspect.isawaitable(raw_text):
                 raw_text = await raw_text
             return self._finalize_session_summary(
+                session_id=session_id,
                 raw_text=raw_text,
                 relative_path=plan.relative_path,
                 trace_sink=trace_sink,
                 output_redactor=output_redactor,
             )
         except Exception as exc:
-            self._trace_session_summary_failed(session_id, exc, trace_sink)
+            if not is_private(self, session_id):
+                self._trace_session_summary_failed(session_id, exc, trace_sink)
             raise
 
     def _prepare_session_summary_messages(
@@ -731,15 +780,20 @@ class SubjectMemory:
     def _finalize_session_summary(
         self,
         *,
+        session_id: str,
         raw_text: str,
         relative_path: str,
         trace_sink: TraceSink | None,
         output_redactor: Callable[[str], str] | None = None,
     ) -> SessionSummaryResult:
+        if is_private(self, session_id):
+            return _PRIVATE_SUMMARY
         extraction = _parse_session_summary_output(raw_text)
         if output_redactor is not None:
             extraction = _redact_session_summary_output(extraction, output_redactor)
             raw_text = _redact_summary_value(raw_text, output_redactor)
+        if is_private(self, session_id):
+            return _PRIVATE_SUMMARY
         result = SessionSummaryResult(
             wrote=False,
             path=relative_path,

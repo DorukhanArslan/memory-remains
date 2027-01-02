@@ -364,3 +364,13 @@ def test_workspace_migration_example_does_not_initialize_an_empty_directory(tmp_
     exec(_python_block("docs/workspace_migration.md"), namespace)
     assert namespace["migration_counts"](tmp_path) == {}
     assert not list(tmp_path.iterdir())
+
+
+def test_readme_chat_archive_runs_twice_without_a_model(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    code = _python_block("README.md", "Recall a previous chat")
+    for _ in range(2):
+        namespace = {}
+        exec(code, namespace)
+        assert [row.reference_id for row in namespace["matches"]] == ["chat-1/7"]
+        assert capsys.readouterr().out == "My garden project is called Snowdrop.\n"
