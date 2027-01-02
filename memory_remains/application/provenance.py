@@ -25,7 +25,7 @@ from memory_remains.workspace import (
 )
 
 from .native_core import NativeWorkspace
-from .records import SearchCapabilityError, _references
+from .records import SearchCapabilityError, _references, _validate_string
 from .retrieval import Authorization
 
 
@@ -119,7 +119,12 @@ def forget(app, reference_id, cascade, dry_run):
     if cascade is not False or in_private_session() or type(dry_run) is not bool:
         raise ValueError("forget requires an administrative context and boolean options")
     records = app.records
-    present = records.get(reference_id) is not None if dry_run else records.remove(reference_id)
+    if dry_run:
+        # Administrative eviction also removes rows hidden from conversational recall.
+        _validate_string(reference_id, "reference_id")
+        present = records._backend.get(reference_id) is not None
+    else:
+        present = records.remove(reference_id)
     return ForgetResult(
         dry_run, (reference_id,) if present else (), (), (), (), (reference_id,), None
     )

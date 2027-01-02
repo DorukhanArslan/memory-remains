@@ -14,6 +14,7 @@
 
 - [Private sessions](docs/private_sessions.md) block memory work before summary generation, indexing and deferred callbacks. Authorized archive retrieval rechecks access before embedding and before returning selected records.
 - An encoder refusal or malformed response stops authorized retrieval even when keyword fallback is enabled. Search providers that wrap the batch adapter preserve its refusal signals.
+- A non-cascading deletion preview reports the same IDs as removal even if the source session became private. Private sessions cannot run either operation.
 - The test suite now exercises real partial writes, permission failures, fixed path vectors and SQLite expression limits across platforms.
 
 ### Upgrading from 0.4.0

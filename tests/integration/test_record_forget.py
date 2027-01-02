@@ -198,6 +198,36 @@ def test_unsafe_markdown_context_cannot_hide_a_published_copy(storage):
         assert not app.recall("Topaz", session_id="other").background
 
 
+def test_eviction_preview_matches_removal_after_source_becomes_private(storage):
+    from dataclasses import replace
+
+    from memory_remains.live import SubjectMemory
+    from memory_remains.session_visibility import SessionVisibilityContext
+
+    aliases = {"first": {"sessionId": "old"}}
+    visibility = SessionVisibilityContext(load_catalog=lambda: aliases)
+    with ApplicationMemory.open(**storage, subject_id="reader") as owner:
+        memory = replace(owner.subject.memory, session_visibility=visibility)
+        app = ApplicationMemory(
+            SubjectMemory(subject_id="reader", memory=memory), storage=storage.get("storage")
+        )
+        app.remember("Violet", reference_id="a", session_id="old")
+        aliases["first"]["incognito"] = True
+        assert app.records.get("a") is None
+        with app.session(session_id="old"):
+            for dry_run in (True, False):
+                with pytest.raises(ValueError, match="administrative"):
+                    app.forget(reference_id="a", cascade=False, dry_run=dry_run)
+        with pytest.raises(ValueError, match="reference_id"):
+            app.forget(reference_id="", cascade=False, dry_run=True)
+        preview = app.forget(reference_id="a", cascade=False, dry_run=True)
+        assert preview.deleted == ("a",)
+        assert "Violet" not in repr(preview)
+        assert app.records.get("a") is None
+        assert app.forget(reference_id="a", cascade=False).deleted == preview.deleted
+        assert not app.forget(reference_id="a", cascade=False, dry_run=True).deleted
+
+
 def test_linked_preference_follows_private_source(tmp_path):
     from memory_remains import Memory
     from memory_remains.live import SubjectMemory
