@@ -10,7 +10,7 @@ Use `NativePostgresStorage` for short-lived application workers that share a Pos
 
 ## Install once
 
-From this checkout run `python -m pip install -e '.[postgres]'`. The extra provides synchronous psycopg 3. SQLite users need neither a PostgreSQL client nor a server. The verified configuration is PostgreSQL 16.2, UTF-8, psycopg 3 and pgvector 0.6.2 on arm64 macOS. Other server and extension versions were not qualified in this run.
+Run `python -m pip install 'memory-remains[postgres]==0.5.0'`. The extra provides synchronous psycopg 3. SQLite users need neither a PostgreSQL client nor a server. The verified configuration is PostgreSQL 16.2, UTF-8, psycopg 3 and pgvector 0.6.2 on arm64 macOS. Other server and extension versions were not qualified in this run.
 
 1. Use a dedicated database or trusted schema. The deployment role needs schema creation or ownership, permission to create and alter its tables, sequences and indexes, and access to the extension schema. Avoid granting untrusted users creation rights anywhere on the search path.
 2. For semantic or hybrid search, ask the database administrator to install pgvector on the server and run `CREATE EXTENSION IF NOT EXISTS vector;` in the target database. Skip this step for keyword search. The SDK never installs extensions itself.

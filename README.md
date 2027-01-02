@@ -1,10 +1,10 @@
 <h1 align="center">
   <a href="https://github.com/DorukhanArslan/memory-remains#gh-dark-mode-only"><picture>
-    <source srcset="docs/banner-dark.svg">
+    <source srcset="https://raw.githubusercontent.com/DorukhanArslan/memory-remains/v0.5.0/docs/banner-dark.svg">
     <img alt="memory-remains — Local agent memory" src="https://raw.githubusercontent.com/DorukhanArslan/memory-remains/main/docs/banner-dark.svg">
   </picture></a>
   <a href="https://github.com/DorukhanArslan/memory-remains#gh-light-mode-only" aria-label="memory-remains — Local agent memory"><picture>
-    <source srcset="docs/banner.svg">
+    <source srcset="https://raw.githubusercontent.com/DorukhanArslan/memory-remains/v0.5.0/docs/banner.svg">
     <img alt="">
   </picture></a>
 </h1>
@@ -24,28 +24,32 @@
 
 | What does your app own? | Start here | What the SDK does |
 | --- | --- | --- |
-| A chatbot following OpenClaw | [HostSessionRunner with Active Memory](docs/active_memory.md) | Checks trusted notes, asks a helper when needed and gives the main model its allowed tools. |
+| A chatbot following OpenClaw | [HostSessionRunner with Active Memory](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/active_memory.md) | Checks trusted notes, asks a helper when needed and gives the main model its allowed tools. |
 | An agent's notes | [`Memory`](#quickstart) | Indexes Markdown and returns cited passages. |
 | A database of user conversations | [`ApplicationMemory`](#recall-a-previous-chat) | Searches approved records for one user, fits whole matches into a budget and tracks their sources. |
-| The model and its tool loop | [HostKit](docs/host_kit.md) | Connects memory tools, session history and maintenance to that loop. |
+| The model and its tool loop | [HostKit](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/host_kit.md) | Connects memory tools, session history and maintenance to that loop. |
 
 [Python](#quickstart) · [OpenAI-compatible chat](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/openai_chat.py) · [LangGraph](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/langgraph_recall.py) · [FastAPI](https://github.com/DorukhanArslan/memory-remains/blob/main/examples/fastapi_memory.py) · [Guides](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/README.md)
 
-## Follow the OpenClaw chat flow
+## What changed in 0.5.0
 
-In this development checkout, run `python -m examples.active_memory` to see [three turns without credentials](examples/active_memory.py). [OpenClaw v2026.12.4](docs/active_memory.md#track-changes) is the reference. The plugin is optional.
+- **Chatbots** can opt into [Active Memory](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/active_memory.md) to look up context before the model replies. The main model can still search on its own.
+- **Apps with a conversation database** can [search an approved set of messages](#recall-a-previous-chat), link preferences to their sources and preview what a deletion would affect.
+- **Search** starts with local keywords. Add an encoder for semantic or hybrid retrieval, or use [native PostgreSQL](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/native_postgres.md) to keep a shared index across workers.
 
-1. Before the main model runs, Active Memory checks trusted notes for a strong match.
-2. With the default settings, a request for past context can invoke the helper if the notes were insufficient.
-3. The main model receives this turn's context. It can still use `memory_search` and read relevant file lines with `memory_get`. A search miss ends that search. It does not start the helper.
-
-The host supplies the two model callbacks and an isolated workspace for the authenticated owner. Use the same [runner call](docs/active_memory.md#try-it-offline) for ordinary and managed sessions. [Private conversation recall](docs/active_memory.md#private-conversations) requires explicit permission. [Check the implementation against OpenClaw](docs/active_memory.md#track-changes) with one command.
+Upgrading from 0.4.0? Back up the whole subject workspace and stop older writers before the first write. Existing keyword calls and the PostgreSQL snapshot adapter still work. Read the [upgrade guide](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/application_memory.md#upgrade-from-040) for database changes, privacy defaults and rollback.
 
 ## Quickstart
 
-Use Python 3.11 or later. Install the SDK with `python -m pip install memory-remains==0.4.0`. [Using 0.2.0 from PyPI?](#using-020-from-pypi)
+Use Python 3.11 or later.
 
-Run this in an empty directory. The second block opens the same workspace, just as your app would on its next launch.
+```sh
+python -m pip install memory-remains==0.5.0
+```
+
+The examples in this section work with the installed package. [Using 0.2.0 from PyPI?](#using-020-from-pypi)
+
+Run this in an empty directory. The second `with` block opens the same workspace, just as your app would on its next launch.
 
 ```python
 from memory_remains import Memory
@@ -73,9 +77,17 @@ python examples/local_memory.py remember "Use metric units."
 python examples/local_memory.py recall metric
 ```
 
-## Recall a previous chat
+## Follow the OpenClaw chat flow
 
-**Development checkout.** Version 0.4.0 supports record lookup and reviewed preferences. The shorter `recall_authorized` call below requires this checkout. Install it from the repository root with `python -m pip install -e .`. Existing 0.4.0 users can keep using `remember` and `recall`. Read the [upgrade notes](docs/application_memory.md#upgrade-from-040) before sharing a workspace.
+From the repository root, run `python -m examples.active_memory` to see [three turns without credentials](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/examples/active_memory.py). [OpenClaw v2026.12.4](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/active_memory.md#track-changes) is the reference. The plugin is optional.
+
+1. Before the main model runs, Active Memory checks trusted notes for a strong match.
+2. With the default settings, a request for past context can invoke the helper if the notes were insufficient.
+3. The main model receives this turn's context. It can still use `memory_search` and read relevant file lines with `memory_get`. A search miss ends that search. It does not start the helper.
+
+The host supplies the two model callbacks and an isolated workspace for the authenticated owner. Use the same [runner call](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/active_memory.md#try-it-offline) for ordinary and managed sessions. [Private conversation recall](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/active_memory.md#private-conversations) requires explicit permission. [Check the implementation against OpenClaw](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/active_memory.md#track-changes) with one command.
+
+## Recall a previous chat
 
 Suppose a user asks about a project from another chat. Your server has already checked their identity and permission to reuse one message. Give the SDK that message with its stable ID and original chat ID.
 
@@ -91,11 +103,13 @@ with ApplicationMemory.open(workspace_dir="tenant-a", subject_id="user-42") as a
             print(record.text)
 ```
 
-This prints `My garden project is called Snowdrop.` The SDK indexes approved text locally. Pass only rows the user can access now, newest first. A private session returns no matches. To revoke a source permanently, call `app.forget_many(reference_ids=["chat-1/7"])` outside the chat and update your own transcript policy. Omitting a row only excludes it from that request.
+This prints `My garden project is called Snowdrop.` The SDK indexes approved text locally. Pass only rows the user can access now, newest first. Your server chooses the subject, session and privacy flag. A private session returns no matches.
 
-- [Run the SQLite chatbot](examples/sqlite_chatbot.py) with `python -m examples.sqlite_chatbot` or try [the PostgreSQL chatbot](examples/native_postgres_chatbot.py) with the [database setup guide](docs/native_postgres.md).
-- [Connect an embedding model](docs/application_memory.md) for hybrid search. The default is keyword search.
-- [Handle access changes and deletion](docs/application_memory.md#search-an-approved-archive) and [see measured results](docs/application-integration.md) from a multi-user chatbot.
+**To withdraw access for one request**, omit that row. **To retire a source permanently**, call `app.forget_many(reference_ids=["chat-1/7"], dry_run=True)` outside the chat. Review the plan, then repeat without `dry_run=True`. The SDK follows tracked source links. Your application still owns the original transcript and any untracked copies.
+
+- From the repository root, [run the SQLite chatbot](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/examples/sqlite_chatbot.py) with `python -m examples.sqlite_chatbot` or try [the PostgreSQL chatbot](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/examples/native_postgres_chatbot.py) with the [database setup guide](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/native_postgres.md).
+- [Connect an embedding model](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/application_memory.md) for hybrid search. The default is keyword search.
+- [Handle access changes and deletion](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/application_memory.md#search-an-approved-archive) and [see measured results](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/application-integration.md) from a multi-user chatbot.
 
 ## Add memory to your app
 
@@ -144,7 +158,7 @@ This is an unofficial Python port of [OpenClaw’s memory system](https://github
 
 See [OpenClaw v2026.12.4 compatibility](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/openclaw-2026-12-4.md) for the reference version, deliberate differences and the [0.2.0 latency measurements](https://github.com/DorukhanArslan/memory-remains/blob/main/docs/openclaw-2026-12-4.md#local-search-latency).
 
-OpenClaw supplies the agent runtime around its memory plugin. In Python your application supplies identity, permissions and model calls. The archive and profile helpers are SDK additions. See [where the two designs differ](docs/application-integration.md#how-openclaw-connects-memory-to-chat).
+OpenClaw supplies the agent runtime around its memory plugin. In Python your application supplies identity, permissions and model calls. The archive and profile helpers are SDK additions. See [where the two designs differ](https://github.com/DorukhanArslan/memory-remains/blob/v0.5.0/docs/application-integration.md#how-openclaw-connects-memory-to-chat).
 
 Thanks to Peter Steinberger and the [OpenClaw contributors](https://github.com/openclaw/openclaw/graphs/contributors) for the original implementation.
 

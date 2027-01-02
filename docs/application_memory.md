@@ -1,10 +1,10 @@
 # Application memory
 
-Use this API when your application owns conversation history and needs to decide which records reach the model. For the features in this checkout, use Python 3.11 or later and run `python -m pip install -e .` from the repository root. The published 0.4.0 package has the original keyword API.
+Use this API when your application owns conversation history and needs to decide which records reach the model. Use Python 3.11 or later and run `python -m pip install memory-remains==0.5.0`. Read the [upgrade guide](#upgrade-from-040) before opening a 0.4.0 workspace for writes.
 
 ## Quick start
 
-Run `python -m examples.sqlite_chatbot` for a [local two-user chat](../examples/sqlite_chatbot.py). It checks user isolation and demonstrates private recall and revocation without a network model. For short-lived workers, install `python -m pip install -e '.[postgres]'` and follow the [native PostgreSQL guide](native_postgres.md) to run the [per-request example](../examples/native_postgres_chatbot.py). Both examples use offline reply functions. They contain no application ranking logic.
+From the repository root, run `python -m examples.sqlite_chatbot` for a [local two-user chat](../examples/sqlite_chatbot.py). It checks user isolation and demonstrates private recall and revocation without a network model. For short-lived workers, install `python -m pip install 'memory-remains[postgres]==0.5.0'` and follow the [native PostgreSQL guide](native_postgres.md) to run the [per-request example](../examples/native_postgres_chatbot.py). Both examples use offline reply functions. They contain no application ranking logic.
 
 A workspace root identifies one trusted tenant. Use a different root for another tenant and a stable, filesystem-safe subject ID per authenticated user. For SQL, derive `tenant_id` and `subject_id` in the authenticated host. Neither the model nor a user-supplied message should choose this scope.
 

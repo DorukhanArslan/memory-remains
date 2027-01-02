@@ -4,7 +4,7 @@ For direct SQL retrieval, use [native PostgreSQL](native_postgres.md). That guid
 
 Use `PostgresStorage` when the application has a PostgreSQL connection and each request starts with an empty local filesystem. The adapter restores one authorized subject into a temporary directory. On a successful exit, it saves changed files and removes deleted files in the same transaction as any host writes made inside the block.
 
-Install the SDK and optional driver with `python -m pip install 'memory-remains[postgres]==0.4.0'`. Use a synchronous psycopg 3 connection and a trusted schema on its search path. During deployment, run `initialize()` to create `application_memory_subjects` and `application_memory_files`. The adapter leaves the connection open.
+Install the SDK and optional driver with `python -m pip install 'memory-remains[postgres]==0.5.0'`. Use a synchronous psycopg 3 connection and a trusted schema on its search path. During deployment, run `initialize()` to create `application_memory_subjects` and `application_memory_files`. The adapter leaves the connection open.
 
 ```python
 import os
