@@ -38,7 +38,13 @@ def catalog() -> dict[str, str]:
         "cancel-after-write", "cancel-before-write", "flush-first", "predicted",
         "replaced", "same-cycle", "summary-failure",
     )
-    return historical | {f"{test}[recovery-{mode}]": "sdk_only" for mode in variants}
+    recovery = {f"{test}[recovery-{mode}]": "sdk_only" for mode in variants}
+    # Each probe executes the pinned TypeScript plugin and the SDK on shared inputs.
+    active = {
+        "tests/integration/test_active_hook_source.py::test_registered_active_memory_hook": "both_runtimes",
+        "tests/integration/test_active_memory_source.py::test_active_memory_against_pinned_plugin": "both_runtimes",
+    }
+    return historical | recovery | active
 
 
 def main() -> int:

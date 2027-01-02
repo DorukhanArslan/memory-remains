@@ -18,6 +18,12 @@ def test_release_collection_includes_new_sdk_recovery_variants():
     current = check_cases.catalog()
     assert current.items() >= archived["cases"].items()
     changes = set(current) - set(archived["cases"])
+    paired = {name for name in changes if current[name] == "both_runtimes"}
+    assert paired == {
+        "tests/integration/test_active_hook_source.py::test_registered_active_memory_hook",
+        "tests/integration/test_active_memory_source.py::test_active_memory_against_pinned_plugin",
+    }
+    changes -= paired
     assert len(changes) == 7
     assert all("test_queued_checkpoint_recovery" in name and current[name] == "sdk_only"
                for name in changes)

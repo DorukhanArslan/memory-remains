@@ -419,10 +419,13 @@ def test_repeat_execution_digests_match_every_reviewed_group():
     assert result_code(summary["groups"]) == summary["exitCode"]
 
 
-def test_release_run_matches_catalog_and_smoke_identity():
+def test_release_run_matches_catalog_and_smoke_identity(monkeypatch):
     from hashlib import sha256
 
     from .release import CATALOG, review
+
+    # Review the archived run against the suite membership from its own SDK commit.
+    monkeypatch.setattr("audit.history.release.SUITES", json.loads((HERE / "release-suites.json").read_bytes()))
 
     smoke = json.loads((HERE / "smoke.json").read_bytes())
     actual = json.loads((HERE / "release.json").read_bytes())
@@ -446,7 +449,15 @@ def test_fresh_release_report_checks_every_current_recovery_variant(monkeypatch,
     coverage = frozen["releaseCoverage"]
     original = json.loads(check_cases.CATALOG.read_bytes())["cases"]
     current = check_cases.catalog()
-    variants = sorted(current.keys() - original.keys())
+    # The two paired probes were added after the archived 92-case run.
+    group = coverage["groups"]["reminders and pre-reply project memory"]
+    probes = {
+        "active_memory_source": "test_active_memory_against_pinned_plugin",
+        "active_hook_source": "test_registered_active_memory_hook",
+    }
+    for name, test in probes.items():
+        group["suites"][name] = [{"test": test, "status": "passed"}]
+    variants = sorted(key for key in current.keys() - original.keys() if current[key] == "sdk_only")
     assert len(variants) == 7
     module = "queued_checkpoint_recovery"
     (cases,) = (
@@ -461,11 +472,24 @@ def test_fresh_release_report_checks_every_current_recovery_variant(monkeypatch,
     value = release.report({"sdk": {"commit": "HEAD"}, "releaseCoverage": coverage}, {})
     summary = value["caseReview"]
     assert summary["passed"] == (not missing)
-    assert summary["totals"] == {"passed": 99 - int(missing)}
+    assert summary["totals"] == {"passed": 101 - int(missing)}
     assert summary["caseChanges"] == {
         "added": [], "removed": variants[:int(missing)], "duplicate": [],
     }
     assert summary["byKind"]["sdk_only"]["passed"] == 39 - int(missing)
+    assert summary["byKind"]["both_runtimes"] == {"passed": 34}
     assert value["caseCatalog"] == current
     payload = json.dumps(current, sort_keys=True, separators=(",", ":")).encode("ascii")
     assert value["catalogSha256"] == sha256(payload).hexdigest()
+
+    if not missing:
+        for name, test in probes.items():
+            (case,) = group["suites"].pop(name)
+            rejected = release.review(coverage, current)
+            assert not rejected["passed"]
+            assert rejected["caseChanges"]["removed"] == [f"tests/integration/test_{name}.py::{test}"]
+            assert rejected["moduleChanges"]["reminders and pre-reply project memory"]["missing"] == [name]
+            group["suites"][name] = [case]
+            case["status"] = "skipped"
+            assert not release.review(coverage, current)["passed"]
+            case["status"] = "passed"
