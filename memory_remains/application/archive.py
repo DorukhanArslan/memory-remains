@@ -7,13 +7,19 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from memory_remains.embeddings.openai_compatible import InvalidEmbeddingResponseError
 from memory_remains.index.embedding_cache import validate_memory_embedding_batch
 from memory_remains.preemptive_compaction import estimate_string_token_pressure
 from memory_remains.privacy import is_private
 
 from .context import Resolver
 from .records import MemoryRecord, _record_ids, _validate_limit, _validate_string
+from .retrieval import (
+    Authorization,
+    EncoderPermissionError,
+    InvalidEmbeddingResponse,
+    SnapshotResolver,
+    validate_minimum_scores,
+)
 
 if TYPE_CHECKING:
     from . import ApplicationMemory
@@ -50,14 +56,17 @@ class BatchEmbeddingProvider:
         return {"revision": self.revision, "preprocessing": self.preprocessing}
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        with self.lock if self.lock is not None else nullcontext():
-            result = self.encode(texts)
-            if hasattr(result, "tolist"):
-                result = result.tolist()
+        try:
+            with self.lock if self.lock is not None else nullcontext():
+                result = self.encode(texts)
+                if hasattr(result, "tolist"):
+                    result = result.tolist()
+        except PermissionError as exc:
+            raise EncoderPermissionError(str(exc)) from exc
         try:
             validate_memory_embedding_batch(result, len(texts), self.output_dimensions)
         except ValueError as exc:
-            raise InvalidEmbeddingResponseError(str(exc)) from exc
+            raise InvalidEmbeddingResponse(str(exc)) from exc
         return result
 
     def embed_query(self, text: str) -> list[float]:
@@ -106,8 +115,6 @@ def recall_authorized(
     should guard its revision through selection and dispatch when authority can
     change concurrently. A failed revision check discards the selection.
     """
-
-    from .retrieval import Authorization, SnapshotResolver, validate_minimum_scores
 
     def current() -> bool:
         return not is_private(self.subject, session_id) and (

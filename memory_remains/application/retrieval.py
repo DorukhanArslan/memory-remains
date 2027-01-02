@@ -18,7 +18,6 @@ from memory_remains.index.hybrid import (
 from memory_remains.index.identity import resolve_memory_index_provider_identities
 from memory_remains.privacy import in_private_session
 
-from .archive import BatchEmbeddingProvider
 from .context import Decision
 from .records import MemoryRecord, _references, _validate_limit, search_terms
 
@@ -86,6 +85,14 @@ class EmbeddingUnavailable(RuntimeError):
     """A missing provider or a failed provider request, never an authorization failure."""
 
 
+class EncoderPermissionError(PermissionError):
+    """The batch callback explicitly refused this request."""
+
+
+class InvalidEmbeddingResponse(InvalidEmbeddingResponseError):
+    """A malformed result must never switch the search policy."""
+
+
 def _provider_key(provider):
     if provider is None:
         raise EmbeddingUnavailable("semantic and hybrid searches require an embedding provider")
@@ -104,23 +111,22 @@ def _provider_key(provider):
     )[0]["providerKey"], size
 
 
-def _call(provider, data, size, access):
-    query = isinstance(data, str)
-    callback = provider.embed_query if query else provider.embed_documents
-    count = 1 if query else len(data)
-    snapshot = isinstance(access.resolver, SnapshotResolver)
-    if snapshot and not access.resolver.may_encode():
+def _call(callback, data, count, size, access):
+    # Check outside the provider exception handler. A denial must never be
+    # interpreted as a provider outage or reuse the cached resolver verdict.
+    if isinstance(access.resolver, SnapshotResolver) and not access.resolver.may_encode():
         raise _GrantRevoked
     try:
         result = callback(data)
+    except (InvalidEmbeddingResponse, EncoderPermissionError):
+        raise
     except Exception as exc:
-        # Only legacy unscoped providers can treat a refusal as an outage.
-        if isinstance(exc, (InvalidEmbeddingResponseError, PermissionError)) and (
-            snapshot or isinstance(provider, BatchEmbeddingProvider)
+        if isinstance(access.resolver, SnapshotResolver) and isinstance(
+            exc, (PermissionError, InvalidEmbeddingResponseError)
         ):
             raise
         raise EmbeddingUnavailable(str(exc)) from exc
-    vectors = [result] if query else result
+    vectors = [result] if isinstance(data, str) else result
     width = validate_memory_embedding_batch(vectors, count, size)
     if any(not any(v) for v in vectors):
         raise ValueError("zero vectors cannot be compared by cosine")
@@ -134,7 +140,7 @@ def index_pending(store, access, *, rebuild=False, query=None):
     query_vector = None
     if size is None and query is not None:
         # Width is part of eligibility even when an adapter omits output_dimensions.
-        values, size = _call(provider, query, None, access)
+        values, size = _call(provider.embed_query, query, 1, None, access)
         query_vector = values[0]
     pending = store._visible(backend.pending("" if rebuild else key, access.allowed, size))
     rows = access.filter(pending, embedding=True)
@@ -145,10 +151,10 @@ def index_pending(store, access, *, rebuild=False, query=None):
     unique = list(dict.fromkeys(row.text for row in rows))
     for offset in range(0, len(unique), batch):
         texts = unique[offset : offset + batch]
-        values, size = _call(provider, texts, size, access)
+        values, size = _call(provider.embed_documents, texts, len(texts), size, access)
         vectors.extend(values)
     if query_vector is None and query is not None:
-        values, _ = _call(provider, query, size, access)
+        values, _ = _call(provider.embed_query, query, 1, size, access)
         query_vector = values[0]
     if key != _provider_key(provider)[0]:
         raise ValueError("embedding provider changed while indexing")

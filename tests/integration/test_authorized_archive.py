@@ -444,3 +444,26 @@ def test_batch_conversion_denial_stops_even_unscoped_keyword_fallback():
         app.remember("project", reference_id="a", session_id="past")
         with pytest.raises(PermissionError, match="blocked"):
             app.recall("project", session_id="q")
+
+
+@pytest.mark.parametrize("denied", [True, False])
+def test_wrapped_adapter_retains_refusal_and_invalid_result_policy(denied):
+    from memory_remains.embeddings.openai_compatible import InvalidEmbeddingResponseError
+
+    def encode(texts):
+        if denied:
+            raise PermissionError("denied")
+        return []
+
+    adapter = BatchEmbeddingProvider(encode, "local", 1)
+
+    class Wrapped:
+        def __getattr__(self, name):
+            return getattr(adapter, name)
+
+    with ApplicationMemory.temporary(
+        search_mode="hybrid", embedding_provider=Wrapped(), embedding_fallback="keyword"
+    ) as app:
+        app.remember("project", reference_id="a", session_id="past")
+        with pytest.raises(PermissionError if denied else InvalidEmbeddingResponseError):
+            app.recall("project", session_id="q")
