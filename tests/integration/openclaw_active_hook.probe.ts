@@ -5,10 +5,11 @@ import plugin from "./index.js";
 
 // Keep the registered plugin and its two-stage routing real. Supply the host, one
 // curated note and a deterministic agent response at their normal boundaries.
-const trace = vi.hoisted(() => ({ calls: [] as unknown[], summary: "" }));
+const trace = vi.hoisted(() => ({ calls: [] as unknown[], summary: "", remember: false }));
 vi.mock("./recall.js", () => ({
-  maybeResolveActiveRecall: async ({ query, searchQuery, config }) => {
+  maybeResolveActiveRecall: async ({ query, searchQuery, config, conversationRecall }) => {
     trace.calls.push(["helper", query, searchQuery, config.toolsAllow]);
+    if (trace.remember) trace.calls.push(["scope", conversationRecall]);
     return { status: "ok", summary: trace.summary };
   },
 }));
@@ -21,13 +22,14 @@ vi.mock("openclaw/plugin-sdk/agent-runtime", () => ({
   resolveAgentWorkspaceDir: () => "/synthetic/workspace",
 }));
 vi.mock("openclaw/plugin-sdk/memory-core-host-runtime-core", () => ({
-  resolveRememberAcrossConversations: () => false,
+  resolveRememberAcrossConversations: () => trace.remember,
 }));
 vi.mock("openclaw/plugin-sdk/memory-host-core", () => ({
   getMemoryCapabilityRegistration: () => ({
     pluginId: "memory-core",
     capability: {
       deterministicRecallToolName: "memory_search",
+      supportsPrivateTranscriptRecall: true,
       recallToolNames: ["memory_search", "memory_get"],
     },
   }),
@@ -53,6 +55,7 @@ vi.mock("openclaw/plugin-sdk/memory-core-host-engine-storage", () => ({
 }));
 
 async function invoke(row) {
+  trace.remember = row.remember === true;
   const config = { plugins: {
     slots: { memory: "memory-core" }, entries: { "active-memory": { config: row.config } },
   }};

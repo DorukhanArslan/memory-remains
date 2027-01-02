@@ -73,3 +73,93 @@ def test_managed_runner_rejects_foreign_plugin_before_model_or_history(owner, tm
         with pytest.raises(ValueError, match="same HostKit"):
             asyncio.run(runner.run_turn("boarding", execute=unexpected, active_memory=plugin))
     assert owner.catalog.snapshot() == before
+
+
+def test_both_runner_signatures_support_runtime_inspection():
+    from typing import get_type_hints
+    from memory_remains.host import HostSessionRunner
+    from memory_remains.host.managed_session import ManagedHostSessionRunner
+
+    for runner in (HostSessionRunner, ManagedHostSessionRunner):
+        assert get_type_hints(runner.run_turn)["active_memory"] == ActiveMemory | None
+
+
+@pytest.mark.parametrize("publication", ["on-search", "on-write"])
+@pytest.mark.parametrize("remember", [False, True])
+def test_first_helper_search_can_initialize_a_managed_index(
+    tmp_path, remember, publication, monkeypatch
+):
+    from memory_remains.session_visibility import resolve_memory_search_source_policy
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "MEMORY.md").write_text("Cobalt from a file.\n")
+    catalog = MemorySessionCatalog(tmp_path / "sessions.sqlite")
+    for name in ("current", "previous"):
+        catalog.upsert_session(
+            f"agent:main:dm:{name}",
+            {"chatType": "direct", "sessionId": name, "updatedAt": 1790000000000},
+        )
+        catalog.append_events(
+            name,
+            [
+                {
+                    "type": "message",
+                    "id": name,
+                    "message": {
+                        "role": "user",
+                        "content": f"Cobalt from {name}.",
+                        "__openclaw": {"senderIsOwner": True},
+                    },
+                }
+            ],
+            updated_at_ms=1790000000000,
+        )
+    managed = ManagedHostSession.open(
+        root,
+        catalog=catalog,
+        memory_publication=publication,
+        seed_bootstrap=False,
+        config=MemoryConfig(root, flags=FeatureFlags(vector_search=False)),
+        source_policy=resolve_memory_search_source_policy(remember_across_conversations=remember),
+    )
+    sent = []
+    searches = []
+    search = managed.store.search
+
+    def count_search(query, **kwargs):
+        searches.append(query)
+        return search(query, **kwargs)
+
+    monkeypatch.setattr(managed.store, "search", count_search)
+
+    async def helper(request):
+        found = await request.call_tool("memory_search", {"query": "Cobalt", "minScore": 0})
+        sent.extend(item["path"] for item in found["results"])
+        return "Selected Cobalt."
+
+    async def main(turn):
+        assert "Selected Cobalt." in str(turn.model_request()["messages"])
+        turn.record_message({"role": "assistant", "content": [{"type": "text", "text": "Done."}]})
+
+    try:
+        assert managed.store.index_revision() == 0
+        plugin = ActiveMemory(
+            managed.kit,
+            config=ActiveMemoryConfig() if remember else CONFIG,
+            recall_agent=helper,
+            remember_across_conversations=remember,
+        )
+        session = SessionState.new(session_key="agent:main:dm:current", session_id="current")
+        result = asyncio.run(
+            managed.runner(session).run_turn(
+                "What did we decide last time?",
+                execute=main,
+                active_memory=plugin,
+            )
+        )
+        assert not result.failures
+        assert searches == ["Cobalt"]
+        assert sent == (["sessions/main/previous.jsonl"] if remember else ["MEMORY.md"])
+    finally:
+        managed.close()

@@ -17,11 +17,9 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
-if TYPE_CHECKING:
-    from memory_remains.active_memory import ActiveMemory
-
+from memory_remains.active_memory import ActiveMemory
 from memory_remains.client import Memory
 from memory_remains.config import MemoryConfig
 from memory_remains.consolidation.artifact_provenance import MemoryArtifactProvenanceStore

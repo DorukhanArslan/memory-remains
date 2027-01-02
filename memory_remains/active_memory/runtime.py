@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from memory_remains.session_catalog import _canonical_session_key
-from memory_remains.session_visibility import is_active_memory_recall_session
+from memory_remains.session_visibility import _private_anchor, is_active_memory_recall_session
 from memory_remains.index.sqlite_store import SQLiteMemoryStore
 
 from .sources import LocalSources, live_digest
@@ -76,11 +76,13 @@ class ActiveMemory:
         *,
         config: ActiveMemoryConfig | None = None,
         recall_agent: RecallAgent | None = None,
+        remember_across_conversations: bool = False,
     ) -> None:
         self._kit = kit
         self._generation = 0
         self._config = config or ActiveMemoryConfig()
         self._agent = recall_agent
+        self._remember = remember_across_conversations is True
         self._state = RecallState()
         self._runs: dict[tuple[str, str], asyncio.Task[RecallResult]] = {}
 
@@ -124,7 +126,7 @@ class ActiveMemory:
         run_id: str | None = None,
         message_id: str | None = None,
         provider: RecallProvider | None = None,
-        remember_across_conversations: bool = False,
+        remember_across_conversations: bool | None = None,
         write_provenance: MemoryWriteProvenanceObserver | None = None,
     ) -> ActiveMemoryResult:
         """Run with trusted host metadata. Never bind routing or permissions from model output."""
@@ -166,7 +168,7 @@ class ActiveMemory:
         personal = chat in ("direct", "explicit")
         enrolled = is_enabled_for_agent(cfg, agent_id)
         deep = enrolled and chat in cfg.allowed_chat_types
-        # The built-in owner workspace is never a group or transcript provider.
+        # The built-in owner workspace is private to its authenticated owner.
         if provider is None and not personal:
             return ActiveMemoryResult()
         if provider is not None and not is_current:
@@ -174,6 +176,25 @@ class ActiveMemory:
         projects = tuple(self.kit._active_project_keys or ())
         catalog = self.kit.memory.workspace.session_catalog
         seen_entry = False
+        # As in active-memory/index.ts, a trusted product setting and the memory
+        # provider's capability are separate from ordinary agent enrollment.
+        remember = (
+            self._remember
+            if remember_across_conversations is None
+            else remember_across_conversations is True
+        )
+        policy = self.kit._source_policy or {}
+        native = bool(
+            provider is None
+            and remember
+            and personal
+            and is_current is not None
+            and catalog is not None
+            and policy.get("sessionMemory") is True
+            and "sessions" in policy.get("sources", ())
+        )
+        sessions_only = native and "memory" not in policy.get("searchSources", ())
+        conversation = None
 
         def current() -> bool:
             nonlocal seen_entry
@@ -189,11 +210,20 @@ class ActiveMemory:
                 return False
             if (
                 provider is None
+                and not native
                 and self.kit._source_policy is not None
                 and "memory" not in self.kit._source_policy.get("searchSources", ())
             ):
                 return False
             entry = catalog.get_session_entry(session.session_key) if catalog is not None else None
+            if native and (
+                catalog is None
+                or not _private_anchor(agent_id, key, catalog.snapshot().entries)
+                or not entry
+                or entry.get("sessionId") != session.session_id
+                or catalog.is_session_tombstoned(session.session_id)
+            ):
+                return False
             if seen_entry and entry is None:
                 return False
             seen_entry = entry is not None
@@ -207,25 +237,51 @@ class ActiveMemory:
             )
 
         async def local_read(name: str, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
-            if arguments.get("corpus", "memory") != "memory":
-                raise PermissionError("The default recall adapter only reads memory files")
-            store = self.kit.memory.store
+            if (name == "memory_get" or conversation is None) and arguments.get(
+                "corpus", "memory"
+            ) != "memory":
+                raise PermissionError("This read is limited to memory files")
             if name == "memory_get":
                 sources.before_get(arguments.get("path", ""))
-            revision = (
-                store.index_revision()
-                if name == "memory_search" and isinstance(store, SQLiteMemoryStore)
-                else None
-            )
-            details = self.kit.dispatch(
-                name,
-                {**arguments, "corpus": "memory"},
-                session=session,
-                write_provenance=write_provenance,
-            )
-            if name == "memory_search" and details.get("results"):
-                if not sources.check_search((row["path"] for row in details["results"]), revision):
-                    raise _Expired()
+                return self.kit.dispatch(
+                    name,
+                    {**arguments, "corpus": "memory"},
+                    session=session,
+                    write_provenance=write_provenance,
+                )
+
+            store = self.kit.memory.store
+            if not isinstance(store, SQLiteMemoryStore):
+                raise _Expired()
+
+            revision = store.index_revision()
+            if revision == 0:
+                from memory_remains.host.managed_index import ManagedSQLiteMemoryStore
+
+                if isinstance(store, ManagedSQLiteMemoryStore):
+                    store._prepare_first_read()
+                    if not current():
+                        raise _Expired()
+                    revision = store.index_revision()
+            if conversation is None:
+                details = self.kit.dispatch(
+                    name,
+                    {**arguments, "corpus": "memory"},
+                    session=session,
+                    write_provenance=write_provenance,
+                )
+            else:
+                details = self.kit._memory_search(
+                    dict(arguments),
+                    session,
+                    write_provenance=write_provenance,
+                    conversation_recall=conversation,
+                )
+            hits = details.get("results", ())
+            if hits and not sources.pin_search(
+                hits, revision, conversation, self.kit._session_visibility
+            ):
+                raise _Expired()
             return details
 
         try:
@@ -242,15 +298,16 @@ class ActiveMemory:
             tools = tuple(
                 name
                 for name in cfg.tools_allow
-                if name in names and (allowed_tools is None or name in allowed_tools)
+                if name in names
+                and (allowed_tools is None or name in allowed_tools)
+                and (not sessions_only or name == "memory_search")
             )
             if not tools:
                 return ActiveMemoryResult()
             private = bool(
                 personal
-                and remember_across_conversations
-                and provider
-                and provider.private_transcripts
+                and remember
+                and (native or (provider and provider.private_transcripts))
                 and "memory_search" in tools
             )
             if provider and provider.private_transcripts and not private:
@@ -261,7 +318,7 @@ class ActiveMemory:
             search = build_search_query(message, turns)
             fast = all(name in tools for name in names) if provider else "memory_search" in tools
             hits: tuple[TriggerMatch, ...] = ()
-            if enrolled and personal and fast:
+            if enrolled and personal and fast and not sessions_only:
                 rows = await self._lookup(search, projects, provider, start + 1.45)
                 if not current() or clock() - start >= 1.5:
                     return ActiveMemoryResult()
@@ -284,7 +341,15 @@ class ActiveMemory:
                 extra = build_recall_outcome_prefix("skipped-no-recall-intent")
             elif decision == "recall":
                 read = provider.read if provider else local_read
-                if not deep:
+                if private and native:
+                    conversation = {
+                        "anchorSessionKey": key,
+                        "scope": "same-agent-private",
+                        "corpus": "configured" if deep and not sessions_only else "sessions",
+                    }
+                    if not deep:
+                        tools = ("memory_search",)
+                elif not deep:
                     tools = ("memory_search",)
                     assert provider is not None and private
 
@@ -316,7 +381,7 @@ class ActiveMemory:
                     current,
                     projects,
                     authority_fingerprint
-                    if is_current and provider is None and write_provenance is None
+                    if is_current and provider is None and not private and write_provenance is None
                     else None,
                     sources,
                     repr((session.session_id, message_provider, channel_id)),

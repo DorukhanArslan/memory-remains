@@ -509,7 +509,7 @@ class HostKit:
                 return execute_intent(self._intents, args, audience, session.session_id, self._clock())
             if name == MEMORY_SEARCH_TOOL_NAME:
                 return self._memory_search(
-                    prepare_memory_search_arguments(args), session,
+                    args, session,
                     write_provenance=write_provenance,
                 )
             if name == MEMORY_GET_TOOL_NAME:
@@ -553,6 +553,7 @@ class HostKit:
     def _memory_search(
         self, args: dict[str, Any], session: SessionState, *,
         write_provenance: MemoryWriteProvenanceObserver | None = None,
+        conversation_recall: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         memory = self._memory
         recording, on_event = self._dreaming_enabled, self._on_event
@@ -572,6 +573,7 @@ class HostKit:
                 requester_session_id=session.session_id,
                 incognito=bool(session.entry.get("incognito")),
                 source_policy=self._source_policy,
+                conversation_recall=conversation_recall,
                 on_untrusted_recall=write_provenance.on_untrusted_recall if write_provenance else None,
                 file_is_untrusted=write_provenance.file_is_untrusted if write_provenance else None,
             ),
@@ -586,7 +588,7 @@ class HostKit:
             raise MemoryToolError(_READ_DISABLED, tool=MEMORY_SEARCH_TOOL_NAME)
         # The registered tool owns acquisition, owner validation and its complete
         # JSON carrier. The kit's established API returns those actual details.
-        result = tool.execute(MEMORY_SEARCH_TOOL_NAME, args)["details"]
+        result = tool.execute(MEMORY_SEARCH_TOOL_NAME, prepare_memory_search_arguments(args))["details"]
         # Keep HostKit's established settled-state dispatch boundary. The
         # standalone model-facing factory leaves persistence off its reply path.
         tool.wait_for_recalls()

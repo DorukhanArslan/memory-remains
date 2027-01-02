@@ -707,6 +707,15 @@ def _private_conversation(agent_id: str, entry: Mapping[str, Any] | None, key: s
     return all(value == "direct" for value in chat_types) if chat_types else ":direct:" in lowered or ":dm:" in lowered
 
 
+def _private_anchor(agent_id: str, anchor: str, store: Mapping[str, Mapping[str, Any]]) -> bool:
+    """Every alias of the same conversation must still be a private destination."""
+    target = store.get(anchor)
+    return _private_conversation(agent_id, target, anchor) and all(
+        key == anchor or not _same_transcript(target, entry) or _private_conversation(agent_id, entry, key)
+        for key, entry in store.items()
+    )
+
+
 def _archive_rows(snapshot: Any, names: Sequence[str], agent_id: str | None) -> list[dict[str, Any]]:
     selected = set(names)
     return [
@@ -791,9 +800,7 @@ def filter_memory_search_hits_by_session_visibility(
         recall and not sandboxed and recall.get("scope") == "same-agent-private"
         and recall.get("corpus") in {"sessions", "configured"} and trusted_requester
         and _text(recall_agent).lower() == _text(scoped_agent).lower() and recall_agent
-        and _private_conversation(recall_agent, anchor_entry, anchor)
-        and all(key == anchor or not _same_transcript(anchor_entry, entry)
-                or _private_conversation(recall_agent, entry, key) for key, entry in store.items())
+        and _private_anchor(recall_agent, anchor, store)
     )
     if recall is not None and not authorized:
         return [hit for hit in hits if hit.get("source") != "sessions"] if recall.get("corpus") == "configured" else []

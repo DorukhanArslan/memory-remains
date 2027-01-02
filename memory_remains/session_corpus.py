@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 import json
 import math
@@ -136,9 +136,9 @@ class MemoryRemainsSessionCorpus:
                 live.add(name[:-6])
         return ActiveMemoryRecallSources(normalize_session_agent_id(self.agent_id), frozenset(live))
 
-    def discover_files(self) -> list[SessionCorpusFile]:
+    def discover_files(self, *, paths: Collection[str] | None = None) -> list[SessionCorpusFile]:
         if self.catalog is not None:
-            return self._discover_catalog_files()
+            return self._discover_catalog_files(paths)
         sessions = self._read_session_store()
         helpers = self.file_recall_sources(sessions)
         cron_generated_keys = _cron_generated_session_keys(sessions)
@@ -167,7 +167,7 @@ class MemoryRemainsSessionCorpus:
                     **_classify_session_entry(session_key, entry, cron_generated_keys),
                 )
             )
-        return files
+        return files if paths is None else [file for file in files if file.rel_path in paths]
 
     def _canonical_key(self, key: str) -> str:
         raw = js_trim(key)
@@ -344,16 +344,18 @@ class MemoryRemainsSessionCorpus:
                 admitted.append(entry)
         return admitted
 
-    def _discover_catalog_files(self) -> list[SessionCorpusFile]:
+    def _discover_catalog_files(self, paths: Collection[str] | None = None) -> list[SessionCorpusFile]:
         files = []
         for entry in self.discover_admitted_entries():
             session_id = entry["sessionId"]
             sqlite = entry.get("transcriptSource") == "sqlite"
             if sqlite:
+                relative = f"sessions/{entry['agentId']}/{session_id}.jsonl"
+                if paths is not None and relative not in paths:
+                    continue
                 transcript = self.catalog.read_transcript(session_id, agent_id=entry["agentId"], session_key=entry.get("sessionKey"))
                 if transcript is None:
                     continue
-                relative = f"sessions/{entry['agentId']}/{session_id}.jsonl"
                 mtime, size = entry.get("updatedAtMs", transcript.updated_at_ms), transcript.size_bytes
                 revision_ms = transcript.mutation_at_ms
             else:
@@ -362,6 +364,8 @@ class MemoryRemainsSessionCorpus:
                 owner = next((parts[index + 1] for index, part in enumerate(parts[:-2])
                               if part == "agents" and parts[index + 2] == "sessions"), None)
                 relative = "/".join(("sessions", *((owner,) if owner else ()), absolute.name))
+                if paths is not None and relative not in paths:
+                    continue
                 info = absolute.stat()
                 mtime, size, revision_ms = info.st_mtime_ns / 1_000_000, info.st_size, None
             files.append(SessionCorpusFile(

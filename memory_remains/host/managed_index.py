@@ -993,6 +993,25 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
             finally:
                 self._local.search_status_frames = frames
 
+    def _prepare_search_index(self, operation: dict[str, Any]) -> None:
+        with workspace_index_lock(self._workspace.root):
+            state = self._read_state(provider_key_known=True)
+            with self._condition:
+                self._provider_initialized = True
+            identity = state["identity"]
+            if self._last_sync_error is None and (self._automatic_repair_allowed(identity)
+                    or not state["hasContent"] and identity["status"] == "valid"):
+                self._repair_search(state, operation)
+
+    def _prepare_first_read(self) -> None:
+        """Let a reader pin the initial generation without issuing a second search."""
+        with self._operation("prepare-read") as operation:
+            self._assert_workspace(self._workspace)
+            if self._memory_publication == "on-search":
+                with self._managed_search_generation(operation, None):
+                    return
+            self._prepare_search_index(operation)
+
     def search(
         self,
         query: str,
@@ -1029,14 +1048,7 @@ class ManagedSQLiteMemoryStore(SQLiteMemoryStore):
                     if signal is not None:
                         signal.throw_if_aborted()
                     return _ManagedSearchResults(super().search(query, **options), frame["status"])
-            with workspace_index_lock(self._workspace.root):
-                state = self._read_state(provider_key_known=True)
-                with self._condition:
-                    self._provider_initialized = True
-                identity = state["identity"]
-                if self._last_sync_error is None and (self._automatic_repair_allowed(identity)
-                        or not state["hasContent"] and identity["status"] == "valid"):
-                    self._repair_search(state, operation)
+            self._prepare_search_index(operation)
             if signal is not None:
                 signal.throw_if_aborted()
             return super().search(query, **options)

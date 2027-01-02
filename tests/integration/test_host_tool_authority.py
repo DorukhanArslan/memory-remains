@@ -140,3 +140,31 @@ def test_explicit_selection_cannot_register_an_undefined_extra(hosted):
     )
     assert not outcome.transcript_committed and not calls
     assert any("genuine host registrations" in failure.message for failure in outcome.failures)
+
+
+@pytest.mark.parametrize("query", ["aisle", "absenttoken"])
+def test_main_search_never_schedules_a_post_search_helper(hosted, query):
+    runner, _ = hosted
+    calls = []
+
+    async def helper(request):
+        calls.append("helper")
+        return "NONE"
+
+    async def main(turn):
+        calls.append("main")
+        hits = (await request_tool(turn, "memory_search", {"query": query, "minScore": 0}))[
+            "results"
+        ]
+        if hits:
+            excerpt = await request_tool(turn, "memory_get", {"path": hits[0]["path"]})
+            assert "aisle" in excerpt["text"]
+        assert bool(hits) is (query == "aisle")
+        turn.record_message({"role": "assistant", "content": [{"type": "text", "text": "Done."}]})
+
+    plugin = ActiveMemory(
+        runner.kit, config=ActiveMemoryConfig(agents=("main",)), recall_agent=helper
+    )
+    result = asyncio.run(runner.run_turn("Hello", active_memory=plugin, execute=main))
+    assert result.ready, result.failures
+    assert calls == ["main"]

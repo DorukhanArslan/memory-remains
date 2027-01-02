@@ -19,12 +19,10 @@ import os
 import socket
 from pathlib import Path
 import threading
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 from uuid import uuid4
 
-if TYPE_CHECKING:
-    from memory_remains.active_memory import ActiveMemory
-
+from memory_remains.active_memory import ActiveMemory
 from memory_remains.bootstrap._js import js_trim
 from memory_remains.compaction_replay import CompactionTracker, build_openai_responses_reasoning_replay_metadata
 from memory_remains.config import MemoryConfig
