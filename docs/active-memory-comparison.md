@@ -19,6 +19,21 @@ For the current development checkout, use [one runner and one before-prompt hook
 
 **Later upstream.** The separate [January 2 snapshot](https://github.com/openclaw/openclaw/tree/c6d62aae527f699134bac91a8ed71c1af74c69ec/extensions/active-memory) changed 18 of 20 tracked files and added `api.ts`. The [hook](https://github.com/openclaw/openclaw/blob/c6d62aae527f699134bac91a8ed71c1af74c69ec/extensions/active-memory/index.ts#L217-L605) still runs before the prompt. Changes include passing the sender ID, logging a trigger timeout and revising the citation configuration in the core tool contract. These are later source changes. Only the pinned release was executed in this comparison.
 
+### Verification on January 2, 2027
+
+The local run used checkout `c7e6900`, Python 3.12, Node 24.22.1, a disposable PostgreSQL server with pgvector and synthetic fixtures. The two SDK suites overlap. Do not add their totals.
+
+| Check | Result |
+| --- | --- |
+| Source manifest | All 20 files matched the pinned commit. |
+| `python -m equivalence.active_memory /path/to/openclaw --verify` | 244 passed, zero skipped. Includes local SDK tests and paired TypeScript probes. |
+| SDK suite without an OpenClaw checkout in the environment | 12,304 passed, 11 failed, 59 skipped. Both additional skips were new source probes that passed in the paired run. |
+| Failing modules on `f15d96e` and this checkout | 107 passed and the same 11 failed on each. No new failing test IDs. |
+| Without the plugin | The two runners produced identical requests before and after across five tool selections each. |
+| Unmodified demonstration app | 79 tests passed against this SDK. |
+
+The [existing failures](application-evaluation.md#sdk-regression-evidence) cover one partial append, four diagnostic assertions, one path-dependent scope fingerprint and five SQLite keyword cases. The four diagnostic tests mistook the macOS path `/private/tmp` for fixture content. All 52 tests in that module passed on both versions when using a temporary directory under the home folder. The earlier intermittent managed-reader failure did not recur in the final suite. No change here claims to fix it.
+
 ## Original port measurements
 
 The reference is OpenClaw `v2026.12.4` at `ba32dcf00fb71074f3e8bac94d14c1cb009430a0`. The SDK change starts at `80b4816`. Commit `12ce0e6` adds the hook and its local checks. Commit `3366a07` adds the source comparison. The [usage guide](active_memory.md) describes the public API, scope and deliberate differences. The [manifest](../equivalence/active_memory.json) records source digests and fingerprints of the eight output groups.
