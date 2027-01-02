@@ -277,7 +277,8 @@ def test_optional_lookup_separates_absence_from_failure(tmp_path, monkeypatch, f
 @pytest.mark.parametrize("number", [errno.EACCES, errno.EPERM, errno.EIO])
 def test_listing_failure_preserves_open_diagnostic(tmp_path, monkeypatch, number):
     path = tmp_path / "USER.md"
-    path.write_bytes(b"private")
+    payload = "unreadable-user-content-9f83"
+    path.write_text(payload, encoding="utf-8")
     attempts = []
 
     def fail_listing(root):
@@ -295,7 +296,7 @@ def test_listing_failure_preserves_open_diagnostic(tmp_path, monkeypatch, number
     (item,) = files
     assert item.unreadable_reason.startswith(errno.errorcode[number])
     assert item.content == f"[UNREADABLE: {item.unreadable_reason}]"
-    assert "private" not in item.content
+    assert payload not in item.content
 
 
 def test_missing_after_listing_or_at_open(tmp_path, monkeypatch):
@@ -329,7 +330,8 @@ def test_real_searchable_directory_without_listing_permission(tmp_path):
     root = tmp_path / "workspace"
     root.mkdir()
     (root / "USER.md").write_bytes(b"readable")
-    (root / "MEMORY.md").write_bytes(b"private")
+    payload = "unreadable-memory-content-c3d7"
+    (root / "MEMORY.md").write_text(payload, encoding="utf-8")
     (root / "MEMORY.md").chmod(0)
     (root / "PROACTIVE_PREFERENCES.md").symlink_to(root / "USER.md")
     root.chmod(0o111)
@@ -345,4 +347,5 @@ def test_real_searchable_directory_without_listing_permission(tmp_path):
     assert user.content == "readable"
     assert preferences.unreadable_reason == "symlink path component not allowed"
     assert memory.unreadable_reason.startswith("EACCES: permission denied")
-    assert "private" not in memory.content
+    assert memory.content == f"[UNREADABLE: {memory.unreadable_reason}]"
+    assert payload not in memory.content

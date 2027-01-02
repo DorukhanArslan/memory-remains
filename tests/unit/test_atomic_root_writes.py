@@ -147,32 +147,48 @@ def test_real_kernel_partial_write_retains_each_original_owner_outcome(tmp_path,
     path = tmp_path / ('AGENTS.md' if operation == 'bootstrap' else 'memory.md')
     if operation == 'append':
         path.write_bytes(b'before\n')
+    payload = 'new complete append data\n'
     program = r'''
-import json,resource,signal,sys
+import json,os,resource,signal,sys
 from pathlib import Path
 from memory_remains.atomic_publication import append_memory_content
 from memory_remains.bootstrap.lifecycle import _write_file_if_missing
-path,operation=Path(sys.argv[1]),sys.argv[2]
+path, operation, payload = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 before=resource.getrlimit(resource.RLIMIT_FSIZE)
 signal.signal(signal.SIGXFSZ,signal.SIG_IGN)
 resource.setrlimit(resource.RLIMIT_FSIZE,(8,before[1]))
+# Measure a raw append independently. Some kernels apply RLIMIT_FSIZE to
+# the starting descriptor offset, others to the existing file length.
+written = None
+if operation == 'append':
+    control = path.with_name('native-append')
+    control.write_bytes(path.read_bytes())
+    fd = os.open(control, os.O_APPEND | os.O_RDWR)
+    try:
+        written = os.write(fd, payload.encode())
+    finally:
+        os.close(fd)
+        control.unlink()
 error=None
 try:
     if operation=='bootstrap':_write_file_if_missing(path,'complete bootstrap data\n')
-    else:append_memory_content(path,'new complete append data\n',prepend_newline_if_needed=True)
+    else:append_memory_content(path,payload,prepend_newline_if_needed=True)
 except BaseException as caught:error=caught
 finally:resource.setrlimit(resource.RLIMIT_FSIZE,before)
-print(json.dumps({'name':getattr(error,'name',type(error).__name__),'code':getattr(error,'code',None),
+print(json.dumps({'written':written,'name':getattr(error,'name',type(error).__name__),'code':getattr(error,'code',None),
  'causeCode':getattr(getattr(error,'cause',None),'code',None),'hasPublication':hasattr(error,'publication'),
  'files':{p.name:p.read_bytes().hex() for p in path.parent.iterdir() if p.is_file()}}))
 '''
     env = {key: value for key, value in os.environ.items() if key in {'PATH', 'LANG', 'TZ', 'PYTHONPATH'}}
-    result = subprocess.run([sys.executable, '-c', program, str(path), operation], env=env, capture_output=True,
+    result = subprocess.run([sys.executable, '-c', program, str(path), operation, payload], env=env, capture_output=True,
                             text=True, check=True, timeout=10)
     observed = json.loads(result.stdout)
+    written = observed.pop('written')
     if operation == 'bootstrap':
         assert observed == {'name': 'FsSafeError', 'code': 'invalid-path', 'causeCode': 'EFBIG',
                             'hasPublication': False, 'files': {}}
     else:
+        assert 0 < written <= 8 < len(payload.encode())
+        expected = b'before\n' + payload.encode()[:written]
         assert observed == {'name': 'Error', 'code': 'EFBIG', 'causeCode': None,
-                            'hasPublication': False, 'files': {'memory.md': b'before\nn'.hex()}}
+                            'hasPublication': False, 'files': {'memory.md': expected.hex()}}

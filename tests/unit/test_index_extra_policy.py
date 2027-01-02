@@ -75,19 +75,30 @@ def test_matches_requires_lexical_containment_even_when_there_is_no_pattern(tmp_
     assert not rule.matches(tmp_path / "notes/../private.md")
 
 
-def test_pinned_scope_hash_keeps_utf16_order_for_pattern_objects_and_strings():
+def test_pinned_scope_hash_keeps_utf16_order_for_pattern_objects_and_strings(tmp_path):
+    # Normalize real grants locally, then use the pinned POSIX prefix verbatim.
+    # Resolving /tmp on macOS would put /private/tmp in the persisted vector.
+    workspace = tmp_path.resolve()
+
+    def pinned_roots(*entries):
+        rules = []
+        for rule in _roots(workspace, *entries):
+            relative = Path(rule.path).relative_to(workspace).as_posix()
+            rules.append(replace(rule, path=f"/tmp/workspace/{relative}"))
+        return tuple(rules)
+
     # manager-reindex-state.test.ts persists this vector with a 20 MiB media limit.
-    workspace = Path("/tmp/workspace")
-    rules = _roots(workspace, *(
-        {"path": path, "pattern": "reference/**/*.md"} for path in ("notes/备", "notes/阿")
-    ))
+    rules = pinned_roots(
+        {"path": "notes/备", "pattern": "reference/**/*.md"},
+        {"path": "notes/阿", "pattern": "reference/**/*.md"},
+    )
     for order in (rules, rules[::-1]):
         assert resolve_configured_scope_hash(
             extra_paths=order, max_file_bytes=20 * 1024 * 1024,
         ) == "64b0edd0082f34c4531b871e3fb2bc509ae1d6a7b37fa053afb5ec92a5906ee2"
     # JS code-unit order places the surrogate pair before the private-use BMP character.
     assert resolve_configured_scope_hash(
-        extra_paths=_roots(workspace, "\ue000", "🤖")
+        extra_paths=pinned_roots("\ue000", "🤖")
     ) == "86b72663bdb03b11d7070eb74fa16aaea2bc323b601bf7ff8d5c00e932a7bb06"
 
 
