@@ -22,18 +22,27 @@ def compare_sources(checkout: Path, revision: str) -> dict:
     commit = (
         git("rev-parse", "--verify", "--end-of-options", revision + "^{commit}").decode().strip()
     )
+    tracked = reference["sourceSha256"] | reference.get("integrationSha256", {})
+    plugin = "extensions/active-memory/"
+    core = [path for path in tracked if not path.startswith(plugin)]
     paths = set(
-        git("ls-tree", "-r", "--name-only", commit, "--", "extensions/active-memory")
-        .decode()
-        .splitlines()
+        git("ls-tree", "-rz", "--name-only", commit, "--", plugin, *core).decode().split("\0")
     )
     files = {}
-    for path, expected in reference["sourceSha256"].items():
+    for path, expected in tracked.items():
         if path not in paths:
             files[path] = "missing"
         else:
             digest = hashlib.sha256(git("show", f"{commit}:{path}")).hexdigest()
             files[path] = "unchanged" if digest == expected else "changed"
+    for path in sorted(paths - tracked.keys()):
+        if (
+            path.startswith(plugin)
+            and path.endswith(".ts")
+            and not path.endswith((".test.ts", ".test-support.ts", ".spec.ts"))
+            and not {"tests", "__tests__"}.intersection(Path(path).parts)
+        ):
+            files[path] = "added"
     return {"reference": reference["commit"], "candidate": commit, "files": files}
 
 

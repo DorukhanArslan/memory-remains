@@ -72,3 +72,96 @@ def test_drift_report_reads_commits_and_leaves_checkout_unchanged(tmp_path, monk
             "files": {path: status, changed: "missing"},
         }
         assert file.read_text() == "// local edits\n"
+
+
+def test_active_memory_tracks_plugin_integration_and_core_tool_contracts():
+    from equivalence.active_memory import REFERENCE
+
+    manifest = json.loads(REFERENCE.read_bytes())
+    extra = manifest["integrationSha256"]
+    assert extra.keys().isdisjoint(manifest["sourceSha256"])
+    assert set(extra) == {
+        "extensions/active-memory/doctor-contract-api.ts",
+        "extensions/active-memory/openclaw.plugin.json",
+        "extensions/active-memory/recall-run.ts",
+        "extensions/active-memory/session.ts",
+        "extensions/active-memory/transcript-watch.ts",
+        "extensions/active-memory/transcript.ts",
+        "extensions/memory-core/index.ts",
+        "extensions/memory-core/src/memory-tool-contract.ts",
+        "extensions/memory-core/src/tools.ts",
+    }
+    assert all(re.fullmatch("[0-9a-f]{64}", digest) for digest in extra.values())
+
+
+def test_drift_command_reports_new_modules_missing_files_and_core_changes(
+    tmp_path, monkeypatch, capsys
+):
+    import hashlib
+    import subprocess
+    import sys
+
+    from equivalence import active_memory
+
+    checkout = tmp_path / "oracle"
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(checkout), *args], text=True).strip()
+
+    def commit():
+        git("add", ".")
+        git(
+            "-c",
+            "user.name=fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit",
+            "-qm",
+            "Fixture",
+        )
+
+    def add(name):
+        file = checkout / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("// source\n")
+        return hashlib.sha256(file.read_bytes()).hexdigest()
+
+    checkout.mkdir()
+    git("init", "-q")
+    plugin = "extensions/active-memory/query.ts"
+    core = "extensions/memory-core/src/tools.ts"
+    first = {plugin: add(plugin)}
+    integration = {core: add(core)}
+    for name in ("query.test.ts", "query.test-support.ts", "README.md"):
+        add("extensions/active-memory/" + name)
+    add("extensions/memory-core/ignored.ts")
+    commit()
+    pin = git("rev-parse", "HEAD")
+    reference = tmp_path / "reference.json"
+    monkeypatch.setattr(active_memory, "REFERENCE", reference)
+    reference.write_text(
+        json.dumps({"commit": pin, "sourceSha256": first, "integrationSha256": integration})
+    )
+    monkeypatch.setattr(sys, "argv", ["active_memory", str(checkout)])
+    assert active_memory.main() == 0
+    assert json.loads(capsys.readouterr().out)["files"] == {plugin: "unchanged", core: "unchanged"}
+
+    new = "extensions/active-memory/sub/new.ts"
+    add(new)
+    commit()
+    assert active_memory.main() == 1
+    assert json.loads(capsys.readouterr().out)["files"][new] == "added"
+
+    (checkout / plugin).unlink()
+    (checkout / core).write_text("// updated tool policy\n")
+    commit()
+    assert active_memory.main() == 1
+    assert json.loads(capsys.readouterr().out)["files"] == {
+        plugin: "missing",
+        core: "changed",
+        new: "added",
+    }
+    assert active_memory.compare_sources(checkout, pin)["files"] == {
+        plugin: "unchanged",
+        core: "unchanged",
+    }

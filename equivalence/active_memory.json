@@ -15,6 +15,17 @@
     "extensions/active-memory/trigger-recall.ts": "e2877463ca96ce612d0cff5a6d8f52e1ad483213e2b30d5e438af216668a7307",
     "extensions/active-memory/types.ts": "be7c7b5b5991a29d44ee3e57a502a84c0f1ec52f40f1afea683621b74c8bf73a"
   },
+  "integrationSha256": {
+    "extensions/active-memory/doctor-contract-api.ts": "ac0fb637d897bfe7db74d4a2e4ae56c26194a478fd7ad7294184fb1d83c91031",
+    "extensions/active-memory/openclaw.plugin.json": "9a2b4cb6f41ac65ab615bc5ff1f28641b138bf2e4b6c77b7ee5474cb5e40f35a",
+    "extensions/active-memory/recall-run.ts": "7fcd958b6ab14eae2813914fcf378b46619d159126fea85d3afad34dfd1f9fa5",
+    "extensions/active-memory/session.ts": "e2262cdce625006d31ebda22fe93888e893398faf4c499496fb32fa961806a4f",
+    "extensions/active-memory/transcript-watch.ts": "207e9ef193e556e4ea583c7e9dc2d96e1b974ac9e24b6c81b20762ae175da2b3",
+    "extensions/active-memory/transcript.ts": "28815ab7e68f01d9a12ed808bc4a7f21c9393125c263fb17f81a2c51d26e195b",
+    "extensions/memory-core/index.ts": "d8cc6bed364bf5495db810f88c3fc564c032077e3284eb8e15c19b3baef40f9c",
+    "extensions/memory-core/src/memory-tool-contract.ts": "7eac68d7b7a94e107589481c3e99f38d676a52f25c5425b606c98e676b2b1dad",
+    "extensions/memory-core/src/tools.ts": "276c681a6e62b17b37b3bfe0aae5ca23fe398d14f6c43d8483bfa3f16bb27999"
+  },
   "observations": {
     "decisions": {
       "rows": 138,
