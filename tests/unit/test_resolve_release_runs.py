@@ -1,6 +1,8 @@
 """Resolve dry-run inputs against local GitHub Actions fixtures."""
 
 import json
+import subprocess
+from unittest.mock import Mock
 
 import pytest
 
@@ -33,7 +35,11 @@ def actions(monkeypatch):
 
     def runs(repo, sha, workflow):
         assert (repo, sha) == (REPO, SHA)
-        return workflows[workflow]  # A manual input must never trigger a lookup.
+        return workflows[workflow]
+
+    def get_run(repo, run_id):
+        assert repo == REPO
+        return next(r for rows in workflows.values() for r in rows if str(r["id"]) == run_id)
 
     def available(repo, run_id, artifact):
         assert repo == REPO and isinstance(run_id, int)
@@ -50,6 +56,7 @@ def actions(monkeypatch):
         )
 
     monkeypatch.setattr(resolver, "runs", runs)
+    monkeypatch.setattr(resolver, "get_run", get_run)
     monkeypatch.setattr(resolver, "available", available)
     monkeypatch.setattr(resolver, "download_report", download_report)
     return workflows, reports, unavailable
@@ -88,13 +95,11 @@ def test_blank_inputs_select_newest_eligible_runs(actions):
 
 
 @pytest.mark.parametrize("package,comparison", [("51", "52"), ("", "52"), ("51", "")])
-def test_explicit_ids_are_preserved_without_lookup(actions, package, comparison):
+def test_explicit_ids_are_preserved_even_with_newer_runs(actions, package, comparison):
     workflows, reports, _ = actions
-    if not package:
-        workflows[PACKAGE] = [run(PACKAGE, 61)]
-    if not comparison:
-        workflows[COMPARISON] = [run(COMPARISON, 62)]
-        reports[62] = FULL
+    workflows[PACKAGE] = [run(PACKAGE, 51), run(PACKAGE, 61)]
+    workflows[COMPARISON] = [run(COMPARISON, 52), run(COMPARISON, 62)]
+    reports.update({52: FULL, 62: FULL})
     assert resolver.resolve(REPO, SHA, package, comparison) == (package or "61", comparison or "62")
 
 
@@ -105,18 +110,62 @@ def test_invalid_ids_are_never_replaced_by_automatic_choices(actions, package, c
 
 
 @pytest.mark.parametrize("package,comparison", [("", "52"), ("51", "")])
-def test_missing_package_or_no_passing_full_report_fails(actions, package, comparison):
+def test_request_only_the_missing_check(actions, package, comparison):
     workflows, reports, _ = actions
-    workflows[PACKAGE] = []
+    workflows[PACKAGE] = [run(PACKAGE, 51)] if package else []
     workflows[COMPARISON] = [run(COMPARISON, 62)]
+    if comparison:
+        workflows[COMPARISON].append(run(COMPARISON, 52))
+        reports[52] = FULL
     reports[62] = FULL | {"mode": "smoke"}
-    with pytest.raises(ValueError):
-        resolver.resolve(REPO, SHA, package, comparison)
+    assert resolver.resolve(REPO, SHA, package, comparison) == (package, comparison)
+
+
+def test_no_usable_run_requests_both_checks(actions):
+    workflows, reports, unavailable = actions
+    workflows[PACKAGE] = [run(PACKAGE, 10), run(PACKAGE, 11, conclusion="failure")]
+    unavailable.add(10)
+    workflows[COMPARISON] = [
+        run(COMPARISON, 20),
+        run(
+            COMPARISON,
+            21,
+            status="queued",
+            display_title="Current OpenClaw memory comparison (smoke)",
+        ),
+    ]
+    reports[20] = FULL | {"fullScopePassed": False}
+    assert resolver.resolve(REPO, SHA, "", "") == ("", "")
+
+
+def test_wait_for_matching_active_runs_when_no_success_is_available(actions):
+    workflows, _, _ = actions
+    workflows[PACKAGE] = [
+        run(PACKAGE, 10, status="queued", event="push"),
+        run(PACKAGE, 11, status="in_progress", head_sha="b" * 40),
+    ]
+    workflows[COMPARISON] = [
+        run(
+            COMPARISON,
+            20,
+            status="in_progress",
+            display_title="Current OpenClaw memory comparison (full)",
+        ),
+        run(
+            COMPARISON,
+            21,
+            status="waiting",
+            display_title="Current OpenClaw memory comparison (smoke)",
+        ),
+    ]
+    assert resolver.resolve(REPO, SHA, "", "") == ("10", "20")
 
 
 def test_selection_outputs_and_links_distinguish_the_manual_id(actions, tmp_path, monkeypatch):
-    workflows, _, _ = actions
+    workflows, reports, _ = actions
     workflows[PACKAGE] = [run(PACKAGE, 100, event="push")]
+    workflows[COMPARISON] = [run(COMPARISON, 111)]
+    reports[111] = FULL
     output = tmp_path / "output"
     summary = tmp_path / "summary"
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
@@ -143,3 +192,32 @@ def test_artifact_must_match_the_name_and_still_be_available(monkeypatch):
     assert not resolver.available(REPO, 110, "checked-distributions")
     rows[0]["expired"] = False
     assert resolver.available(REPO, 110, "checked-distributions")
+
+
+@pytest.mark.parametrize("problem", ["expired", "smoke", "failed", "wrong_sha"])
+def test_invalid_pin_blocks_starting_the_other_workflow(actions, problem):
+    workflows, reports, unavailable = actions
+    workflows[PACKAGE] = []
+    workflows[COMPARISON] = [run(COMPARISON, 30), run(COMPARISON, 31)]
+    reports.update({30: FULL, 31: FULL})
+    if problem == "expired":
+        unavailable.add(30)
+    elif problem == "smoke":
+        reports[30] = FULL | {"mode": "smoke"}
+    elif problem == "failed":
+        workflows[COMPARISON][0]["conclusion"] = "failure"
+    else:
+        workflows[COMPARISON][0]["head_sha"] = "b" * 40
+    with pytest.raises(ValueError, match="Run 30"):
+        resolver.resolve(REPO, SHA, "", "30")
+
+
+def test_status_read_retries_are_bounded(monkeypatch):
+    error = subprocess.CalledProcessError(1, "gh")
+    request = Mock(side_effect=[error, b'{"id": 42}', error, error, error])
+    monkeypatch.setattr(resolver.subprocess, "check_output", request)
+    monkeypatch.setattr(resolver.time, "sleep", lambda delay: None)
+    assert resolver.get_run(REPO, "42") == {"id": 42}
+    with pytest.raises(subprocess.CalledProcessError):
+        resolver.get_run(REPO, "42")
+    assert request.call_count == 5
