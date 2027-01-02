@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from tempfile import TemporaryDirectory
 
 from memory_remains.consolidation.forget import (
@@ -24,7 +25,7 @@ from memory_remains.workspace import (
 )
 
 from .native_core import NativeWorkspace
-from .records import SearchCapabilityError, _references, _validate_string
+from .records import SearchCapabilityError, _references
 from .retrieval import Authorization
 
 
@@ -113,11 +114,10 @@ def _clean_core(memory, ids, dry_run):
 
 
 def forget(app, reference_id, cascade, dry_run):
-    _validate_string(reference_id, "reference_id")
-    if in_private_session() or type(dry_run) is not bool or type(cascade) is not bool:
-        raise ValueError("forget requires an administrative context and boolean options")
-    if cascade:
+    if cascade is True:
         return forget_many(app, [reference_id], dry_run)
+    if cascade is not False or in_private_session() or type(dry_run) is not bool:
+        raise ValueError("forget requires an administrative context and boolean options")
     records = app.records
     present = records.get(reference_id) is not None if dry_run else records.remove(reference_id)
     return ForgetResult(
@@ -136,15 +136,16 @@ def forget_many(app, reference_ids, dry_run):
     root = memory.workspace.root
     with workspace_index_lock(root), memory_workspace_lock(root):
         backend = app.records._backend
-        batch = getattr(backend, "cascade_many", None)
         if len(roots) == 1:
             # Preserve the original SearchBackend protocol and report on evicted descendants.
-            links = backend.cascade(roots[0], True)
+            cascade = partial(backend.cascade, roots[0])
+            links = cascade(True)
             removed = tuple(
                 sorted(ref for ref in links if ref != roots[0] or backend.get(ref) is not None)
             )
-        elif batch is not None:
-            links, present = batch(roots, True)
+        elif (batch := getattr(backend, "cascade_many", None)) is not None:
+            cascade = partial(batch, roots)
+            links, present = cascade(True)
             removed = tuple(sorted(present))
         else:
             raise SearchCapabilityError("Backend does not support batch retirement")
@@ -158,9 +159,5 @@ def forget_many(app, reference_ids, dry_run):
             # Keep lineage until file cleanup and index publication both succeed. A failure
             # can be retried from the same root even after some files have been cleaned.
             memory.store.reindex(memory.workspace)
-            if len(roots) == 1:
-                backend.cascade(roots[0], False)
-            else:
-                assert batch is not None  # Required during planning above.
-                batch(roots, False)
+            cascade(False)
         return ForgetResult(dry_run, removed, mixed, kept, preferences, tuple(roots), core)
