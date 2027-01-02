@@ -259,7 +259,7 @@ class ActiveMemory:
                 from memory_remains.host.managed_index import ManagedSQLiteMemoryStore
 
                 if isinstance(store, ManagedSQLiteMemoryStore):
-                    store._prepare_first_read()
+                    await asyncio.to_thread(store._prepare_first_read)
                     if not current():
                         raise _Expired()
                     revision = store.index_revision()

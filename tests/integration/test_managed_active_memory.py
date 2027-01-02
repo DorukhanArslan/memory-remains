@@ -163,3 +163,50 @@ def test_first_helper_search_can_initialize_a_managed_index(
         assert sent == (["sessions/main/previous.jsonl"] if remember else ["MEMORY.md"])
     finally:
         managed.close()
+
+
+def test_helper_deadline_runs_while_waiting_for_initial_publication(tmp_path, monkeypatch):
+    import threading
+    from dataclasses import replace
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    managed = ManagedHostSession.open(
+        root,
+        catalog=MemorySessionCatalog(tmp_path / "sessions.sqlite"),
+        config=MemoryConfig(root, flags=FeatureFlags(vector_search=False), session_search=False),
+        seed_bootstrap=False,
+    )
+    release = threading.Event()
+    entered = threading.Event()
+    queries = []
+
+    def blocked():
+        entered.set()
+        release.wait(timeout=2)
+
+    async def helper(request):
+        await request.call_tool("memory_search", {"query": "aisle"})
+        return "NONE"
+
+    async def check():
+        plugin = ActiveMemory(
+            managed.kit, config=replace(CONFIG, timeout_ms=250), recall_agent=helper
+        )
+        try:
+            result = await plugin.prepare_turn("What did we decide last time?", session=SESSION)
+            assert entered.is_set()
+            assert result.status == "timeout"
+            assert not queries
+        finally:
+            release.set()
+
+    monkeypatch.setattr(managed.store, "_prepare_first_read", blocked)
+    monkeypatch.setattr(
+        managed.store, "search", lambda query, **kwargs: queries.append(query) or []
+    )
+    try:
+        asyncio.run(check())
+        assert not queries
+    finally:
+        managed.close()
